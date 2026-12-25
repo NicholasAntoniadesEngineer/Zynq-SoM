@@ -45,18 +45,18 @@
       "ref": "R1",
       "symbol": "Device:R",
       "value": "5.1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C23186"
+        "LCSC": "C25905"
       }
     },
     {
       "ref": "R2",
       "symbol": "Device:R",
       "value": "5.1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C23186"
+        "LCSC": "C25905"
       }
     },
     {
@@ -105,7 +105,7 @@
       "pins": [
         "J1.A6",
         "J1.B6",
-        "U1.1"
+        "U1.3"
       ]
     },
     {
@@ -113,21 +113,21 @@
       "pins": [
         "J1.A7",
         "J1.B7",
-        "U1.3"
+        "U1.1"
       ]
     },
     {
       "name": "STM32_USB_D_P",
       "class": "port",
       "pins": [
-        "U1.6"
+        "U1.4"
       ]
     },
     {
       "name": "STM32_USB_D_N",
       "class": "port",
       "pins": [
-        "U1.4"
+        "U1.6"
       ]
     },
     {

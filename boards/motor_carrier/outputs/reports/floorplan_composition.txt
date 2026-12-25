@@ -1,22 +1,22 @@
-FLOORPLAN COMPOSITION (T1): 4 hard / 2 soft terms; hard RED 0, soft RED 1 (advisory)
-  hard margins (mm): measured 4, unresolved 0, sum 132.63, min 19.23 (informational)
+FLOORPLAN COMPOSITION (T1): 4 hard / 2 soft terms; hard RED 0, soft RED 0 (advisory)
+  hard margins (mm): measured 4, unresolved 0, sum 161.09, min 20.0 (informational)
   hard margins (degrees): measured 0, unresolved 0, sum 0.0, min unavailable (informational)
   hard terms:
-    HARD far_min ethernet->power: 49.74 vs 10.00 (margin +39.74) ok [judgment:10.0 — buck switching node vs Ethernet media/magnetics analog line side]
-    HARD far_min power->ethernet.line_side: 49.74 vs 10.00 (margin +39.74) ok [judgment:10.0 — buck switching node vs Ethernet MDI/magnetics analog line side; datasheet silent on inter-subsystem spacing (SNVSBD5D covers intra-stage only)]
-    HARD near_max ethernet->rj45_connector: 0.77 vs 20.00 (margin +19.23) ok [Pulse v7 p.1 <=25mm part-to-part|judgment:20.0 edge-gap proxy (D11)]
-    HARD near_max uart_bridge->usb_uart_connector: 6.08 vs 40.00 (margin +33.92) ok [judgment:10.0 (D11 edge-gap) — CP2102N's USB DP/DM pair terminates at the UART USB-C; measured 365mm of cross-board airwire (avg 122mm) with the block anchored mid-board and a STALE floorplan near-intent pointing at rj45_connector]
+    HARD far_min ethernet->power: 68.03 vs 10.00 (margin +58.03) ok [judgment:10.0 — buck switching node vs Ethernet media/magnetics analog line side]
+    HARD far_min power->ethernet.line_side: 68.03 vs 10.00 (margin +58.03) ok [judgment:10.0 — buck switching node vs Ethernet MDI/magnetics analog line side; datasheet silent on inter-subsystem spacing (SNVSBD5D covers intra-stage only)]
+    HARD near_max ethernet->rj45_connector: 0.00 vs 20.00 (margin +20.00) ok [Pulse v7 p.1 <=25mm part-to-part|judgment:20.0 edge-gap proxy (D11)]
+    HARD near_max uart_bridge->usb_uart_connector: 14.97 vs 40.00 (margin +25.03) ok [judgment:10.0 (D11 edge-gap) — CP2102N's USB DP/DM pair terminates at the UART USB-C; measured 365mm of cross-board airwire (avg 122mm) with the block anchored mid-board and a STALE floorplan near-intent pointing at rj45_connector]
   soft terms (advisory ledger — repair triggers, never gates):
-    soft facing power->power_som: 131.68 vs 90.00 (margin -41.68) RED [ADVISORY centroid preference: Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.] dot=-123.13
-    soft flow_hop power->power_som: 12.41 vs 106.91 (margin +94.51) ok [ADVISORY board-size-derived flow preference [placement/v2]]
+    soft facing power->power_som: 67.26 vs 90.00 (margin +22.74) ok [ADVISORY centroid preference: Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.] dot=+114.87
+    soft flow_hop power->power_som: 19.60 vs 105.91 (margin +86.31) ok [ADVISORY board-size-derived flow preference [placement/v2]]
   n/a terms (endpoint subsystem not instantiated by this project — project-scoped resolution):
     n/a flow_hop usb_pd->power [ADVISORY board-size-derived flow preference [placement/v2]]
-  T2 escape corridors (D13 never-close): 6 loaded, 19 UNMANAGED part intrusion(s), 0 T2-coexistence-managed
+  T2 escape corridors (D13 never-close): 6 loaded, 15 UNMANAGED part intrusion(s), 0 T2-coexistence-managed
+    UNMANAGED INTRUSION C11012 (power) in escape:J1:N
     UNMANAGED INTRUSION C15003 (som_decoupling) in escape:J1:S
-    UNMANAGED INTRUSION C15004 (som_decoupling) in escape:J1:N
-    UNMANAGED INTRUSION C15005 (som_decoupling) in escape:J1:N
-    UNMANAGED INTRUSION C15006 (som_decoupling) in escape:J1:S
-    UNMANAGED INTRUSION C15007 (som_decoupling) in escape:J2:N
+    UNMANAGED INTRUSION C15004 (som_decoupling) in escape:J1:S
+    UNMANAGED INTRUSION C15007 (som_decoupling) in escape:J2:S
+    UNMANAGED INTRUSION C15008 (som_decoupling) in escape:J2:S
     UNMANAGED INTRUSION C15009 (som_decoupling) in escape:J3:S
     UNMANAGED INTRUSION C15010 (som_decoupling) in escape:J3:N
     UNMANAGED INTRUSION C15011 (som_decoupling) in escape:J2:N
@@ -24,16 +24,13 @@ FLOORPLAN COMPOSITION (T1): 4 hard / 2 soft terms; hard RED 0, soft RED 1 (advis
     UNMANAGED INTRUSION C15015 (som_decoupling) in escape:J1:N
     UNMANAGED INTRUSION C15016 (som_decoupling) in escape:J1:N
     UNMANAGED INTRUSION C15017 (som_decoupling) in escape:J1:N
-    UNMANAGED INTRUSION R13014 (power_som) in escape:J1:N
-    UNMANAGED INTRUSION R21016 (vbat_supply) in escape:J3:N
+    UNMANAGED INTRUSION TP1008 (board_control) in escape:J1:N
     UNMANAGED INTRUSION TP1009 (board_control) in escape:J3:N
-    UNMANAGED INTRUSION TP2003 (bringup_en) in escape:J1:N
-    UNMANAGED INTRUSION TP6003 (esc_power_and_control) in escape:J2:S
-    UNMANAGED INTRUSION TP6012 (esc_power_and_control) in escape:J2:S
-    UNMANAGED INTRUSION U6007 (esc_power_and_control) in escape:J2:S
+    UNMANAGED INTRUSION TP13001 (power_som) in escape:J1:S
   D13 channel hotspots (>= 6 cross-airwires; corridor = 2 + 0.2/net mm):
-    power | power_mon: 15 airwires (182.1 mm) -> corridor >= 5.0 mm
-    board_control | vbat_supply: 11 airwires (88.9 mm) -> corridor >= 4.2 mm
-    ethernet | rj45_connector: 9 airwires (241.8 mm) -> corridor >= 3.8 mm
-    board_control | esc_power_and_control: 7 airwires (253.9 mm) -> corridor >= 3.4 mm
-    board_control | bringup_en: 6 airwires (78.9 mm) -> corridor >= 3.2 mm
+    microsd | power: 10 airwires (48.0 mm) -> corridor >= 4.0 mm
+    board_control | vbat_supply: 9 airwires (70.5 mm) -> corridor >= 3.8 mm
+    ethernet | rj45_connector: 9 airwires (189.6 mm) -> corridor >= 3.8 mm
+    power | power_mon: 8 airwires (57.0 mm) -> corridor >= 3.6 mm
+    bringup_en | power: 7 airwires (58.4 mm) -> corridor >= 3.4 mm
+    power_mon | power_som: 6 airwires (18.8 mm) -> corridor >= 3.2 mm

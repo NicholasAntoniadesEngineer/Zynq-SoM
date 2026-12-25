@@ -8,7 +8,7 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 6	100p	Capacitor_SMD:C_0603_1608Metric	C14858	1	mlcc	50.000	-	-	125.000	-	±5%	C0G	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Samsung CL10C101JB8NNNC 100pF 50V C0G 0603; product.samsungsem.com/cn/mlcc/CL10C101JB8NNN.do
 7	100u	RVT1C101M0605_100UF_16V:RVT1C101M0605_100UF_16V	C970684	1	elec	16.000	-	-	105.000	-	±20%	-	1	5.000	3.200	>=1.500	usbc_otg:C3	-	-	-	-	0	0	0	pass	DMBJ RVT1C101M0605 100uF 16V SMD aluminium electrolytic — bias-stable VBUS bulk (audit 2026-06-20)
 8	10R	Resistor_SMD:R_0603_1608Metric	C22859	3	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF100JT5E 10R 100mW 75V (LM61460 BIAS series)
-9	10k	Resistor_SMD:R_0402_1005Metric	C25744	26	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1002TCE 10k 62.5mW 50V
+9	10k	Resistor_SMD:R_0402_1005Metric	C25744	27	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1002TCE 10k 62.5mW 50V
 10	10mR	RLM12FTCMR010:RLM12FTCMR010	C188070	3	res	-	-	1.000	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc RLM12FTCMR010 10mR 1W 1206 shunt
 11	10u	Capacitor_SMD:C_0603_1608Metric	C962136	33	mlcc	16.000	-	-	85.000	-	±10%	X5R	33	5.000	3.200	>=2.000	bringup_modules:C11	-	-	-	-	0	0	0	pass	LCSC CL10A106KO8NQNC 10uF 16V X5R 0603, Samsung thickness code 8 = 0.80 mm
 12	10u	Capacitor_SMD:C_0805_2012Metric	C15850	1	mlcc	25.000	-	-	85.000	-	±10%	X5R	1	5.000	5.000	>=2.000	lcd:C1	-	-	-	-	0	0	0	pass	JLC desc CL21A106KAYNNNE 10uF 25V X5R
@@ -19,7 +19,7 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 17	13k	Resistor_SMD:R_0603_1608Metric	C22797	10	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF1302T5E 13k 100mW 75V
 18	15k	Resistor_SMD:R_0603_1608Metric	C22809	1	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF1502T5E 15k 100mW 75V
 19	16p	Capacitor_SMD:C_0402_1005Metric	C77590	2	mlcc	50.000	-	-	125.000	-	±5%	C0G	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CC0402JRNPO9BN160 16pF 50V NP0 0402
-20	1k	Resistor_SMD:R_0402_1005Metric	C11702	15	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
+20	1k	Resistor_SMD:R_0402_1005Metric	C11702	20	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
 21	1n	Capacitor_SMD:C_1206_3225Metric	C9196	5	mlcc	2000.000	-	-	125.000	-	±10%	X7R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 1206B102K202NT 1nF 2kV X7R (ethernet Bob-Smith)
 22	1u	Capacitor_SMD:C_0603_1608Metric	C15849	13	mlcc	50.000	-	-	85.000	-	±10%	X5R	7	5.000	10.000	>=2.000	hdmi_tx:C4	-	-	-	-	0	0	0	pass	JLC desc CL10A105KB8NNNC 1uF 50V X5R
 23	2.2u	Capacitor_SMD:C_0805_2012Metric	C125847	1	mlcc	50.000	-	-	125.000	-	±10%	X7R	1	30.000	1.667	>=2.000	lcd:C2	-	-	-	-	0	1	0	waived	JLC desc CC0805KKX7R9BB225 2.2uF 50V X7R
@@ -34,7 +34,7 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 32	23.2k	Resistor_SMD:R_0603_1608Metric	C23346	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 33	24AA025E48T-I/OT	24AA025E48T-I_OT:24AA025E48T-I_OT	C129895	1	ic	-	-	-	85.000	6.500	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	24AA025E48 EEPROM+MAC abs-max Vcc 6.5V
 34	27k	Resistor_SMD:R_0603_1608Metric	C22967	1	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF2702T5E 27k 100mW 75V
-35	330R	Resistor_SMD:R_0402_1005Metric	C25104	13	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF3300TCE 330R 62.5mW 50V
+35	330R	Resistor_SMD:R_0402_1005Metric	C25104	16	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF3300TCE 330R 62.5mW 50V
 36	40.2k	Resistor_SMD:R_0603_1608Metric	C12447	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 37	47k5	Resistor_SMD:R_0603_1608Metric	C23061	2	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF4752T5E 47.5k 100mW 75V
 38	47n	Capacitor_SMD:C_0603_1608Metric	C1622	1	mlcc	50.000	-	-	125.000	-	±10%	X7R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc CL10B473KB8NNNC 47nF 50V X7R
@@ -97,8 +97,8 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 95	USER	TS-2030-2-C:TS-2030-2-C	C318878	4	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 96	ZX-SH1.0-4PLT	ZX-SH1.0-4PLT:ZX-SH1.0-4PLT	C7430453	2	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 97	blue	LED_SMD:LED_0603_1608Metric	C2288	1	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc KT-0603B blue LED 20mA
-98	green	LED_SMD:LED_0201_0603Metric	C52675907	1	diode	-	0.005	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CT-0201UGC-P4 emerald green 0201 LED 5mA
-99	red	LED_SMD:LED_0201_0603Metric	C3646923	17	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC XL-0201SURC red 0201 LED 20mA
+98	green	LED_SMD:LED_0201_0603Metric	C52675907	9	diode	-	0.005	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CT-0201UGC-P4 emerald green 0201 LED 5mA
+99	red	LED_SMD:LED_0201_0603Metric	C3646923	18	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC XL-0201SURC red 0201 LED 20mA
 100	white	LED_SMD:LED_0603_1608Metric	C2290	1	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc KT-0603W white LED 20mA
 totals	order=none
 lines	checks	fail	waived	advisory	unrated

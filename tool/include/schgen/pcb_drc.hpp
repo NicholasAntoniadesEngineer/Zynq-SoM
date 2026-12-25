@@ -18,7 +18,7 @@ PcbDrcResult parse_pcb_drc_report(const std::string& report, const ProcessResult
 // by the expected absence of an output file. Used by both CLI and pipeline.
 PcbDrcResult read_pcb_drc_report(const std::filesystem::path& report, const ProcessResult& process);
 std::vector<std::string> pcb_drc_arguments(const std::filesystem::path& board,
-    const std::filesystem::path& report, bool include_warnings);
+    const std::filesystem::path& report, bool include_warnings, bool save_board = false);
 PcbDrcResult run_pcb_drc(const std::filesystem::path& board,
-    std::chrono::milliseconds timeout = std::chrono::minutes{5}, bool include_warnings = true);
+    std::chrono::milliseconds timeout = std::chrono::minutes{5}, bool include_warnings = true, bool save_board = false);
 }

@@ -284,6 +284,7 @@
     },
     {
       "name": "ethernet",
+      "density": 8,
       "settings": {
         "tie": {"CHASSIS_GND": "GND"},
         "bind": {
@@ -407,7 +408,8 @@
       }
     },
     {
-      "name": "power_mon"
+      "name": "power_mon",
+      "density": 8
     },
     {
       "name": "power_som"

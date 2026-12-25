@@ -1,29 +1,68 @@
 {
   "schema": "schgen.board/1",
   "name": "devkit_mini",
-  "files": {"stem": "Zynq_Carrier"},
+  "files": {
+    "stem": "Zynq_Carrier"
+  },
   "root_readme": false,
   "owned_groups": [],
   "module": {
     "folder": "boards/zynq_som",
     "pairs": [],
     "loads": [
-      {"connector": "J2", "rail": "+3V3", "amps": 0.02, "note": "Zynq banks 13+33 VCCO (LVCMOS33 static + PL output drive) + on-SoM BMI323 VDDIO rider"},
-      {"connector": "J3", "rail": "+3V3", "amps": 0.02, "note": "Zynq banks 34+35 VCCO static (both +3V3 on this board; bank 35 unused, no LVDS load)"}
+      {
+        "connector": "J2",
+        "rail": "+3V3",
+        "amps": 0.02,
+        "note": "Zynq banks 13+33 VCCO (LVCMOS33 static + PL output drive) + on-SoM BMI323 VDDIO rider"
+      },
+      {
+        "connector": "J3",
+        "rail": "+3V3",
+        "amps": 0.02,
+        "note": "Zynq banks 34+35 VCCO static (both +3V3 on this board; bank 35 unused, no LVDS load)"
+      }
     ]
   },
   "power": {
     "sources": [
-      {"rail": "+VBUS_IN", "volts": 20.0, "amps": 3.0, "basis": "USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS26631 eFuse, round 5)"},
-      {"rail": "+3V3_SC", "supplier": "module"}
+      {
+        "rail": "+VBUS_IN",
+        "volts": 20.0,
+        "amps": 3.0,
+        "basis": "USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS26631 eFuse, round 5)"
+      },
+      {
+        "rail": "+3V3_SC",
+        "supplier": "module"
+      }
     ],
     "rails": [
-      {"rail": "+5V_REG", "volts": 5.0, "basis": "LM61460 power:U1 set-point target; its FB divider R1/R2 = 40k2/10k sets 1.0 V x (1 + 40200/10000) = 5.02 V, checked against this target by the spice fb_divider gate (+/-3 %)"},
-      {"rail": "+3V3_REG", "volts": 3.3, "basis": "LM61460 power:U2 set-point target; its FB divider R4/R5 = 23k2/10k sets 1.0 V x (1 + 23200/10000) = 3.32 V, checked against this target by the spice fb_divider gate (+/-3 %)"},
-      {"rail": "+5V_SOM", "volts": 4.65, "basis": "LM61460 power_som:U4 set-point target: the regulated 4.65 V SoM input (P0 rebind); its FB divider R14/R15 = 47k5/13k sets 1.0 V x (1 + 47500/13000) = 4.654 V, checked against this target by the spice fb_divider gate (+/-3 %)"},
-      {"rail": "USB_UART_VBUS", "volts": 5.0, "basis": "host-supplied USB VBUS of the UART USB-C receptacle (usb_uart_connector J1); feeds the CP2102N VBUS-sense divider on uart_bridge"}
+      {
+        "rail": "+5V_REG",
+        "volts": 5.0,
+        "basis": "LM61460 power:U1 set-point target; its FB divider R1/R2 = 40k2/10k sets 1.0 V x (1 + 40200/10000) = 5.02 V, checked against this target by the spice fb_divider gate (+/-3 %)"
+      },
+      {
+        "rail": "+3V3_REG",
+        "volts": 3.3,
+        "basis": "LM61460 power:U2 set-point target; its FB divider R4/R5 = 23k2/10k sets 1.0 V x (1 + 23200/10000) = 3.32 V, checked against this target by the spice fb_divider gate (+/-3 %)"
+      },
+      {
+        "rail": "+5V_SOM",
+        "volts": 4.65,
+        "basis": "LM61460 power_som:U4 set-point target: the regulated 4.65 V SoM input (P0 rebind); its FB divider R14/R15 = 47k5/13k sets 1.0 V x (1 + 47500/13000) = 4.654 V, checked against this target by the spice fb_divider gate (+/-3 %)"
+      },
+      {
+        "rail": "USB_UART_VBUS",
+        "volts": 5.0,
+        "basis": "host-supplied USB VBUS of the UART USB-C receptacle (usb_uart_connector J1); feeds the CP2102N VBUS-sense divider on uart_bridge"
+      }
     ],
-    "inlet": {"rail": "+VBUS_IN", "bulk": "+VIN"}
+    "inlet": {
+      "rail": "+VBUS_IN",
+      "bulk": "+VIN"
+    }
   },
   "sheets": [
     {
@@ -35,86 +74,675 @@
             "symbol": "Device:R",
             "value": "4k7",
             "footprint": "Resistor_SMD:R_0402_1005Metric",
-            "fields": {"LCSC": "C25900"}
+            "fields": {
+              "LCSC": "C25900"
+            }
           },
           {
             "ref": "R8",
             "symbol": "Device:R",
             "value": "4k7",
             "footprint": "Resistor_SMD:R_0402_1005Metric",
-            "fields": {"LCSC": "C25900"}
+            "fields": {
+              "LCSC": "C25900"
+            }
           },
           {
             "ref": "TP1",
             "symbol": "Connector:TestPoint",
             "value": "SDIO_CLK",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
           },
           {
             "ref": "TP2",
             "symbol": "Connector:TestPoint",
             "value": "SDIO_CMD",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
           },
           {
             "ref": "TP3",
             "symbol": "Connector:TestPoint",
             "value": "VBUS_OUT_EN",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
+          },
+          {
+            "ref": "J3",
+            "part": "HDR_2X4_254_SMD",
+            "value": "HDR_2X4_254_SMD"
+          },
+          {
+            "ref": "J4",
+            "part": "HDR_2X10_254_SMD",
+            "value": "HDR_2X10_254_SMD"
+          },
+          {
+            "ref": "J5",
+            "part": "HDR_2X10_254_SMD",
+            "value": "HDR_2X10_254_SMD"
           }
         ],
         "nets": [
           {
             "name": "+3V3_SC",
-            "pins": ["R7.1", "R8.1"]
+            "pins": [
+              "R7.1",
+              "R8.1"
+            ]
           },
           {
             "name": "STM32_I2C2_SCL",
             "class": "port",
-            "pins": ["R7.2"]
+            "pins": [
+              "R7.2",
+              "J3.3"
+            ]
           },
           {
             "name": "STM32_I2C2_SDA",
             "class": "port",
-            "pins": ["R8.2"]
+            "pins": [
+              "R8.2",
+              "J3.4"
+            ]
           },
           {
             "name": "SDIO_CLK",
             "class": "port",
-            "pins": ["TP1.1"]
+            "pins": [
+              "TP1.1"
+            ]
           },
           {
             "name": "SDIO_CMD",
             "class": "port",
-            "pins": ["TP2.1"]
+            "pins": [
+              "TP2.1"
+            ]
           },
           {
             "name": "VBUS_OUT_EN",
             "class": "port",
-            "pins": ["TP3.1"]
+            "pins": [
+              "TP3.1"
+            ]
+          },
+          {
+            "name": "+3V3",
+            "pins": [
+              "J3.1",
+              "J4.1",
+              "J4.2",
+              "J5.1",
+              "J5.2"
+            ]
+          },
+          {
+            "name": "+5V",
+            "pins": [
+              "J3.2"
+            ]
+          },
+          {
+            "name": "ZYNQ_PS_MIO0",
+            "pins": [
+              "J3.5"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GND",
+            "pins": [
+              "J3.8",
+              "J4.19",
+              "J4.20",
+              "J5.19",
+              "J5.20"
+            ]
+          },
+          {
+            "name": "STM32_GPIO1",
+            "class": "port",
+            "pins": [
+              "J3.6"
+            ]
+          },
+          {
+            "name": "STM32_GPIO2",
+            "class": "port",
+            "pins": [
+              "J3.7"
+            ]
+          },
+          {
+            "name": "GPIO_A_0",
+            "pins": [
+              "J4.3"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_1",
+            "pins": [
+              "J4.4"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_2",
+            "pins": [
+              "J4.5"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_3",
+            "pins": [
+              "J4.6"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_4",
+            "pins": [
+              "J4.7"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_5",
+            "pins": [
+              "J4.8"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_6",
+            "pins": [
+              "J4.9"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_7",
+            "pins": [
+              "J4.10"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_8",
+            "pins": [
+              "J4.11"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_9",
+            "pins": [
+              "J4.12"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_10",
+            "pins": [
+              "J4.13"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_11",
+            "pins": [
+              "J4.14"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_12",
+            "pins": [
+              "J4.15"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_13",
+            "pins": [
+              "J4.16"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_14",
+            "pins": [
+              "J4.17"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_A_15",
+            "pins": [
+              "J4.18"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_0",
+            "pins": [
+              "J5.3"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_1",
+            "pins": [
+              "J5.4"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_2",
+            "pins": [
+              "J5.5"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_3",
+            "pins": [
+              "J5.6"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_4",
+            "pins": [
+              "J5.7"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_5",
+            "pins": [
+              "J5.8"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_6",
+            "pins": [
+              "J5.9"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_7",
+            "pins": [
+              "J5.10"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_8",
+            "pins": [
+              "J5.11"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_9",
+            "pins": [
+              "J5.12"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_10",
+            "pins": [
+              "J5.13"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_11",
+            "pins": [
+              "J5.14"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_12",
+            "pins": [
+              "J5.15"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_13",
+            "pins": [
+              "J5.16"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_14",
+            "pins": [
+              "J5.17"
+            ],
+            "class": "port"
+          },
+          {
+            "name": "GPIO_B_15",
+            "pins": [
+              "J5.18"
+            ],
+            "class": "port"
           }
         ],
         "ports": [
-          {"net": "STM32_I2C2_SCL", "kind": "i2c", "role": "scl", "bus": "STM32_I2C2", "speed_hz": 400000, "expect": "som_j1_connector", "explicit": true},
-          {"net": "STM32_I2C2_SDA", "kind": "i2c", "role": "sda", "bus": "STM32_I2C2", "speed_hz": 400000, "expect": "som_j1_connector", "explicit": true},
-          {"net": "SDIO_CLK", "kind": "sd_bus", "bus": "SDIO", "level_v": 1.8, "expect": "som_j1_connector", "explicit": true},
-          {"net": "SDIO_CMD", "kind": "sd_bus", "bus": "SDIO", "level_v": 1.8, "expect": "som_j1_connector", "explicit": true},
-          {"net": "VBUS_OUT_EN", "kind": "single", "expect": "som_j1_connector", "explicit": true}
+          {
+            "net": "STM32_I2C2_SCL",
+            "kind": "i2c",
+            "role": "scl",
+            "bus": "STM32_I2C2",
+            "speed_hz": 400000,
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "STM32_I2C2_SDA",
+            "kind": "i2c",
+            "role": "sda",
+            "bus": "STM32_I2C2",
+            "speed_hz": 400000,
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "SDIO_CLK",
+            "kind": "sd_bus",
+            "bus": "SDIO",
+            "level_v": 1.8,
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "SDIO_CMD",
+            "kind": "sd_bus",
+            "bus": "SDIO",
+            "level_v": 1.8,
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "VBUS_OUT_EN",
+            "kind": "single",
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "ZYNQ_PS_MIO0",
+            "kind": "single",
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "STM32_GPIO1",
+            "kind": "single",
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "STM32_GPIO2",
+            "kind": "single",
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_0",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_1",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_2",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_3",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_4",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_5",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_6",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_7",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_8",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_9",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_10",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_11",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_12",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_13",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_14",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_A_15",
+            "kind": "single",
+            "expect": "som_j2_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_0",
+            "kind": "single",
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_1",
+            "kind": "single",
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_2",
+            "kind": "single",
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_3",
+            "kind": "single",
+            "expect": "som_j1_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_4",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_5",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_6",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_7",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_8",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_9",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_10",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_11",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_12",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_13",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_14",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          },
+          {
+            "net": "GPIO_B_15",
+            "kind": "single",
+            "expect": "som_j3_connector",
+            "explicit": true
+          }
         ],
         "draws": [
-          {"rail": "+3V3_SC", "amps": 0.0015, "note": "2x4k7 STM32_I2C2 pull-ups"}
+          {
+            "rail": "+3V3_SC",
+            "amps": 0.0015,
+            "note": "2x4k7 STM32_I2C2 pull-ups"
+          }
         ],
         "purpose": [
-          {"part": "R7", "role": "pull", "module_net": "STM32_I2C2_SCL"},
-          {"part": "R8", "role": "pull", "module_net": "STM32_I2C2_SDA"}
+          {
+            "part": "R7",
+            "role": "pull",
+            "module_net": "STM32_I2C2_SCL"
+          },
+          {
+            "part": "R8",
+            "role": "pull",
+            "module_net": "STM32_I2C2_SDA"
+          }
         ],
         "free": [
-          {"part": "TP1", "reason": "probe point; it follows its net"},
-          {"part": "TP2", "reason": "probe point; it follows its net"},
-          {"part": "TP3", "reason": "probe point; it follows its net"}
+          {
+            "part": "TP1",
+            "reason": "probe point; it follows its net"
+          },
+          {
+            "part": "TP2",
+            "reason": "probe point; it follows its net"
+          },
+          {
+            "part": "TP3",
+            "reason": "probe point; it follows its net"
+          },
+          {
+            "part": "J3",
+            "reason": "2.54mm PS MIO, STM32 I2C2, and power breakout header"
+          },
+          {
+            "part": "J4",
+            "reason": "2x10 2.54mm vertical SMD male header (Bank 13/33 PL + STM32 shared)"
+          },
+          {
+            "part": "J5",
+            "reason": "2x10 2.54mm vertical SMD male header (Bank 35 XADC + Bank 33/34 PL + STM32 shared)"
+          }
         ]
       }
     },
@@ -135,66 +763,194 @@
         }
       }
     },
-    {"name": "mechanical", "settings": {"bind": {"CHASSIS_GND": "GND"}}},
+    {
+      "name": "mechanical",
+      "settings": {
+        "bind": {
+          "CHASSIS_GND": "GND"
+        }
+      }
+    },
     {
       "name": "pd_input",
       "settings": {
-        "tie": {"CHASSIS_GND": "GND"}, "bind": {"+VBUS_CONN": "+VBUS_IN", "+VBUS_OUT": "+VIN", "+VDD_LOGIC": "+3V3_SC", "GND": "GND", "CC1": "STM32_USB_CC1", "CC2": "STM32_USB_CC2", "USB_D_P": "STM32_USB_D_P", "USB_D_N": "STM32_USB_D_N", "FLT_N": "PD_FLT_N"},
-        "expects": {"FLT_N": "bringup (TCA9535 expander port P15)"}
+        "tie": {
+          "CHASSIS_GND": "GND"
+        },
+        "bind": {
+          "+VBUS_CONN": "+VBUS_IN",
+          "+VBUS_OUT": "+VIN",
+          "+VDD_LOGIC": "+3V3_SC",
+          "GND": "GND",
+          "CC1": "STM32_USB_CC1",
+          "CC2": "STM32_USB_CC2",
+          "USB_D_P": "STM32_USB_D_P",
+          "USB_D_N": "STM32_USB_D_N",
+          "FLT_N": "PD_FLT_N"
+        },
+        "expects": {
+          "FLT_N": "bringup (TCA9535 expander port P15)"
+        }
       }
     },
     {
       "name": "power",
       "settings": {
-        "bind": {"+VIN": "+VIN_SYS", "+VOUT_5V_REG": "+5V_REG", "+VOUT_3V3_REG": "+3V3_REG", "+VOUT_1V8_REG": "+1V8_REG", "+VOUT_5V": "+5V", "+VOUT_3V3": "+3V3", "+VOUT_1V8": "+1V8", "GND": "GND", "EN_VOUT_5V": "EN_5V0", "EN_VOUT_3V3": "EN_3V3", "EN_VOUT_1V8": "EN_1V8"},
-        "expects": {"EN_VOUT_5V": "bringup (wave 2 rail-enable cells, dossier section 3.1)", "EN_VOUT_3V3": "bringup (wave 2 rail-enable cells, dossier section 3.1)", "EN_VOUT_1V8": "bringup (wave 2 rail-enable cells, dossier section 3.1)"},
-        "notes": {"draws_5v": "PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA", "draws_3v3": "PG LED (330R ~3.9 mA) + 1V8 PG sense LED chain (330R ~3.9 mA) + FB divider 27 uA", "draws_1v8": "PG FET gate divider 10k+100k (16 uA), rounded up"}
+        "bind": {
+          "+VIN": "+VIN_SYS",
+          "+VOUT_5V_REG": "+5V_REG",
+          "+VOUT_3V3_REG": "+3V3_REG",
+          "+VOUT_1V8_REG": "+1V8_REG",
+          "+VOUT_5V": "+5V",
+          "+VOUT_3V3": "+3V3",
+          "+VOUT_1V8": "+1V8",
+          "GND": "GND",
+          "EN_VOUT_5V": "EN_5V0",
+          "EN_VOUT_3V3": "EN_3V3",
+          "EN_VOUT_1V8": "EN_1V8"
+        },
+        "expects": {
+          "EN_VOUT_5V": "bringup (wave 2 rail-enable cells, dossier section 3.1)",
+          "EN_VOUT_3V3": "bringup (wave 2 rail-enable cells, dossier section 3.1)",
+          "EN_VOUT_1V8": "bringup (wave 2 rail-enable cells, dossier section 3.1)"
+        },
+        "notes": {
+          "draws_5v": "PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA",
+          "draws_3v3": "PG LED (330R ~3.9 mA) + 1V8 PG sense LED chain (330R ~3.9 mA) + FB divider 27 uA",
+          "draws_1v8": "PG FET gate divider 10k+100k (16 uA), rounded up"
+        }
       },
       "additions": {
         "parts": [
+          {
+            "ref": "R101",
+            "symbol": "Device:R",
+            "value": "100k",
+            "footprint": "Resistor_SMD:R_0402_1005Metric",
+            "fields": {
+              "LCSC": "C25741"
+            }
+          },
+          {
+            "ref": "R102",
+            "symbol": "Device:R",
+            "value": "100k",
+            "footprint": "Resistor_SMD:R_0402_1005Metric",
+            "fields": {
+              "LCSC": "C25741"
+            }
+          },
+          {
+            "ref": "R103",
+            "symbol": "Device:R",
+            "value": "100k",
+            "footprint": "Resistor_SMD:R_0402_1005Metric",
+            "fields": {
+              "LCSC": "C25741"
+            }
+          },
           {
             "ref": "TP5",
             "symbol": "Connector:TestPoint",
             "value": "EN_5V0",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
           },
           {
             "ref": "TP6",
             "symbol": "Connector:TestPoint",
             "value": "EN_3V3",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
           },
           {
             "ref": "TP7",
             "symbol": "Connector:TestPoint",
             "value": "EN_1V8",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
           }
         ],
         "nets": [
           {
+            "name": "+VIN_SYS",
+            "pins": [
+              "R101.1"
+            ]
+          },
+          {
+            "name": "+5V",
+            "pins": [
+              "R102.1"
+            ]
+          },
+          {
+            "name": "+3V3",
+            "pins": [
+              "R103.1"
+            ]
+          },
+          {
             "name": "EN_5V0",
             "class": "port",
-            "pins": ["TP5.1"]
+            "pins": [
+              "TP5.1",
+              "R101.2"
+            ]
           },
           {
             "name": "EN_3V3",
             "class": "port",
-            "pins": ["TP6.1"]
+            "pins": [
+              "TP6.1",
+              "R102.2"
+            ]
           },
           {
             "name": "EN_1V8",
             "class": "port",
-            "pins": ["TP7.1"]
+            "pins": [
+              "TP7.1",
+              "R103.2"
+            ]
+          }
+        ],
+        "purpose": [
+          {
+            "part": "R101",
+            "role": "pull",
+            "pin": "U1.7"
+          },
+          {
+            "part": "R102",
+            "role": "pull",
+            "pin": "U2.7"
+          },
+          {
+            "part": "R103",
+            "role": "pull",
+            "pin": "U3.3"
           }
         ],
         "free": [
-          {"part": "TP5", "reason": "probe point; it follows its net"},
-          {"part": "TP6", "reason": "probe point; it follows its net"},
-          {"part": "TP7", "reason": "probe point; it follows its net"}
+          {
+            "part": "TP5",
+            "reason": "probe point; it follows its net"
+          },
+          {
+            "part": "TP6",
+            "reason": "probe point; it follows its net"
+          },
+          {
+            "part": "TP7",
+            "reason": "probe point; it follows its net"
+          }
         ]
       }
     },
@@ -207,65 +963,128 @@
             "symbol": "Connector:TestPoint",
             "value": "+3V3_SC",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
           },
           {
             "ref": "TP2",
             "symbol": "Connector:TestPoint",
             "value": "STM32_I2C2_SCL",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
           },
           {
             "ref": "TP3",
             "symbol": "Connector:TestPoint",
             "value": "STM32_I2C2_SDA",
             "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-            "fields": {"BOM": "exclude"}
+            "fields": {
+              "BOM": "exclude"
+            }
           }
         ],
         "nets": [
           {
             "name": "+3V3_SC",
-            "pins": ["TP1.1"]
+            "pins": [
+              "TP1.1"
+            ]
           },
           {
             "name": "STM32_I2C2_SDA",
             "class": "port",
-            "pins": ["TP3.1"]
+            "pins": [
+              "TP3.1"
+            ]
           },
           {
             "name": "STM32_I2C2_SCL",
             "class": "port",
-            "pins": ["TP2.1"]
+            "pins": [
+              "TP2.1"
+            ]
           }
         ],
         "free": [
-          {"part": "TP1", "reason": "probe point; it follows its net"},
-          {"part": "TP2", "reason": "probe point; it follows its net"},
-          {"part": "TP3", "reason": "probe point; it follows its net"}
+          {
+            "part": "TP1",
+            "reason": "probe point; it follows its net"
+          },
+          {
+            "part": "TP2",
+            "reason": "probe point; it follows its net"
+          },
+          {
+            "part": "TP3",
+            "reason": "probe point; it follows its net"
+          }
         ]
       }
     },
-    {"name": "power_som"},
-    {"name": "som_decoupling"},
-    {"name": "som_j1", "module_connector": "J1", "title": "SoM J1: power / USB / STM32 / JTAG / SDIO / ETH MDI"},
-    {"name": "som_j2", "module_connector": "J2", "title": "SoM J2: FPGA bank 13/33 IO + VCCO rails"},
-    {"name": "som_j3", "module_connector": "J3", "title": "SoM J3: FPGA bank 33/34/35 IO + VCCO rails"},
+    {
+      "name": "power_som"
+    },
+    {
+      "name": "som_decoupling"
+    },
+    {
+      "name": "som_j1",
+      "module_connector": "J1",
+      "title": "SoM J1: power / USB / STM32 / JTAG / SDIO / ETH MDI"
+    },
+    {
+      "name": "som_j2",
+      "module_connector": "J2",
+      "title": "SoM J2: FPGA bank 13/33 IO + VCCO rails"
+    },
+    {
+      "name": "som_j3",
+      "module_connector": "J3",
+      "title": "SoM J3: FPGA bank 33/34/35 IO + VCCO rails"
+    },
     {
       "name": "uart_bridge",
       "settings": {
-        "bind": {"+VDD_IO": "+3V3", "GND": "GND", "USB_VBUS": "USB_UART_VBUS", "USB_DP": "USB_UART_DP", "USB_DM": "USB_UART_DM", "UART_TXD": "ZYNQ_PS_UART0_RXD", "UART_RXD": "ZYNQ_PS_UART0_TXD", "UART_RTS_N": "ZYNQ_PS_UART0_CTS_N", "UART_CTS_N": "ZYNQ_PS_UART0_RTS_N"},
-        "expects": {"USB_VBUS": "usb_uart_connector (wave 2)", "USB_DP": "usb_uart_connector (wave 2)", "UART_TXD": "som_j1_connector (wave 3 MIO function map)", "UART_RXD": "som_j1_connector (wave 3 MIO function map)", "UART_RTS_N": "som_j1_connector (wave 3 MIO function map)", "UART_CTS_N": "som_j1_connector (wave 3 MIO function map)"},
-        "notes": {"draws": "CP2102N active ~14 mA typ + RST 1k pull-up"}
+        "bind": {
+          "+VDD_IO": "+3V3",
+          "GND": "GND",
+          "USB_VBUS": "USB_UART_VBUS",
+          "USB_DP": "USB_UART_DP",
+          "USB_DM": "USB_UART_DM",
+          "UART_TXD": "ZYNQ_PS_UART0_RXD",
+          "UART_RXD": "ZYNQ_PS_UART0_TXD",
+          "UART_RTS_N": "ZYNQ_PS_UART0_CTS_N",
+          "UART_CTS_N": "ZYNQ_PS_UART0_RTS_N"
+        },
+        "expects": {
+          "USB_VBUS": "usb_uart_connector (wave 2)",
+          "USB_DP": "usb_uart_connector (wave 2)",
+          "UART_TXD": "som_j1_connector (wave 3 MIO function map)",
+          "UART_RXD": "som_j1_connector (wave 3 MIO function map)",
+          "UART_RTS_N": "som_j1_connector (wave 3 MIO function map)",
+          "UART_CTS_N": "som_j1_connector (wave 3 MIO function map)"
+        },
+        "notes": {
+          "draws": "CP2102N active ~14 mA typ + RST 1k pull-up"
+        }
       }
     },
     {
       "name": "usb_uart_connector",
       "settings": {
-        "tie": {"CHASSIS_GND": "GND"}, "bind": {"GND": "GND", "VBUS": "USB_UART_VBUS", "USB_DP": "USB_UART_DP", "USB_DM": "USB_UART_DM"}
+        "tie": {
+          "CHASSIS_GND": "GND"
+        },
+        "bind": {
+          "GND": "GND",
+          "VBUS": "USB_UART_VBUS",
+          "USB_DP": "USB_UART_DP",
+          "USB_DM": "USB_UART_DM"
+        }
       }
     }
   ]
 }
-

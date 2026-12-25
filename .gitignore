@@ -81,3 +81,9 @@ schgen/*.so
 *[0-9] [0-9].*
 * [0-9].*
 * [0-9][0-9].*
+
+# Live auto-captured conflict dumps (untracked until promoted into tool/tests/conflicts/)
+.conflict_captures/
+boards/*/outputs/precheck/
+boards/*/outputs/seeds/
+

@@ -2,175 +2,476 @@
   "schema": "schgen.subsystem/1",
   "name": "uart_bridge",
   "title": "UART bridge: CP2102N USB-UART",
-  "interface": ["+VDD_IO", "GND", "USB_VBUS", "USB_DP", "USB_DM", "UART_TXD", "UART_RXD", "UART_RTS_N", "UART_CTS_N"],
-  "placement": {"region": "board", "silk_label": null, "far_guard_mm": null, "escape_basis": null, "escape_escalates": false, "reserves_edge": false},
+  "interface": [
+    "+VDD_IO",
+    "GND",
+    "USB_VBUS",
+    "USB_DP",
+    "USB_DM",
+    "UART_TXD",
+    "UART_RXD",
+    "UART_RTS_N",
+    "UART_CTS_N"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
   "checks": {
     "dividers": [
       {
         "net": "CP2102N_VBUS_SNS",
         "source": "USB_VBUS",
         "limits": [
-          {"volts": 5.25, "hi": 5.8, "tag": "abs-max at 5.25 V VBUS"},
-          {"volts": 4.75, "lo": 3.0, "tag": "detect at 4.75 V VBUS"}
+          {
+            "volts": 5.25,
+            "hi": 5.8,
+            "tag": "abs-max at 5.25 V VBUS"
+          },
+          {
+            "volts": 4.75,
+            "lo": 3.0,
+            "tag": "detect at 4.75 V VBUS"
+          }
         ],
         "why": "CP2102N self-powered VBUS sense (DS 22k1/47k5 reference): must read VBUS-present yet never exceed the pin abs-max 5.8 V"
       }
     ],
-    "divider_sources": ["USB_VBUS"],
+    "divider_sources": [
+      "USB_VBUS"
+    ],
     "iset_window_ma": null,
     "iset_basis": null
   },
   "parts": [
-    {"ref": "U1", "part": "CP2102N-A02-GQFN24R", "value": "CP2102N-A02"},
+    {
+      "ref": "U1",
+      "part": "CP2102N-A02-GQFN24R",
+      "value": "CP2102N-A02"
+    },
     {
       "ref": "C1",
       "symbol": "Device:C",
       "value": "100n",
       "footprint": "Capacitor_SMD:C_0402_1005Metric",
-      "fields": {"LCSC": "C307331"}
+      "fields": {
+        "LCSC": "C307331"
+      }
     },
     {
       "ref": "C2",
       "symbol": "Device:C",
       "value": "10u",
       "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C962136"}
+      "fields": {
+        "LCSC": "C962136"
+      }
     },
     {
       "ref": "C3",
       "symbol": "Device:C",
       "value": "100n",
       "footprint": "Capacitor_SMD:C_0402_1005Metric",
-      "fields": {"LCSC": "C307331"}
+      "fields": {
+        "LCSC": "C307331"
+      }
     },
     {
       "ref": "C4",
       "symbol": "Device:C",
       "value": "100n",
       "footprint": "Capacitor_SMD:C_0402_1005Metric",
-      "fields": {"LCSC": "C307331"}
+      "fields": {
+        "LCSC": "C307331"
+      }
     },
     {
       "ref": "R1",
       "symbol": "Device:R",
       "value": "1k",
       "footprint": "Resistor_SMD:R_0402_1005Metric",
-      "fields": {"LCSC": "C11702"}
+      "fields": {
+        "LCSC": "C11702"
+      }
     },
     {
       "ref": "R2",
       "symbol": "Device:R",
       "value": "22k1",
       "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25961"}
+      "fields": {
+        "LCSC": "C25961"
+      }
     },
     {
       "ref": "R3",
       "symbol": "Device:R",
       "value": "47k5",
       "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23061"}
+      "fields": {
+        "LCSC": "C23061"
+      }
     },
     {
       "ref": "TP1",
       "symbol": "Connector:TestPoint",
       "value": "UART_RXD",
       "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {"BOM": "exclude"}
+      "fields": {
+        "BOM": "exclude"
+      }
     },
     {
       "ref": "TP2",
       "symbol": "Connector:TestPoint",
       "value": "UART_TXD",
       "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {"BOM": "exclude"}
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "D1",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {
+        "LCSC": "C52675907"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C11702"
+      }
+    },
+    {
+      "ref": "D2",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {
+        "LCSC": "C52675907"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "330R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25104"
+      }
+    },
+    {
+      "ref": "D3",
+      "symbol": "Device:LED",
+      "value": "red",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {
+        "LCSC": "C3646923"
+      }
+    },
+    {
+      "ref": "R6",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C11702"
+      }
     }
   ],
   "nets": [
     {
       "name": "+VDD_IO",
-      "pins": ["U1.5", "U1.6", "U1.7", "C1.1", "C2.1", "C3.1", "C4.1", "R1.1"]
+      "pins": [
+        "U1.5",
+        "U1.6",
+        "U1.7",
+        "C1.1",
+        "C2.1",
+        "C3.1",
+        "C4.1",
+        "R1.1",
+        "D2.2",
+        "D3.2"
+      ]
     },
     {
       "name": "GND",
-      "pins": ["U1.2", "U1.25", "C1.2", "C2.2", "C3.2", "C4.2", "R3.2"]
+      "pins": [
+        "U1.2",
+        "U1.25",
+        "C1.2",
+        "C2.2",
+        "C3.2",
+        "C4.2",
+        "R3.2",
+        "R4.2"
+      ]
     },
     {
       "name": "CP2102N_RST_N",
-      "pins": ["U1.9", "R1.2"]
+      "pins": [
+        "U1.9",
+        "R1.2"
+      ]
     },
     {
       "name": "USB_VBUS",
       "class": "port",
-      "pins": ["R2.1"]
+      "pins": [
+        "R2.1",
+        "D1.2"
+      ]
     },
     {
       "name": "CP2102N_VBUS_SNS",
-      "pins": ["U1.8", "R2.2", "R3.1"]
+      "pins": [
+        "U1.8",
+        "R2.2",
+        "R3.1"
+      ]
     },
     {
       "name": "USB_DP",
       "class": "port",
-      "pins": ["U1.3"]
+      "pins": [
+        "U1.3"
+      ]
     },
     {
       "name": "USB_DM",
       "class": "port",
-      "pins": ["U1.4"]
+      "pins": [
+        "U1.4"
+      ]
     },
     {
       "name": "UART_TXD",
       "class": "port",
-      "pins": ["U1.21", "TP2.1"]
+      "pins": [
+        "U1.21",
+        "TP2.1"
+      ]
     },
     {
       "name": "UART_RXD",
       "class": "port",
-      "pins": ["U1.20", "TP1.1"]
+      "pins": [
+        "U1.20",
+        "TP1.1"
+      ]
     },
     {
       "name": "UART_RTS_N",
       "class": "port",
-      "pins": ["U1.19"]
+      "pins": [
+        "U1.19"
+      ]
     },
     {
       "name": "UART_CTS_N",
       "class": "port",
-      "pins": ["U1.18"]
+      "pins": [
+        "U1.18"
+      ]
+    },
+    {
+      "name": "LED_USB_VBUS_K",
+      "pins": [
+        "D1.1",
+        "R4.1"
+      ]
+    },
+    {
+      "name": "LED_UART_TX_K",
+      "pins": [
+        "D2.1",
+        "R5.1"
+      ]
+    },
+    {
+      "name": "LED_UART_TX_K_DRV",
+      "pins": [
+        "R5.2",
+        "U1.14"
+      ]
+    },
+    {
+      "name": "LED_UART_RX_K",
+      "pins": [
+        "D3.1",
+        "R6.1"
+      ]
+    },
+    {
+      "name": "LED_UART_RX_K_DRV",
+      "pins": [
+        "R6.2",
+        "U1.13"
+      ]
     }
   ],
-  "unconnected": ["U1.1", "U1.10", "U1.11", "U1.12", "U1.13", "U1.14", "U1.15", "U1.16", "U1.17", "U1.22", "U1.23", "U1.24"],
+  "unconnected": [
+    "U1.1",
+    "U1.10",
+    "U1.11",
+    "U1.12",
+    "U1.15",
+    "U1.16",
+    "U1.17",
+    "U1.22",
+    "U1.23",
+    "U1.24"
+  ],
   "ports": [
-    {"net": "USB_VBUS", "kind": "single", "expect": {"instance": "non_empty"}},
-    {"net": "USB_DP", "kind": "usb_hs_pair", "pair_with": "USB_DM", "impedance": 90, "expect": {"instance": "as_given"}},
-    {"net": "UART_TXD", "kind": "single", "expect": {"instance": "non_empty"}},
-    {"net": "UART_RXD", "kind": "single", "expect": {"instance": "non_empty"}},
-    {"net": "UART_RTS_N", "kind": "single", "expect": {"instance": "non_empty"}},
-    {"net": "UART_CTS_N", "kind": "single", "expect": {"instance": "non_empty"}}
+    {
+      "net": "USB_VBUS",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "USB_DP",
+      "kind": "usb_hs_pair",
+      "pair_with": "USB_DM",
+      "impedance": 90,
+      "expect": {
+        "instance": "as_given"
+      }
+    },
+    {
+      "net": "UART_TXD",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "UART_RXD",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "UART_RTS_N",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "UART_CTS_N",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    }
   ],
   "hints": [],
   "draws": [
     {
       "rail": "+VDD_IO",
       "amps": 0.015,
-      "note": {"instance": "draws", "default": "CP2102N active ~14 mA typ + RST 1k pull-up"}
+      "note": {
+        "instance": "draws",
+        "default": "CP2102N active ~14 mA typ + RST 1k pull-up"
+      }
     }
   ],
   "waivers": [
-    {"kind": "reset_waivers", "key": "CP2102N_RST_N", "reason": "open-drain RST: 1k pull-up only, internal POR; no RC cap"}
+    {
+      "kind": "reset_waivers",
+      "key": "CP2102N_RST_N",
+      "reason": "open-drain RST: 1k pull-up only, internal POR; no RC cap"
+    }
   ],
   "purpose": [
-    {"part": "C1", "role": "bypass", "pin": "U1.7"},
-    {"part": "C2", "role": "reservoir", "pin": "U1.7"},
-    {"part": "C3", "role": "bypass", "pin": "U1.6"},
-    {"part": "C4", "role": "bypass", "pin": "U1.5"},
-    {"part": "R1", "role": "pull", "pin": "U1.9"},
-    {"part": "R2", "role": "sense", "pin": "U1.8"},
-    {"part": "R3", "role": "sense", "pin": "U1.8"}
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.7"
+    },
+    {
+      "part": "C2",
+      "role": "reservoir",
+      "pin": "U1.7"
+    },
+    {
+      "part": "C3",
+      "role": "bypass",
+      "pin": "U1.6"
+    },
+    {
+      "part": "C4",
+      "role": "bypass",
+      "pin": "U1.5"
+    },
+    {
+      "part": "R1",
+      "role": "pull",
+      "pin": "U1.9"
+    },
+    {
+      "part": "R2",
+      "role": "sense",
+      "pin": "U1.8"
+    },
+    {
+      "part": "R3",
+      "role": "sense",
+      "pin": "U1.8"
+    },
+    {
+      "part": "D1",
+      "role": "indicate",
+      "pin": "R2.1"
+    },
+    {
+      "part": "R4",
+      "role": "limit",
+      "pin": "D1.1"
+    },
+    {
+      "part": "D2",
+      "role": "indicate",
+      "pin": "U1.5"
+    },
+    {
+      "part": "R5",
+      "role": "limit",
+      "pin": "D2.1"
+    },
+    {
+      "part": "D3",
+      "role": "indicate",
+      "pin": "U1.5"
+    },
+    {
+      "part": "R6",
+      "role": "limit",
+      "pin": "D3.1"
+    }
   ],
   "free": [
-    {"part": "TP1", "reason": "probe point; it follows its net"},
-    {"part": "TP2", "reason": "probe point; it follows its net"}
+    {
+      "part": "TP1",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP2",
+      "reason": "probe point; it follows its net"
+    }
   ]
 }
-

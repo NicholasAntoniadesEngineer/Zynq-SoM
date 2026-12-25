@@ -1110,6 +1110,51 @@
       "i_max": 0.02,
       "temp_max": 85,
       "source": "LCSC XL-0201SURC red 0201 LED 20mA"
+    },
+    {
+      "lcsc": "C25490",
+      "kind": "res",
+      "v_max": 200,
+      "p_max": 1.0,
+      "tol": "\u00b15%",
+      "temp_max": 155,
+      "source": "LCSC 2512W1J0510T4E 51R 1W 200V"
+    },
+    {
+      "lcsc": "C76939",
+      "kind": "cap",
+      "v_max": 25,
+      "tol": "\u00b110%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "muRata GRM033R61E104KE14D 100nF 25V X5R 0201"
+    },
+    {
+      "lcsc": "C606183",
+      "kind": "res",
+      "v_max": 200,
+      "p_max": 0.5,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "YAGEO RC1206FR-7W180RL 180R 0.5W 200V 1206"
+    },
+    {
+      "lcsc": "C25905",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "UNI-ROYAL 0402WGF5101TCE 5.1k 62.5mW 50V 0402"
+    },
+    {
+      "lcsc": "C12530",
+      "kind": "cap",
+      "v_max": 6.3,
+      "tol": "\u00b120%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "Samsung CL05A225MQ5NSNC 2.2uF 6.3V X5R 0402"
     }
   ]
 }

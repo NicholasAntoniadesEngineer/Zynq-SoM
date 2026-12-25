@@ -1,68 +1,257 @@
 FAIL: search: no correct attempt in the stated budget
-  seed 0 (S3): layout: 2 face pairs or protection orders could not be repaired within the stated budget
-  seed 1 (S3): layout: 2 face pairs or protection orders could not be repaired within the stated budget
-  seed 2 (S3): layout: the starting placement cannot be made legal: TP1002 stub TP1002
-  seed 3 (S3): layout: 3 face pairs or protection orders could not be repaired within the stated budget
-  seed 4 (S3): layout: 3 face pairs or protection orders could not be repaired within the stated budget
-  seed 5 (S3): layout: the squeeze left an illegal placement
-  seed 6 (S3): layout: the starting placement cannot be made legal: TP1001 stub TP1001
-  seed 7 (S3): layout: 1 face pairs or protection orders could not be repaired within the stated budget
+  seed 0 (S3): layout: the final state breaches staged rules; not emitted
+  seed 1 (S3): layout: the starting placement cannot be made legal: C19003 exit U19001
+  seed 2 (S3): layout: the starting placement cannot be made legal: C19003 exit U19001
+  seed 3 (S3): layout: the final state breaches staged rules; not emitted
+  seed 4 (S3): layout: the starting placement cannot be made legal: C19003 exit U19001
+  seed 5 (S3): layout: the starting placement cannot be made legal: C19003 exit U19001
+  seed 6 (S3): layout: the starting placement cannot be made legal: C19003 exit U19001
+  seed 7 (S3): layout: the final state breaches staged rules; not emitted
 CLOSEST seed 0:
-layout: 2 face pairs or protection orders could not be repaired within the stated budget
-CONVERGENCE: 14 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 31 repair steps kept of 49 tried; 2 left
+layout: the final state breaches staged rules; not emitted
+HEAVY-CURRENT PATHS: 22 links in 3 paths, each composed as one unit on a cleared board and set in: its surface-mount parts on one face (the face any part is held to, else the face holding more of their courtyard area as handed over, top on a tie); composed outward from the parts that stay in place, the link whose current needs the widest track first, each part at the seat that first keeps every link within its reach and then shortens the track-weighted links; the parts each part owns seated by rule beside it; parts of the board in the way step aside. A path held at connectors on different edges is cut at the link whose current needs the narrowest track between them; a part its own subsystem's spread holds elsewhere leaves the unit with the links that join it
+    cut F6001 -> D21002: isolating protected heavy-current link after path composition failed
+    cut D21002 -> Q6001: isolating protected heavy-current link after path composition failed
+    cut J6002 -> RT6001: isolating protected heavy-current link after path composition failed
+    cut RS6001 -> U6001: isolating protected heavy-current link after path composition failed
+    cut RS6001 -> U6002: isolating protected heavy-current link after path composition failed
+    cut D21002 -> U21001: isolating protected heavy-current link after path composition failed
+  path through L13003 (2 parts) on the top face, composed in the order L13003
+    U13004 -> L13003: 0.9 mm pad to pad (reach 3.0 mm)
+  path through L21001 (8 parts) on the top face, composed in the order L21001, Q21002, U21004, Q21001, U21003
+    cut Q21001 -> RS12001: RS12001 is held to its own subsystem (power_mon) by the spread allowed to a subsystem, so it stays where that subsystem placed it
+    cut Q21002 -> RS12001: RS12001 is held to its own subsystem (power_mon) by the spread allowed to a subsystem, so it stays where that subsystem placed it
+    cut RS12001 -> U12001: U12001 is held to its own subsystem (power_mon) by the spread allowed to a subsystem, so it stays where that subsystem placed it
+    L21001 -> Q21002: 0.6 mm pad to pad (reach 3.0 mm)
+    U21002 -> L21001: 1.3 mm pad to pad (reach 3.0 mm)
+    Q21002 -> Q21001: 2.8 mm pad to pad (reach 3.0 mm)
+    Q21001 -> U21003: 1.7 mm pad to pad (reach 6.0 mm)
+    Q21002 -> U21004: 1.7 mm pad to pad (reach 6.0 mm)
+  path through F6001 (8 parts) on the top face, composed in the order F6001, Q6001, Q6002, U6002, RS6001, RT6001
+    F6001 -> Q6001: 5.5 mm pad to pad (over its reach of 3.0 mm); seats nearer refused most often by overlap F6001 (5172), off_board (4958), overlap J6001 (1428), overlap D6005 (1013)
+    J6001 -> F6001: 0.8 mm pad to pad (reach 3.0 mm)
+    J6001 -> RT6001: 3.2 mm pad to pad (over its reach of 3.0 mm); seats nearer refused most often by off_board (3097), overlap J6001 (1345), overlap J6002 (932), overlap Q6001 (876)
+    J6002 -> RS6001: 11.2 mm pad to pad (over its reach of 3.0 mm); seats nearer refused most often by off_board (3175), overlap Q6002 (2177), overlap Q6001 (1505), overlap J6001 (836)
+    Q6001 -> Q6002: 4.3 mm pad to pad (over its reach of 3.0 mm); seats nearer refused most often by overlap Q6001 (32623), overlap Q6002 (27844), fanout Q6001 (9645), overlap F6001 (5429)
+    RS6001 -> Q6002: 26.7 mm pad to pad (over its reach of 3.0 mm); seats nearer refused most often by overlap Q6001 (32623), overlap Q6002 (27844), fanout Q6001 (9645), overlap F6001 (5429)
+    Q6002 -> U6002: 6.8 mm pad to pad (over its reach of 6.0 mm); seats nearer refused most often by overlap Q6001 (1807), overlap Q6002 (1538), fanout Q6001 (632), fanout F6001 (323)
+CONVERGENCE: 1 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 54 repair steps kept of 63 tried; 0 left
 level | rule | subject | action | breaches before>after | kept
-0 | connector access and envelope | J3001 / J3002 | slide J3002 along its edge | 3>1 | yes
-0 | connector access and envelope | J6001 / J6002 | slide J6002 along its edge; 178 off_board board; 97 overlap C6003; 35 overlap C6002; 20 edge_mount board | 1>1 | no
-0 | connector access and envelope | J6001 / J6002 | slide J6001 along its edge; 178 off_board board; 111 overlap C6003; 24 overlap F6001; 21 overlap C6001 | 1>1 | no
-1 | connector access and envelope | J6001 / J6002 | slide J6002 with the parts tied to it; 178 off_board J6002/board; 62 overlap J6002/D6002; 58 edge_mount J6002/board; 35 overlap J6002/C6002 | 1>1 | no
-1 | connector access and envelope | J6001 / J6002 | slide J6001 with the parts tied to it; 178 off_board J6001/board; 111 overlap J6001/C6003; 24 overlap J6001/SW3001; 21 overlap J6001/C6001 | 1>1 | no
-4 | connector access and envelope | J6001 / J6002 | open the board between them and shift everything beyond the gap; 1 the shift by 10 mm high half left 46 breaches of 31: overlap:C1002/R1008 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 fanout:D6001/U6002 overlap:D6002/U6002 under_inductor:L13003/R13014 reserved:R1004/R1004 reserved:R1007/R1007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 10 mm low half left 34 breaches of 31: under_inductor:C21012/L21001 fanout:D6001/U6002 overlap:D6002/U6002 under_inductor:L13003/R13014 overlap:RS6001/RT6001 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 12 mm high half left 50 breaches of 31: under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 overlap:D6001/U6002 overlap:D6002/U6002 under_inductor:L13003/R13014 reserved:R1004/R1004 reserved:R1006/R1006 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 12 mm low half left 34 breaches of 31: under_inductor:C21012/L21001 overlap:D6001/U6002 overlap:D6002/U6002 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 14 mm high half left 52 breaches of 31: overlap:C15001/R5015 overlap:C15006/J5001 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 reserved:R1006/R1006 reserved:R1010/R1010 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 14 mm low half left 34 breaches of 31: under_inductor:C21012/L21001 overlap:D6001/U6002 overlap:D6002/U6002 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 16 mm high half left 56 breaches of 31: overlap:C15001/R5015 overlap:C15006/J5001 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 fanout:D6002/U6002 under_inductor:L13003/R13014 reserved:R1005/R1005 reserved:R1006/R1006 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 16 mm low half left 34 breaches of 31: under_inductor:C21012/L21001 overlap:D6001/U6002 fanout:D6002/U6002 under_inductor:L13003/R13014 overlap:RS6001/RT6001 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 18 mm high half left 56 breaches of 31: overlap:C15001/R5014 overlap:C15001/R5015 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 reserved:R1001/R1001 reserved:R1005/R1005 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 18 mm low half left 33 breaches of 31: under_inductor:C21012/L21001 overlap:D6001/U6002 under_inductor:L13003/R13014 overlap:RS6001/RT6001 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 2 mm high half left 34 breaches of 31: under_inductor:C21012/L21001 module_core:D5001/D5001 fanout:D6002/U6002 module_core:J5001/J5001 under_inductor:L13003/R13014 connector_gap:J6001/J6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 2 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 fanout:D6002/U6002 under_inductor:L13003/R13014 connector_gap:J6001/J6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 20 mm high half left 56 breaches of 31: overlap:C15001/R5014 overlap:C15001/R5015 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 reserved:R1001/R1001 reserved:R1005/R1005 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 20 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 overlap:D6001/U6002 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 22 mm high half left 59 breaches of 31: overlap:C15001/R5011 overlap:C15001/R5014 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 reserved:R1001/R1001 reserved:R1002/R1002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 22 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 overlap:D6001/U6002 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 24 mm high half left 62 breaches of 31: overlap:C15001/R5011 overlap:C15002/R5015 under_inductor:C21012/L21001 reserved:C5001/C5001 reserved:C5004/C5004 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 24 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 overlap:D6001/U6002 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 26 mm high half left 66 breaches of 31: overlap:C15001/R5010 overlap:C15001/R5011 under_inductor:C21012/L21001 reserved:C5001/C5001 reserved:C5004/C5004 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 26 mm low half left 31 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 28 mm high half left 66 breaches of 31: overlap:C15001/R5010 overlap:C15001/R5013 under_inductor:C21012/L21001 reserved:C5001/C5001 reserved:C5002/C5002 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 copper:U5007/U5007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 28 mm low half left 31 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 30 mm high half left 69 breaches of 31: reserved:C1001/C1001 overlap:C15001/R5010 overlap:C15001/R5013 under_inductor:C21012/L21001 reserved:C5001/C5001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 fanout:RT6001/U6002 copper:U5007/U5007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 30 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 fanout:RT6001/U6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 32 mm high half left 71 breaches of 31: reserved:C1001/C1001 overlap:C15001/R5012 overlap:C15001/R5013 under_inductor:C21012/L21001 reserved:C5001/C5001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 copper:U5007/U5007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 32 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 overlap:RT6001/U6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 34 mm high half left 73 breaches of 31: reserved:C1001/C1001 reserved:C1003/C1003 overlap:C15001/R5012 overlap:C15002/R5010 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 copper:U5006/U5006 copper:U5007/U5007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 34 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 overlap:RT6001/U6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 36 mm high half left 70 breaches of 31: reserved:C1003/C1003 overlap:C15001/R5012 overlap:C15002/R5010 under_inductor:C21012/L21001 reserved:C5001/C5001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 copper:U5006/U5006 copper:U5007/U5007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 36 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 overlap:RT6001/U6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 38 mm high half left 74 breaches of 31: reserved:C1002/C1002 reserved:C1003/C1003 overlap:C15002/R5010 overlap:C15002/R5013 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 under_inductor:L13003/R13014 copper:U5006/U5006 copper:U5007/U5007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 38 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 overlap:RT6001/U6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 4 mm high half left 37 breaches of 31: under_inductor:C21012/L21001 module_core:D5001/D5001 overlap:D6002/U6002 module_core:J5001/J5001 under_inductor:L13003/R13014 overlap:RS6001/RT6001 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 4 mm low half left 33 breaches of 31: under_inductor:C21012/L21001 overlap:D6002/U6002 under_inductor:L13003/R13014 overlap:RS6001/RT6001 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 40 mm high half left 74 breaches of 31: reserved:C1002/C1002 overlap:C15002/R5012 overlap:C15002/R5013 under_inductor:C21012/L21001 reserved:C5001/C5001 module_core:D5001/D5001 module_core:D5002/D5002 copper:J5002/J5002 under_inductor:L13003/R13014 copper:U5006/U5006 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 40 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 overlap:RT6001/U6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 42 mm high half left 75 breaches of 31: reserved:C1002/C1002 overlap:C15002/R5012 overlap:C15003/R5016 under_inductor:C21012/L21001 reserved:C5001/C5001 module_core:D5001/D5001 module_core:D5002/D5002 copper:J5002/J5002 under_inductor:L13003/R13014 copper:U5003/U5003 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 42 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 overlap:RT6001/U6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 44 mm high half left 74 breaches of 31: reserved:C1002/C1002 overlap:C15002/R5012 overlap:C15003/R5013 under_inductor:C21012/L21001 reserved:C5001/C5001 copper:C5004/C5004 module_core:D5001/D5001 module_core:D5002/D5002 copper:J5002/J5002 under_inductor:L13003/R13014 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 44 mm low half left 32 breaches of 31: under_inductor:C21012/L21001 under_inductor:L13003/R13014 overlap:RT6001/U6002 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 6 mm high half left 42 breaches of 31: overlap:C1002/R1008 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 overlap:D6002/U6002 under_inductor:L13003/R13014 reserved:R1007/R1007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 6 mm low half left 33 breaches of 31: under_inductor:C21012/L21001 overlap:D6002/U6002 under_inductor:L13003/R13014 overlap:RS6001/RT6001 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 8 mm high half left 45 breaches of 31: overlap:C1002/R1008 under_inductor:C21012/L21001 module_core:D5001/D5001 module_core:D5002/D5002 overlap:D6002/U6002 under_inductor:L13003/R13014 reserved:R1004/R1004 reserved:R1007/R1007 stub:TP10001/TP10001 stub:TP1001/TP1001; 1 the shift by 8 mm low half left 33 breaches of 31: under_inductor:C21012/L21001 overlap:D6002/U6002 under_inductor:L13003/R13014 overlap:RS6001/RT6001 stub:TP10001/TP10001 stub:TP1001/TP1001 | 1>1 | no
-0 | owner of C13014 | C13014 -> U13004 | reseat at the pin on its face | 11>10 | yes
-0 | owner of C13022 | C13022 -> U13004 | reseat at the pin on its face | 10>9 | yes
-0 | owner of C13025 | C13025 -> U13004 | reseat at the pin on its face | 9>9 | no
-1 | owner of C13025 | C13025 -> U13004 | reseat after moving small parts aside | 9>9 | no
-1 | owner of C13025 | C13025 -> U13004 | reseat in the wide ring | 9>9 | no
-1 | owner of C13025 | C13025 -> U13004 | reseat together with the parts tied to it | 9>9 | no
-1 | owner of C13025 | C13025 -> U13004 | take the seat at the pin and reseat the parts in it by their own rules | 9>8 | yes
-0 | owner of R13018 | R13018 -> U13004 | reseat at the pin on its face | 8>7 | yes
-0 | owner of R13019 | R13019 -> U13004 | reseat at the pin on its face | 7>7 | no
-1 | owner of R13019 | R13019 -> U13004 | reseat after moving small parts aside | 7>7 | no
-1 | owner of R13019 | R13019 -> U13004 | reseat in the wide ring | 7>7 | no
-1 | owner of R13019 | R13019 -> U13004 | reseat together with the parts tied to it | 7>7 | no
-1 | owner of R13019 | R13019 -> U13004 | take the seat at the pin and reseat the parts in it by their own rules | 7>6 | yes
-0 | owner of C13018 | C13018 -> L13003 | reseat at the pin on its face | 6>5 | yes
-0 | owner of C13019 | C13019 -> L13003 | reseat at the pin on its face | 5>4 | yes
-0 | owner of D6001 | D6001 -> F6001 | reseat at the pin on its face | 4>4 | no
-1 | owner of D6001 | D6001 -> F6001 | reseat after moving small parts aside | 4>4 | no
-1 | owner of D6001 | D6001 -> F6001 | reseat in the wide ring | 4>4 | no
-1 | owner of D6001 | D6001 -> F6001 | reseat together with the parts tied to it | 4>3 | yes
-1 | protection order | D3001 -> J3001 | seat the protection part first and move the parts nearer than it back | 3>3 | no
-4 | protection order | D3001 -> J3001 | widen every side one step at a time and reorder | 3>3 | no
-1 | protection order | D5002 -> J5001 | seat the protection part first and move the parts nearer than it back | 3>2 | yes
-1 | protection order | U9002 -> J9001 | seat the protection part first and move the parts nearer than it back | 2>1 | yes
-2 | test point on +VBUS_IN | TP10001 | move the test point to a pad of its net or onto the path between two | 20>19 | yes
-2 | test point on /board_control/XP16 | TP1001 | move the test point to a pad of its net or onto the path between two; the parts owned by U1001 were seated again around it | 19>18 | yes
-2 | test point on /board_control/XP17 | TP1002 | move the test point to a pad of its net or onto the path between two; the parts owned by U1001 were seated again around it | 18>17 | yes
-2 | test point on STM32_I2C2_SCL | TP1005 | move the test point to a pad of its net or onto the path between two | 17>16 | yes
-2 | test point on STM32_I2C2_SDA | TP1006 | move the test point to a pad of its net or onto the path between two | 16>15 | yes
-2 | test point on PUDC_34 | TP1009 | move the test point to a pad of its net or onto the path between two | 15>14 | yes
-2 | test point on ESC_PWR_REQ | TP1011 | move the test point to a pad of its net or onto the path between two | 14>13 | yes
-2 | test point on +5V | TP11001 | move the test point to a pad of its net or onto the path between two | 13>12 | yes
-2 | test point on ZYNQ_PS_UART0_TXD | TP19001 | move the test point to a pad of its net or onto the path between two | 12>11 | yes
-2 | test point on ZYNQ_PS_UART0_RXD | TP19002 | move the test point to a pad of its net or onto the path between two | 11>10 | yes
-2 | test point on +VIN | TP21003 | move the test point to a pad of its net or onto the path between two | 10>9 | yes
-2 | test point on +VBAT_D | TP21004 | move the test point to a pad of its net or onto the path between two | 9>8 | yes
-2 | test point on /can_bus/CAN_L | TP3002 | move the test point to a pad of its net or onto the path between two | 8>7 | yes
-2 | test point on VBUS_OUT_EN | TP4001 | move the test point to a pad of its net or onto the path between two | 7>6 | yes
-2 | test point on /esc_io/OE_BUF_N | TP5003 | move the test point to a pad of its net or onto the path between two | 6>5 | yes
-2 | test point on +VESC_IN | TP6001 | move the test point to a pad of its net or onto the path between two | 5>4 | yes
-2 | test point on +VESC_MID | TP6006 | move the test point to a pad of its net or onto the path between two | 4>3 | yes
-2 | test point on ESC_PWR_EN | TP6008 | move the test point to a pad of its net or onto the path between two | 3>2 | yes
-2 | test point on /esc_power/PROT_IMON | TP6009 | move the test point to a pad of its net or onto the path between two | 2>1 | yes
-2 | test point on /esc_power/VSENSE_DIV | TP6010 | move the test point to a pad of its net or onto the path between two | 1>0 | yes
-ILLEGAL handed over: under_inductor:C21012/L21001 under_inductor:L13003/R13014 under_inductor:L13003/R13015 under_inductor:L13003/R13019 under_inductor:L21001/R21002 under_inductor:L21001/R21003 under_inductor:L21001/R21008 under_inductor:L21001/R21010 connector_gap:J3001/J3002 connector_gap:J3002/J5002 connector_gap:J6001/J6002 stub:TP10001/TP10001 (33)
-ILLEGAL after connector separation: under_inductor:C21012/L21001 under_inductor:L13003/R13014 under_inductor:L13003/R13015 under_inductor:L13003/R13019 under_inductor:L21001/R21002 under_inductor:L21001/R21003 under_inductor:L21001/R21008 under_inductor:L21001/R21010 connector_gap:J6001/J6002 stub:TP10001/TP10001 stub:TP1001/TP1001 stub:TP1002/TP1002 (31)
-ILLEGAL after repair: connector_gap:J6001/J6002 (1)
-LEFT protection order: D3001 at 41.76,113.015 top, 12.6798 mm from the pin; nearer: U3001 at 41.25,93.51 top, 7.52893 mm from the pin;
-LEFT connector spacing J6001 / J6002
+0 | owner of C13025 | C13025 -> U13004 | reseat at the pin on its face | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | reseat after moving small parts aside | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | reseat in the wide ring | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | reseat together with the parts tied to it | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | take the seat at the pin and reseat the parts in it by their own rules | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | seat every part owned by U13004 again by rule, face-bound parts first | 1>1 | no
+2 | owner of C13025 | C13025 -> U13004 | move U13004 and its face-tied set to the other face | 1>1 | no
+2 | owner of C13025 | C13025 -> U13004 | move U13004 to the face of C13025 at the nearest free seat and reseat | 1>1 | no
+3 | owner of C13025 | C13025 -> U13004 | re-home the cluster of U13004 and reseat | 1>1 | no
+3 | owner of C13025 | C13025 -> U13004 | place U13004 afresh with every part it owns, each seated by rule | 1>0 | yes
+2 | exit | C19001 / U19001 | move C19001 to the nearest legal seat | 10>9 | yes
+2 | exit | C9001 / U9001 | move C9001 to the nearest legal seat | 9>8 | yes
+2 | exit | C9002 / U9001 | move C9002 to the nearest legal seat | 8>7 | yes
+2 | exit | C9003 / U9001 | move C9003 to the nearest legal seat | 7>6 | yes
+2 | exit | R11005 / U11002 | move R11005 to the nearest legal seat | 6>5 | yes
+2 | exit | R11012 / U11001 | move R11012 to the nearest legal seat | 5>4 | yes
+2 | exit | R9006 / U9001 | move R9006 to the nearest legal seat | 4>3 | yes
+2 | overlap | RS12001 / U12002 | move RS12001 to the nearest legal seat | 3>2 | yes
+2 | overlap | J14001 / R14001 | move R14001 to the nearest legal seat | 2>1 | yes
+2 | overlap | J14001 / R14002 | move R14002 to the nearest legal seat | 1>0 | yes
+2 | test point on fast net SDIO_CMD | TP9001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on fast net SDIO_CLK | TP9002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /board_control/XP17 | TP1002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on VBUS_OUT_EN | TP4001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on PUDC_34 | TP1009 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ZYNQ_PS_UART0_TXD | TP19001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ZYNQ_PS_UART0_RXD | TP19002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on EN_5V0 | TP2001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on EN_3V3 | TP2002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on EN_1V8 | TP2003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on VBAT_SHDN | TP21005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC_IN | TP6001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on SC_INT_N | TP1008 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ESC_PWR_REQ | TP1011 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ESC_PWR_EN | TP6008 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /esc_power_and_control/PROT_IMON | TP6009 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on VBAT_KILL | TP1001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on VBAT_KILL | TP21006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_FAN | TP22001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC_MID | TP6006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /esc_power_and_control/VSENSE_DIV | TP6010 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +1V8 | TP11003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /can_bus/CAN_H | TP3001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /can_bus/CAN_L | TP3002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /esc_power_and_control/OE_BUF_N | TP6012 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on STM32_I2C2_SCL | TP1005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on STM32_I2C2_SDA | TP1006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VIN | TP21003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VBAT_D | TP21004 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /esc_power_and_control/ESC_BIAS | TP6011 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VBUS_IN | TP10001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VIN_PD | TP10002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_MOTOR_IO | TP6004 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VBAT_SW | TP21001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC_F | TP6005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC_P | TP6007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC | TP6002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VPRE | TP21002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V | TP11001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_SOM | TP13001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3_SC | TP1007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on GND_MOTOR | TP6003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3 | TP11002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+ILLEGAL handed over: overlap:C12001/U12002 overlap:C12002/U12002 overlap:C12003/U12001 exit:C19001/U19001 exit:C19003/U19001 fanout:C2002/RN6001 exit:C9001/U9001 exit:C9002/U9001 exit:C9003/U9001 exit:R11005/U11002 exit:R11012/U11001 overlap:R12001/U12001 (22)
+ILLEGAL after connector separation: overlap:C12001/U12002 overlap:C12002/U12002 overlap:C12003/U12001 exit:C19001/U19001 exit:C19003/U19001 fanout:C2002/RN6001 exit:C9001/U9001 exit:C9002/U9001 exit:C9003/U9001 exit:R11005/U11002 exit:R11012/U11001 overlap:R12001/U12001 (22)
+ILLEGAL after repair: (0)
+PLACEMENT INTEGRITY GATE: FAIL
+  mechanical/module-mating: checked 300, findings 0 [GATE]
+  mechanical/land-spacing: checked 19389, findings 0 [GATE]
+  mechanical/module-clearance: checked 155, findings 0 [GATE]
+  mechanical/module-escape-corridor: checked 753, findings 0 [GATE]
+  mechanical/tall-part-beside-module: checked 164, findings 0 [MEASURED]
+  high_speed/controlled-net-needs-ground: checked 8, findings 0 [GATE]
+  high_speed/termination-distance-report: checked 24, findings 1 [MEASURED]
+  power/regulator-loop-one-face: checked 5, findings 3 [GATE]
+  power/regulator-over-ground: checked 9, findings 1 [GATE]
+  power/input-capacitor-nearest: checked 8, findings 3 [MEASURED]
+  power/nothing-sensitive-under-inductor: checked 144, findings 0 [GATE]
+  protection/protect-first-after-connector: checked 9, findings 0 [GATE]
+  decoupling/bypass-on-pin-face-or-under: checked 60, findings 0 [GATE]
+  sensing/sense-distance-report: checked 16, findings 0 [MEASURED]
+  timing/timing-parts-on-crystal-face: checked 0, findings 0 [GATE]
+    FOUND termination-distance-report: D21002 (vbat_supply) is 9.95836 mm from U21001.2; the reach of a series part is 4 mm
+    FAIL regulator-loop-one-face: Q6001 (esc_power_and_control) has no pin named as a supply input (VIN, PVIN or IN), so its input capacitor cannot be identified
+    FAIL regulator-loop-one-face: Q6001 (esc_power_and_control) has no authored switching inductor, so its loop cannot be identified
+    FAIL regulator-loop-one-face: Q6001 (esc_power_and_control) is on the top face, but the output capacitor nearest U6002 C6009 (esc_power_and_control) is on the rear
+    FAIL regulator-over-ground: Q6001 (esc_power_and_control) has no authored switching inductor to judge
+    FOUND input-capacitor-nearest: Q6001 (esc_power_and_control) has no pin named as a supply input (VIN, PVIN or IN), so its input capacitor cannot be identified
+    FOUND input-capacitor-nearest: U13004 (power_som) input pin VIN1 (pad 8): the nearest authored part is L13003 (power_som) at 0.999904 mm, nearer than its input capacitor C13014 at 2.0999 mm
+    FOUND input-capacitor-nearest: U21002 (vbat_supply) input pin VIN2 (pad 12): the nearest authored part is C21009 (vbat_supply) at 0.574901 mm, nearer than its input capacitor C21006 at 1.50271 mm
+    NOTE module-mating: J16001 mates module J1: worst pad error 8.15239e-15 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE module-mating: J17002 mates module J2: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE module-mating: J18003 mates module J3: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE land-spacing: D10002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D11001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D11002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D11003 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D12001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D13004 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D19001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D19002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D19003 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D21001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D22001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D3002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D6004 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D9001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: J16001 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE land-spacing: J17002 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE land-spacing: J18003 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE tall-part-beside-module: SW6001 (esc_power_and_control) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: SW4001 (debug_boot) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.01 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: J3001 (can_bus) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: SW3001 (can_bus) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: J4002 (debug_boot) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
+    NOTE tall-part-beside-module: J4001 (debug_boot) 878311420 is 5.89991 mm tall, 4.39991 mm above the module underside at 1.5 mm, and 3.13 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/878311420/878311420.wrl)
+    NOTE tall-part-beside-module: J3002 (can_bus) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 3.36 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: C10002 (pd_input) 10u is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 5.70559 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
+    NOTE tall-part-beside-module: J14001 (rj45_connector) KH-5224-8P8C-D is 16.3001 mm tall, 14.8001 mm above the module underside at 1.5 mm, and 6.24 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl)
+    NOTE tall-part-beside-module: C21014 (vbat_supply) 470u is 13.511 mm tall, 12.011 mm above the module underside at 1.5 mm, and 6.33 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl)
+    NOTE tall-part-beside-module: C6004 (esc_power_and_control) 470u is 13.511 mm tall, 12.011 mm above the module underside at 1.5 mm, and 9.25 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl)
+    NOTE tall-part-beside-module: J22001 (fan) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 10.28 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: T7001 (ethernet) HX5008NLT is 6.37997 mm tall, 4.87997 mm above the module underside at 1.5 mm, and 10.445 mm from the module body (transformer; highest point of the 3D model ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl)
+    NOTE tall-part-beside-module: SW1001 (board_control) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 11.13 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: C7001 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 12.4354 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: D6008 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 12.6 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
+    NOTE tall-part-beside-module: Q6001 (esc_power_and_control) IPT007N06N is 2.30988 mm tall, 0.809876 mm above the module underside at 1.5 mm, and 14.76 mm from the module body (transistor; highest point of the 3D model ${KIPRJMOD}/../parts/IPT007N06N/IPT007N06N.wrl)
+    NOTE tall-part-beside-module: J6003 (esc_power_and_control) HX PZ2.54-3x8P ZZ is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 16.0827 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x08_P2.54mm_Vertical.step)
+    NOTE tall-part-beside-module: C11003 (power) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 16.09 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J6004 (esc_power_and_control) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 17.445 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: C11002 (power) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 18.3779 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: Q6002 (esc_power_and_control) IPT007N06N is 2.30988 mm tall, 0.809876 mm above the module underside at 1.5 mm, and 19.5483 mm from the module body (transistor; highest point of the 3D model ${KIPRJMOD}/../parts/IPT007N06N/IPT007N06N.wrl)
+    NOTE tall-part-beside-module: D6005 (esc_power_and_control) SMBJ36A-13-F is 2.10007 mm tall, 0.600072 mm above the module underside at 1.5 mm, and 20.36 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/SMBJ36A-13-F/SMBJ36A-13-F.wrl)
+    NOTE tall-part-beside-module: L11001 (power) 10uH is 4.21005 mm tall, 2.71005 mm above the module underside at 1.5 mm, and 20.3902 mm from the module body (inductor; highest point of the 3D model ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl)
+    NOTE tall-part-beside-module: C7002 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 21.7465 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: D6006 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 22.7632 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
+    NOTE tall-part-beside-module: C6003 (esc_power_and_control) 470u is 13.511 mm tall, 12.011 mm above the module underside at 1.5 mm, and 23.25 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl)
+    NOTE tall-part-beside-module: C6008 (esc_power_and_control) 1u/100V is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 24.438 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J9001 (microsd) TF-01A is 1.94991 mm tall, 0.449906 mm above the module underside at 1.5 mm, and 25.3939 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl)
+    NOTE tall-part-beside-module: C7005 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 25.5044 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: C7003 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 25.9819 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: U10002 (pd_input) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 26.3118 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: U20001 (usb_uart_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 26.3118 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: D6001 (esc_power_and_control) SMBJ36A-13-F is 2.10007 mm tall, 0.600072 mm above the module underside at 1.5 mm, and 26.3498 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/SMBJ36A-13-F/SMBJ36A-13-F.wrl)
+    NOTE tall-part-beside-module: J6001 (esc_power_and_control) XT60PW-M is 8.10005 mm tall, 6.60005 mm above the module underside at 1.5 mm, and 27.64 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/XT60PW-M/XT60PW-M.wrl)
+    NOTE tall-part-beside-module: J6002 (esc_power_and_control) XT60PW-F is 8.60003 mm tall, 7.10003 mm above the module underside at 1.5 mm, and 27.85 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/XT60PW-F/XT60PW-F.wrl)
+    NOTE tall-part-beside-module: D6007 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 27.9093 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
+    NOTE tall-part-beside-module: C7004 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 28.6007 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: D10001 (pd_input) SMBJ22A is 2.15 mm tall, 0.65 mm above the module underside at 1.5 mm, and 30.0018 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SMB.step)
+    NOTE tall-part-beside-module: J10001 (pd_input) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 31.0959 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: J20001 (usb_uart_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 31.0959 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: D6002 (esc_power_and_control) SMBJ36A-13-F is 2.10007 mm tall, 0.600072 mm above the module underside at 1.5 mm, and 33.8745 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/SMBJ36A-13-F/SMBJ36A-13-F.wrl)
+    NOTE termination-distance-report: D21002 (vbat_supply) is 9.95836 mm from U21001.2; the reach of a series part is 4 mm
+    NOTE termination-distance-report: RN6002 (esc_power_and_control) is 3.54309 mm from U6003.13; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R3002 (can_bus) is 2.87029 mm from U3001.7; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C7002 (ethernet) is 2.85607 mm from T7001.21; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: D6003 (esc_power_and_control) is 2.65011 mm from U6002.22; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R21016 (vbat_supply) is 2.6175 mm from Q21005.1; the reach of a series part is 4 mm
+    NOTE termination-distance-report: C7003 (ethernet) is 2.61647 mm from T7001.18; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C7004 (ethernet) is 2.59897 mm from T7001.15; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R7001 (ethernet) is 2.58066 mm from T7001.24; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R7003 (ethernet) is 2.5725 mm from T7001.18; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: RN6001 (esc_power_and_control) is 2.429 mm from U6003.17; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R7004 (ethernet) is 2.33153 mm from T7001.15; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R6004 (esc_power_and_control) is 2.23801 mm from U6002.14; the reach of a series part is 4 mm
+    NOTE termination-distance-report: C7001 (ethernet) is 1.64618 mm from T7001.24; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R6014 (esc_power_and_control) is 1.37238 mm from R6012.2; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R6009 (esc_power_and_control) is 1.37094 mm from U6002.10; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R6032 (esc_power_and_control) is 1.05968 mm from U6003.19; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R21018 (vbat_supply) is 0.955 mm from D21004.2; the reach of a series part is 4 mm
+    NOTE termination-distance-report: C7005 (ethernet) is 0.7 mm from R7003.2; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R7002 (ethernet) is 0.608096 mm from T7001.21; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C7006 (ethernet) is 0.4875 mm from T7001.1; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: D21004 (vbat_supply) is 0.475 mm from Q21003.3; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R11007 (power) is 0.474032 mm from Q11001.1; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R21014 (vbat_supply) is 0.2875 mm from Q21004.1; the reach of a series part is 4 mm
+    NOTE input-capacitor-nearest: U11001 (power) VIN2 (pad 12): input capacitor C11025 at 0.955001 mm
+    NOTE input-capacitor-nearest: U11001 (power) VIN1 (pad 8): input capacitor C11001 at 0.969901 mm
+    NOTE input-capacitor-nearest: U11002 (power) VIN2 (pad 12): input capacitor C11029 at 0.970301 mm
+    NOTE input-capacitor-nearest: U11002 (power) VIN1 (pad 8): input capacitor C11007 at 1.0415 mm
+    NOTE input-capacitor-nearest: U13004 (power_som) VIN2 (pad 12): input capacitor C13025 at 0.574901 mm
+    NOTE input-capacitor-nearest: U13004 (power_som) VIN1 (pad 8): input capacitor C13014 at 2.0999 mm
+    NOTE input-capacitor-nearest: U21002 (vbat_supply) VIN2 (pad 12): input capacitor C21006 at 1.50271 mm
+    NOTE input-capacitor-nearest: U21002 (vbat_supply) VIN1 (pad 8): input capacitor C21005 at 0.826421 mm
+    NOTE nothing-sensitive-under-inductor: inductor L11001 (power): nearest sense or timing part is RS12004 (power_mon), 10.9584 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L11002 (power): nearest sense or timing part is R10004 (pd_input), 9.76199 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L13003 (power_som): nearest sense or timing part is R10003 (pd_input), 12.6272 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L21001 (vbat_supply): nearest sense or timing part is R21001 (vbat_supply), 12.4153 mm centre to centre
+    NOTE protect-first-after-connector: D3001 (can_bus) is 4.04915 mm from J3001.2 on net /can_bus/CAN_H
+    NOTE protect-first-after-connector: D6001 (esc_power_and_control) protects F6001.2, which is not a connector pin; its order is not judged
+    NOTE protect-first-after-connector: D6002 (esc_power_and_control) protects D6001.2, which is not a connector pin; its order is not judged
+    NOTE protect-first-after-connector: D6005 (esc_power_and_control) is 0.965557 mm from J6002.3 on net +VESC
+    NOTE protect-first-after-connector: D6006 (esc_power_and_control) is 4.638 mm from J6003.2 on net /esc_power_and_control/ESC_OUT1
+    NOTE protect-first-after-connector: D6007 (esc_power_and_control) is 5.45132 mm from J6003.6 on net /esc_power_and_control/ESC_OUT5
+    NOTE protect-first-after-connector: D6008 (esc_power_and_control) is 1.5 mm from J6004.2 on net /esc_power_and_control/TLM_CONN
+    NOTE protect-first-after-connector: U9002 (microsd) is 4.39384 mm from J9001.5 on net /microsd/SD_CARD_CLK
+    NOTE protect-first-after-connector: D10001 (pd_input) is 3.3 mm from J10001.A4B9 on net +VBUS_IN
+    NOTE protect-first-after-connector: U10002 (pd_input) is 1.78153 mm from J10001.A6 on net /pd_input/PD_USB_DP_CONN
+    NOTE protect-first-after-connector: U20001 (usb_uart_connector) is 3.68192 mm from J20001.A6 on net /usb_uart_connector/USB_UART_DP_CONN
+    NOTE protect-first-after-connector: D21003 (vbat_supply) protects Q21003.2, which is not a connector pin; its order is not judged
+    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 60 capacitors: least 0.005 mm, median 0.970301 mm, greatest 4.475 mm; 5 beyond the 2 mm bypass reach; 47 on the pin's face, 13 directly under
+    NOTE sense-distance-report: RS12001 (power_mon) is 35.584 mm from U12001.12 (opposite face)
+    NOTE sense-distance-report: RS6001 (esc_power_and_control) is 32.4538 mm from U6001.10 (opposite face)
+    NOTE sense-distance-report: RS12002 (power_mon) is 4.23544 mm from U12001.15 (opposite face)
+    NOTE sense-distance-report: R6005 (esc_power_and_control) is 3.64999 mm from U6002.20 (opposite face)
+    NOTE sense-distance-report: RT6001 (esc_power_and_control) is 3.1921 mm from J6001.1 (same face)
+    NOTE sense-distance-report: R19003 (uart_bridge) is 2.68242 mm from U19001.8 (same face)
+    NOTE sense-distance-report: RS12003 (power_mon) is 2.37395 mm from U12001.2 (opposite face)
+    NOTE sense-distance-report: R19002 (uart_bridge) is 2.135 mm from U19001.8 (same face)
+    NOTE sense-distance-report: RS12004 (power_mon) is 1.62395 mm from U12002.12 (opposite face)
+    NOTE sense-distance-report: R6012 (esc_power_and_control) is 1.0753 mm from J6002.3 (opposite face)
+    NOTE sense-distance-report: R21003 (vbat_supply) is 1.05739 mm from U21001.8 (same face)
+    NOTE sense-distance-report: R10003 (pd_input) is 0.975548 mm from U10001.8 (same face)
+    NOTE sense-distance-report: R21001 (vbat_supply) is 0.659915 mm from U21001.7 (opposite face)
+    NOTE sense-distance-report: R10004 (pd_input) is 0.625122 mm from U10001.8 (same face)
+    NOTE sense-distance-report: R21002 (vbat_supply) is 0.556748 mm from U21001.7 (same face)
+    NOTE sense-distance-report: R6013 (esc_power_and_control) is 0.455 mm from R6012.2 (same face)
 

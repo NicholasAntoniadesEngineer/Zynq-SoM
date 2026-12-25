@@ -99,6 +99,24 @@
       "fields": {
         "BOM": "exclude"
       }
+    },
+    {
+      "ref": "D2",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {
+        "LCSC": "C52675907"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C11702"
+      }
     }
   ],
   "nets": [
@@ -106,7 +124,8 @@
       "name": "+5V",
       "pins": [
         "U1.3",
-        "C1.1"
+        "C1.1",
+        "D2.2"
       ]
     },
     {
@@ -123,7 +142,8 @@
         "U1.2",
         "U1.8",
         "C1.2",
-        "C2.2"
+        "C2.2",
+        "R3.2"
       ]
     },
     {
@@ -180,6 +200,13 @@
       "pins": [
         "R2.2",
         "SW1.1"
+      ]
+    },
+    {
+      "name": "LED_CAN_PWR_K",
+      "pins": [
+        "D2.1",
+        "R3.1"
       ]
     }
   ],
@@ -243,6 +270,16 @@
       "part": "D1",
       "role": "protect",
       "pin": "J1.2"
+    },
+    {
+      "part": "D2",
+      "role": "indicate",
+      "pin": "U1.3"
+    },
+    {
+      "part": "R3",
+      "role": "limit",
+      "pin": "D2.1"
     }
   ],
   "free": [

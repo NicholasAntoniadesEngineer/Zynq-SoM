@@ -1,44 +1,42 @@
 BOARD PLAN
-  airwire between blocks: 923.3 of 1816.3 mm (50.8%); weighted by net kind 949.2 of 1870.5 (50.7%)
-  block links: 25; pairs of links that cross between block centres: 10
+  airwire between blocks: 2109.9 of 3004.7 mm (70.2%); weighted by net kind 2126.5 of 2997.5 (70.9%)
+  block links: 23; pairs of links that cross between block centres: 14
   blocks, most spread first (parts, own area mm2, hull mm2, hull over own area; edge parts, fixed parts and test points left out of the areas):
-    fan: 10, 83, 747, 9.0
-    power_mon: 13, 112, 983, 8.8
-    power_som: 20, 190, 841, 4.4
-    debug_boot: 15, 330, 1133, 3.4
-    pd_input: 14, 139, 406, 2.9
-    power: 53, 410, 865, 2.1
-    usb_uart_connector: 5, 26, 51, 1.9
-    uart_bridge: 10, 48, 78, 1.6
+    debug_boot: 18, 911, 4747, 5.2
+    usb_uart_connector: 5, 26, 122, 4.6
+    power_mon: 15, 115, 442, 3.8
+    power_som: 20, 190, 675, 3.6
+    power: 56, 415, 1374, 3.3
+    pd_input: 16, 142, 390, 2.7
+    uart_bridge: 16, 56, 133, 2.4
+    fan: 12, 86, 159, 1.8
     mechanical: 9, 0, 0, 0.0
     som_decoupling: 18, 0, 0, 0.0
     som_j1 (module): 1, 0, 0, 0.0
     som_j2 (module): 1, 0, 0, 0.0
     som_j3 (module): 1, 0, 0, 0.0
   links, heaviest first (weighted mm, mm, nets):
-    debug_boot - som_j1: 333.0, 318.3, 15
-    uart_bridge - usb_uart_connector: 192.8, 58.6, 3
-    power - power_mon: 133.0, 117.8, 6
-    pd_input - som_j1: 117.9, 52.4, 4
-    pd_input - power_mon: 53.4, 26.7, 1
-    uart_bridge - som_j2: 40.3, 49.4, 3
-    fan - som_j2: 33.7, 33.7, 2
-    uart_bridge - som_j1: 30.7, 30.7, 2
-    power_mon - debug_boot: 14.4, 21.0, 3
-    uart_bridge - power: 0.0, 10.2, 1
-    uart_bridge - debug_boot: 0.0, 22.5, 1
-    fan - power: 0.0, 12.7, 1
-    fan - som_j3: 0.0, 6.1, 1
-    pd_input - som_decoupling: 0.0, 30.3, 1
-    pd_input - debug_boot: 0.0, 11.5, 1
-    power - power_som: 0.0, 17.2, 1
-    power - som_decoupling: 0.0, 14.8, 1
-    power - som_j3: 0.0, 5.7, 1
-    power_mon - power_som: 0.0, 10.2, 1
-    power_som - som_decoupling: 0.0, 28.4, 1
-    som_decoupling - som_j3: 0.0, 4.7, 1
-    som_decoupling - debug_boot: 0.0, 7.9, 1
-    som_decoupling - som_j1: 0.0, 12.1, 2
-    som_decoupling - som_j2: 0.0, 9.2, 1
+    som_j3 - debug_boot: 685.7, 711.5, 15
+    debug_boot - som_j1: 536.0, 513.9, 22
+    pd_input - som_j1: 307.2, 131.5, 4
+    debug_boot - som_j2: 245.2, 260.3, 15
+    uart_bridge - usb_uart_connector: 96.5, 29.0, 3
+    power - power_mon: 79.6, 62.5, 7
+    uart_bridge - som_j2: 71.5, 71.5, 2
+    uart_bridge - som_j1: 48.1, 48.1, 2
+    power_mon - debug_boot: 29.4, 40.8, 3
+    pd_input - power_mon: 10.5, 27.7, 2
+    power_mon - som_j1: 9.2, 9.2, 1
+    fan - som_j2: 7.7, 7.7, 2
+    uart_bridge - power: 0.0, 21.5, 1
+    fan - power: 0.0, 7.2, 1
+    fan - som_decoupling: 0.0, 15.5, 1
+    power - power_som: 0.0, 20.9, 1
+    power - debug_boot: 0.0, 52.3, 2
+    power_som - som_decoupling: 0.0, 2.3, 1
+    som_decoupling - som_j3: 0.0, 5.0, 1
+    som_decoupling - debug_boot: 0.0, 40.3, 2
+    som_decoupling - som_j1: 0.0, 9.2, 2
+    som_decoupling - som_j2: 0.0, 10.7, 1
     som_j3 - som_j2: 0.0, 11.5, 1
 

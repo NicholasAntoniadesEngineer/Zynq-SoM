@@ -5,8 +5,8 @@ FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
   OFFENDERS (starved, worst slack first):
     (none)
   (tightest PASSING subjects:)
-    ok      U15001    lcd                6pin clr=1.500 need=1.50 slack=+0.000
-    ok      U14001    hdmi_tx           24pin clr=2.007 need=2.00 slack=+0.007
-    ok      J9002     debug_boot        10pin clr=1.508 need=1.50 slack=+0.008
-    ok      U5005     bringup_en_modules   5pin clr=1.509 need=1.50 slack=+0.009
-    ok      U5009     bringup_en_modules   5pin clr=1.509 need=1.50 slack=+0.009
+    ok      U5004     bringup_en_modules   5pin clr=1.500 need=1.50 slack=+0.000
+    ok      U5010     bringup_en_modules   5pin clr=1.500 need=1.50 slack=+0.000
+    ok      J12001    hdmi_rx           23pin clr=2.000 need=2.00 slack=+0.000
+    ok      U32001    usbc_otg           5pin clr=1.502 need=1.50 slack=+0.002
+    ok      U5011     bringup_en_modules   5pin clr=1.507 need=1.50 slack=+0.007

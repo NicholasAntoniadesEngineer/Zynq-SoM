@@ -3554,8 +3554,8 @@
 	)
 	(wire
 		(pts
-			(xy 330.2 266.7)
-			(xy 317.5 266.7)
+			(xy 330.2 281.94)
+			(xy 317.5 281.94)
 		)
 		(stroke
 			(width 0)
@@ -3565,8 +3565,8 @@
 	)
 	(wire
 		(pts
-			(xy 330.2 269.24)
-			(xy 317.5 269.24)
+			(xy 330.2 284.48)
+			(xy 317.5 284.48)
 		)
 		(stroke
 			(width 0)
@@ -3576,8 +3576,8 @@
 	)
 	(wire
 		(pts
-			(xy 330.2 302.26)
-			(xy 317.5 302.26)
+			(xy 330.2 287.02)
+			(xy 317.5 287.02)
 		)
 		(stroke
 			(width 0)
@@ -3587,8 +3587,8 @@
 	)
 	(wire
 		(pts
-			(xy 330.2 304.8)
-			(xy 317.5 304.8)
+			(xy 330.2 320.04)
+			(xy 317.5 320.04)
 		)
 		(stroke
 			(width 0)
@@ -3609,8 +3609,8 @@
 	)
 	(wire
 		(pts
-			(xy 330.2 325.12)
-			(xy 317.5 325.12)
+			(xy 330.2 340.36)
+			(xy 317.5 340.36)
 		)
 		(stroke
 			(width 0)
@@ -3620,14 +3620,25 @@
 	)
 	(wire
 		(pts
-			(xy 330.2 327.66)
-			(xy 317.5 327.66)
+			(xy 330.2 342.9)
+			(xy 317.5 342.9)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "b6901903-1364-5406-849f-cd4008a35b6d")
+	)
+	(wire
+		(pts
+			(xy 330.2 345.44)
+			(xy 317.5 345.44)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "27bff257-a14b-5b7e-837c-39b99f0aec20")
 	)
 	(global_label
 		"BU_DIP_1V8"
@@ -7482,7 +7493,7 @@
 		(uuid "da24e335-5720-5eab-b6d9-17aa8632b02c")
 	)
 	(global_label
-		"USB_UART_DM"
+		"USB_UART_VBUS"
 		(shape bidirectional)
 		(at 317.5 264.16 180)
 		(effects
@@ -7494,9 +7505,9 @@
 		(uuid "e043b9cf-4bec-5e63-82db-03863811bcc9")
 	)
 	(global_label
-		"USB_UART_DP"
+		"USB_UART_DM"
 		(shape bidirectional)
-		(at 317.5 266.7 180)
+		(at 317.5 281.94 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7506,9 +7517,9 @@
 		(uuid "e041cae0-77aa-53d8-bfe2-632d5d57049a")
 	)
 	(global_label
-		"USB_UART_VBUS"
+		"USB_UART_DP"
 		(shape bidirectional)
-		(at 317.5 269.24 180)
+		(at 317.5 284.48 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7518,9 +7529,9 @@
 		(uuid "ecea3b09-5eb7-5dd5-abfb-fc12785db376")
 	)
 	(global_label
-		"VBAT_KILL"
+		"USB_UART_VBUS"
 		(shape bidirectional)
-		(at 317.5 302.26 180)
+		(at 317.5 287.02 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7530,9 +7541,9 @@
 		(uuid "d346a190-8680-5304-b37b-e6fe88f3485a")
 	)
 	(global_label
-		"VBAT_SHDN"
+		"VBAT_KILL"
 		(shape bidirectional)
-		(at 317.5 304.8 180)
+		(at 317.5 320.04 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7542,7 +7553,7 @@
 		(uuid "f95cb421-efa0-5049-8b2a-6340102969dd")
 	)
 	(global_label
-		"VBAT_FLT_N"
+		"VBAT_SHDN"
 		(shape bidirectional)
 		(at 317.5 322.58 180)
 		(effects
@@ -7554,9 +7565,9 @@
 		(uuid "c1911f33-e3ba-594f-8688-b49d7a3e7bbc")
 	)
 	(global_label
-		"VBAT_KILL"
+		"VBAT_FLT_N"
 		(shape bidirectional)
-		(at 317.5 325.12 180)
+		(at 317.5 340.36 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7566,9 +7577,9 @@
 		(uuid "d6c7ae87-22df-55d0-861c-5816b5985b55")
 	)
 	(global_label
-		"VBAT_SHDN"
+		"VBAT_KILL"
 		(shape bidirectional)
-		(at 317.5 327.66 180)
+		(at 317.5 342.9 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7576,6 +7587,18 @@
 			(justify right)
 		)
 		(uuid "7aa99ea2-d15f-5fa9-bc5e-c2a419b33eda")
+	)
+	(global_label
+		"VBAT_SHDN"
+		(shape bidirectional)
+		(at 317.5 345.44 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f89c815c-1726-53e3-9da4-c00304ee6e2c")
 	)
 	(sheet
 		(at 48.26 25.4)
@@ -12368,10 +12391,10 @@
 		(fill
 			(color 0 0 0 0)
 		)
-		(uuid "d228631b-f83f-5e65-ae60-79c5b56424d2")
+		(uuid "9c7dde90-d178-58b0-8b15-e8236f6f665d")
 		(property
 			"Sheetname"
-			"uart_bridge"
+			"uart_bridge.1"
 			(at 330.2 227.8884 0)
 			(effects
 				(font
@@ -12382,7 +12405,7 @@
 		)
 		(property
 			"Sheetfile"
-			"schematic/uart_bridge.kicad_sch"
+			"schematic/uart_bridge.1.kicad_sch"
 			(at 330.2 249.5046 0)
 			(effects
 				(font
@@ -12487,6 +12510,66 @@
 	)
 	(sheet
 		(at 330.2 261.62)
+		(size 29.21 5.08)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "97c12530-f6cf-5550-95ab-666e8b384357")
+		(property
+			"Sheetname"
+			"uart_bridge.2"
+			(at 330.2 260.9084 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property
+			"Sheetfile"
+			"schematic/uart_bridge.2.kicad_sch"
+			(at 330.2 267.2846 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin
+			"USB_UART_VBUS"
+			bidirectional
+			(at 330.2 264.16 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "c8e53efe-8f02-58d7-84d1-2cdeba84d7c2")
+		)
+		(instances
+			(project
+				"Zynq_Motor_Carrier"
+				(path
+					"/3a9247f0-eda1-5372-abd4-13ed85406cf4"
+					(page "24")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 330.2 279.4)
 		(size 29.21 10.16)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -12504,7 +12587,7 @@
 		(property
 			"Sheetname"
 			"usb_uart_connector"
-			(at 330.2 260.9084 0)
+			(at 330.2 278.6884 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12515,7 +12598,7 @@
 		(property
 			"Sheetfile"
 			"schematic/usb_uart_connector.kicad_sch"
-			(at 330.2 272.3646 0)
+			(at 330.2 290.1446 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12526,19 +12609,7 @@
 		(pin
 			"USB_UART_DM"
 			bidirectional
-			(at 330.2 264.16 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "c8e53efe-8f02-58d7-84d1-2cdeba84d7c2")
-		)
-		(pin
-			"USB_UART_DP"
-			bidirectional
-			(at 330.2 266.7 180)
+			(at 330.2 281.94 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12548,9 +12619,9 @@
 			(uuid "0363a87c-9ef8-59b5-8a92-bd47fd53eea0")
 		)
 		(pin
-			"USB_UART_VBUS"
+			"USB_UART_DP"
 			bidirectional
-			(at 330.2 269.24 180)
+			(at 330.2 284.48 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12559,18 +12630,30 @@
 			)
 			(uuid "d52454ba-c592-51fb-ad69-fd152b394416")
 		)
+		(pin
+			"USB_UART_VBUS"
+			bidirectional
+			(at 330.2 287.02 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "5434ab58-6f01-50c2-8520-2893ed70318b")
+		)
 		(instances
 			(project
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4"
-					(page "24")
+					(page "25")
 				)
 			)
 		)
 	)
 	(sheet
-		(at 330.2 284.48)
+		(at 330.2 302.26)
 		(size 22.86 2.54)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -12588,7 +12671,7 @@
 		(property
 			"Sheetname"
 			"vbat_supply.1"
-			(at 330.2 283.7684 0)
+			(at 330.2 301.5484 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12599,7 +12682,7 @@
 		(property
 			"Sheetfile"
 			"schematic/vbat_supply.1.kicad_sch"
-			(at 330.2 287.6046 0)
+			(at 330.2 305.3846 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12612,13 +12695,13 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4"
-					(page "25")
+					(page "26")
 				)
 			)
 		)
 	)
 	(sheet
-		(at 330.2 299.72)
+		(at 330.2 317.5)
 		(size 24.13 7.62)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -12636,7 +12719,7 @@
 		(property
 			"Sheetname"
 			"vbat_supply.2"
-			(at 330.2 299.0084 0)
+			(at 330.2 316.7884 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12647,7 +12730,7 @@
 		(property
 			"Sheetfile"
 			"schematic/vbat_supply.2.kicad_sch"
-			(at 330.2 307.9246 0)
+			(at 330.2 325.7046 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12658,19 +12741,7 @@
 		(pin
 			"VBAT_KILL"
 			bidirectional
-			(at 330.2 302.26 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "5434ab58-6f01-50c2-8520-2893ed70318b")
-		)
-		(pin
-			"VBAT_SHDN"
-			bidirectional
-			(at 330.2 304.8 180)
+			(at 330.2 320.04 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12679,18 +12750,30 @@
 			)
 			(uuid "bf70a7cd-0399-51e4-8eca-3378419d39ad")
 		)
+		(pin
+			"VBAT_SHDN"
+			bidirectional
+			(at 330.2 322.58 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "22b2e2f7-f4f8-5040-a38e-83eb5a85316a")
+		)
 		(instances
 			(project
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4"
-					(page "26")
+					(page "27")
 				)
 			)
 		)
 	)
 	(sheet
-		(at 330.2 320.04)
+		(at 330.2 337.82)
 		(size 25.4 10.16)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -12708,7 +12791,7 @@
 		(property
 			"Sheetname"
 			"vbat_supply.3"
-			(at 330.2 319.3284 0)
+			(at 330.2 337.1084 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12719,7 +12802,7 @@
 		(property
 			"Sheetfile"
 			"schematic/vbat_supply.3.kicad_sch"
-			(at 330.2 330.7846 0)
+			(at 330.2 348.5646 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12730,19 +12813,7 @@
 		(pin
 			"VBAT_FLT_N"
 			bidirectional
-			(at 330.2 322.58 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "22b2e2f7-f4f8-5040-a38e-83eb5a85316a")
-		)
-		(pin
-			"VBAT_KILL"
-			bidirectional
-			(at 330.2 325.12 180)
+			(at 330.2 340.36 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12752,9 +12823,9 @@
 			(uuid "d00a437d-8e0e-5f9c-8c00-3f813dbd637a")
 		)
 		(pin
-			"VBAT_SHDN"
+			"VBAT_KILL"
 			bidirectional
-			(at 330.2 327.66 180)
+			(at 330.2 342.9 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12763,12 +12834,24 @@
 			)
 			(uuid "9d8d8518-9b97-585d-a620-f6fc2024e3d7")
 		)
+		(pin
+			"VBAT_SHDN"
+			bidirectional
+			(at 330.2 345.44 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "a4befe0d-9953-50c7-a5d7-8bf835995f9e")
+		)
 		(instances
 			(project
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4"
-					(page "27")
+					(page "28")
 				)
 			)
 		)

@@ -9,7 +9,7 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 7	100n/100V	Capacitor_SMD:C_0603_1608Metric	C15725	7	mlcc	100.000	-	-	125.000	-	±10%	X7R	6	25.200	3.968	>=2.000	esc_power_and_control:C1	-	-	-	-	0	0	0	pass	LCSC listing CL10B104KC8NNNC 100nF 100V X7R 0603
 8	10A	0458010.DR:0458010.DR	C187564	1	fuse	63.000	10.000	-	125.000	-	-	-	2	25.200	2.500	>=1.000	esc_power_and_control:F1	-	-	-	-	0	0	0	pass	Littelfuse 458 Series NANO2 1206 sheet (revised 04/30/15): 0458010 10 A, maximum voltage rating 63 V, interrupting rating 50 A at 63 VDC and 50 A at 32 VAC, nominal cold resistance 0.00465 Ohm, nominal melting I2t 15.0 A2s, operating -55 to 125 C with proper derating; page 2 note 1: the re-rating curve is in addition to the standard derating of 25 % for continuous operation (continuous 0.75); rerate holds the five vertices of the page 2 Temperature Re-rating Curve, read from the PDF vector path against its grid of 10 C and 10 % per division
 9	10R	Resistor_SMD:R_0603_1608Metric	C22859	4	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF100JT5E 10R 100mW 75V (LM61460 BIAS series)
-10	10k	Resistor_SMD:R_0402_1005Metric	C25744	28	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1002TCE 10k 62.5mW 50V
+10	10k	Resistor_SMD:R_0402_1005Metric	C25744	29	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1002TCE 10k 62.5mW 50V
 11	10mR	RLM12FTCMR010:RLM12FTCMR010	C188070	3	res	-	-	1.000	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc RLM12FTCMR010 10mR 1W 1206 shunt
 12	10n	Capacitor_SMD:C_0603_1608Metric	C57112	1	mlcc	50.000	-	-	125.000	-	±10%	X7R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC listing 0603B103K500NT FH 10nF 50V X7R 0603 (read 2026-11-29); FH General Series MLCC specification (LCSC C57112 pdfUrl): X7R -55 to 125 C
 13	10u	Capacitor_SMD:C_0603_1608Metric	C962136	7	mlcc	16.000	-	-	85.000	-	±10%	X5R	7	5.000	3.200	>=2.000	esc_power_and_control:C13	-	-	-	-	0	0	0	pass	LCSC CL10A106KO8NQNC 10uF 16V X5R 0603, Samsung thickness code 8 = 0.80 mm
@@ -21,7 +21,7 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 19	18.2k	Resistor_SMD:R_0603_1608Metric	C22892	1	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC listing 0603WAF1822T5E UNI-ROYAL 18.2k 100mW 75V -55 to +155 C (read 2026-11-29)
 20	1M	Resistor_SMD:R_0603_1608Metric	C22935	3	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC listing 0603WAF1004T5E UNI-ROYAL 1M 100mW 75V -55 to +155 C (read 2026-11-29)
 21	1N4148WS	Diode_SMD:D_SOD-323	C60580	1	diode	75.000	0.150	0.200	150.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC listing 1N4148WS-7-F Diodes 75V 150mA 200mW SOD-323, TJ -65 to +150 C (read 2026-11-29)
-22	1k	Resistor_SMD:R_0402_1005Metric	C11702	14	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
+22	1k	Resistor_SMD:R_0402_1005Metric	C11702	17	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
 23	1k	Resistor_SMD:R_0603_1608Metric	C21190	1	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF1001T5E 1k 100mW 75V
 24	1n	Capacitor_SMD:C_1206_3225Metric	C9196	5	mlcc	2000.000	-	-	125.000	-	±10%	X7R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 1206B102K202NT 1nF 2kV X7R (ethernet Bob-Smith)
 25	1u	Capacitor_SMD:C_0603_1608Metric	C15849	12	mlcc	50.000	-	-	85.000	-	±10%	X5R	2	3.300	15.152	>=2.000	power:C12	-	-	-	-	0	0	0	pass	JLC desc CL10A105KB8NNNC 1uF 50V X5R
@@ -34,7 +34,7 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 32	22p	Capacitor_SMD:C_0603_1608Metric	C1653	4	mlcc	50.000	-	-	125.000	-	±5%	C0G	4	8.000	6.250	>=1.500	vbat_supply:C12	-	-	-	-	0	0	0	pass	JLC desc CL10C220JB8NNNC 22pF 50V C0G (buck FB feedforward)
 33	22u	Capacitor_SMD:C_0805_2012Metric	C45783	18	mlcc	25.000	-	-	85.000	-	±20%	X5R	18	8.000	3.125	>=2.000	vbat_supply:C10	-	-	-	-	0	0	0	pass	JLC desc CL21A226MAQNNNE 22uF 25V X5R
 34	23.2k	Resistor_SMD:R_0603_1608Metric	C23346	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-35	330R	Resistor_SMD:R_0402_1005Metric	C25104	4	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF3300TCE 330R 62.5mW 50V
+35	330R	Resistor_SMD:R_0402_1005Metric	C25104	8	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF3300TCE 330R 62.5mW 50V
 36	40.2k	Resistor_SMD:R_0603_1608Metric	C12447	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 37	470k	Resistor_SMD:R_0603_1608Metric	C23178	1	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC listing 0603WAF4703T5E UNI-ROYAL 470k 100mW 75V -55 to +155 C (read 2026-11-29)
 38	470u	RVT1H471M1213:RVT1H471M1213	C90272	3	elec	50.000	-	-	105.000	-	±20%	-	3	25.200	1.984	>=1.500	esc_power_and_control:C3	-	-	-	-	0	0	0	pass	ROQANG RVT series sheet: 6.3-100 V range, -55 to 105 C, +/-20 %, 2000 h at 105 C; 470uF 50V
@@ -94,8 +94,8 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 92	XT60PW-M	XT60PW-M:XT60PW-M	C98732	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 93	ZX-SH1.0-4PLT	ZX-SH1.0-4PLT:ZX-SH1.0-4PLT	C7430453	4	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 94	blue	LED_SMD:LED_0603_1608Metric	C2288	1	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc KT-0603B blue LED 20mA
-95	green	LED_SMD:LED_0201_0603Metric	C52675907	1	diode	-	0.005	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CT-0201UGC-P4 emerald green 0201 LED 5mA
-96	red	LED_SMD:LED_0201_0603Metric	C3646923	7	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC XL-0201SURC red 0201 LED 20mA
+95	green	LED_SMD:LED_0201_0603Metric	C52675907	8	diode	-	0.005	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CT-0201UGC-P4 emerald green 0201 LED 5mA
+96	red	LED_SMD:LED_0201_0603Metric	C3646923	8	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC XL-0201SURC red 0201 LED 20mA
 totals	order=none
 lines	checks	fail	waived	advisory	unrated
 96	103	0	0	0	16

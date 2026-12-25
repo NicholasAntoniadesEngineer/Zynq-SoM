@@ -21,32 +21,32 @@ SoM outline: **50 x 42 mm**.
 
 Derived board: **50 x 42 mm**; SoM origin at **(0, 0)** (centered). All coordinates below are board-frame mm, origin top-left, +y down (KiCad convention).
 
-Outline derivation: FIXED outline 50x42 mm declared in carrier/floorplan.json; estimated cross-subsystem airwire 2011 mm (advisory airwire reference 1100 mm; not an acceptance constraint).
+Outline derivation: FIXED outline 50x42 mm declared in carrier/floorplan.json; estimated cross-subsystem airwire 1985 mm (advisory airwire reference 1100 mm; not an acceptance constraint).
 
 ## Edge connectors (pinned to edges by their mating direction)
 
 | edge | sheet | block (x, y, w x h) | connector(s) | notes |
 |---|---|---|---|---|
-| W | stm32_usb_port | (1.5, 11.775, 21.56 x 11.41) | TYPE-C-31-M-12 (USB-C receptacle) |  |
+| W | stm32_usb_port | (1.5, 10, 19.36 x 11.41) | TYPE-C-31-M-12 (USB-C receptacle) |  |
 
 ## Interior blocks (zone = dominant SoM connector side, or the power cluster)
 
 | sheet | anchor | block (x, y, w x h) | parts | est mm2 | notes |
 |---|---|---|---|---|---|
-| stm32_buttons | N | (21.5, 34, 13.55 x 6.85) | 5 | 92.8 |  |
-| stm32_debug_io | N | (7, 25, 17.14 x 15.52) | 27 | 266 |  |
-| stm32_h7_clock | E | (36, 35, 4.51 x 5.15) | 3 | 23.2 |  |
-| stm32_h7_mcu | @stm32_usb_port | (25, 8.5, 24.67 x 24.67) | 8 | 608.6 |  |
-| stm32_power_load | E | (9, 1.5, 10.11 x 8.45) | 14 | 85.4 |  |
+| stm32_buttons | N | (19.5, 33, 13.55 x 6.85) | 5 | 92.8 |  |
+| stm32_debug_io | N | (0.5, 23, 20.71 x 12.22) | 27 | 253.1 |  |
+| stm32_h7_clock | E | (37.5, 35, 3.85 x 3.45) | 3 | 13.3 |  |
+| stm32_h7_mcu | @stm32_usb_port | (23, 8.5, 24.67 x 24.67) | 12 | 608.6 |  |
+| stm32_power_load | E | (8, 35.5, 18.72 x 5.11) | 14 | 95.7 |  |
 | stm32_power_or | E | (19.5, 0.5, 30.14 x 6.51) | 14 | 196.2 |  |
-| stm32_rail_sense | E | (1, 25, 6.23 x 10.95) | 33 | 68.2 |  |
+| stm32_rail_sense | E | (7, 2.5, 11.16 x 6.23) | 35 | 69.5 |  |
 
 ## Routing constraint classes (JLC06161H-3313 — from tool/src/core/constraints.cpp)
 
 | class | nets | geometry (track/gap mm) | match budget |
 |---|---|---|---|
 | DP100_DIFF | 8 | 0.1148 / 0.2032 | intra-pair <= 1.27 mm; inter-pair <= 1.27 mm |
-| DP90_USB | 4 | 0.1455 / 0.2032 | intra-pair <= 3.81 mm; inter-pair <= 3.81 mm |
+| DP90_USB | 6 | 0.1455 / 0.2032 | intra-pair <= 3.81 mm; inter-pair <= 3.81 mm |
 | I2C | 2 | - | - |
 | SD_1V8 | 6 | - | bus to CLK <= 2.5 mm (policy) |
 
@@ -56,6 +56,6 @@ Full per-net table: `boards/carrier/manufacturing/layout_constraints.csv` (+ the
 
 | regulator | sheet | rail | I out (A) | est dissipation |
 |---|---|---|---|---|
-| AP2112K-3.3TRG1 (U1) | stm32_power_load | +VIN -> +3V3_SC | 0.151 | ~0.20 W |
+| AP2112K-3.3TRG1 (U1) | stm32_power_load | +VIN -> +3V3_SC | 0.154 | ~0.21 W |
 
 Numbers are the power-tree gate's worst-case declared draws (`boards/carrier/reports/power_tree.txt`); regulators above ~0.3 W want copper pours + stitching vias.

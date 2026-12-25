@@ -1,18 +1,18 @@
 ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again
 ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures
 A. differential pairs whose two pins in a row of crowded pins are not neighbours: 0, of which 0 fail the board, being in different rows or with more than 1 pin between them, so the pair cannot leave the part coupled
-B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 433 searched in 0.3 s
+B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 442 searched in 0.6 s
   pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: 0
   not settled within the search budget either way: 0
-C. pairs coupled by the pairs stage alone: 1 of 2 in 7.3 s; global plan overuse left 131.0 track widths and via sites; most crowded cells: F.Cu at 65.2, 55.6 (5.9 over), F.Cu at 50.8, 43.6 (3.4 over), B.Cu at 56.8, 30.4 (3.4 over), F.Cu at 70.0, 49.6 (3.0 over), F.Cu at 47.2, 52.0 (3.0 over), F.Cu at 64.0, 55.6 (3.0 over), F.Cu at 68.8, 50.8 (2.9 over), F.Cu at 35.2, 48.4 (2.5 over), F.Cu at 49.6, 41.2 (2.4 over), F.Cu at 68.8, 46.0 (2.4 over), F.Cu at 59.2, 56.8 (2.4 over), B.Cu at 50.8, 25.6 (2.4 over)
-D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 2100.000 mm2 of the board's bounding box: 8 nets, 1.209 mm2 in all, 0.06 % of the board
-  +USB_VBUS: 0.160 A, 0.024 mm widest track, 40.008 mm between 3 pins, 0.957 mm2 charged branch by branch, 0.05 % of the board
-  +USBC_VBUS: 0.160 A, 0.024 mm widest track, 27.410 mm between 5 pins, 0.250 mm2 charged branch by branch, 0.01 % of the board
-  +3V3: 0.005 A, 0.000 mm widest track, 9.464 mm between 6 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
-  +3V3_VCCO13: 0.001 A, 0.000 mm widest track, 24.654 mm between 4 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
-  +3V3_VCCO33: 0.001 A, 0.000 mm widest track, 19.330 mm between 4 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
-  +3V3_VCCO34: 0.001 A, 0.000 mm widest track, 17.987 mm between 3 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
-  +1V8: 0.002 A, 0.000 mm widest track, 12.944 mm between 5 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
-  +3V3_VCCO35: 0.001 A, 0.000 mm widest track, 13.222 mm between 4 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
+C. pairs coupled by the pairs stage alone: 3 of 3 in 4.8 s; global plan overuse left 145.0 track widths and via sites; most crowded cells: F.Cu at 47.2, 50.8 (6.4 over), F.Cu at 66.4, 55.6 (5.8 over), In2.Cu at 73.6, 26.8 (4.4 over), B.Cu at 37.6, 29.2 (3.4 over), F.Cu at 50.8, 26.8 (3.0 over), F.Cu at 52.0, 26.8 (3.0 over), F.Cu at 48.4, 49.6 (3.0 over), F.Cu at 49.6, 28.0 (2.9 over), F.Cu at 47.2, 43.6 (2.9 over), F.Cu at 47.2, 52.0 (2.9 over), B.Cu at 40.0, 28.0 (2.9 over), F.Cu at 54.4, 31.6 (2.5 over)
+D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 2100.000 mm2 of the board's bounding box: 10 nets, 0.715 mm2 in all, 0.03 % of the board
+  +USB_VBUS: 0.163 A, 0.025 mm widest track, 20.558 mm between 3 pins, 0.382 mm2 charged branch by branch, 0.02 % of the board
+  +USBC_VBUS: 0.163 A, 0.025 mm widest track, 48.053 mm between 5 pins, 0.324 mm2 charged branch by branch, 0.02 % of the board
+  Net-(Q1001-D): 0.030 A, 0.002 mm widest track, 0.977 mm between 2 pins, 0.002 mm2 charged branch by branch, 0.00 % of the board
+  +3V3: 0.005 A, 0.000 mm widest track, 14.161 mm between 6 pins, 0.002 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO34: 0.001 A, 0.000 mm widest track, 45.525 mm between 3 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO33: 0.001 A, 0.000 mm widest track, 46.216 mm between 4 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO13: 0.001 A, 0.000 mm widest track, 37.066 mm between 4 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO35: 0.001 A, 0.000 mm widest track, 32.994 mm between 4 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
 ROUTE READY: PASS
 

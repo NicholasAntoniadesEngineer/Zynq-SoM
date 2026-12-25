@@ -8,7 +8,39 @@
     "STM32_DAC1": "STM32_I2C2_SDA",
     "STM32_DAC2": "STM32_I2C2_SCL",
     "IO_L20_P_33": "FAN_PWM",
-    "IO_L20_N_33": "FAN_TACH"
+    "IO_L20_N_33": "FAN_TACH",
+    "IO_L13_MRCC_P_13": "GPIO_A_0",
+    "IO_L13_MRCC_N_13": "GPIO_A_1",
+    "IO_L4_P_33": "GPIO_A_2",
+    "IO_L4_N_33": "GPIO_A_3",
+    "IO_L1P_13": "GPIO_A_4",
+    "IO_L1_N_13": "GPIO_A_5",
+    "IO_L2_P_13": "GPIO_A_6",
+    "IO_25_33": "GPIO_A_7",
+    "IO_L15_P_33": "GPIO_A_8",
+    "IO_L15_N_33": "GPIO_A_9",
+    "IO_L14_SRCC_P_33": "GPIO_A_10",
+    "IO_L14_SRCC_N_33": "GPIO_A_11",
+    "IO_L11_SRCC_P_33": "GPIO_A_12",
+    "IO_L11_SRCC_N_33": "GPIO_A_13",
+    "IO_L6_P_33": "GPIO_A_14",
+    "IO_L16_N_33": "GPIO_A_15",
+    "IO_L1_P_35": "GPIO_B_0",
+    "IO_L1_N_35": "GPIO_B_1",
+    "IO_L5_P_35": "GPIO_B_2",
+    "IO_L5_N_35": "GPIO_B_3",
+    "IO_L10_P_35": "GPIO_B_4",
+    "IO_L10_N_35": "GPIO_B_5",
+    "IO_L15_DQS_P_35": "GPIO_B_6",
+    "IO_L15_DQS_N_35": "GPIO_B_7",
+    "IO_L3_DQS_P_33": "GPIO_B_8",
+    "IO_L3_DQS_N_33": "GPIO_B_9",
+    "IO_L5_P_33": "GPIO_B_10",
+    "IO_L5_N_33": "GPIO_B_11",
+    "IO_L12_MRCC_P_34": "GPIO_B_12",
+    "IO_L3P_PUDC_34": "GPIO_B_13",
+    "IO_L7_P_34": "GPIO_B_14",
+    "IO_L7_N_34": "GPIO_B_15"
   },
   "pudc_straps": {},
   "vcco_rail_map": {
@@ -21,7 +53,7 @@
     "VIN": "+5V_SOM"
   },
   "isolated_som_rails": {
-    "+3V3": "SoM MPM3834 3V3 output on J1.24-27 — carrier LM61460 (power:U2) is the only +3V3 source",
-    "+1V8": "SoM MPM3834 1V8 output on J1.56/58/60 — carrier AP2112K (power:U3) is the only +1V8 source"
+    "+3V3": "SoM MPM3834 3V3 output on J1.24-27 \u2014 carrier LM61460 (power:U2) is the only +3V3 source",
+    "+1V8": "SoM MPM3834 1V8 output on J1.56/58/60 \u2014 carrier AP2112K (power:U3) is the only +1V8 source"
   }
 }

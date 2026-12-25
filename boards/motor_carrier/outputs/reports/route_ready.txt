@@ -1,17 +1,19 @@
 ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again
 ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures
 A. differential pairs whose two pins in a row of crowded pins are not neighbours: 0, of which 0 fail the board, being in different rows or with more than 1 pin between them, so the pair cannot leave the part coupled
-B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 1140 searched in 11.1 s
-  pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: 0
+B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 1095 searched in 17.8 s
+  pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: 1
+    R6005.2 on Net-(U6002-CS+); met track planned track on +VESC_P, track planned sense track on +VESC_MID, track planned sense track on +VESC_P, track planned sense track on +VESC, via of the router on Net-(U6002-CS+), track of the router on /esc_power_and_control/PROT_VS
   not settled within the search budget either way: 0
-C. pairs coupled by the pairs stage alone: 11 of 12 in 56.4 s; global plan overuse left 466.1 track widths and via sites; most crowded cells: F.Cu at 116.4, 119.8 (5.8 over), B.Cu at 127.2, 76.5 (5.1 over), B.Cu at 128.4, 76.5 (5.1 over), F.Cu at 139.2, 115.0 (4.8 over), F.Cu at 140.4, 117.3 (4.8 over), B.Cu at 102.0, 129.3 (4.8 over), F.Cu at 135.6, 70.5 (4.5 over), B.Cu at 109.2, 63.4 (4.5 over), B.Cu at 138.0, 81.3 (4.5 over), B.Cu at 147.6, 85.0 (4.5 over), F.Cu at 140.4, 129.3 (4.2 over), B.Cu at 117.6, 144.9 (4.2 over)
-D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 12836.250 mm2 of the board's bounding box: 7 nets, 13.041 mm2 in all, 0.10 % of the board
-  Net-(U13004-SW): 1.854 A, 0.704 mm widest track, 7.106 mm between 2 pins, 5.002 mm2 charged branch by branch, 0.04 % of the board
-  Net-(U21002-SW): 1.704 A, 0.627 mm widest track, 5.876 mm between 2 pins, 3.682 mm2 charged branch by branch, 0.03 % of the board
-  Net-(U11001-SW): 1.500 A, 0.525 mm widest track, 3.950 mm between 2 pins, 2.076 mm2 charged branch by branch, 0.02 % of the board
-  Net-(U11002-SW): 1.500 A, 0.525 mm widest track, 3.950 mm between 2 pins, 2.076 mm2 charged branch by branch, 0.02 % of the board
-  +5V_FAN: 0.200 A, 0.033 mm widest track, 5.998 mm between 2 pins, 0.196 mm2 charged branch by branch, 0.00 % of the board
-  +1V8: 0.006 A, 0.000 mm widest track, 40.111 mm between 3 pins, 0.009 mm2 charged branch by branch, 0.00 % of the board
-  +1V8_REG: 0.006 A, 0.000 mm widest track, 5.596 mm between 2 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+C. pairs coupled by the pairs stage alone: 6 of 12 in 140.8 s; global plan overuse left 1160.5 track widths and via sites; most crowded cells: F.Cu at 84.2, 65.0 (13.2 over), B.Cu at 101.0, 68.6 (10.4 over), B.Cu at 66.2, 77.0 (10.1 over), F.Cu at 85.5, 68.6 (10.0 over), F.Cu at 143.1, 61.4 (8.5 over), F.Cu at 85.5, 54.2 (8.4 over), B.Cu at 69.8, 72.2 (8.2 over), F.Cu at 84.2, 51.8 (8.1 over), F.Cu at 129.8, 95.0 (8.1 over), B.Cu at 153.8, 98.6 (8.0 over), B.Cu at 151.4, 68.6 (7.6 over), F.Cu at 144.2, 66.2 (7.0 over)
+D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 12195.750 mm2 of the board's bounding box: 17 nets, 15.432 mm2 in all, 0.13 % of the board
+  Net-(U21002-SW): 1.704 A, 0.627 mm widest track, 12.962 mm between 2 pins, 8.122 mm2 charged branch by branch, 0.07 % of the board
+  Net-(U13004-SW): 1.854 A, 0.704 mm widest track, 3.870 mm between 2 pins, 2.724 mm2 charged branch by branch, 0.02 % of the board
+  Net-(U11002-SW): 1.500 A, 0.525 mm widest track, 4.460 mm between 2 pins, 2.344 mm2 charged branch by branch, 0.02 % of the board
+  Net-(U11001-SW): 1.500 A, 0.525 mm widest track, 4.021 mm between 2 pins, 2.113 mm2 charged branch by branch, 0.02 % of the board
+  +5V_FAN: 0.200 A, 0.033 mm widest track, 5.189 mm between 3 pins, 0.117 mm2 charged branch by branch, 0.00 % of the board
+  +1V8: 0.006 A, 0.000 mm widest track, 31.275 mm between 3 pins, 0.004 mm2 charged branch by branch, 0.00 % of the board
+  Net-(D6009-A): 0.009 A, 0.000 mm widest track, 7.423 mm between 2 pins, 0.003 mm2 charged branch by branch, 0.00 % of the board
+  +1V8_REG: 0.006 A, 0.000 mm widest track, 12.731 mm between 2 pins, 0.003 mm2 charged branch by branch, 0.00 % of the board
 ROUTE READY: PASS
 

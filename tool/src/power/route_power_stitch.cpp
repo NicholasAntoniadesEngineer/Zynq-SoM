@@ -17,7 +17,14 @@ constexpr NamedConstant stitch_sort_batch{"stitch_sort_batch", 64, "sites", "pol
     "initial partial sort batch size when choosing split-rail stitching via candidates closest to an anchor or corridor target"};
 constexpr NamedConstant stitch_load_sort_mult{"stitch_load_sort_mult", 8, "sites", "policy",
     "multiplier on wanted per-load stitch count for the initial partial sort batch size"};
-[[maybe_unused]] constexpr std::array route_power_stitch_local_registry{stitch_sort_batch, stitch_load_sort_mult};
+constexpr NamedConstant stitch_max_drop_reach{"stitch_max_drop_reach", 15000000, "nm", "policy",
+    "maximum outer-copper search reach around one heavy pin during split-rail drop placement"};
+constexpr NamedConstant stitch_stride_ring{"stitch_stride_ring", 4, "cells", "policy",
+    "inner ring radius in power cells around a heavy pin scanned at full stride before applying drop_stride in split-rail drop placement"};
+constexpr NamedConstant stitch_probe_mult{"stitch_probe_mult", 4, "ratio", "policy",
+    "multiplier on drop_trials capping total probed start sites per split-rail drop search loop even when no legal drop is found"};
+[[maybe_unused]] constexpr std::array route_power_stitch_local_registry{
+    stitch_sort_batch, stitch_load_sort_mult, stitch_max_drop_reach, stitch_stride_ring, stitch_probe_mult};
 
 }
 
@@ -186,9 +193,10 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                 const Nm full_needs = on_primary.copper > 0 ? width_for(amps, on_primary.copper, primary_inner) : 0;
                 const Nm base_reach = std::max(full_needs, static_cast<Nm>(constants::power_seek.value) * cell);
                 const bool primary_feed = amps >= constants::feed_anchor_amps.value || (load->amps > 0.0 && positive_feed_load_count == 1);
-                const Nm reach = primary_feed
-                                     ? std::max(base_reach, static_cast<Nm>(constants::feed_drop_reach.value))
-                                     : base_reach;
+                const Nm unclipped_reach = primary_feed
+                                               ? std::max(base_reach, static_cast<Nm>(constants::feed_drop_reach.value))
+                                               : base_reach;
+                const Nm reach = std::min(unclipped_reach, static_cast<Nm>(stitch_max_drop_reach.value));
                 const Box box = smd_pad.shape.bound();
                 const Point from = centre_of(smd_pad);
                 const bool tapped = std::any_of(probe.taps.begin(), probe.taps.end(), [&](const auto& tap) { return tap.second == smd_pad.owner; });
@@ -272,6 +280,19 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                 std::optional<PinDrop> partial_same;
                 const std::size_t max_hits = count * (layers_of_net.size() - 1);
                 const std::size_t trial_limit = static_cast<std::size_t>(constants::drop_trials.value);
+                const std::size_t probe_limit = trial_limit * static_cast<std::size_t>(stitch_probe_mult.value);
+                const auto start_via_ok = [&](Point spot, Nm vip_inset) -> bool {
+                    Item v = via(probe, net, spot);
+                    v.owner = planned_drop;
+                    if (!within(v.shape, probe.outline, probe.rules.edge_clearance) || !probe_world.clear_of(v) ||
+                        !probe_world.has_pad_mask_dam(v, mask_dam, vip_inset))
+                        return false;
+                    if (!on_primary.holds(net, spot, margin, &primary_grid) || primary_islands.under(v).empty() ||
+                        !foreign_guard.admits(v))
+                        return false;
+                    const auto& existing = used_drills[net];
+                    return std::none_of(existing.begin(), existing.end(), [&](Point prev) { return spacing(spot, prev) < closest; });
+                };
                 const auto record_partial = [&](const std::optional<PinDrop>& cand) {
                     if (cand && (!partial_same || cand->has > partial_same->has)) partial_same = cand;
                 };
@@ -347,9 +368,12 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                         }
                         std::stable_sort(ray_spots.begin(), ray_spots.end(), [](const RaySpot& a, const RaySpot& b) { return a.away < b.away; });
                         std::vector<Point> tried_starts;
+                        std::size_t probed_starts = 0;
                         for (const RaySpot& spot : ray_spots) {
-                            if (tried_starts.size() >= trial_limit) break;
+                            if (tried_starts.size() >= trial_limit || probed_starts >= probe_limit) break;
                             if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, spot.start) < kind.pad; })) continue;
+                            if (!start_via_ok(spot.start, vip_inset)) continue;
+                            ++probed_starts;
                             std::size_t hits = 0;
                             if (std::optional<PinDrop> candidate = try_spread_split(
                                     [&](Nm pitch, std::size_t& out_h) {
@@ -372,23 +396,30 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                         const std::int64_t c1 = std::min(lattice.columns - 1, (box.x1 + reach - lattice.origin.x) / lattice.cell);
                         const std::int64_t r0 = std::max<std::int64_t>(0, (box.y0 - reach - lattice.origin.y) / lattice.cell);
                         const std::int64_t r1 = std::min(lattice.rows - 1, (box.y1 + reach - lattice.origin.y) / lattice.cell);
+                        const std::int64_t stride = static_cast<std::int64_t>(constants::drop_stride.value);
+                        const Nm stride_ring = static_cast<Nm>(stitch_stride_ring.value) * cell;
                         std::vector<std::pair<Nm, Point>> cells;
                         for (std::int64_t r = r0; r <= r1; ++r)
                             for (std::int64_t c = c0; c <= c1; ++c) {
                                 const Point pt = lattice.centre(c, r);
                                 const Nm away = apart_from(pt, box);
-                                if (away > reach || !on_primary.holds(net, pt, margin, &primary_grid)) continue;
+                                if (away > reach) continue;
+                                if (away > stride_ring && ((r - r0) % stride != 0 || (c - c0) % stride != 0)) continue;
+                                if (!on_primary.holds(net, pt, margin, &primary_grid)) continue;
                                 cells.emplace_back(away, pt);
                             }
                         std::stable_sort(cells.begin(), cells.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
                         std::vector<Point> tried_starts;
+                        std::size_t probed_starts = 0;
                         for (const auto& cell_entry : cells) {
                             const Nm away = cell_entry.first;
                             const Point start = cell_entry.second;
-                            if (tried_starts.size() >= trial_limit) break;
+                            if (tried_starts.size() >= trial_limit || probed_starts >= probe_limit) break;
                             if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, start) < kind.pad; })) continue;
                             const Nm dx = start.x - from.x, dy = start.y - from.y;
                             if (dx == 0 && dy == 0) continue;
+                            if (!start_via_ok(start, vip_inset)) continue;
+                            ++probed_starts;
                             Point anchor = from;
                             if (tapped) {
                                 if (std::abs(dx) > std::abs(dy)) anchor = {dx > 0 ? box.x1 : box.x0, from.y};

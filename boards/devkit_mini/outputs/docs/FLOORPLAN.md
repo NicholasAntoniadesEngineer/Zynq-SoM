@@ -19,28 +19,28 @@ SoM outline: **50 x 42 mm**.
 | J2 | (136.5, 129.5) rot 180 | (29, 38.5) | 19.8 x 3.78 mm |
 | J3 | (154.5, 112) rot 90 | (47, 21) | 3.78 x 19.8 mm |
 
-Derived board: **104 x 98 mm**; SoM origin at **(27, 28)** (centered). All coordinates below are board-frame mm, origin top-left, +y down (KiCad convention).
+Derived board: **112 x 96 mm**; SoM origin at **(31, 27)** (centered). All coordinates below are board-frame mm, origin top-left, +y down (KiCad convention).
 
-Outline derivation: SoM 50x42 + 7mm halo + 11mm connector band/edge -> core 86x78; component area 1475mm2 / 0.6 fill -> area floor 82x74; + 3mm perimeter keepout -> 95x85 mm (rounded up to 5mm grid); then bounded search over aspects 1, 1.1, 1.1176, 1.2, 1.3, 1.4 -> 104x98 mm (the smallest feasible board FOUND by this bounded aspect/grid search and greedy packing order, not a global minimum; holding the REAL 2-sided packed blocks with the estimated cross-subsystem airwire 2032 mm; advisory airwire reference 2726 mm, not an acceptance constraint), SoM 50x42 centered.
+Outline derivation: SoM 50x42 + 7mm halo + 11mm connector band/edge -> core 86x78; component area 2061mm2 / 0.6 fill -> area floor 88x80; + 3mm perimeter keepout -> 95x90 mm (rounded up to 5mm grid); then bounded search over aspects 1, 1.0556, 1.1, 1.2, 1.3, 1.4 -> 112x96 mm (the smallest feasible board FOUND by this bounded aspect/grid search and greedy packing order, not a global minimum; holding the REAL 2-sided packed blocks with the estimated cross-subsystem airwire 3140 mm; advisory airwire reference 2800 mm, not an acceptance constraint), SoM 50x42 centered.
 
 ## Edge connectors (pinned to edges by their mating direction)
 
 | edge | sheet | block (x, y, w x h) | connector(s) | notes |
 |---|---|---|---|---|
-| N | pd_input | (43.5198, 1.5, 24.9604 x 22.0264) | TYPE-C-31-M-12 (USB-C receptacle) |  |
-| W | usb_uart_connector | (1.5, 43.5224, 13.8891 x 10.9551) | TYPE-C-31-M-12 (USB-C receptacle) |  |
+| N | usb_uart_connector | (50.5224, 1.5, 10.9551 x 13.8891) | TYPE-C-31-M-12 (USB-C receptacle) |  |
+| W | pd_input | (1.5, 12.3969, 16.6982 x 36.2062) | TYPE-C-31-M-12 (USB-C receptacle) |  |
 
 ## Interior blocks (zone = dominant SoM connector side, or the power cluster)
 
 | sheet | anchor | block (x, y, w x h) | parts | est mm2 | notes |
 |---|---|---|---|---|---|
-| debug_boot | N | (5, 11, 18.76 x 29.98) | 15 | 562.4 |  |
-| fan | E | (33, 73, 8.78 x 16.76) | 10 | 147.2 |  |
-| mechanical | E | (71, 13, 13 x 13) | 4 | 169 |  |
-| power | E | (78.8, 34.8396, 23.94 x 52.8604) | 53 | 1265.5 |  |
-| power_mon | E | (51, 84, 23.23 x 6.64) | 13 | 154.2 |  |
-| power_som | E | (43, 73, 28.1 x 9.6) | 20 | 269.8 |  |
-| uart_bridge | @usb_uart_connector | (14.2792, 55, 9.3051 x 15.03) | 10 | 139.9 |  |
+| debug_boot | N | (84, 14, 27.5 x 67.6) | 18 | 1859 |  |
+| fan | E | (19, 38, 8.78 x 16.76) | 12 | 147.2 |  |
+| mechanical | E | (64, 2, 13 x 13) | 4 | 169 |  |
+| power | E | (10.3, 70.8, 52.8604 x 23.94) | 56 | 1265.5 |  |
+| power_mon | E | (50, 17, 23.68 x 6.64) | 15 | 157.2 |  |
+| power_som | E | (1, 56, 28.1 x 9.6) | 20 | 269.8 |  |
+| uart_bridge | @usb_uart_connector | (39, 9, 9.3051 x 15.63) | 16 | 145.4 |  |
 
 ## Routing constraint classes (JLC06161H-3313 — from tool/src/core/constraints.cpp)
 

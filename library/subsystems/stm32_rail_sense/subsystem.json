@@ -5,6 +5,7 @@
   "interface": [
     "+VIN",
     "+3V3",
+    "+3V3_SC",
     "+1V8",
     "+VCCO_13",
     "+VCCO_33",
@@ -278,6 +279,21 @@
       }
     },
     {
+      "ref": "Q1",
+      "part": "AO3400A",
+      "symbol": "Transistor_FET:Q_NMOS_GSD",
+      "footprint": "Package_TO_SOT_SMD:SOT-23"
+    },
+    {
+      "ref": "R18",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25741"
+      }
+    },
+    {
       "ref": "TP1",
       "symbol": "Connector:TestPoint",
       "value": "+3V3",
@@ -349,10 +365,17 @@
       ]
     },
     {
+      "name": "+3V3_SC",
+      "pins": [
+        "D3.2"
+      ]
+    },
+    {
       "name": "+1V8",
       "pins": [
         "R5.1",
-        "D3.2",
+        "Q1.1",
+        "R18.1",
         "TP2.1"
       ]
     },
@@ -403,7 +426,8 @@
         "C7.2",
         "R15.2",
         "R16.2",
-        "R17.2"
+        "Q1.2",
+        "R18.2"
       ]
     },
     {
@@ -489,6 +513,13 @@
         "D3.1",
         "R17.1"
       ]
+    },
+    {
+      "name": "LED_1V8_DRV",
+      "pins": [
+        "R17.2",
+        "Q1.3"
+      ]
     }
   ],
   "unconnected": [],
@@ -543,8 +574,13 @@
     },
     {
       "rail": "+1V8",
-      "amps": 0.002,
-      "note": "+1V8 rail-good LED + 10k/10k divider ~0.09 mA"
+      "amps": 0.001,
+      "note": "10k/10k +1V8 ADC divider ~0.09 mA + 100k Q1 gate pulldown ~0.018 mA"
+    },
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.003,
+      "note": "+1V8 rail-good LED driven from +3V3_SC via Q1 (AO3400A) + 330R"
     },
     {
       "rail": "+VCCO_13",
@@ -653,6 +689,16 @@
       "part": "R17",
       "role": "indicate",
       "pin": "D3.1"
+    },
+    {
+      "part": "Q1",
+      "role": "indicate",
+      "pin": "R17.2"
+    },
+    {
+      "part": "R18",
+      "role": "pull",
+      "pin": "Q1.1"
     }
   ],
   "free": [

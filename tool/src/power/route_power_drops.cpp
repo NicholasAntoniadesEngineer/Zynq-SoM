@@ -21,7 +21,12 @@ constexpr NamedConstant feed_routed_drop_budget{"feed_routed_drop_budget", 4000,
     "per-target lattice search budget used when routing an outer-copper feeder track from a blocked heavy pin to an open multi-via pour landing line"};
 constexpr NamedConstant max_drop_reach{"max_drop_reach", 15000000, "nm", "policy",
     "maximum outer-copper search reach around one heavy pin in drop_for so extreme-width rails do not blow up local drop search windows"};
-[[maybe_unused]] constexpr std::array route_power_drops_local_registry{vip_inset_max_bloat, feed_routed_drop_trials, feed_routed_drop_budget, max_drop_reach};
+constexpr NamedConstant drop_probe_mult{"drop_probe_mult", 4, "ratio", "policy",
+    "multiplier on drop_trials capping total probed start sites per drop search phase even when no legal drop is found"};
+constexpr NamedConstant drop_stride_ring{"drop_stride_ring", 4, "cells", "policy",
+    "inner ring radius in power cells around a heavy pin scanned at full stride before applying drop_stride"};
+[[maybe_unused]] constexpr std::array route_power_drops_local_registry{
+    vip_inset_max_bloat, feed_routed_drop_trials, feed_routed_drop_budget, max_drop_reach, drop_probe_mult, drop_stride_ring};
 
 }
 
@@ -190,6 +195,7 @@ std::optional<PinDrop> find_opposite_face_drop(const OppFaceHandoffInput& in) {
     const std::size_t steps = widest > closest ? static_cast<std::size_t>((widest - closest) / step_cell) : 0;
     const Nm max_ray = in.reach + std::max(pad_w, pad_h);
     const std::size_t max_gangs = std::min(gangs.size(), trial_limit);
+    const std::size_t probe_limit = trial_limit * static_cast<std::size_t>(drop_probe_mult.value);
     std::optional<PinDrop> best;
     std::size_t best_hits = 0;
     Nm best_away = std::numeric_limits<Nm>::max();
@@ -292,10 +298,12 @@ std::optional<PinDrop> find_opposite_face_drop(const OppFaceHandoffInput& in) {
             }
             std::stable_sort(ray_spots.begin(), ray_spots.end(), [](const RaySpot& a, const RaySpot& b) { return a.away < b.away; });
             std::vector<Point> tried_starts;
+            std::size_t probed_starts = 0;
             for (const RaySpot& spot : ray_spots) {
-                if (tried_starts.size() >= trial_limit) break;
+                if (tried_starts.size() >= trial_limit || probed_starts >= probe_limit) break;
                 if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, spot.start) < kind.pad; })) continue;
                 if (!spread_spot_ok(spot.start)) continue;
+                ++probed_starts;
                 bool legal_found = false;
                 const std::vector<Point> prefix{cand.gang_hub, spot.start};
                 const bool found = search_opp_spread(
@@ -309,25 +317,33 @@ std::optional<PinDrop> find_opposite_face_drop(const OppFaceHandoffInput& in) {
             }
         }
         if (best) return best;
+        const std::int64_t stride = static_cast<std::int64_t>(constants::drop_stride.value);
+        const Nm stride_ring = static_cast<Nm>(drop_stride_ring.value) * step_cell;
         std::vector<std::pair<Nm, Point>> grid_spots;
-        for (Nm y = cand.gang_hub.y - max_ray; y <= cand.gang_hub.y + max_ray; y += step_cell) {
-            for (Nm x = cand.gang_hub.x - max_ray; x <= cand.gang_hub.x + max_ray; x += step_cell) {
+        std::int64_t ry = 0;
+        for (Nm y = cand.gang_hub.y - max_ray; y <= cand.gang_hub.y + max_ray; y += step_cell, ++ry) {
+            std::int64_t rx = 0;
+            for (Nm x = cand.gang_hub.x - max_ray; x <= cand.gang_hub.x + max_ray; x += step_cell, ++rx) {
                 const Point pt{x, y};
                 const Nm away = apart_from(pt, box);
-                if (away > in.reach || !in.spread_pour_ok(pt)) continue;
+                if (away > in.reach) continue;
+                if (away > stride_ring && (ry % stride != 0 || rx % stride != 0)) continue;
+                if (!in.spread_pour_ok(pt)) continue;
                 grid_spots.emplace_back(away, pt);
             }
         }
         std::stable_sort(grid_spots.begin(), grid_spots.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         std::vector<Point> tried_starts;
+        std::size_t probed_starts = 0;
         for (const auto& grid_entry : grid_spots) {
             const Nm away = grid_entry.first;
             const Point start = grid_entry.second;
-            if (tried_starts.size() >= trial_limit) break;
+            if (tried_starts.size() >= trial_limit || probed_starts >= probe_limit) break;
             if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, start) < kind.pad; })) continue;
             if (!spread_spot_ok(start)) continue;
             const Nm ex = start.x - cand.gang_hub.x, ey = start.y - cand.gang_hub.y;
             if (ex == 0 && ey == 0) continue;
+            ++probed_starts;
             const Nm ax = std::abs(ex), ay = std::abs(ey);
             std::vector<std::vector<Point>> prefixes;
             if (ax == 0 || ay == 0 || ax == ay) {
@@ -540,13 +556,14 @@ std::optional<PinDrop> Planner::drop_for(const PourLoad& load, const std::vector
     };
     std::vector<std::pair<Nm, std::size_t>> cells;
     const std::int64_t stride = static_cast<std::int64_t>(constants::drop_stride.value);
+    const Nm stride_ring = static_cast<Nm>(drop_stride_ring.value) * grid_.cell;
     for (std::int64_t row = first_row; row <= last_row; ++row)
         for (std::int64_t column = first_column; column <= last_column; ++column) {
             const std::size_t at = grid_.index(column, row);
             if (owner[at] != self) continue;
             const Nm away = apart_from(grid_.centre(column, row), box);
             if (away > reach) continue;
-            if (away > 4 * grid_.cell && ((row - first_row) % stride != 0 || (column - first_column) % stride != 0)) continue;
+            if (away > stride_ring && ((row - first_row) % stride != 0 || (column - first_column) % stride != 0)) continue;
             cells.emplace_back(away, at);
         }
     std::stable_sort(cells.begin(), cells.end(), [](const auto& one, const auto& other) { return one.first < other.first; });
@@ -557,6 +574,8 @@ std::optional<PinDrop> Planner::drop_for(const PourLoad& load, const std::vector
     const std::array diagonal_dirs{std::pair<int, int>{1, 1}, std::pair<int, int>{1, -1}, std::pair<int, int>{-1, 1}, std::pair<int, int>{-1, -1}};
     std::optional<PinDrop> best;
     const std::size_t limit = static_cast<std::size_t>(constants::drop_trials.value);
+    const std::size_t probe_limit = limit * static_cast<std::size_t>(drop_probe_mult.value);
+    const bool fast_trial = !variant_.relief;
     const Nm half_w = (box.x1 - box.x0) / 2, half_h = (box.y1 - box.y0) / 2;
     const Nm max_ray = reach + std::max(box.x1 - box.x0, box.y1 - box.y0);
     bool inset_differed = false;
@@ -695,10 +714,12 @@ std::optional<PinDrop> Planner::drop_for(const PourLoad& load, const std::vector
             }
             std::stable_sort(ray_spots.begin(), ray_spots.end(), [](const RaySpot& one, const RaySpot& other) { return one.away < other.away; });
             std::vector<Point> tried_starts;
+            std::size_t probed_starts = 0;
             for (const RaySpot& spot : ray_spots) {
-                if (tried_starts.size() >= limit) break;
+                if (tried_starts.size() >= limit || probed_starts >= probe_limit) break;
                 if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, spot.start) < kind.pad; })) continue;
                 if (!via_spot_ok(spot.start)) continue;
+                ++probed_starts;
                 bool legal_found = false;
                 const std::vector<Point> prefix{spot.anchor, spot.start};
                 if (std::optional<PinDrop> kept = search_spread(
@@ -712,13 +733,15 @@ std::optional<PinDrop> Planner::drop_for(const PourLoad& load, const std::vector
             }
         }
         std::vector<Point> tried_starts;
+        std::size_t probed_starts = 0;
         for (const auto& [away, at] : cells) {
-            if (tried_starts.size() >= limit) break;
+            if (tried_starts.size() >= limit || probed_starts >= probe_limit) break;
             const Point start = grid_.centre(grid_.column_of(at), grid_.row_of(at));
             if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, start) < kind.pad; })) continue;
             const Nm dx = start.x - from.x, dy = start.y - from.y;
             if (dx == 0 && dy == 0) continue;
             if (!via_spot_ok(start)) continue;
+            ++probed_starts;
             Point anchor = from;
             if (tapped) {
                 if (std::abs(dx) > std::abs(dy)) anchor = {dx > 0 ? box.x1 : box.x0, from.y};
@@ -810,18 +833,20 @@ std::optional<PinDrop> Planner::drop_for(const PourLoad& load, const std::vector
             return evaluate_drop(start, anchor, step_x, step_y, {anchor});
         };
         tried_starts.clear();
+        probed_starts = 0;
         for (const auto& [away, at] : cells) {
-            if (tried_starts.size() >= limit) break;
+            if (tried_starts.size() >= limit || probed_starts >= probe_limit) break;
             const Point start = grid_.centre(grid_.column_of(at), grid_.row_of(at));
             if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, start) < kind.pad; })) continue;
             const double across = static_cast<double>(start.x - from.x), down = static_cast<double>(start.y - from.y), length = std::hypot(across, down);
             if (length == 0) continue;
             if (!via_spot_ok(start)) continue;
+            ++probed_starts;
             bool legal_found = false;
             if (std::optional<PinDrop> kept = search_spread([&](std::size_t, Nm pitch) { return line_at(start, across, down, length, pitch); }, legal_found)) return kept;
             if (legal_found) tried_starts.push_back(start);
         }
-        if (!best && primary_feed && !cells.empty() &&
+        if (!fast_trial && !best && primary_feed && !cells.empty() &&
             *pad >= board_.fixed.data() && *pad < board_.fixed.data() + board_.fixed.size()) {
             const std::size_t pad_id = static_cast<std::size_t>(*pad - board_.fixed.data());
             struct RoutedCand {
@@ -831,12 +856,14 @@ std::optional<PinDrop> Planner::drop_for(const PourLoad& load, const std::vector
             };
             std::vector<RoutedCand> routed_cands;
             tried_starts.clear();
+            probed_starts = 0;
             std::size_t sufficient_starts = 0;
             for (const auto& [away, at] : cells) {
-                if (sufficient_starts >= limit || tried_starts.size() >= 2 * limit) break;
+                if (sufficient_starts >= limit || tried_starts.size() >= 2 * limit || probed_starts >= probe_limit) break;
                 const Point start = grid_.centre(grid_.column_of(at), grid_.row_of(at));
                 if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, start) < kind.pad; })) continue;
                 if (!via_spot_ok(start)) continue;
+                ++probed_starts;
                 const Nm ex = start.x - from.x, ey = start.y - from.y;
                 std::vector<std::pair<int, int>> all_dirs;
                 for (const auto& d : cardinal_dirs) all_dirs.push_back(d);
@@ -1004,7 +1031,7 @@ std::optional<PinDrop> Planner::drop_for(const PourLoad& load, const std::vector
     };
     std::optional<PinDrop> same_face = pick_same_face();
     if (same_face && same_face->has >= needs) return same_face;
-    if (count > 1 && board_.rules.layers.size() >= 2) {
+    if (!fast_trial && count > 1 && board_.rules.layers.size() >= 2) {
         const auto opp_spot_ok = [&](Point spot, Nm vip_inset) {
             const bool holds = on.holds(load.net, spot, margin, &grid);
             if (trace != nullptr) trace->holds.emplace(std::make_pair(spot.x, spot.y), holds ? char{1} : char{0});

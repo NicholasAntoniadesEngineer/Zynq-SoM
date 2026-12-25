@@ -1,6 +1,9 @@
 {
   "name": "devkit_mini",
-  "placement_requirements": {"applicable": false, "statement": "NOT APPLICABLE: reviewed ownership declarations cover carrier board_aux/bringup_rails only; devkit_mini has neither requirement set. No qualitative placement approval implied."},
+  "placement_requirements": {
+    "applicable": false,
+    "statement": "NOT APPLICABLE: reviewed ownership declarations cover carrier board_aux/bringup_rails only; devkit_mini has neither requirement set. No qualitative placement approval implied."
+  },
   "placement": {
     "wired_sheets": [
       "pd_input",
@@ -31,7 +34,10 @@
   "silk_labels": {
     "headers": {
       "J1001": "JTAG",
-      "J1002": "SWD"
+      "J1002": "SWD",
+      "J1003": "PS_IO",
+      "J1004": "GPIO_A",
+      "J1005": "GPIO_B"
     },
     "switches": {
       "SW1001": "BOOT: DFU BSEL0 BSEL1",

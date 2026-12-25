@@ -126,7 +126,7 @@ public:
     bool move_many(const std::vector<Move>& moves) {
         return moves.size() == 1 ? move(moves.front().part, moves.front().pose) : attempt(moves, nullptr, true);
     }
-    bool crowds_escape(std::size_t part, const Pose& pose) const;
+    bool crowds_escape(std::size_t part, const Pose& pose, const std::vector<char>* ignored = nullptr) const;
     Probe probe(const std::vector<Move>& moves);
     bool move_or_probe(const std::vector<Move>& moves, std::vector<std::size_t>& blockers);
     std::optional<Violation> breach(std::size_t part) const { return breach_at(part, 0, nullptr); }
@@ -150,6 +150,7 @@ public:
     std::vector<Margin> margins() const;
 
 private:
+    friend struct KernelDetail;
     struct Land {
         Box box;
         int net = no_net;

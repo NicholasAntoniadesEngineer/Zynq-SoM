@@ -1,12 +1,22 @@
 golden renders: DRIFT (explicit --bless to accept):
-3d_back: drift 21/256 bits
-3d_bottom: drift 26/256 bits
-3d_front: drift 17/256 bits
-3d_left: drift 24/256 bits
-3d_persp: drift 27/256 bits
-3d_persp_rear: drift 38/256 bits
-3d_right: drift 23/256 bits
-3d_top: drift 37/256 bits
+3d_back: drift 23/256 bits
+3d_bottom: drift 29/256 bits
+3d_front: drift 19/256 bits
+3d_left: drift 26/256 bits
+3d_persp: drift 53/256 bits
+3d_persp_rear: drift 56/256 bits
+3d_right: drift 26/256 bits
+3d_top: drift 39/256 bits
 bringup_rails: drift 47/256 bits
 debug_boot: drift 23/256 bits
+fan: drift 20/256 bits
+microsd: drift 13/256 bits
+pd_input: drift 43/256 bits
+power_mon: drift 22/256 bits
+uart_bridge.1: NEW sheet (no golden)
+uart_bridge.2: NEW sheet (no golden)
+usbc_otg.1: NEW sheet (no golden)
+usbc_otg.2: NEW sheet (no golden)
 user_io: drift 54/256 bits
+uart_bridge: golden exists but no render
+usbc_otg: golden exists but no render

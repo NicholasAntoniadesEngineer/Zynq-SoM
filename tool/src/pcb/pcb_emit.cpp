@@ -23,11 +23,45 @@ constexpr NamedConstant iso_bridge_non_iso_clear_mm{"iso_bridge_non_iso_clear_mm
     "minimum clearance margin kept when trimming an isolation bridge corridor box away from nearby non-isolated pads"};
 constexpr NamedConstant iso_bridge_small_part_pins{"iso_bridge_small_part_pins", 2, "pins", "policy",
     "maximum pad count of a discrete termination component whose corridor-contained pads propagate allowed nets across the isolation bridge"};
-constexpr NamedConstant iso_bridge_passes{"iso_bridge_passes", 2, "passes", "policy",
+constexpr NamedConstant iso_bridge_passes{"iso_bridge_passes", 3, "passes", "policy",
     "fixed-point propagation passes over small corridor components for isolation bridge net collection"};
+constexpr NamedConstant iso_bridge_max_net_pins{"iso_bridge_max_net_pins", 12, "pins", "policy",
+    "maximum pin degree of a private secondary-side termination net eligible for Ethernet isolation bridge propagation"};
 [[maybe_unused]] constexpr std::array pcb_emit_local_registry{
     iso_bridge_max_span_mm, iso_bridge_pad_reach_mm, iso_bridge_face_depth_mm,
-    iso_bridge_non_iso_clear_mm, iso_bridge_small_part_pins, iso_bridge_passes};
+    iso_bridge_non_iso_clear_mm, iso_bridge_small_part_pins, iso_bridge_passes, iso_bridge_max_net_pins};
+bool box_inside_any(const Box4& pb, const std::array<Box4, 3>& regions) {
+    return std::any_of(regions.begin(), regions.end(), [&](const Box4& v) {
+        return pb.x0 >= v.x0 && pb.x1 <= v.x1 && pb.y0 >= v.y0 && pb.y1 <= v.y1;
+    });
+}
+void trim_sec_box_against_pad(Box4& box, const Box4& keep, const Box4& pb, const Box4& inflated) {
+    const auto area = [](const Box4& b) {
+        return (b.x1 > b.x0 && b.y1 > b.y0) ? (b.x1 - b.x0) * (b.y1 - b.y0) : 0.0;
+    };
+    const auto try_cut = [&](const Box4& cut, bool require_keep) -> bool {
+        std::array<Box4, 4> cands{
+            Box4{std::max(box.x0, cut.x1), box.y0, box.x1, box.y1},
+            Box4{box.x0, box.y0, std::min(box.x1, cut.x0), box.y1},
+            Box4{box.x0, std::max(box.y0, cut.y1), box.x1, box.y1},
+            Box4{box.x0, box.y0, box.x1, std::min(box.y1, cut.y0)}};
+        double best_area = 0.0;
+        Box4 best{};
+        bool found = false;
+        for (const Box4& c : cands) {
+            const double a = area(c);
+            if (a <= best_area) continue;
+            if (require_keep && (c.x0 > keep.x0 || c.x1 < keep.x1 || c.y0 > keep.y0 || c.y1 < keep.y1)) continue;
+            best_area = a;
+            best = c;
+            found = true;
+        }
+        if (found) box = best;
+        return found;
+    };
+    if (!try_cut(inflated, true) && !try_cut(pb, true) && !try_cut(inflated, false))
+        try_cut(pb, false);
+}
 }
 const PcbEmitPolicy &default_pcb_emit_policy() {
     static const PcbEmitPolicy policy = [] {
@@ -78,6 +112,7 @@ PcbEmitPolicy pcb_emit_policy(const ProjectConfig &c) {
     p.default_clearance = std::max(0.10, fab_space);
     p.power_clearance = std::max(0.15, fab_space);
     p.pour_clearance = std::max(0.15, fab_space);
+    p.gnd_plane_clearance = p.pour_clearance;
     p.silk_to_floor = true;
     p.title_inside = true;
     p.interface_reference_labels_only = true;
@@ -107,8 +142,6 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         throw PcbEmissionError("label seats were supplied while labels are off");
     if (!std::isfinite(m.board_w) || !std::isfinite(m.board_h) || m.board_w <= 0 || m.board_h <= 0)
         throw PcbEmissionError("PCB outline dimensions must be finite and positive");
-    // Typed callers bypass the JSON boundary. Reject nonfinite geometry before
-    // it can reach the silk spatial index's floating-to-integer cell conversion.
     auto finite = [](std::initializer_list<double> values) {
         return std::all_of(values.begin(), values.end(), [](double v) { return std::isfinite(v); });
     };
@@ -199,6 +232,7 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
     struct IsoPart {
         std::string ref;
         Box4 body;
+        Box4 void_box;
         std::set<std::string> sig_nets;
         bool back = false;
     };
@@ -206,15 +240,15 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
     for (const auto &i : m.insts)
         if (const IsolationFact *isolation = part_fact_for(p.isolation, i.value, i.footprint)) {
             const Box4 body = body_box(i);
+            const Box4 vbox = isolation_void_rect(body, isolation->margin_mm, counts);
             std::set<std::string> sig_nets;
             for (const auto &[pad_name, net_pair] : i.pad_nets) {
                 (void)pad_name;
                 if (!net_pair.second.empty() && net_pair.second != "GND")
                     sig_nets.insert(net_pair.second);
             }
-            iso_parts.push_back({i.ref, body, std::move(sig_nets), i.side == "bottom"});
-            const auto corners = rect_corners_ccw(isolation_void_rect(body, isolation->margin_mm, counts));
-            const auto body_corners = rect_corners_ccw(body);
+            iso_parts.push_back({i.ref, body, vbox, std::move(sig_nets), i.side == "bottom"});
+            const auto corners = rect_corners_ccw(vbox);
             const std::string front = board_stackup().copper.front().name;
             const std::string back = board_stackup().copper.back().name;
             bool emitted_iso = false;
@@ -228,7 +262,7 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                     emitted_iso = true;
                 } else if (layer.name != front && layer.name != back) {
                     root.push_back(emit_iso_keepout_zone(
-                        body_corners,
+                        corners,
                         uid("iso-keepout:" + i.ref + ":" + layer.name),
                         "ethernet_isolation_keepout_" + i.ref + "_" + layer.name.substr(0, layer.name.find('.')),
                         layer.name, p.zone_min_thickness));
@@ -260,6 +294,7 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         for (const IsoPart& part : iso_parts) iso_refs.insert(part.ref);
         std::vector<InstPadBox> all_pads;
         std::map<std::string, std::vector<InstPadBox>> non_iso_pads;
+        std::map<std::string, std::size_t> net_pin_count;
         const auto ensure_pads = [&] {
             if (pads_loaded) return;
             pads_loaded = true;
@@ -281,9 +316,16 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                                            Box4{x0 + inst.x, y0 + inst.y, x1 + inst.x, y1 + inst.y},
                                            inst_back, thru_names.count(name) != 0};
                     all_pads.push_back(entry);
+                    ++net_pin_count[entry.net];
                     if (!is_iso) non_iso_pads[inst.ref].push_back(entry);
                 }
             }
+        };
+        const auto is_non_iso_rail = [&](const std::string& net) {
+            if (net.empty() || net == "GND" || net.rfind("GND", 0) == 0 || net[0] == '+') return true;
+            if (net.find("LED") != std::string::npos) return true;
+            const auto it = net_pin_count.find(net);
+            return it != net_pin_count.end() && static_cast<double>(it->second) > iso_bridge_max_net_pins.value;
         };
         const auto boxes_overlap = [](const Box4& a, const Box4& b) {
             return a.x1 > b.x0 && a.x0 < b.x1 && a.y1 > b.y0 && a.y0 < b.y1;
@@ -296,8 +338,9 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                 for (const std::string& net : part_a.sig_nets)
                     if (part_b.sig_nets.count(net) != 0) shared_nets.insert(net);
                 if (shared_nets.empty()) continue;
-                const Box4& ha = part_a.body;
-                const Box4& hb = part_b.body;
+                const Box4& ha = part_a.void_box;
+                const Box4& hb = part_b.void_box;
+                const double lap = iso_bridge_non_iso_clear_mm.value;
                 const bool horiz_ab = ha.x1 < hb.x0;
                 const bool horiz_ba = hb.x1 < ha.x0;
                 const double overlap_y0 = std::max(ha.y0, hb.y0);
@@ -309,34 +352,72 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                 bool is_horiz = false;
                 Box4 corridor{};
                 if ((horiz_ab || horiz_ba) && overlap_y1 > overlap_y0) {
-                    const double gap_x0 = horiz_ab ? ha.x1 : hb.x1;
-                    const double gap_x1 = horiz_ab ? hb.x0 : ha.x0;
-                    if (gap_x1 - gap_x0 > iso_bridge_max_span_mm.value) continue;
+                    const double gap_x0 = (horiz_ab ? ha.x1 : hb.x1) - lap;
+                    const double gap_x1 = (horiz_ab ? hb.x0 : ha.x0) + lap;
+                    if ((horiz_ab ? hb.x0 - ha.x1 : ha.x0 - hb.x1) > iso_bridge_max_span_mm.value) continue;
                     is_horiz = true;
                     corridor = Box4{gap_x0, std::min(ha.y0, hb.y0), gap_x1, std::max(ha.y1, hb.y1)};
                 } else if ((vert_ab || vert_ba) && overlap_x1 > overlap_x0) {
-                    const double gap_y0 = vert_ab ? ha.y1 : hb.y1;
-                    const double gap_y1 = vert_ab ? hb.y0 : ha.y0;
-                    if (gap_y1 - gap_y0 > iso_bridge_max_span_mm.value) continue;
+                    const double gap_y0 = (vert_ab ? ha.y1 : hb.y1) - lap;
+                    const double gap_y1 = (vert_ab ? hb.y0 : ha.y0) + lap;
+                    if ((vert_ab ? hb.y0 - ha.y1 : ha.y0 - hb.y1) > iso_bridge_max_span_mm.value) continue;
                     corridor = Box4{std::min(ha.x0, hb.x0), gap_y0, std::max(ha.x1, hb.x1), gap_y1};
+                } else if ((horiz_ab || horiz_ba) && (vert_ab || vert_ba)) {
+                    const double raw_x0 = horiz_ab ? ha.x1 : hb.x1;
+                    const double raw_x1 = horiz_ab ? hb.x0 : ha.x0;
+                    const double raw_y0 = vert_ab ? ha.y1 : hb.y1;
+                    const double raw_y1 = vert_ab ? hb.y0 : ha.y0;
+                    const double dx = raw_x1 - raw_x0;
+                    const double dy = raw_y1 - raw_y0;
+                    if (std::hypot(dx, dy) > iso_bridge_max_span_mm.value) continue;
+                    is_horiz = dx >= dy;
+                    corridor = is_horiz
+                        ? Box4{raw_x0 - lap, std::min(ha.y0, hb.y0), raw_x1 + lap, std::max(ha.y1, hb.y1)}
+                        : Box4{std::min(ha.x0, hb.x0), raw_y0 - lap, std::max(ha.x1, hb.x1), raw_y1 + lap};
                 } else {
                     continue;
                 }
                 ensure_pads();
                 std::set<std::string> bridge_nets = shared_nets;
+                const auto collect_secondary_side_nets = [&](const IsoPart& part) {
+                    double sx = 0.0, sy = 0.0;
+                    int scount = 0;
+                    for (const InstPadBox& pad : all_pads) {
+                        if (pad.ref != part.ref || shared_nets.count(pad.net) == 0) continue;
+                        sx += (pad.box.x0 + pad.box.x1) / 2.0;
+                        sy += (pad.box.y0 + pad.box.y1) / 2.0;
+                        ++scount;
+                    }
+                    if (scount == 0) return;
+                    const double bcx = (part.body.x0 + part.body.x1) / 2.0;
+                    const double bcy = (part.body.y0 + part.body.y1) / 2.0;
+                    const double dx = sx / scount - bcx;
+                    const double dy = sy / scount - bcy;
+                    const bool by_y = std::abs(dy) >= std::abs(dx);
+                    for (const InstPadBox& pad : all_pads) {
+                        if (pad.ref != part.ref || is_non_iso_rail(pad.net)) continue;
+                        const double pcx = (pad.box.x0 + pad.box.x1) / 2.0;
+                        const double pcy = (pad.box.y0 + pad.box.y1) / 2.0;
+                        const bool same_half = by_y ? ((dy >= 0.0) ? (pcy >= bcy) : (pcy <= bcy))
+                                                    : ((dx >= 0.0) ? (pcx >= bcx) : (pcx <= bcx));
+                        if (same_half) bridge_nets.insert(pad.net);
+                    }
+                };
+                collect_secondary_side_nets(part_a);
+                collect_secondary_side_nets(part_b);
                 const auto pad_faces_gap = [&](const Box4& pb, const std::string& ref) {
                     if (ref == part_a.ref) {
-                        if (is_horiz) return horiz_ab ? (pb.x1 >= ha.x1 - iso_bridge_face_depth_mm.value) : (pb.x0 <= ha.x0 + iso_bridge_face_depth_mm.value);
-                        return vert_ab ? (pb.y1 >= ha.y1 - iso_bridge_face_depth_mm.value) : (pb.y0 <= ha.y0 + iso_bridge_face_depth_mm.value);
+                        if (is_horiz) return horiz_ab ? (pb.x1 >= part_a.body.x1 - iso_bridge_face_depth_mm.value) : (pb.x0 <= part_a.body.x0 + iso_bridge_face_depth_mm.value);
+                        return vert_ab ? (pb.y1 >= part_a.body.y1 - iso_bridge_face_depth_mm.value) : (pb.y0 <= part_a.body.y0 + iso_bridge_face_depth_mm.value);
                     }
                     if (ref == part_b.ref) {
-                        if (is_horiz) return horiz_ab ? (pb.x0 <= hb.x0 + iso_bridge_face_depth_mm.value) : (pb.x1 >= hb.x1 - iso_bridge_face_depth_mm.value);
-                        return vert_ab ? (pb.y0 <= hb.y0 + iso_bridge_face_depth_mm.value) : (pb.y1 >= hb.y1 - iso_bridge_face_depth_mm.value);
+                        if (is_horiz) return horiz_ab ? (pb.x0 <= part_b.body.x0 + iso_bridge_face_depth_mm.value) : (pb.x1 >= part_b.body.x1 - iso_bridge_face_depth_mm.value);
+                        return vert_ab ? (pb.y0 <= part_b.body.y0 + iso_bridge_face_depth_mm.value) : (pb.y1 >= part_b.body.y1 - iso_bridge_face_depth_mm.value);
                     }
                     return false;
                 };
                 for (const InstPadBox& pad : all_pads) {
-                    if (pad.net == "GND") continue;
+                    if (is_non_iso_rail(pad.net)) continue;
                     if (pad_faces_gap(pad.box, pad.ref)) bridge_nets.insert(pad.net);
                 }
                 const Box4 expanded{corridor.x0 - iso_bridge_pad_reach_mm.value, corridor.y0 - iso_bridge_pad_reach_mm.value,
@@ -347,23 +428,24 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                     return cx >= expanded.x0 && cx <= expanded.x1 && cy >= expanded.y0 && cy <= expanded.y1;
                 };
                 std::set<std::string> bridge_comps;
+                std::set<std::string> pure_sec_comps;
                 for (double pass = 0; pass < iso_bridge_passes.value; ++pass) {
                     bool changed = false;
                     for (const auto& [comp, pads] : non_iso_pads) {
                         if (pads.empty() || static_cast<double>(pads.size()) > iso_bridge_small_part_pins.value) continue;
-                        bool all_in = true;
+                        bool any_in = false;
                         bool has_bridge = false;
+                        bool has_rail = false;
                         for (const InstPadBox& pad : pads) {
-                            if (!inside_expanded(pad.box)) {
-                                all_in = false;
-                                break;
-                            }
+                            if (inside_expanded(pad.box)) any_in = true;
                             if (bridge_nets.count(pad.net) != 0) has_bridge = true;
+                            if (is_non_iso_rail(pad.net)) has_rail = true;
                         }
-                        if (!all_in || !has_bridge) continue;
+                        if (!any_in || !has_bridge) continue;
                         bridge_comps.insert(comp);
+                        if (!has_rail) pure_sec_comps.insert(comp);
                         for (const InstPadBox& pad : pads)
-                            if (pad.net != "GND" && bridge_nets.insert(pad.net).second) changed = true;
+                            if (!is_non_iso_rail(pad.net) && bridge_nets.insert(pad.net).second) changed = true;
                     }
                     if (!changed) break;
                 }
@@ -403,39 +485,25 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                 const auto trim_bridge_box = [&](Box4& box, const Box4& pb, const Box4& inflated, bool opp_side) {
                     double& t0 = is_horiz ? box.y0 : box.x0;
                     double& t1 = is_horiz ? box.y1 : box.x1;
-                    double& l0 = is_horiz ? box.x0 : box.y0;
-                    double& l1 = is_horiz ? box.x1 : box.y1;
                     const double pt0 = is_horiz ? pb.y0 : pb.x0;
                     const double pt1 = is_horiz ? pb.y1 : pb.x1;
-                    const double pl0 = is_horiz ? pb.x0 : pb.y0;
-                    const double pl1 = is_horiz ? pb.x1 : pb.y1;
                     const double it0 = is_horiz ? inflated.y0 : inflated.x0;
                     const double it1 = is_horiz ? inflated.y1 : inflated.x1;
-                    const double mid_l = is_horiz ? (corridor.x0 + corridor.x1) / 2.0 : (corridor.y0 + corridor.y1) / 2.0;
-                    const auto trim_long = [&] {
-                        if (pl0 > mid_l) l1 = std::min(l1, pl0);
-                        else if (pl1 < mid_l) l0 = std::max(l0, pl1);
-                    };
                     if (!opp_side) {
                         if (it1 <= keep_lo) t0 = std::max(t0, it1);
                         else if (it0 >= keep_hi) t1 = std::min(t1, it0);
                         else if (pt1 <= keep_lo) t0 = std::max(t0, pt1);
                         else if (pt0 >= keep_hi) t1 = std::min(t1, pt0);
-                        else trim_long();
                         return;
                     }
                     const double mid_t = is_horiz ? (corridor.y0 + corridor.y1) / 2.0 : (corridor.x0 + corridor.x1) / 2.0;
                     const double ct = (pt0 + pt1) / 2.0;
                     if (ct < mid_t) {
-                        const double cand = std::max(t0, it1 < t1 ? it1 : pt1);
-                        if (cand < t1) t0 = cand;
-                        else if (pl0 > mid_l || pl1 < mid_l) trim_long();
-                        else t0 = cand;
+                        const double cand = std::max(t0, it1 < keep_lo ? it1 : pt1);
+                        if (cand <= keep_lo && cand < t1) t0 = cand;
                     } else {
-                        const double cand = std::min(t1, it0 > t0 ? it0 : pt0);
-                        if (cand > t0) t1 = cand;
-                        else if (pl0 > mid_l || pl1 < mid_l) trim_long();
-                        else t1 = cand;
+                        const double cand = std::min(t1, it0 > keep_hi ? it0 : pt0);
+                        if (cand >= keep_hi && cand > t0) t1 = cand;
                     }
                 };
                 Box4 bridge_box = corridor;
@@ -452,6 +520,8 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                 bool safe = true;
                 for (const InstPadBox& pad : all_pads) {
                     if (!is_blocking_pad(pad)) continue;
+                    const bool opp_side = (part_a.back == part_b.back) && (pad.back != part_a.back) && !pad.thru;
+                    if (opp_side) continue;
                     if (boxes_overlap(pad.box, bridge_box)) {
                         safe = false;
                         break;
@@ -460,37 +530,99 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                 if (!safe) continue;
                 const Box4 rounded_box = round_box(bridge_box, 3, counts);
                 if (rounded_box.x1 <= rounded_box.x0 || rounded_box.y1 <= rounded_box.y0) continue;
-                const auto corners = rect_corners_ccw(rounded_box);
-                const std::string front = board_stackup().copper.front().name;
-                const std::string back = board_stackup().copper.back().name;
+                const auto emit_region_zones = [&](const Box4& region_box, const std::string& tag, const std::string& uid_prefix) {
+                    const auto corners = rect_corners_ccw(region_box);
+                    const std::string front = board_stackup().copper.front().name;
+                    const std::string back = board_stackup().copper.back().name;
+                    bool emitted = false;
+                    for (const CopperLayer& layer : board_stackup().copper) {
+                        if (layer.role != CopperRole::signal) {
+                            root.push_back(emit_iso_void_zone(
+                                corners,
+                                uid(layer.name == p.ground_layer ? uid_prefix : uid_prefix + ":" + layer.name),
+                                "ethernet_isolation_void_" + tag + (layer.name == p.ground_layer ? "" : "_" + layer.name.substr(0, layer.name.find('.'))),
+                                layer.name, p.zone_min_thickness));
+                            emitted = true;
+                        }
+                    }
+                    if (!emitted) {
+                        const std::vector<std::string> outer_names = front == back ? std::vector<std::string>{front} : std::vector<std::string>{front, back};
+                        for (const std::string& layer_name : outer_names)
+                            root.push_back(emit_iso_void_zone(
+                                corners,
+                                uid(uid_prefix + ":" + layer_name),
+                                "ethernet_isolation_void_" + tag + "_" + layer_name.substr(0, layer_name.find('.')),
+                                layer_name, p.zone_min_thickness));
+                    }
+                };
                 const std::string pair_key = part_a.ref + ":" + part_b.ref;
                 const std::string pair_name = part_a.ref + "_" + part_b.ref;
-                bool emitted_bridge = false;
-                for (const CopperLayer& layer : board_stackup().copper) {
-                    if (layer.role != CopperRole::signal) {
-                        root.push_back(emit_iso_void_zone(
-                            corners,
-                            uid(layer.name == p.ground_layer ? "iso-void-bridge:" + pair_key : "iso-void-bridge:" + pair_key + ":" + layer.name),
-                            "ethernet_isolation_void_bridge_" + pair_name + (layer.name == p.ground_layer ? "" : "_" + layer.name.substr(0, layer.name.find('.'))),
-                            layer.name, p.zone_min_thickness));
-                        emitted_bridge = true;
-                    } else if (layer.name != front && layer.name != back) {
-                        root.push_back(emit_iso_keepout_zone(
-                            corners,
-                            uid("iso-keepout-bridge:" + pair_key + ":" + layer.name),
-                            "ethernet_isolation_keepout_bridge_" + pair_name + "_" + layer.name.substr(0, layer.name.find('.')),
-                            layer.name, p.zone_min_thickness));
-                        emitted_bridge = true;
+                emit_region_zones(rounded_box, "bridge_" + pair_name, "iso-void-bridge:" + pair_key);
+                if (!pure_sec_comps.empty()) {
+                    const std::array<Box4, 3> covered_regions{ha, hb, rounded_box};
+                    const auto near_iso = [&](const Box4& pb) {
+                        const double reach = iso_bridge_face_depth_mm.value;
+                        for (const Box4& v : covered_regions) {
+                            const double gx = std::max(0.0, std::max(pb.x0 - v.x1, v.x0 - pb.x1));
+                            const double gy = std::max(0.0, std::max(pb.y0 - v.y1, v.y0 - pb.y1));
+                            if (std::hypot(gx, gy) <= reach) return true;
+                        }
+                        return false;
+                    };
+                    bool have_sec_box = false;
+                    Box4 sec_keep{};
+                    for (const std::string& comp : pure_sec_comps) {
+                        const auto it = non_iso_pads.find(comp);
+                        if (it == non_iso_pads.end()) continue;
+                        const bool close = std::any_of(it->second.begin(), it->second.end(),
+                                                       [&](const InstPadBox& pad) { return near_iso(pad.box); });
+                        const bool all_covered = std::all_of(it->second.begin(), it->second.end(),
+                                                             [&](const InstPadBox& pad) { return box_inside_any(pad.box, covered_regions); });
+                        if (!close || all_covered) continue;
+                        for (const InstPadBox& pad : it->second) {
+                            if (!have_sec_box) {
+                                sec_keep = pad.box;
+                                have_sec_box = true;
+                            } else {
+                                sec_keep.x0 = std::min(sec_keep.x0, pad.box.x0);
+                                sec_keep.y0 = std::min(sec_keep.y0, pad.box.y0);
+                                sec_keep.x1 = std::max(sec_keep.x1, pad.box.x1);
+                                sec_keep.y1 = std::max(sec_keep.y1, pad.box.y1);
+                            }
+                        }
                     }
-                }
-                if (!emitted_bridge) {
-                    const std::vector<std::string> outer_names = front == back ? std::vector<std::string>{front} : std::vector<std::string>{front, back};
-                    for (const std::string& layer_name : outer_names)
-                        root.push_back(emit_iso_void_zone(
-                            corners,
-                            uid("iso-void-bridge:" + pair_key + ":" + layer_name),
-                            "ethernet_isolation_void_bridge_" + pair_name + "_" + layer_name.substr(0, layer_name.find('.')),
-                            layer_name, p.zone_min_thickness));
+                    if (have_sec_box) {
+                        Box4 sec_box{sec_keep.x0 - clear_mm, sec_keep.y0 - clear_mm,
+                                     sec_keep.x1 + clear_mm, sec_keep.y1 + clear_mm};
+                        for (const Box4& v : covered_regions) {
+                            const double gap_x = std::max(0.0, std::max(sec_box.x0 - v.x1, v.x0 - sec_box.x1));
+                            const double gap_y = std::max(0.0, std::max(sec_box.y0 - v.y1, v.y0 - sec_box.y1));
+                            if (gap_x == 0.0 && gap_y > 0.0 && gap_y <= iso_bridge_pad_reach_mm.value) {
+                                if (sec_box.y0 > v.y1) sec_box.y0 = std::min(sec_box.y0, v.y1 - lap);
+                                else if (sec_box.y1 < v.y0) sec_box.y1 = std::max(sec_box.y1, v.y0 + lap);
+                            } else if (gap_y == 0.0 && gap_x > 0.0 && gap_x <= iso_bridge_pad_reach_mm.value) {
+                                if (sec_box.x0 > v.x1) sec_box.x0 = std::min(sec_box.x0, v.x1 - lap);
+                                else if (sec_box.x1 < v.x0) sec_box.x1 = std::max(sec_box.x1, v.x0 + lap);
+                            }
+                        }
+                        for (const InstPadBox& pad : all_pads) {
+                            if (!is_blocking_pad(pad)) continue;
+                            const Box4& pb = pad.box;
+                            const Box4 inflated{pb.x0 - clear_mm, pb.y0 - clear_mm, pb.x1 + clear_mm, pb.y1 + clear_mm};
+                            if (boxes_overlap(inflated, sec_box))
+                                trim_sec_box_against_pad(sec_box, sec_keep, pb, inflated);
+                        }
+                        bool sec_safe = sec_box.x1 > sec_box.x0 && sec_box.y1 > sec_box.y0;
+                        for (const InstPadBox& pad : all_pads) {
+                            if (!sec_safe) break;
+                            if (is_blocking_pad(pad) && boxes_overlap(pad.box, sec_box)) sec_safe = false;
+                        }
+                        if (sec_safe) {
+                            const Box4 sec_rounded = round_box(sec_box, 3, counts);
+                            if (sec_rounded.x1 > sec_rounded.x0 && sec_rounded.y1 > sec_rounded.y0)
+                                emit_region_zones(sec_rounded, "bridge_secondary_" + pair_name, "iso-void-secondary:" + pair_key);
+                        }
+                    }
                 }
             }
         }
@@ -526,7 +658,6 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         doc = std::move(hidden.first);
         result.hidden_bottom_references = hidden.second;
     }
-    // Reacquire the list after the value-returning hide transform.
     const bool emit_descriptors = p.labels || !p.switch_descriptions.empty() || !p.header_descriptions.empty();
     auto labels = emit_descriptors ? descriptors(m, p, uid, doc, counts, seats) : std::vector<Sexpr>{};
     auto &final = std::get<SexprList>(doc.v);
@@ -557,4 +688,4 @@ PcbEmissionResult write_pcb(const PcbModel &m, const std::filesystem::path &path
     publish(path, r.pcb);
     return r;
 }
-} // namespace schgen
+}

@@ -1,0 +1,131 @@
+#pragma once
+
+#include "floorplan_internal.hpp"
+#include "native_audit_quantize_internal.hpp"
+#include "schgen/layout_adapter.hpp"
+#include "pack_refine_internal.hpp"
+#include "constraint_order_internal.hpp"
+#include "edge_translation_internal.hpp"
+#include "near_translation_domain_internal.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <deque>
+#include <limits>
+#include <unordered_map>
+
+namespace schgen::floorplan_detail::pack_detail {
+
+template<class Map>
+const typename Map::mapped_type& map_get(const Map& map, const typename Map::key_type& key) {
+    const auto it = map.find(key);
+    static const typename Map::mapped_type empty{};
+    return it == map.end() ? empty : it->second;
+}
+
+inline char edge_char(const std::string& edge) {
+    return edge.empty() ? '\0' : edge.front();
+}
+
+inline void apply_pose(FloorplanBlock& b, const Pose& p) {
+    b.x = p.x;
+    b.y = p.y;
+    b.w = p.w;
+    b.h = p.h;
+}
+
+template<class Map>
+auto save_entry(const Map& map, const typename Map::key_type& key) {
+    const auto it = map.find(key);
+    return it == map.end() ? std::optional<typename Map::mapped_type>{}
+                           : std::optional<typename Map::mapped_type>{it->second};
+}
+
+template<class Map>
+void restore_entry(Map& map, const typename Map::key_type& key,
+                   const std::optional<typename Map::mapped_type>& saved) {
+    if (saved) map.insert_or_assign(key, *saved);
+    else map.erase(key);
+}
+
+struct StitchWindowGuard {
+    Occupancy& occ;
+    const std::vector<Box4>& windows;
+    double sx, sy;
+    QuantizationCounts* counts;
+    bool active;
+    StitchWindowGuard(Occupancy& o, const std::vector<Box4>& w, double x, double y,
+                      QuantizationCounts* c, bool on)
+        : occ(o), windows(w), sx(x), sy(y), counts(c), active(on) {
+        if (active)
+            for (const auto& sw : windows)
+                occ.add(sx + sw.x0, sy + sw.y0, sw.x1 - sw.x0, sw.y1 - sw.y0,
+                        {}, {}, occ_top, {}, counts);
+    }
+    ~StitchWindowGuard() {
+        if (active)
+            for (const auto& sw : windows)
+                occ.remove(sx + sw.x0, sy + sw.y0, sw.x1 - sw.x0, sw.y1 - sw.y0,
+                           {}, {}, occ_top, {}, counts);
+    }
+};
+
+struct PackContext {
+    Engine& engine;
+    bool compact;
+    std::size_t first_pose_skip;
+    bool* selected_pose;
+    bool victim_shapes;
+    bool incoming_shapes;
+    bool daughter_area_first;
+    int daughter_edge_align;
+    QuantizationCounts* counts;
+    double bw, bh;
+    int policy;
+    const std::map<FloorplanShapeKey, std::vector<Comp>>& co;
+    const std::map<std::string, std::vector<Shape>>& shapes;
+    int som_mask, edge_mask;
+    Pose som_occ;
+    std::vector<Comp> som_comps;
+    std::map<std::string, std::vector<Comp>> edge_comps;
+    double lattice_step;
+    std::optional<Occupancy> occ;
+    std::vector<Box4> corners;
+    std::map<std::string, FloorplanPoint> centers;
+    std::vector<FloorplanBlock*> order, placed;
+    std::map<std::string, std::vector<Comp>> chosen;
+    std::map<std::pair<std::string, int>, std::tuple<double, double, double, double>> near_domains;
+    bool trace_choices;
+    std::set<std::string> traced_choices;
+    std::set<std::string> initial_shape_choices;
+    int evict_budget = reseat_evict_budget;
+    bool first_recovery = true;
+
+    void rejected(const std::string& stage, const std::string& subject, bool phase_compact,
+                  const std::vector<std::string>& diagnostics = {}) const;
+    void occ_put(const FloorplanBlock& b);
+    void occ_pull(const FloorplanBlock& b);
+    std::optional<Box4> selected_hull(const std::string& name, int shape_index) const;
+    void near_domain(const FloorplanBlock& b, int shape_index,
+                     std::tuple<double, double, double, double>& window);
+    bool has_stitch_monolith(const std::vector<Comp>& comps) const;
+    std::optional<Pose> place_near_block(const FloorplanBlock& b, int shape_index, FloorplanPoint a,
+                                         double w, double h, Halo reach, Halo inset, int mask,
+                                         const std::vector<Comp>& comps,
+                                         const FloorplanBlock* evicted);
+    bool seat_block(FloorplanBlock& b, FloorplanPoint a, const FloorplanBlock* evicted);
+    std::vector<std::size_t> shape_trial_order(const std::vector<Shape>& variants) const;
+};
+
+bool pack_edge_blocks(PackContext& ctx, bool* order_independent_failure);
+void init_pack_occupancy(PackContext& ctx, const std::string& promote);
+bool retry_seat_block(PackContext& ctx, FloorplanBlock& b, FloorplanPoint a);
+bool seat_and_refine_interior(
+    PackContext& ctx, std::string* failed_subject,
+    const std::optional<FloorplanPoint>& first_anchor,
+    const std::optional<FloorplanPoint>& second_anchor,
+    const std::optional<FloorplanPoint>& third_anchor);
+bool legalize_and_verify_pack(PackContext& ctx);
+
+}

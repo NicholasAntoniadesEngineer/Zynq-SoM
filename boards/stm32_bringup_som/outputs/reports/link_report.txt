@@ -9,10 +9,10 @@ alias map (rails only, exact, enumerated):
   carrier '+USB_VBUS' == SoM 'USB_VBUS'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
   (identity rails +3V3 / +1V8 / GND need no entry; signals are never aliased)
 
-bound ports (299):
-  som_j1:STM32_USB_D_P [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_P; sheet stm32_usb_port:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
+bound ports (301):
+  som_j1:STM32_USB_D_P [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
   som_j1:USB_ID -> SoM USB_ID (J1.20)
-  som_j1:STM32_USB_D_N [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_N; sheet stm32_usb_port:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
+  som_j1:STM32_USB_D_N [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
   som_j1:STM32_USB_CC1 -> SoM STM32_USB_CC1 (J1.29)
   som_j1:USB_D- [usb_hs_pair] -> SoM USB_D- (J1.30)
   som_j1:STM32_USB_CC2 -> SoM STM32_USB_CC2 (J1.31)
@@ -276,8 +276,10 @@ bound ports (299):
   stm32_h7_mcu:ESC_PWM7 -> sheet som_j3:ESC_PWM7
   stm32_h7_mcu:ZYNQ_PS_UART0_TX -> sheet som_j1:ZYNQ_PS_UART0_TX
   stm32_h7_mcu:ZYNQ_PS_UART0_RX -> sheet som_j1:ZYNQ_PS_UART0_RX
-  stm32_h7_mcu:STM32_USB_D_N [usb_hs_pair] -> sheet som_j1:STM32_USB_D_N; sheet stm32_usb_port:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
-  stm32_h7_mcu:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; sheet stm32_usb_port:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
+  stm32_h7_mcu:STM32_USB_D_N [usb_hs_pair] -> sheet som_j1:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
+  stm32_h7_mcu:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
+  stm32_h7_mcu:USBC_MCU_DM [usb_hs_pair] -> sheet stm32_usb_port:USBC_MCU_DM
+  stm32_h7_mcu:USBC_MCU_DP [usb_hs_pair] -> sheet stm32_usb_port:USBC_MCU_DP
   stm32_h7_mcu:CAN_RX -> sheet som_j2:CAN_RX
   stm32_h7_mcu:CAN_TX -> sheet som_j2:CAN_TX
   stm32_h7_mcu:SC_INT_N -> sheet som_j1:SC_INT_N
@@ -307,13 +309,13 @@ bound ports (299):
   stm32_rail_sense:ADC_VCCO33 -> sheet stm32_h7_mcu:ADC_VCCO33
   stm32_rail_sense:ADC_VCCO34 -> sheet stm32_h7_mcu:ADC_VCCO34
   stm32_rail_sense:ADC_VCCO35 -> sheet stm32_h7_mcu:ADC_VCCO35
-  stm32_usb_port:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; sheet stm32_h7_mcu:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
-  stm32_usb_port:STM32_USB_D_N [usb_hs_pair] -> sheet som_j1:STM32_USB_D_N; sheet stm32_h7_mcu:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
+  stm32_usb_port:USBC_MCU_DP [usb_hs_pair] -> sheet stm32_h7_mcu:USBC_MCU_DP
+  stm32_usb_port:USBC_MCU_DM [usb_hs_pair] -> sheet stm32_h7_mcu:USBC_MCU_DM
 
 rails (13):
   +1V8 <- sheets: som_j1, stm32_rail_sense -> SoM 3 pins
   +3V3 <- sheets: som_j1, stm32_rail_sense -> SoM 4 pins
-  +3V3_SC <- sheets: stm32_buttons, stm32_debug_io, stm32_h7_mcu, stm32_power_load -> SoM 1 pins
+  +3V3_SC <- sheets: stm32_buttons, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense -> SoM 1 pins
   +3V3_SC_EXT — P0 REBIND of SoM '+3V3_SC' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, stm32_debug_io -> SoM 1 pins
   +3V3_VCCO13 — carrier-local rail (sheets: som_j2, stm32_rail_sense)
   +3V3_VCCO33 — carrier-local rail (sheets: som_j2, stm32_rail_sense)

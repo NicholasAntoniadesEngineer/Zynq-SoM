@@ -1,31 +1,32 @@
 bom_ratings	order=value,footprint,lcsc
 line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol	dielectric	checks	v_stress_V	v_ratio	v_limit	v_at	p_stress_W	p_ratio	p_limit	p_at	fail	waived	advisory	verdict	rating_source
-1	100k	Resistor_SMD:R_0402_1005Metric	C25741	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1003TCE 100k 62.5mW 50V
-2	100n	Capacitor_SMD:C_0402_1005Metric	C307331	21	mlcc	50.000	-	-	125.000	-	±10%	X7R	12	5.000	10.000	>=2.000	stm32_power_or:C1	-	-	-	-	0	0	0	pass	LCSC CL05B104KB54PNC 100nF 50V X7R 0402
-3	10R	Resistor_SMD:R_0603_1608Metric	C22859	1	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF100JT5E 10R 100mW 75V (LM61460 BIAS series)
+1	100k	Resistor_SMD:R_0402_1005Metric	C25741	3	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1003TCE 100k 62.5mW 50V
+2	100n	Capacitor_SMD:C_0201_0603Metric	C76939	8	cap	25.000	-	-	85.000	-	±10%	X5R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	muRata GRM033R61E104KE14D 100nF 25V X5R 0201
+3	100n	Capacitor_SMD:C_0402_1005Metric	C307331	17	mlcc	50.000	-	-	125.000	-	±10%	X7R	8	5.000	10.000	>=2.000	stm32_power_or:C1	-	-	-	-	0	0	0	pass	LCSC CL05B104KB54PNC 100nF 50V X7R 0402
 4	10k	Resistor_SMD:R_0402_1005Metric	C25744	17	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1002TCE 10k 62.5mW 50V
 5	10u	Capacitor_SMD:C_0603_1608Metric	C962136	4	mlcc	16.000	-	-	85.000	-	±10%	X5R	4	5.000	3.200	>=2.000	stm32_usb_port:C1	-	-	-	-	0	0	0	pass	LCSC CL10A106KO8NQNC 10uF 16V X5R 0603, Samsung thickness code 8 = 0.80 mm
-6	16p	Capacitor_SMD:C_0402_1005Metric	C77590	2	mlcc	50.000	-	-	125.000	-	±5%	C0G	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CC0402JRNPO9BN160 16pF 50V NP0 0402
-7	1k	Resistor_SMD:R_0402_1005Metric	C11702	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
-8	2.2u	Capacitor_SMD:C_0603_1608Metric	C23630	2	mlcc	16.000	-	-	85.000	-	±10%	X5R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CL10A225KO8NNNC 2.2uF 16V X5R 0603, Samsung thickness code 8 = 0.80 mm
-9	330R	Resistor_SMD:R_0402_1005Metric	C25104	8	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF3300TCE 330R 62.5mW 50V
-10	4k7	Resistor_SMD:R_0402_1005Metric	C25900	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF4701TCE 4.7k 62.5mW 50V
-11	5.1k	Resistor_SMD:R_0603_1608Metric	C23186	2	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF5101T5E 5.1k 100mW 75V
-12	8MHz	1C208000BC0R:1C208000BC0R	C57131	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-13	AO3400A	Package_TO_SOT_SMD:SOT-23	C20917	1	other	30.000	5.700	1.400	150.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	AO3400A N-ch 30V Vds 5.7A SOT-23
-14	AP2112K-3.3TRG1	AP2112K-3.3TRG1:AP2112K-3.3TRG1	C51118	1	ic	-	0.600	-	85.000	6.000	-	-	1	4.650	1.290	>=1.000	stm32_power_load:U1	-	-	-	-	0	0	0	pass	Diodes AP2112K-3.3TRG1 LDO abs-max 6V 600mA
-15	BOOT0	TS-2030-2-C:TS-2030-2-C	C318878	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-16	DF40C-100DS-0.4V(51)	Mylibrary:HRS_DF40C-100DS-0.4V_51_	C597931	3	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-17	HDR_2X4_254_SMD	HDR_2X4_254_SMD:HDR_2X4_254_SMD	C192300	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-18	LM74700QDBVRQ1	LM74700QDBVRQ1:LM74700QDBVRQ1	C2941042	3	ic	-	-	-	150.000	65.000	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	TI SNOSD17G (October 2017, revised December 2020) 6.1: ANODE to GND -65 V to 65 V, EN to GND -0.3 V to 65 V, GATE and VCAP to ANODE -0.3 V to 15 V, CATHODE to ANODE -5 V to 75 V, operating TJ -40 to 150 C (lifetime de-rated above 125 C); 6.3: ANODE and CATHODE to GND up to 60 V
-19	NRST	TS-2030-2-C:TS-2030-2-C	C318878	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-20	STM32H743ZIT6	STM32H743ZIT6:STM32H743ZIT6	C114408	1	ic	-	0.250	-	85.000	4.000	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	ST DS12110 Rev 10 (STM32H743ZIT6): LQFP-144, VDD 1.62-3.6 V (abs-max 4.0 V), IDD 0.15 A typ / 0.25 A max
-21	Si2318CDS-T1-GE3	Si2318CDS-T1-GE3:Si2318CDS-T1-GE3	C14498	3	other	40.000	4.300	1.250	150.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Vishay Si2318CDS document 67030, S10-2250-Rev. A (04-Oct-10): N-ch VDS 40 V, VGS +/-20 V, ID 4.3 A and PD 1.25 W at TA 25 C (1 in x 1 in FR4, t 5 s; 5.6 A and 2.1 W at TC 25 C), RDS(on) max 51 mOhm at VGS 4.5 V, TJ -55 to +150 C, SOT-23
-22	TYPE-C-31-M-12	TYPE-C-31-M-12:TYPE-C-31-M-12	C165948	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-23	USBLC6-2SC6	USBLC6-2SC6:USBLC6-2SC6	C7519	1	diode	5.250	-	-	125.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC USBLC6-2SC6 ESD standoff 5.25V
-24	USER	TS-2030-2-C:TS-2030-2-C	C318878	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-25	green	LED_SMD:LED_0201_0603Metric	C52675907	8	diode	-	0.005	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CT-0201UGC-P4 emerald green 0201 LED 5mA
-26	red	LED_SMD:LED_0201_0603Metric	C3646923	2	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC XL-0201SURC red 0201 LED 20mA
+6	16MHz	X201616MOB4SI:X201616MOB4SI	C2682778	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+7	16p	Capacitor_SMD:C_0402_1005Metric	C77590	2	mlcc	50.000	-	-	125.000	-	±5%	C0G	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CC0402JRNPO9BN160 16pF 50V NP0 0402
+8	180R	Resistor_SMD:R_1206_3216Metric	C606183	1	res	200.000	-	0.500	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	YAGEO RC1206FR-7W180RL 180R 0.5W 200V 1206
+9	1k	Resistor_SMD:R_0402_1005Metric	C11702	1	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
+10	2.2u	Capacitor_SMD:C_0402_1005Metric	C12530	2	cap	6.300	-	-	85.000	-	±20%	X5R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Samsung CL05A225MQ5NSNC 2.2uF 6.3V X5R 0402
+11	330R	Resistor_SMD:R_0402_1005Metric	C25104	9	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF3300TCE 330R 62.5mW 50V
+12	4k7	Resistor_SMD:R_0402_1005Metric	C25900	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF4701TCE 4.7k 62.5mW 50V
+13	5.1k	Resistor_SMD:R_0402_1005Metric	C25905	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	UNI-ROYAL 0402WGF5101TCE 5.1k 62.5mW 50V 0402
+14	AO3400A	Package_TO_SOT_SMD:SOT-23	C20917	2	other	30.000	5.700	1.400	150.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	AO3400A N-ch 30V Vds 5.7A SOT-23
+15	AP2112K-3.3TRG1	AP2112K-3.3TRG1:AP2112K-3.3TRG1	C51118	1	ic	-	0.600	-	85.000	6.000	-	-	1	4.650	1.290	>=1.000	stm32_power_load:U1	-	-	-	-	0	0	0	pass	Diodes AP2112K-3.3TRG1 LDO abs-max 6V 600mA
+16	BOOT0	TS-2030-2-C:TS-2030-2-C	C318878	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+17	DF40C-100DS-0.4V(51)	Mylibrary:HRS_DF40C-100DS-0.4V_51_	C597931	3	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+18	HDR_2X4_254_SMD	HDR_2X4_254_SMD:HDR_2X4_254_SMD	C192300	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+19	LM74700QDBVRQ1	LM74700QDBVRQ1:LM74700QDBVRQ1	C2941042	3	ic	-	-	-	150.000	65.000	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	TI SNOSD17G (October 2017, revised December 2020) 6.1: ANODE to GND -65 V to 65 V, EN to GND -0.3 V to 65 V, GATE and VCAP to ANODE -0.3 V to 15 V, CATHODE to ANODE -5 V to 75 V, operating TJ -40 to 150 C (lifetime de-rated above 125 C); 6.3: ANODE and CATHODE to GND up to 60 V
+20	NRST	TS-2030-2-C:TS-2030-2-C	C318878	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+21	STM32H743ZIT6	STM32H743ZIT6:STM32H743ZIT6	C114408	1	ic	-	0.250	-	85.000	4.000	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	ST DS12110 Rev 10 (STM32H743ZIT6): LQFP-144, VDD 1.62-3.6 V (abs-max 4.0 V), IDD 0.15 A typ / 0.25 A max
+22	Si2318CDS-T1-GE3	Si2318CDS-T1-GE3:Si2318CDS-T1-GE3	C14498	3	other	40.000	4.300	1.250	150.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Vishay Si2318CDS document 67030, S10-2250-Rev. A (04-Oct-10): N-ch VDS 40 V, VGS +/-20 V, ID 4.3 A and PD 1.25 W at TA 25 C (1 in x 1 in FR4, t 5 s; 5.6 A and 2.1 W at TC 25 C), RDS(on) max 51 mOhm at VGS 4.5 V, TJ -55 to +150 C, SOT-23
+23	TYPE-C-31-M-12	TYPE-C-31-M-12:TYPE-C-31-M-12	C165948	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+24	USBLC6-2SC6	USBLC6-2SC6:USBLC6-2SC6	C7519	1	diode	5.250	-	-	125.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC USBLC6-2SC6 ESD standoff 5.25V
+25	USER	TS-2030-2-C:TS-2030-2-C	C318878	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+26	green	LED_SMD:LED_0201_0603Metric	C52675907	8	diode	-	0.005	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CT-0201UGC-P4 emerald green 0201 LED 5mA
+27	red	LED_SMD:LED_0201_0603Metric	C3646923	2	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC XL-0201SURC red 0201 LED 20mA
 totals	order=none
 lines	checks	fail	waived	advisory	unrated
-26	17	0	0	0	7
+27	13	0	0	0	7

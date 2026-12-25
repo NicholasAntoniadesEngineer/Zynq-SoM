@@ -1,0 +1,294 @@
+#include "route_run_driver_internal.hpp"
+
+#include <algorithm>
+#include <deque>
+#include <string_view>
+
+namespace schgen::route::run_detail {
+
+constexpr NamedConstant relax_width_pass{"relax_width_pass", 2, "round", "policy",
+    "zero-based PathFinder negotiation round at which firm_by_rule width-locking relaxes for non-resumed tracks so narrow open nets can negotiate past wider tracks before endgame"};
+[[maybe_unused]] constexpr std::array route_run_driver_negotiate_passes_local_registry{relax_width_pass};
+
+void init_negotiation_talks(DriverContext& ctx, RunSetup& talks) {
+    talks = ctx.setup;
+    talks.negotiate = true;
+    if (!ctx.loaded_ckpt || !ctx.loaded_ckpt->has_congestion) {
+        for (const State& st : ctx.states)
+            if (st.planned_rail) ctx.tolls[static_cast<std::size_t>(st.job.net)] += constants::rail_negotiate_toll.value;
+    }
+    talks.search.tolls = &ctx.tolls;
+    talks.search.history = &ctx.congestion;
+}
+
+void route_with_dam_fallback(DriverContext& ctx, const RunSetup& base, State& st) {
+    route_with_lanes(ctx, base, st, false);
+    if (open_state(st) && base.search.strict_dam) {
+        RunSetup relaxed = base;
+        relaxed.search.strict_dam = false;
+        route_with_lanes(ctx, relaxed, st, false);
+    }
+}
+
+void retry_open_nets_non_regressive(DriverContext& ctx, const RunSetup& talks) {
+    for (State& st : ctx.states) {
+        if (!open_state(st)) continue;
+        const std::size_t mark = ctx.world.mark();
+        const State plain = st;
+        route_with_lanes(ctx, talks, st, false);
+        if (st.outcome.joined < plain.outcome.joined) {
+            ctx.world.rollback(mark);
+            st = plain;
+            ctx.lanes_dirty = true;
+        }
+    }
+}
+
+static bool accept_or_rollback_monotonic(DriverContext& ctx, const DriverSnapshot& snap, std::size_t total_links,
+                                         std::size_t local_ripped, const std::string& label, std::size_t failed) {
+    const std::size_t now = joined_now(ctx);
+    const std::pair<std::size_t, std::size_t> found = now > snap.had ? faults_now(ctx) : snap.faults;
+    if (now > snap.had && found.first <= snap.faults.first && (now < total_links || found.second <= snap.faults.second)) {
+        ctx.known_faults = found;
+        ctx.report.ripped += local_ripped;
+        tell(ctx, label + " kept " + net_name(ctx, failed) + ": joined " + std::to_string(now) +
+                  " against " + std::to_string(snap.had) + ", faults " + std::to_string(found.second));
+        return true;
+    }
+    snap.restore(ctx, false);
+    return false;
+}
+
+static bool evaluate_pathfinder_pass(DriverContext& ctx, std::size_t round, std::size_t pass_mark, std::size_t pass_had,
+                                     const std::pair<std::size_t, std::size_t>& pass_faults,
+                                     const std::vector<State>& pass_states, std::size_t pass_ripped,
+                                     std::size_t& stalled_passes) {
+    const std::size_t stall_cap = static_cast<std::size_t>(constants::stall_passes.value);
+    const std::size_t now = joined_now(ctx), total_links = links_now(ctx);
+    const std::pair<std::size_t, std::size_t> found = now >= pass_had ? faults_now(ctx) : pass_faults;
+    const bool clean_gain = now > pass_had && found.first <= pass_faults.first && (now < total_links || found.second <= pass_faults.second);
+    const bool cleaner_same = now == pass_had && (found.first < pass_faults.first || (found.first == pass_faults.first && found.second < pass_faults.second));
+    if (clean_gain || cleaner_same) {
+        ctx.known_faults = found;
+        ctx.report.ripped += pass_ripped;
+        stalled_passes = 0;
+        const std::string fault_desc = std::to_string(found.second) + " (hard " + std::to_string(found.first) +
+                                       " starved " + std::to_string(found.second - found.first) + ")";
+        if (clean_gain)
+            tell(ctx, "round " + std::to_string(round + 1) + " PathFinder pass kept: joined " + std::to_string(now) +
+                      " against " + std::to_string(pass_had) + ", faults " + fault_desc);
+        else
+            tell(ctx, "round " + std::to_string(round + 1) + " PathFinder pass reduced faults: " + fault_desc + " against " +
+                      std::to_string(pass_faults.second) + " (hard " + std::to_string(pass_faults.first) + " starved " +
+                      std::to_string(pass_faults.second - pass_faults.first) + ")");
+        return true;
+    }
+    if (now == pass_had && found == pass_faults && pass_ripped > 0 && round + 1 < ctx.setup.passes) {
+        ctx.known_faults = found;
+        ctx.report.ripped += pass_ripped;
+        return ++stalled_passes < stall_cap;
+    }
+    if (pass_ripped == 0 && now == pass_had) return false;
+    ctx.world.rollback(pass_mark);
+    ctx.states = pass_states;
+    ctx.lanes_dirty = true;
+    ctx.known_faults = pass_faults;
+    std::string diag;
+    if (found.first > pass_faults.first) {
+        const std::string hard_msg = first_hard_fault(ctx.last_judged);
+        if (!hard_msg.empty()) diag = " [" + hard_msg + "]";
+    }
+    tell(ctx, "round " + std::to_string(round + 1) + " PathFinder pass rolled back: joined " + std::to_string(now) +
+              " against " + std::to_string(pass_had) + ", faults " + std::to_string(found.second) +
+              " (hard " + std::to_string(found.first) + " starved " + std::to_string(found.second - found.first) + ")" + diag);
+    return pass_ripped > 0 && ++stalled_passes < stall_cap;
+}
+
+static bool has_fixed_only_pin_enclosure(const std::string& failure) {
+    constexpr const char* enclosed_tag = " cannot leave, its search ending where it is enclosed";
+    constexpr const char* fixed_tag = ", shut in by parts and fixed copper alone";
+    for (std::size_t pos = 0; pos < failure.size();) {
+        const std::size_t sep = failure.find("; ", pos);
+        const std::size_t end = sep == std::string::npos ? failure.size() : sep;
+        const std::string_view clause(failure.data() + pos, end - pos);
+        if (clause.find(enclosed_tag) != std::string_view::npos && clause.find(fixed_tag) != std::string_view::npos)
+            return true;
+        if (sep == std::string::npos) break;
+        pos = sep + 2;
+    }
+    return false;
+}
+
+static bool is_bare_impossible_plane(const World& world, const State& st) {
+    if (!st.job.plane || st.done.empty()) return false;
+    constexpr std::string_view bare_tag = " finds no place for a via to its plane even on the board without routed copper";
+    bool any_open = false;
+    for (std::size_t t = 0; t < st.done.size(); ++t) {
+        if (st.done[t] != 0) continue;
+        if (t < st.taps.size() && !st.taps[t].empty()) return false;
+        any_open = true;
+        if (t >= st.job.terminals.size() || st.job.terminals[t].items.empty()) return false;
+        const std::string marker = world.item(st.job.terminals[t].items.front()).owner + std::string(bare_tag);
+        if (st.tried.find(marker) == std::string::npos) return false;
+    }
+    return any_open;
+}
+
+static bool has_relaxable_wide_copper(const DriverContext& ctx) {
+    const Nm base = ctx.board.rules.classes.empty() ? ctx.board.rules.least_track : ctx.board.rules.classes.front().track;
+    for (const State& st : ctx.states) {
+        if (st.coupled) continue;
+        if (st.planned_rail) return true;
+        if (st.resumed || st.job.plane) continue;
+        for (const State::Laid& laid : st.paths) {
+            if (laid.coupled) continue;
+            for (const std::size_t id : laid.items)
+                if (ctx.world.present(id) && ctx.world.item(id).kind == ItemKind::track && 2 * ctx.world.item(id).shape.radius > base)
+                    return true;
+        }
+    }
+    return false;
+}
+
+static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
+                                  const std::function<bool(const State&)>& abort_fail_fast,
+                                  const std::function<bool(const State&)>& skip_doomed) {
+    const std::size_t max_requeue = static_cast<std::size_t>(constants::rip_requeues.value);
+    const std::size_t rip_most_cap = static_cast<std::size_t>(constants::rip_most.value);
+    const std::size_t relax_round = static_cast<std::size_t>(relax_width_pass.value);
+    std::size_t stalled_passes = 0;
+    for (std::size_t round = 0; round < ctx.setup.passes; ++round) {
+        const bool relax_width = round >= relax_round;
+        if (round == relax_round && has_relaxable_wide_copper(ctx)) neg.settled_fail.clear();
+        std::vector<std::size_t> open_now;
+        for (std::size_t index = 0; index < ctx.states.size(); ++index) {
+            if (!open_state(ctx.states[index])) continue;
+            if (abort_fail_fast(ctx.states[index])) return true;
+            if (skip_doomed(ctx.states[index])) continue;
+            open_now.push_back(index);
+        }
+        if (open_now.empty()) break;
+        ctx.report.pass_failures.push_back(open_now.size());
+        ctx.report.passes = round + 1;
+        const std::size_t pass_mark = ctx.world.mark(), pass_had = joined_now(ctx);
+        const std::pair<std::size_t, std::size_t> pass_faults = faults_at_start(ctx);
+        const std::vector<State> pass_states = ctx.states;
+        std::deque<std::size_t> queue(open_now.begin(), open_now.end());
+        std::vector<char> queued(ctx.states.size(), 0);
+        for (const std::size_t idx : open_now) queued[idx] = 1;
+        std::vector<std::size_t> requeues(ctx.states.size(), 0);
+        std::size_t pass_ripped = 0;
+        if (!run_negotiate_queue(ctx, neg, talks, round, rip_most_cap, max_requeue, true, relax_width, queue, queued, requeues, pass_ripped))
+            return false;
+        retry_open_nets_non_regressive(ctx, talks);
+        if (!evaluate_pathfinder_pass(ctx, round, pass_mark, pass_had, pass_faults, pass_states, pass_ripped, stalled_passes))
+            break;
+    }
+    return true;
+}
+
+static bool run_endgame_passes(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
+                               const std::function<bool(const State&)>& doomed_fixed_only) {
+    const std::size_t end_rounds = static_cast<std::size_t>(constants::endgame_passes.value);
+    const std::size_t end_cap = static_cast<std::size_t>(constants::endgame_rip_most.value);
+    const std::size_t end_requeue = static_cast<std::size_t>(constants::endgame_requeues.value);
+    for (std::size_t end_round = 0; ctx.setup.passes > 0 && end_round < end_rounds && joined_now(ctx) < links_now(ctx); ++end_round) {
+        std::vector<std::size_t> open_now;
+        for (std::size_t index = 0; index < ctx.states.size(); ++index)
+            if (open_state(ctx.states[index]) && !doomed_fixed_only(ctx.states[index])) open_now.push_back(index);
+        if (open_now.empty() || open_now.size() > end_cap) break;
+        std::size_t round_gained = 0;
+        const std::size_t total_links = links_now(ctx);
+        for (const std::size_t failed : open_now) {
+            if (check_stopped(ctx)) return false;
+            if (!open_state(ctx.states[failed])) continue;
+            const DriverSnapshot snap = DriverSnapshot::capture(ctx, false);
+            std::deque<std::size_t> queue{failed};
+            std::vector<char> queued(ctx.states.size(), 0);
+            queued[failed] = 1;
+            std::vector<std::size_t> requeues(ctx.states.size(), 0);
+            std::size_t local_ripped = 0;
+            if (!run_negotiate_queue(ctx, neg, talks, ctx.setup.passes + end_round, end_cap, end_requeue, false, true, queue, queued, requeues, local_ripped))
+                return false;
+            retry_open_nets_non_regressive(ctx, talks);
+            if (accept_or_rollback_monotonic(ctx, snap, total_links, local_ripped, "endgame round " + std::to_string(end_round + 1), failed))
+                ++round_gained;
+        }
+        if (round_gained == 0) break;
+    }
+    return true;
+}
+
+static bool run_relaxed_dam_endgame(DriverContext& ctx, NegotiationState& neg, RunSetup& talks,
+                                    const std::function<bool(const State&)>& skip_doomed) {
+    if (!talks.search.strict_dam || joined_now(ctx) >= links_now(ctx)) return true;
+    std::vector<std::size_t> open_now;
+    for (std::size_t index = 0; index < ctx.states.size(); ++index)
+        if (open_state(ctx.states[index]) && !skip_doomed(ctx.states[index])) open_now.push_back(index);
+    if (open_now.empty()) return true;
+    const std::size_t end_rounds = static_cast<std::size_t>(constants::endgame_passes.value);
+    const std::size_t end_cap = static_cast<std::size_t>(constants::endgame_rip_most.value);
+    const std::size_t end_requeue = static_cast<std::size_t>(constants::endgame_requeues.value);
+    const bool prev_strict = talks.search.strict_dam;
+    talks.search.strict_dam = false;
+    const std::size_t total_links = links_now(ctx);
+    for (const std::size_t failed : open_now) {
+        if (check_stopped(ctx)) {
+            talks.search.strict_dam = prev_strict;
+            return false;
+        }
+        if (!open_state(ctx.states[failed])) continue;
+        const DriverSnapshot snap = DriverSnapshot::capture(ctx, false);
+        std::size_t local_ripped = 0;
+        if (ctx.setup.passes > 0 && open_now.size() <= end_cap) {
+            std::deque<std::size_t> queue{failed};
+            std::vector<char> queued(ctx.states.size(), 0);
+            queued[failed] = 1;
+            std::vector<std::size_t> requeues(ctx.states.size(), 0);
+            if (!run_negotiate_queue(ctx, neg, talks, ctx.setup.passes + end_rounds, end_cap, end_requeue, false, true, queue, queued, requeues, local_ripped)) {
+                talks.search.strict_dam = prev_strict;
+                return false;
+            }
+            retry_open_nets_non_regressive(ctx, talks);
+        } else {
+            RunSetup relaxed = ctx.setup;
+            relaxed.search.strict_dam = false;
+            route_with_lanes(ctx, relaxed, ctx.states[failed], false);
+        }
+        accept_or_rollback_monotonic(ctx, snap, total_links, local_ripped, "endgame relaxed-dam", failed);
+    }
+    talks.search.strict_dam = prev_strict;
+    return true;
+}
+
+bool run_negotiation_stage(DriverContext& ctx, RunSetup& talks) {
+    NegotiationState neg;
+    auto abort_fail_fast = [&](const State& st) {
+        if (!ctx.setup.fail_fast_only || ctx.setup.only.empty()) return false;
+        if (st.outcome.spent) return false;
+        if (has_fixed_only_pin_enclosure(st.outcome.failure)) return true;
+        if (st.outcome.failure.find("shut in by parts and fixed copper alone") == std::string::npos) return false;
+        return std::none_of(st.wall_items.begin(), st.wall_items.end(), [&](std::size_t id) { return id >= ctx.fixed; });
+    };
+    auto is_doomed_net = [&](const State& st) {
+        if (is_bare_impossible_plane(ctx.world, st)) return true;
+        if (st.outcome.spent || !has_fixed_only_pin_enclosure(st.outcome.failure) || !st.walls.empty()) return false;
+        return std::none_of(st.wall_items.begin(), st.wall_items.end(), [&](std::size_t id) { return id >= ctx.fixed; });
+    };
+    const bool any_doomed_fixed = ctx.setup.fail_fast_only && !ctx.setup.only.empty() &&
+                                  std::any_of(ctx.states.begin(), ctx.states.end(), [&](const State& st) {
+                                      return open_state(st) && abort_fail_fast(st);
+                                  });
+    if (!any_doomed_fixed) {
+        if (!run_pathfinder_passes(ctx, neg, talks, abort_fail_fast, is_doomed_net)) return false;
+        if (!ctx.setup.fail_fast_only) {
+            if (!run_endgame_passes(ctx, neg, talks, is_doomed_net)) return false;
+            if (!run_relaxed_dam_endgame(ctx, neg, talks, is_doomed_net)) return false;
+            if (!run_caged_recovery_stage(ctx, neg, talks, is_doomed_net)) return false;
+        }
+    }
+    record_stage(ctx, "negotiation rounds", joined_now(ctx));
+    return true;
+}
+
+}

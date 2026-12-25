@@ -36,6 +36,14 @@ Nm wanted_between(const Problem& problem, std::size_t first, std::size_t second)
     return std::max(problem.parts[first].spacing, problem.parts[second].spacing);
 }
 
+Nm explicit_sheet_floor(const Problem& problem, const DensityChoice& choice, std::size_t first, std::size_t second) {
+    const std::string& group = problem.parts[first].group;
+    if (problem.parts[second].group != group) return 0;
+    const auto found = choice.sheets.find(group);
+    if (found == choice.sheets.end() || found->second >= dense_level()) return 0;
+    return density_spacing(found->second);
+}
+
 }
 
 int DensityChoice::of(const std::string& sheet) const {
@@ -64,7 +72,7 @@ void apply_density(Problem& problem, const DensityChoice& choice) {
     std::map<std::pair<std::size_t, std::size_t>, SpacingLimit> limits;
     const auto offer = [&](std::size_t first, std::size_t second, Nm room, const std::string& source) {
         if (first == second) return;
-        const Nm limit = std::max<Nm>(room, 0);
+        const Nm limit = std::max<Nm>(room, explicit_sheet_floor(problem, choice, first, second));
         if (limit >= wanted_between(problem, first, second)) return;
         const auto key = ordered(first, second);
         const auto found = limits.find(key);

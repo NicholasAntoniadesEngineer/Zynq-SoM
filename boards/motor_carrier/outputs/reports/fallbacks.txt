@@ -3,7 +3,7 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   bottom_variant_contract_reject: 0
   cand_cap_truncated: 18
   contract_group_orientation_retry: 0
-  corridor_evict_moved: 8
+  corridor_evict_moved: 24
   edge_geometry_replan_retry: 0
   edge_run_translation: 0
   facing_replan_retry: 0
@@ -47,5 +47,5 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   screened_incumbent_retained: 0
   seat_node_budget: 0
   thermal_repair_moved: 7
-  thermal_repair_rejected: 533
-  thermal_repair_trial: 540
+  thermal_repair_rejected: 511
+  thermal_repair_trial: 518

@@ -1594,7 +1594,7 @@
       "sheet": "board_control",
       "target": "R5",
       "attribute": "value",
-      "declaration": "subsystems.BOARD_CONTROL_LED_R",
+      "declaration": "subsystems.IND_LED_330R",
       "type": "Device:R"
     },
     {
@@ -1791,6 +1791,62 @@
       "target": "R19",
       "attribute": "value",
       "declaration": "subsystems.VBAT_SUPPLY_KILL_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "pd_input",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.IND_LED_10K_HV",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "uart_bridge",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.IND_LED_1K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "uart_bridge",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.IND_LED_330R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "uart_bridge",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.IND_LED_1K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "fan",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.IND_LED_1K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "power_mon",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.IND_LED_330R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "microsd",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.IND_LED_330R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "can_bus",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.IND_LED_1K",
       "type": "Device:R"
     }
   ],

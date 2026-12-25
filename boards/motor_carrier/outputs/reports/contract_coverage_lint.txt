@@ -1,5 +1,5 @@
 CONTRACT COVERAGE LINT — every wired-sheet part in >=1 contract structure or explicitly free
-CONTRACT COVERAGE LINT (advisory): 21 sheets, 383 parts — 85 structured / 0 free / 298 UNGATED
+CONTRACT COVERAGE LINT (advisory): 21 sheets, 399 parts — 85 structured / 0 free / 314 UNGATED
 
 board_control        parts= 23  structured=  0  free= 0  UNGATED= 23  (no contract)
     UNGATED C1     -> C1001    100n                   nets: +3V3_SC, GND
@@ -9,7 +9,7 @@ board_control        parts= 23  structured=  0  free= 0  UNGATED= 23  (no contra
     UNGATED R2     -> R1002    4k7                    nets: +3V3_SC, STM32_I2C2_SDA
     UNGATED R3     -> R1003    10k                    nets: +3V3_SC, SC_INT_N
     UNGATED R4     -> R1004    100k                   nets: DIP_USER, GND
-    UNGATED R5     -> R1005    1k                     nets: +3V3_SC, LED1_A
+    UNGATED R5     -> R1005    330R                   nets: +3V3_SC, LED1_A
     UNGATED R6     -> R1006    1k                     nets: +3V3_SC, LED2_A
     UNGATED R7     -> R1007    10k                    nets: +3V3_SC, BTN_N
     UNGATED R8     -> R1008    1k                     nets: +3V3, PUDC_34
@@ -41,14 +41,16 @@ bringup_en           parts= 15  structured=  0  free= 0  UNGATED= 15  (no contra
     UNGATED U1     -> U2001    SN74LVC1G08            nets: +3V3_SC, BU_DIP_5V0, EN_5V0, GND, STM32_RAIL_EN_5V0
     UNGATED U2     -> U2002    SN74LVC1G08            nets: +3V3_SC, BU_DIP_3V3, EN_3V3, GND, STM32_RAIL_EN_3V3
     UNGATED U3     -> U2003    SN74LVC1G08            nets: +3V3_SC, BU_DIP_1V8, EN_1V8, GND, STM32_RAIL_EN_1V8
-can_bus              parts= 11  structured=  0  free= 0  UNGATED= 11  (no contract)
+can_bus              parts= 13  structured=  0  free= 0  UNGATED= 13  (no contract)
     UNGATED C1     -> C3001    100n                   nets: +5V, GND
     UNGATED C2     -> C3002    100n                   nets: +3V3, GND
     UNGATED D1     -> D3001    NUP2105LT1G            nets: CAN_H, CAN_L, GND_MOTOR
+    UNGATED D2     -> D3002    green                  nets: +5V, LED_CAN_PWR_K
     UNGATED J1     -> J3001    ZX-SH1.0-4PLT          nets: CAN_H, CAN_L, GND_MOTOR
     UNGATED J2     -> J3002    ZX-SH1.0-4PLT          nets: CAN_H, CAN_L, GND_MOTOR
     UNGATED R1     -> R3001    10k                    nets: +3V3, CAN_TX
     UNGATED R2     -> R3002    120R                   nets: CAN_H, CAN_TERM
+    UNGATED R3     -> R3003    1k                     nets: GND, LED_CAN_PWR_K
     UNGATED SW1    -> SW3001   DIP-4                  nets: CAN_L, CAN_TERM
     UNGATED TP1    -> TP3001   CAN_H                  nets: CAN_H
     UNGATED TP2    -> TP3002   CAN_L                  nets: CAN_L
@@ -159,15 +161,17 @@ esc_power_and_control parts= 91  structured=  0  free= 0  UNGATED= 91  (no contr
     UNGATED U8     -> U6008    SN74LVC1G08            nets: +3V3, ESC_TLM_RX, GND, TLM_NODE
 ethernet             parts= 11  structured= 10  free= 0  UNGATED=  1
     UNGATED C6     -> C7006    100n                   nets: ETH_TCT, GND
-fan                  parts= 10  structured=  0  free= 0  UNGATED= 10  (no contract)
+fan                  parts= 12  structured=  0  free= 0  UNGATED= 12  (no contract)
     UNGATED C1     -> C22001   10u                    nets: +5V, GND
     UNGATED C2     -> C22002   10u                    nets: +5V_FAN, GND
+    UNGATED D1     -> D22001   green                  nets: +5V_FAN, LED_FAN_PWR_K
     UNGATED J1     -> J22001   ZX-SH1.0-4PLT          nets: +5V_FAN, FAN_PWM_OD, FAN_TACH_CONN, GND
     UNGATED Q1     -> Q22001   AO3400A                nets: FAN_PWM, FAN_PWM_OD, GND
     UNGATED R1     -> R22001   13k                    nets: FAN_ISET, GND
     UNGATED R2     -> R22002   100k                   nets: FAN_PWM, GND
     UNGATED R3     -> R22003   10k                    nets: +3V3, FAN_TACH
     UNGATED R4     -> R22004   1k                     nets: FAN_TACH, FAN_TACH_CONN
+    UNGATED R5     -> R22005   1k                     nets: GND, LED_FAN_PWR_K
     UNGATED TP1    -> TP22001  +5V_FAN                nets: +5V_FAN
     UNGATED U1     -> U22001   SY6280AAC              nets: +5V, +5V_FAN, FAN_ISET, GND
 mechanical           parts=  4  structured=  0  free= 0  UNGATED=  4  (no contract)
@@ -175,11 +179,15 @@ mechanical           parts=  4  structured=  0  free= 0  UNGATED=  4  (no contra
     UNGATED H2     -> H8002    MountingHole_M3        nets: GND
     UNGATED H3     -> H8003    MountingHole_M3        nets: GND
     UNGATED H4     -> H8004    MountingHole_M3        nets: GND
-microsd              parts= 15  structured= 13  free= 0  UNGATED=  2
+microsd              parts= 17  structured= 13  free= 0  UNGATED=  4
+    UNGATED D1     -> D9001    green                  nets: +3V3, LED_SD_PWR_K
+    UNGATED R7     -> R9007    330R                   nets: GND, LED_SD_PWR_K
     UNGATED TP1    -> TP9001   SDIO_CMD               nets: SDIO_CMD
     UNGATED TP2    -> TP9002   SDIO_CLK               nets: SDIO_CLK
-pd_input             parts= 14  structured= 11  free= 0  UNGATED=  3
+pd_input             parts= 16  structured= 11  free= 0  UNGATED=  5
     UNGATED C4     -> C10004   100n                   nets: +3V3_SC, GND
+    UNGATED D2     -> D10002   green                  nets: +VIN_PD, LED_VBUS_OUT_K
+    UNGATED R7     -> R10007   10k                    nets: GND, LED_VBUS_OUT_K
     UNGATED TP1    -> TP10001  +VBUS_IN               nets: +VBUS_IN
     UNGATED TP2    -> TP10002  +VIN_PD                nets: +VIN_PD
 power                parts= 50  structured= 38  free= 0  UNGATED= 12
@@ -195,11 +203,13 @@ power                parts= 50  structured= 38  free= 0  UNGATED= 12
     UNGATED TP1    -> TP11001  +5V                    nets: +5V
     UNGATED TP2    -> TP11002  +3V3                   nets: +3V3
     UNGATED TP3    -> TP11003  +1V8                   nets: +1V8
-power_mon            parts= 10  structured=  0  free= 0  UNGATED= 10  (no contract)
+power_mon            parts= 12  structured=  0  free= 0  UNGATED= 12  (no contract)
     UNGATED C1     -> C12001   100n                   nets: +3V3_SC, GND
     UNGATED C2     -> C12002   100n                   nets: +3V3_SC, GND
     UNGATED C3     -> C12003   10u                    nets: +3V3_SC, GND
+    UNGATED D1     -> D12001   green                  nets: +3V3_SC, LED_3V3_SC_K
     UNGATED R1     -> R12001   10k                    nets: +3V3_SC, PMON_ALERT_N
+    UNGATED R2     -> R12002   330R                   nets: GND, LED_3V3_SC_K
     UNGATED RS1    -> RS12001  10mR                   nets: +VIN, +VIN_SYS
     UNGATED RS2    -> RS12002  10mR                   nets: +5V, +5V_REG
     UNGATED RS3    -> RS12003  10mR                   nets: +3V3, +3V3_REG
@@ -256,7 +266,13 @@ som_j2               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contra
     UNGATED J2     -> J17002   DF40C-100DP-0.4V(51)   nets: +3V3, CAN_RX, CAN_TX, ESC_BUF_OE_N, ESC_FAULT_N, ESC_FB0 (+68 more)
 som_j3               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
     UNGATED J3     -> J18003   DF40C-100DP-0.4V(51)   nets: +3V3, ESC_PWM_IN4, ESC_PWM_IN5, ESC_PWM_IN6, ESC_PWM_IN7, GND (+70 more)
-uart_bridge          parts= 10  structured=  8  free= 0  UNGATED=  2
+uart_bridge          parts= 16  structured=  8  free= 0  UNGATED=  8
+    UNGATED D1     -> D19001   green                  nets: LED_USB_VBUS_K, USB_UART_VBUS
+    UNGATED D2     -> D19002   green                  nets: +3V3, LED_UART_TX_K
+    UNGATED D3     -> D19003   red                    nets: +3V3, LED_UART_RX_K
+    UNGATED R4     -> R19004   1k                     nets: GND, LED_USB_VBUS_K
+    UNGATED R5     -> R19005   330R                   nets: LED_UART_TX_K, LED_UART_TX_K_DRV
+    UNGATED R6     -> R19006   1k                     nets: LED_UART_RX_K, LED_UART_RX_K_DRV
     UNGATED TP1    -> TP19001  ZYNQ_PS_UART0_TXD      nets: ZYNQ_PS_UART0_TXD
     UNGATED TP2    -> TP19002  ZYNQ_PS_UART0_RXD      nets: ZYNQ_PS_UART0_RXD
 usb_uart_connector   parts=  5  structured=  5  free= 0  UNGATED=  0

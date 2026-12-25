@@ -5380,8 +5380,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 266.7)
-			(xy 382.27 266.7)
+			(xy 394.97 281.94)
+			(xy 382.27 281.94)
 		)
 		(stroke
 			(width 0)
@@ -5391,8 +5391,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 269.24)
-			(xy 382.27 269.24)
+			(xy 394.97 284.48)
+			(xy 382.27 284.48)
 		)
 		(stroke
 			(width 0)
@@ -5402,8 +5402,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 271.78)
-			(xy 382.27 271.78)
+			(xy 394.97 287.02)
+			(xy 382.27 287.02)
 		)
 		(stroke
 			(width 0)
@@ -5413,8 +5413,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 274.32)
-			(xy 382.27 274.32)
+			(xy 394.97 289.56)
+			(xy 382.27 289.56)
 		)
 		(stroke
 			(width 0)
@@ -5424,8 +5424,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 276.86)
-			(xy 382.27 276.86)
+			(xy 394.97 292.1)
+			(xy 382.27 292.1)
 		)
 		(stroke
 			(width 0)
@@ -5435,8 +5435,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 279.4)
-			(xy 382.27 279.4)
+			(xy 394.97 294.64)
+			(xy 382.27 294.64)
 		)
 		(stroke
 			(width 0)
@@ -5446,8 +5446,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 281.94)
-			(xy 382.27 281.94)
+			(xy 394.97 297.18)
+			(xy 382.27 297.18)
 		)
 		(stroke
 			(width 0)
@@ -5468,8 +5468,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 302.26)
-			(xy 382.27 302.26)
+			(xy 394.97 317.5)
+			(xy 382.27 317.5)
 		)
 		(stroke
 			(width 0)
@@ -5490,8 +5490,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 322.58)
-			(xy 382.27 322.58)
+			(xy 394.97 337.82)
+			(xy 382.27 337.82)
 		)
 		(stroke
 			(width 0)
@@ -5501,8 +5501,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 325.12)
-			(xy 382.27 325.12)
+			(xy 394.97 340.36)
+			(xy 382.27 340.36)
 		)
 		(stroke
 			(width 0)
@@ -5512,8 +5512,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 327.66)
-			(xy 382.27 327.66)
+			(xy 394.97 342.9)
+			(xy 382.27 342.9)
 		)
 		(stroke
 			(width 0)
@@ -5523,8 +5523,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 330.2)
-			(xy 382.27 330.2)
+			(xy 394.97 345.44)
+			(xy 382.27 345.44)
 		)
 		(stroke
 			(width 0)
@@ -5545,8 +5545,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 350.52)
-			(xy 382.27 350.52)
+			(xy 394.97 365.76)
+			(xy 382.27 365.76)
 		)
 		(stroke
 			(width 0)
@@ -5556,8 +5556,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 353.06)
-			(xy 382.27 353.06)
+			(xy 394.97 368.3)
+			(xy 382.27 368.3)
 		)
 		(stroke
 			(width 0)
@@ -5578,8 +5578,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 373.38)
-			(xy 382.27 373.38)
+			(xy 472.44 27.94)
+			(xy 459.74 27.94)
 		)
 		(stroke
 			(width 0)
@@ -5589,8 +5589,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 375.92)
-			(xy 382.27 375.92)
+			(xy 472.44 30.48)
+			(xy 459.74 30.48)
 		)
 		(stroke
 			(width 0)
@@ -5600,8 +5600,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 378.46)
-			(xy 382.27 378.46)
+			(xy 472.44 33.02)
+			(xy 459.74 33.02)
 		)
 		(stroke
 			(width 0)
@@ -5611,8 +5611,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 381)
-			(xy 382.27 381)
+			(xy 472.44 35.56)
+			(xy 459.74 35.56)
 		)
 		(stroke
 			(width 0)
@@ -5622,8 +5622,8 @@
 	)
 	(wire
 		(pts
-			(xy 394.97 383.54)
-			(xy 382.27 383.54)
+			(xy 472.44 38.1)
+			(xy 459.74 38.1)
 		)
 		(stroke
 			(width 0)
@@ -5633,8 +5633,8 @@
 	)
 	(wire
 		(pts
-			(xy 471.17 27.94)
-			(xy 458.47 27.94)
+			(xy 472.44 40.64)
+			(xy 459.74 40.64)
 		)
 		(stroke
 			(width 0)
@@ -5644,8 +5644,8 @@
 	)
 	(wire
 		(pts
-			(xy 471.17 30.48)
-			(xy 458.47 30.48)
+			(xy 472.44 58.42)
+			(xy 459.74 58.42)
 		)
 		(stroke
 			(width 0)
@@ -5655,8 +5655,8 @@
 	)
 	(wire
 		(pts
-			(xy 471.17 33.02)
-			(xy 458.47 33.02)
+			(xy 472.44 76.2)
+			(xy 459.74 76.2)
 		)
 		(stroke
 			(width 0)
@@ -5666,8 +5666,8 @@
 	)
 	(wire
 		(pts
-			(xy 471.17 35.56)
-			(xy 458.47 35.56)
+			(xy 472.44 78.74)
+			(xy 459.74 78.74)
 		)
 		(stroke
 			(width 0)
@@ -5677,8 +5677,8 @@
 	)
 	(wire
 		(pts
-			(xy 471.17 38.1)
-			(xy 458.47 38.1)
+			(xy 472.44 81.28)
+			(xy 459.74 81.28)
 		)
 		(stroke
 			(width 0)
@@ -5688,8 +5688,8 @@
 	)
 	(wire
 		(pts
-			(xy 471.17 40.64)
-			(xy 458.47 40.64)
+			(xy 472.44 83.82)
+			(xy 459.74 83.82)
 		)
 		(stroke
 			(width 0)
@@ -5699,8 +5699,8 @@
 	)
 	(wire
 		(pts
-			(xy 471.17 43.18)
-			(xy 458.47 43.18)
+			(xy 472.44 86.36)
+			(xy 459.74 86.36)
 		)
 		(stroke
 			(width 0)
@@ -5710,14 +5710,36 @@
 	)
 	(wire
 		(pts
-			(xy 471.17 45.72)
-			(xy 458.47 45.72)
+			(xy 472.44 88.9)
+			(xy 459.74 88.9)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "4d7135b2-2f6c-5219-870d-7c3fa39a760f")
+	)
+	(wire
+		(pts
+			(xy 472.44 91.44)
+			(xy 459.74 91.44)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0ea0700b-b4b8-5c4e-9cea-f85f4d8ccb8b")
+	)
+	(wire
+		(pts
+			(xy 472.44 93.98)
+			(xy 459.74 93.98)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "efada83e-3875-57d8-8c74-1a6ada1519e2")
 	)
 	(global_label
 		"AUX_I2C_SCL"
@@ -11564,7 +11586,7 @@
 		(uuid "d2a72445-a09a-5af8-aac3-18d4fa7fcc65")
 	)
 	(global_label
-		"DBG_UART_RXD"
+		"USB_UART_VBUS"
 		(shape bidirectional)
 		(at 382.27 264.16 180)
 		(effects
@@ -11576,9 +11598,9 @@
 		(uuid "d9933a43-bc84-501b-be74-de45800ca070")
 	)
 	(global_label
-		"DBG_UART_TXD"
+		"DBG_UART_RXD"
 		(shape bidirectional)
-		(at 382.27 266.7 180)
+		(at 382.27 281.94 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11588,9 +11610,9 @@
 		(uuid "5f6ae1c1-d73e-54fb-85ee-be1d68aca09c")
 	)
 	(global_label
-		"DBG_USB_DM"
+		"DBG_UART_TXD"
 		(shape bidirectional)
-		(at 382.27 269.24 180)
+		(at 382.27 284.48 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11600,9 +11622,9 @@
 		(uuid "075ec4e4-db69-5898-8994-6b9f1b5e387c")
 	)
 	(global_label
-		"DBG_USB_DP"
+		"DBG_USB_DM"
 		(shape bidirectional)
-		(at 382.27 271.78 180)
+		(at 382.27 287.02 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11612,9 +11634,9 @@
 		(uuid "6938cc11-071e-56a4-bff4-cbcf8b60e04f")
 	)
 	(global_label
-		"ZYNQ_TCK"
+		"DBG_USB_DP"
 		(shape bidirectional)
-		(at 382.27 274.32 180)
+		(at 382.27 289.56 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11624,9 +11646,9 @@
 		(uuid "0ccaebdf-8bf9-54f7-b324-2fc397937372")
 	)
 	(global_label
-		"ZYNQ_TDI"
+		"ZYNQ_TCK"
 		(shape bidirectional)
-		(at 382.27 276.86 180)
+		(at 382.27 292.1 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11636,9 +11658,9 @@
 		(uuid "6f01665e-439b-5ebf-b949-b308b2cbb788")
 	)
 	(global_label
-		"ZYNQ_TDO"
+		"ZYNQ_TDI"
 		(shape bidirectional)
-		(at 382.27 279.4 180)
+		(at 382.27 294.64 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11648,9 +11670,9 @@
 		(uuid "7f3e6963-0177-5c72-9629-b4f8a177df44")
 	)
 	(global_label
-		"ZYNQ_TMS"
+		"ZYNQ_TDO"
 		(shape bidirectional)
-		(at 382.27 281.94 180)
+		(at 382.27 297.18 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11660,7 +11682,7 @@
 		(uuid "330a9c84-9b95-5ea4-a883-a8dfb4fe1bd0")
 	)
 	(global_label
-		"DBG_USB_DM"
+		"ZYNQ_TMS"
 		(shape bidirectional)
 		(at 382.27 299.72 180)
 		(effects
@@ -11672,9 +11694,9 @@
 		(uuid "92e3028c-4543-51cd-a9e0-b1af8626b481")
 	)
 	(global_label
-		"DBG_USB_DP"
+		"DBG_USB_DM"
 		(shape bidirectional)
-		(at 382.27 302.26 180)
+		(at 382.27 317.5 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11684,7 +11706,7 @@
 		(uuid "b47b261c-cf58-5528-bf15-fa08ae7be4a0")
 	)
 	(global_label
-		"SC_INT_N"
+		"DBG_USB_DP"
 		(shape bidirectional)
 		(at 382.27 320.04 180)
 		(effects
@@ -11696,9 +11718,9 @@
 		(uuid "4ace62a4-b911-5b5e-a7a5-e49c9127e8eb")
 	)
 	(global_label
-		"STM32_I2C2_SCL"
+		"SC_INT_N"
 		(shape bidirectional)
-		(at 382.27 322.58 180)
+		(at 382.27 337.82 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11708,9 +11730,9 @@
 		(uuid "9cd4b850-3307-5a1c-b373-a33dba3556d3")
 	)
 	(global_label
-		"STM32_I2C2_SDA"
+		"STM32_I2C2_SCL"
 		(shape bidirectional)
-		(at 382.27 325.12 180)
+		(at 382.27 340.36 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11720,9 +11742,9 @@
 		(uuid "f555492a-161b-5493-9b16-d2ff5cfd7605")
 	)
 	(global_label
-		"STM32_USB_CC1"
+		"STM32_I2C2_SDA"
 		(shape bidirectional)
-		(at 382.27 327.66 180)
+		(at 382.27 342.9 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11732,9 +11754,9 @@
 		(uuid "4cd9881c-1c20-5b2e-bdfb-ee5dbdb9deef")
 	)
 	(global_label
-		"STM32_USB_CC2"
+		"STM32_USB_CC1"
 		(shape bidirectional)
-		(at 382.27 330.2 180)
+		(at 382.27 345.44 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11744,7 +11766,7 @@
 		(uuid "4e6bb34c-e34d-5bc8-ba3f-d76aec8b8bbb")
 	)
 	(global_label
-		"USB_UART_DM"
+		"STM32_USB_CC2"
 		(shape bidirectional)
 		(at 382.27 347.98 180)
 		(effects
@@ -11756,9 +11778,9 @@
 		(uuid "e5ee498f-d51f-596b-9b9c-c545ad22abcf")
 	)
 	(global_label
-		"USB_UART_DP"
+		"USB_UART_DM"
 		(shape bidirectional)
-		(at 382.27 350.52 180)
+		(at 382.27 365.76 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11768,9 +11790,9 @@
 		(uuid "29dbf1d3-7106-5628-baaa-ba39f01068ce")
 	)
 	(global_label
-		"USB_UART_VBUS"
+		"USB_UART_DP"
 		(shape bidirectional)
-		(at 382.27 353.06 180)
+		(at 382.27 368.3 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11780,7 +11802,7 @@
 		(uuid "63d4491a-49f3-51a2-a9c4-520414ea3645")
 	)
 	(global_label
-		"USBOTG_FLT_N"
+		"USB_UART_VBUS"
 		(shape bidirectional)
 		(at 382.27 370.84 180)
 		(effects
@@ -11792,9 +11814,9 @@
 		(uuid "e6847656-819c-5bac-9675-7e4a60db9ea1")
 	)
 	(global_label
-		"USB_D+"
+		"USBOTG_FLT_N"
 		(shape bidirectional)
-		(at 382.27 373.38 180)
+		(at 459.74 27.94 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11804,9 +11826,9 @@
 		(uuid "6ff14b74-cad3-5d1a-a699-e0dc9109be9a")
 	)
 	(global_label
-		"USB_D-"
+		"USB_D+"
 		(shape bidirectional)
-		(at 382.27 375.92 180)
+		(at 459.74 30.48 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11816,9 +11838,9 @@
 		(uuid "51f9d616-5366-5671-ac75-415072288b33")
 	)
 	(global_label
-		"USB_ID"
+		"USB_D-"
 		(shape bidirectional)
-		(at 382.27 378.46 180)
+		(at 459.74 33.02 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11828,9 +11850,9 @@
 		(uuid "c32320d1-43c6-5271-8faa-4321d45e4a40")
 	)
 	(global_label
-		"USB_VBUS"
+		"USB_ID"
 		(shape bidirectional)
-		(at 382.27 381 180)
+		(at 459.74 35.56 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11840,9 +11862,9 @@
 		(uuid "24d0b7ea-529d-50e2-8a19-c8e782c73089")
 	)
 	(global_label
-		"VBUS_OUT_EN"
+		"USB_VBUS"
 		(shape bidirectional)
-		(at 382.27 383.54 180)
+		(at 459.74 38.1 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11852,9 +11874,9 @@
 		(uuid "a288c5b3-d5bf-5b29-bbcc-c29fefb69441")
 	)
 	(global_label
-		"IO_25_13"
+		"VBUS_OUT_EN"
 		(shape bidirectional)
-		(at 458.47 27.94 180)
+		(at 459.74 40.64 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11864,9 +11886,9 @@
 		(uuid "908a6389-e6e9-5006-a6f9-05629be30ffa")
 	)
 	(global_label
-		"IO_L15_P_13"
+		"USB_VBUS"
 		(shape bidirectional)
-		(at 458.47 30.48 180)
+		(at 459.74 58.42 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11876,9 +11898,9 @@
 		(uuid "f96bc0d4-9d1b-51d4-adc3-e7c5229bae9e")
 	)
 	(global_label
-		"IO_L19_P_13"
+		"IO_25_13"
 		(shape bidirectional)
-		(at 458.47 33.02 180)
+		(at 459.74 76.2 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11888,9 +11910,9 @@
 		(uuid "e4f27012-eff1-5d15-a330-6844d0980f1e")
 	)
 	(global_label
-		"IO_L21_P_13"
+		"IO_L15_P_13"
 		(shape bidirectional)
-		(at 458.47 35.56 180)
+		(at 459.74 78.74 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11900,9 +11922,9 @@
 		(uuid "05030881-2175-5c6b-9a1e-98e77903ad89")
 	)
 	(global_label
-		"IO_L22_P_13"
+		"IO_L19_P_13"
 		(shape bidirectional)
-		(at 458.47 38.1 180)
+		(at 459.74 81.28 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11912,9 +11934,9 @@
 		(uuid "24288869-8515-5257-adaf-2d9eb39dfadc")
 	)
 	(global_label
-		"IO_L24_N_13"
+		"IO_L21_P_13"
 		(shape bidirectional)
-		(at 458.47 40.64 180)
+		(at 459.74 83.82 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11924,9 +11946,9 @@
 		(uuid "2a24e2a3-7e97-5fac-b22c-4bad0512d2b3")
 	)
 	(global_label
-		"IO_L24_P_13"
+		"IO_L22_P_13"
 		(shape bidirectional)
-		(at 458.47 43.18 180)
+		(at 459.74 86.36 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11936,9 +11958,9 @@
 		(uuid "f6a5d1c2-ab1a-500b-a8f4-881177b275cf")
 	)
 	(global_label
-		"IO_L6_P_13"
+		"IO_L24_N_13"
 		(shape bidirectional)
-		(at 458.47 45.72 180)
+		(at 459.74 88.9 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -11946,6 +11968,30 @@
 			(justify right)
 		)
 		(uuid "ab7c9524-afb3-58a5-9afd-6922b561344a")
+	)
+	(global_label
+		"IO_L24_P_13"
+		(shape bidirectional)
+		(at 459.74 91.44 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "2977b6e2-f96f-57b3-b611-605821f9b1f0")
+	)
+	(global_label
+		"IO_L6_P_13"
+		(shape bidirectional)
+		(at 459.74 93.98 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "68ad6167-d6b1-5d10-9896-bd23729b6eff")
 	)
 	(sheet
 		(at 44.45 25.4)
@@ -19114,10 +19160,10 @@
 		(fill
 			(color 0 0 0 0)
 		)
-		(uuid "ff8bf51f-f4cd-5a6e-8647-5c9094ad4a63")
+		(uuid "ef119c10-f56d-5bc0-962c-49249c0d008b")
 		(property
 			"Sheetname"
-			"uart_bridge"
+			"uart_bridge.1"
 			(at 394.97 227.8884 0)
 			(effects
 				(font
@@ -19128,7 +19174,7 @@
 		)
 		(property
 			"Sheetfile"
-			"schematic/uart_bridge.kicad_sch"
+			"schematic/uart_bridge.1.kicad_sch"
 			(at 394.97 249.5046 0)
 			(effects
 				(font
@@ -19233,6 +19279,66 @@
 	)
 	(sheet
 		(at 394.97 261.62)
+		(size 29.21 5.08)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "f8f91c49-1fa9-572e-8725-38569c505e72")
+		(property
+			"Sheetname"
+			"uart_bridge.2"
+			(at 394.97 260.9084 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property
+			"Sheetfile"
+			"schematic/uart_bridge.2.kicad_sch"
+			(at 394.97 267.2846 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin
+			"USB_UART_VBUS"
+			bidirectional
+			(at 394.97 264.16 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "ecb19a6e-5ab0-57fd-a6c0-39ef87fe1f40")
+		)
+		(instances
+			(project
+				"Zynq_Carrier"
+				(path
+					"/c2797150-7a6e-556a-82f5-fdda13c31368"
+					(page "32")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 394.97 279.4)
 		(size 27.94 22.86)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -19250,7 +19356,7 @@
 		(property
 			"Sheetname"
 			"usb_jtag"
-			(at 394.97 260.9084 0)
+			(at 394.97 278.6884 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19261,7 +19367,7 @@
 		(property
 			"Sheetfile"
 			"schematic/usb_jtag.kicad_sch"
-			(at 394.97 285.0646 0)
+			(at 394.97 302.8446 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19272,19 +19378,7 @@
 		(pin
 			"DBG_UART_RXD"
 			bidirectional
-			(at 394.97 264.16 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "ecb19a6e-5ab0-57fd-a6c0-39ef87fe1f40")
-		)
-		(pin
-			"DBG_UART_TXD"
-			bidirectional
-			(at 394.97 266.7 180)
+			(at 394.97 281.94 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19294,9 +19388,9 @@
 			(uuid "bf4d96a8-4d1a-5081-97b5-9595820c7fbe")
 		)
 		(pin
-			"DBG_USB_DM"
+			"DBG_UART_TXD"
 			bidirectional
-			(at 394.97 269.24 180)
+			(at 394.97 284.48 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19306,9 +19400,9 @@
 			(uuid "95ea87b8-afcf-59ff-a5e3-5f64f852c985")
 		)
 		(pin
-			"DBG_USB_DP"
+			"DBG_USB_DM"
 			bidirectional
-			(at 394.97 271.78 180)
+			(at 394.97 287.02 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19318,9 +19412,9 @@
 			(uuid "2bf7fc83-5b71-5fb8-b441-0284bb6159a8")
 		)
 		(pin
-			"ZYNQ_TCK"
+			"DBG_USB_DP"
 			bidirectional
-			(at 394.97 274.32 180)
+			(at 394.97 289.56 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19330,9 +19424,9 @@
 			(uuid "2fb44a4c-b7de-50e3-98a4-a4be37ef54bf")
 		)
 		(pin
-			"ZYNQ_TDI"
+			"ZYNQ_TCK"
 			bidirectional
-			(at 394.97 276.86 180)
+			(at 394.97 292.1 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19342,9 +19436,9 @@
 			(uuid "c29fe3a5-f16f-5e80-a50f-d40888e34bc5")
 		)
 		(pin
-			"ZYNQ_TDO"
+			"ZYNQ_TDI"
 			bidirectional
-			(at 394.97 279.4 180)
+			(at 394.97 294.64 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19354,9 +19448,9 @@
 			(uuid "a24b1b2f-23f7-5385-bc3d-f0ee997b55c1")
 		)
 		(pin
-			"ZYNQ_TMS"
+			"ZYNQ_TDO"
 			bidirectional
-			(at 394.97 281.94 180)
+			(at 394.97 297.18 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19365,18 +19459,30 @@
 			)
 			(uuid "2fbd0699-2ed3-55d0-8223-f0891b6cf4c0")
 		)
+		(pin
+			"ZYNQ_TMS"
+			bidirectional
+			(at 394.97 299.72 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "7b256aca-6a60-5cb4-afac-f9804f7c3811")
+		)
 		(instances
 			(project
 				"Zynq_Carrier"
 				(path
 					"/c2797150-7a6e-556a-82f5-fdda13c31368"
-					(page "32")
+					(page "33")
 				)
 			)
 		)
 	)
 	(sheet
-		(at 394.97 297.18)
+		(at 394.97 314.96)
 		(size 25.4 7.62)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -19394,7 +19500,7 @@
 		(property
 			"Sheetname"
 			"usb_jtag_connector"
-			(at 394.97 296.4684 0)
+			(at 394.97 314.2484 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19405,7 +19511,7 @@
 		(property
 			"Sheetfile"
 			"schematic/usb_jtag_connector.kicad_sch"
-			(at 394.97 305.3846 0)
+			(at 394.97 323.1646 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19416,19 +19522,7 @@
 		(pin
 			"DBG_USB_DM"
 			bidirectional
-			(at 394.97 299.72 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "7b256aca-6a60-5cb4-afac-f9804f7c3811")
-		)
-		(pin
-			"DBG_USB_DP"
-			bidirectional
-			(at 394.97 302.26 180)
+			(at 394.97 317.5 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19437,18 +19531,30 @@
 			)
 			(uuid "12f9ad55-c706-5d3e-9bd9-a70b7c852808")
 		)
+		(pin
+			"DBG_USB_DP"
+			bidirectional
+			(at 394.97 320.04 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "cadc0e9c-25f4-513a-900d-6b046269adf7")
+		)
 		(instances
 			(project
 				"Zynq_Carrier"
 				(path
 					"/c2797150-7a6e-556a-82f5-fdda13c31368"
-					(page "33")
+					(page "34")
 				)
 			)
 		)
 	)
 	(sheet
-		(at 394.97 317.5)
+		(at 394.97 335.28)
 		(size 30.48 15.24)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -19466,7 +19572,7 @@
 		(property
 			"Sheetname"
 			"usb_pd"
-			(at 394.97 316.7884 0)
+			(at 394.97 334.5684 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19477,7 +19583,7 @@
 		(property
 			"Sheetfile"
 			"schematic/usb_pd.kicad_sch"
-			(at 394.97 333.3246 0)
+			(at 394.97 351.1046 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19488,19 +19594,7 @@
 		(pin
 			"SC_INT_N"
 			output
-			(at 394.97 320.04 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "cadc0e9c-25f4-513a-900d-6b046269adf7")
-		)
-		(pin
-			"STM32_I2C2_SCL"
-			input
-			(at 394.97 322.58 180)
+			(at 394.97 337.82 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19510,9 +19604,9 @@
 			(uuid "0e3bbf0f-26b9-5668-9bdc-7c140b8edec1")
 		)
 		(pin
-			"STM32_I2C2_SDA"
-			bidirectional
-			(at 394.97 325.12 180)
+			"STM32_I2C2_SCL"
+			input
+			(at 394.97 340.36 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19522,9 +19616,9 @@
 			(uuid "4dcf53e8-a2ae-597d-9a69-0f096f5b530d")
 		)
 		(pin
-			"STM32_USB_CC1"
+			"STM32_I2C2_SDA"
 			bidirectional
-			(at 394.97 327.66 180)
+			(at 394.97 342.9 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19534,9 +19628,9 @@
 			(uuid "12b1e150-1e16-58f5-809e-ff687a47c7ee")
 		)
 		(pin
-			"STM32_USB_CC2"
+			"STM32_USB_CC1"
 			bidirectional
-			(at 394.97 330.2 180)
+			(at 394.97 345.44 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19545,18 +19639,30 @@
 			)
 			(uuid "60af8e91-a6ba-5ad6-8dfd-f0a15607f187")
 		)
+		(pin
+			"STM32_USB_CC2"
+			bidirectional
+			(at 394.97 347.98 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "d525326a-152c-5951-a8ca-f9c5c2e5bdf9")
+		)
 		(instances
 			(project
 				"Zynq_Carrier"
 				(path
 					"/c2797150-7a6e-556a-82f5-fdda13c31368"
-					(page "34")
+					(page "35")
 				)
 			)
 		)
 	)
 	(sheet
-		(at 394.97 345.44)
+		(at 394.97 363.22)
 		(size 29.21 10.16)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -19574,7 +19680,7 @@
 		(property
 			"Sheetname"
 			"usb_uart_connector"
-			(at 394.97 344.7284 0)
+			(at 394.97 362.5084 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19585,7 +19691,7 @@
 		(property
 			"Sheetfile"
 			"schematic/usb_uart_connector.kicad_sch"
-			(at 394.97 356.1846 0)
+			(at 394.97 373.9646 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19596,19 +19702,7 @@
 		(pin
 			"USB_UART_DM"
 			bidirectional
-			(at 394.97 347.98 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "d525326a-152c-5951-a8ca-f9c5c2e5bdf9")
-		)
-		(pin
-			"USB_UART_DP"
-			bidirectional
-			(at 394.97 350.52 180)
+			(at 394.97 365.76 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19618,9 +19712,9 @@
 			(uuid "ec70da92-8c17-5a15-8950-aaec777e3d75")
 		)
 		(pin
-			"USB_UART_VBUS"
+			"USB_UART_DP"
 			bidirectional
-			(at 394.97 353.06 180)
+			(at 394.97 368.3 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19629,18 +19723,30 @@
 			)
 			(uuid "1da2f6fe-248a-5b20-94a7-8016faefed5b")
 		)
+		(pin
+			"USB_UART_VBUS"
+			bidirectional
+			(at 394.97 370.84 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "affbaaa3-63bd-568b-b794-4d0b9622255c")
+		)
 		(instances
 			(project
 				"Zynq_Carrier"
 				(path
 					"/c2797150-7a6e-556a-82f5-fdda13c31368"
-					(page "35")
+					(page "36")
 				)
 			)
 		)
 	)
 	(sheet
-		(at 394.97 368.3)
+		(at 472.44 25.4)
 		(size 27.94 17.78)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -19654,11 +19760,11 @@
 		(fill
 			(color 0 0 0 0)
 		)
-		(uuid "98758f4a-4985-5aad-9bda-ae579b8112c2")
+		(uuid "085f5262-3ad3-52a2-93d4-4d17614b76a1")
 		(property
 			"Sheetname"
-			"usbc_otg"
-			(at 394.97 367.5884 0)
+			"usbc_otg.1"
+			(at 472.44 24.6884 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19668,8 +19774,8 @@
 		)
 		(property
 			"Sheetfile"
-			"schematic/usbc_otg.kicad_sch"
-			(at 394.97 386.6646 0)
+			"schematic/usbc_otg.1.kicad_sch"
+			(at 472.44 43.7646 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19680,19 +19786,7 @@
 		(pin
 			"USBOTG_FLT_N"
 			bidirectional
-			(at 394.97 370.84 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "affbaaa3-63bd-568b-b794-4d0b9622255c")
-		)
-		(pin
-			"USB_D+"
-			bidirectional
-			(at 394.97 373.38 180)
+			(at 472.44 27.94 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19702,9 +19796,9 @@
 			(uuid "f68954d9-836a-5af8-9cf7-4581edb257aa")
 		)
 		(pin
-			"USB_D-"
+			"USB_D+"
 			bidirectional
-			(at 394.97 375.92 180)
+			(at 472.44 30.48 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19714,9 +19808,9 @@
 			(uuid "f1c8da67-092c-5214-80c2-785c633a7481")
 		)
 		(pin
-			"USB_ID"
+			"USB_D-"
 			bidirectional
-			(at 394.97 378.46 180)
+			(at 472.44 33.02 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19726,9 +19820,9 @@
 			(uuid "af388ed6-8130-5049-b615-8e906aaf67e7")
 		)
 		(pin
-			"USB_VBUS"
+			"USB_ID"
 			bidirectional
-			(at 394.97 381 180)
+			(at 472.44 35.56 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19738,9 +19832,9 @@
 			(uuid "02aaf029-cb0b-52d0-b840-bf353c0dec3a")
 		)
 		(pin
-			"VBUS_OUT_EN"
+			"USB_VBUS"
 			bidirectional
-			(at 394.97 383.54 180)
+			(at 472.44 38.1 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19749,18 +19843,90 @@
 			)
 			(uuid "536dc26c-256b-5f11-8c68-49a0c78a20f9")
 		)
+		(pin
+			"VBUS_OUT_EN"
+			bidirectional
+			(at 472.44 40.64 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "e137952d-e50e-5b92-bf42-d007ac47d8e1")
+		)
 		(instances
 			(project
 				"Zynq_Carrier"
 				(path
 					"/c2797150-7a6e-556a-82f5-fdda13c31368"
-					(page "36")
+					(page "37")
 				)
 			)
 		)
 	)
 	(sheet
-		(at 471.17 25.4)
+		(at 472.44 55.88)
+		(size 22.86 5.08)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "ddd6708a-b894-5767-a9ef-ce53308e370f")
+		(property
+			"Sheetname"
+			"usbc_otg.2"
+			(at 472.44 55.1684 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property
+			"Sheetfile"
+			"schematic/usbc_otg.2.kicad_sch"
+			(at 472.44 61.5446 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin
+			"USB_VBUS"
+			bidirectional
+			(at 472.44 58.42 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "a0bc0215-0517-5fb6-8217-29054b34827c")
+		)
+		(instances
+			(project
+				"Zynq_Carrier"
+				(path
+					"/c2797150-7a6e-556a-82f5-fdda13c31368"
+					(page "38")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 472.44 73.66)
 		(size 26.67 22.86)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -19778,7 +19944,7 @@
 		(property
 			"Sheetname"
 			"user_io"
-			(at 471.17 24.6884 0)
+			(at 472.44 72.9484 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19789,7 +19955,7 @@
 		(property
 			"Sheetfile"
 			"schematic/user_io.kicad_sch"
-			(at 471.17 48.8446 0)
+			(at 472.44 97.1046 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19800,31 +19966,7 @@
 		(pin
 			"IO_25_13"
 			bidirectional
-			(at 471.17 27.94 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "e137952d-e50e-5b92-bf42-d007ac47d8e1")
-		)
-		(pin
-			"IO_L15_P_13"
-			bidirectional
-			(at 471.17 30.48 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "a0bc0215-0517-5fb6-8217-29054b34827c")
-		)
-		(pin
-			"IO_L19_P_13"
-			bidirectional
-			(at 471.17 33.02 180)
+			(at 472.44 76.2 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19834,9 +19976,9 @@
 			(uuid "0d088e75-b5dd-593e-9df9-90b8c39fee52")
 		)
 		(pin
-			"IO_L21_P_13"
+			"IO_L15_P_13"
 			bidirectional
-			(at 471.17 35.56 180)
+			(at 472.44 78.74 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19846,9 +19988,9 @@
 			(uuid "29354efa-83b5-52a2-b961-12e719abd708")
 		)
 		(pin
-			"IO_L22_P_13"
+			"IO_L19_P_13"
 			bidirectional
-			(at 471.17 38.1 180)
+			(at 472.44 81.28 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19858,9 +20000,9 @@
 			(uuid "37add8fe-ce43-5f55-ac9d-814b042f2417")
 		)
 		(pin
-			"IO_L24_N_13"
+			"IO_L21_P_13"
 			bidirectional
-			(at 471.17 40.64 180)
+			(at 472.44 83.82 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19870,9 +20012,9 @@
 			(uuid "396d2021-137b-55d0-b37a-643a60084a78")
 		)
 		(pin
-			"IO_L24_P_13"
+			"IO_L22_P_13"
 			bidirectional
-			(at 471.17 43.18 180)
+			(at 472.44 86.36 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19882,9 +20024,9 @@
 			(uuid "17ccc6bf-afe3-567d-affd-e269ff8eda0f")
 		)
 		(pin
-			"IO_L6_P_13"
+			"IO_L24_N_13"
 			bidirectional
-			(at 471.17 45.72 180)
+			(at 472.44 88.9 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -19893,12 +20035,36 @@
 			)
 			(uuid "3a4f71b2-3ad5-5be0-b9dc-a368e0a8a9fc")
 		)
+		(pin
+			"IO_L24_P_13"
+			bidirectional
+			(at 472.44 91.44 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "1eaa5f61-5fb5-5f09-960b-07ae660757fb")
+		)
+		(pin
+			"IO_L6_P_13"
+			bidirectional
+			(at 472.44 93.98 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "6cbad367-3884-5a0d-ba15-bd3b531e5198")
+		)
 		(instances
 			(project
 				"Zynq_Carrier"
 				(path
 					"/c2797150-7a6e-556a-82f5-fdda13c31368"
-					(page "37")
+					(page "39")
 				)
 			)
 		)

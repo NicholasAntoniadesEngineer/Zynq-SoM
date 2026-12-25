@@ -84,6 +84,7 @@ public:
     std::vector<SaturatedPourPin> saturated_pins(const Item& drilled) const;
 
 private:
+    friend struct GuardDetail;
     enum class CutKind : std::uint8_t { total, feed, draw, part_feed, part_draw };
     struct ParallelLeg {
         std::size_t pour = 0, judge = 0;

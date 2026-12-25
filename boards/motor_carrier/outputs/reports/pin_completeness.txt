@@ -1,10 +1,10 @@
 pin completeness gate (every multi-pin IC pin is NETTED or explicit NC)
 ================================================================
 STATUS: REPORT-FIRST (does NOT fail the board yet; promotes to HARD-FAIL once the NC allowlist is fully blessed)
-336 multi-pin parts checked; 88 author-declared NC pins
+352 multi-pin parts checked; 86 author-declared NC pins
 silent floats: none
 
-NC ALLOWLIST — 5 blessed [seed], 83 to bless [new]:
+NC ALLOWLIST — 5 blessed [seed], 81 to bless [new]:
   [seed] microsd:U2.4 (TPD6E001RSER NC)
   [seed] microsd:U2.9 (TPD6E001RSER NC)
   [seed] power:U3.4 (AP2112K-1.8 NC)
@@ -79,8 +79,6 @@ NC ALLOWLIST — 5 blessed [seed], 83 to bless [new]:
   [new]  uart_bridge:U1.1 (CP2102N-A02 RI/CLK)
   [new]  uart_bridge:U1.11 (CP2102N-A02 GPIO.3/WAKEUP)
   [new]  uart_bridge:U1.12 (CP2102N-A02 GPIO.2/RS485)
-  [new]  uart_bridge:U1.13 (CP2102N-A02 GPIO.1/RXT)
-  [new]  uart_bridge:U1.14 (CP2102N-A02 GPIO.0/TXT)
   [new]  uart_bridge:U1.15 (CP2102N-A02 SUSPENDb)
   [new]  uart_bridge:U1.17 (CP2102N-A02 SUSPEND)
   [new]  uart_bridge:U1.22 (CP2102N-A02 DSR)

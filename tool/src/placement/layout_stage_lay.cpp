@@ -1,0 +1,573 @@
+#include "layout_stage_internal.hpp"
+
+namespace schgen::layout {
+namespace {
+
+double squeeze_area(const SqueezeReport& report) {
+    return to_mm(report.after.width) * to_mm(report.after.height);
+}
+
+bool smaller_squeeze(const SqueezeReport& one, const SqueezeReport& other) {
+    return std::make_tuple(squeeze_area(one), one.pulled_after, one.routed_after) <
+           std::make_tuple(squeeze_area(other), other.pulled_after, other.routed_after);
+}
+
+Problem prepare_seated_problem(const Problem& stated, const Placement& handed, const SqueezeOptions& settings,
+                               StageResult& result, Board& seated_board, Placement& placement) {
+    {
+        const Problem whole = without_density(stated);
+        Kernel gathering(whole, handed);
+        separate_connectors(gathering, settings, bundle(whole));
+        result.paths = seat_path_units(gathering, settings);
+        placement = gathering.placement();
+        seated_board = gathering.board();
+    }
+    Problem problem = without_cut(stated, result.paths.cut);
+    if (!result.paths.relaxed_parts.empty()) {
+        std::vector<char> relaxed(problem.parts.size(), 0);
+        for (const std::size_t part : result.paths.relaxed_parts)
+            if (part < relaxed.size()) relaxed[part] = 1;
+        const Nm slack = hold_policy().hold_slack;
+        for (PadGap& rule : problem.constraints.pad_gaps)
+            if (!rule.path && rule.derived && rule.rigid && rule.sense == Sense::at_most &&
+                (relaxed[rule.member] || relaxed[rule.anchor]))
+                rule.limit = std::max(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) + slack);
+    }
+    for (PadGap& rule : problem.constraints.pad_gaps)
+        if (rule.path && rule.derived && rule.rigid &&
+            pair_faced_under(problem, seated_board, rule.anchor, placement[rule.anchor],
+                             rule.member, placement[rule.member], rule.or_under))
+            rule.limit = std::min(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) +
+                                                  hold_policy().hold_slack);
+    return problem;
+}
+
+std::string listed_breaches(const Kernel& kernel, const char* when) {
+    std::string text = std::string("ILLEGAL ") + when + ":";
+    const Problem& entry = kernel.problem();
+    std::size_t shown = 0;
+    for (const Violation& violation : kernel.violations()) {
+        if (++shown > stage_detail::straggler_rows) break;
+        text += " " + stage_detail::format_breach_tag(entry, violation);
+    }
+    return text + " (" + std::to_string(kernel.violations().size()) + ")\n";
+}
+
+void append_left_convergence(const Kernel& attracted, const SqueezeOptions& settings,
+                             std::size_t left, StageResult& result) {
+    const Problem& entry = attracted.problem();
+    for (const PadGap& rule : entry.constraints.soft_gaps)
+        if (rule.same_face && !pair_faced_under(entry, attracted.board(), rule.anchor,
+                                                attracted.placement()[rule.anchor], rule.member,
+                                                attracted.placement()[rule.member], rule.or_under))
+            result.convergence += "LEFT " + entry.parts[rule.member].reference + " -> " +
+                                  entry.parts[rule.anchor].reference + " (" + rule.source + ") on the other face: " +
+                                  seat_obstacles(attracted, rule, settings.pitch) + "\n";
+    for (const auto& [lead, part] : stage_detail::path_face_pairs(entry))
+        if (attracted.placement()[lead].face != attracted.placement()[part].face)
+            result.convergence += "LEFT " + entry.parts[part].reference + " off the face of " +
+                                  entry.parts[lead].reference + ", the face of their heavy-current path\n";
+    for (const NetOrder& rule : net_orders_of(entry)) {
+        if (net_order_met(entry, rule, attracted.placement(), rule.lead, nullptr)) continue;
+        const auto at = [&](std::size_t part) {
+            const Pose& pose = attracted.placement()[part];
+            std::ostringstream out;
+            out << entry.parts[part].reference << " at " << to_mm(pose.at.x) << "," << to_mm(pose.at.y)
+                << (pose.face == Face::top ? " top" : " rear") << ", "
+                << std::sqrt(static_cast<double>(squared_net_gap(entry, rule.anchor, attracted.placement()[rule.anchor],
+                                                                 rule.anchor_names, part, pose, rule.net))) /
+                       static_cast<double>(to_nm(1.0))
+                << " mm from the pin";
+            return out.str();
+        };
+        std::string text = "LEFT protection order: " + at(rule.lead) + "; nearer:";
+        const Nm lead = squared_net_gap(entry, rule.anchor, attracted.placement()[rule.anchor], rule.anchor_names,
+                                        rule.lead, attracted.placement()[rule.lead], rule.net);
+        for (const std::size_t rival : rule.rivals)
+            if (squared_net_gap(entry, rule.anchor, attracted.placement()[rule.anchor], rule.anchor_names, rival,
+                                attracted.placement()[rival], rule.net) < lead)
+                text += " " + at(rival) + (entry.parts[rival].fixed ? " (fixed)" : "") + ";";
+        result.convergence += text + "\n";
+    }
+    for (const Violation& violation : attracted.violations())
+        if (violation.kind == Breach::connector_gap)
+            result.convergence += "LEFT connector spacing " + entry.parts[violation.part].reference + " / " +
+                                  entry.parts[violation.other].reference + "\n";
+    std::string shut;
+    for (const Violation& violation : attracted.violations()) {
+        if (violation.kind != Breach::plug_path) continue;
+        const std::string line = entry.parts[violation.part].reference + " is entered through a path that " +
+                                 (violation.other == violation.part
+                                      ? std::string("leaves the board or runs into the module")
+                                      : entry.parts[violation.other].reference + " stands in");
+        result.convergence += "LEFT plug path: " + line + "\n";
+        shut += "\n  " + line;
+    }
+    if (!shut.empty())
+        throw LayoutError("layout: a plug path was handed over blocked and no turn, seat or cluster move clears it:" +
+                          shut + "\n" + result.convergence);
+    if (left > 0)
+        throw LayoutError("layout: " + std::to_string(left) +
+                          " face pairs or protection orders could not be repaired within the stated budget\n" +
+                          result.convergence);
+}
+
+void run_entry_repair_and_verify(Kernel& attracted, Problem& problem, const SqueezeOptions& settings,
+                                 const LayFlags& flags, StageResult& result) {
+    std::string illegal_entry, illegal_separated;
+    if (flags.construct) {
+        result.construct = construct_owned(attracted, settings.pitch, static_cast<Nm>(constants::construct_reach.value), true);
+        if (!result.construct->unseated.empty())
+            throw LayoutError("layout: no seat by rule for some owned parts\n" + construct_summary(*result.construct));
+    }
+    repair_start(attracted, settings, result, [&](bool separated) {
+        (separated ? illegal_separated : illegal_entry) = listed_breaches(
+            attracted, separated ? "after connector separation" : "handed over");
+    });
+    stage_detail::sync_relaxed_pad_gaps(attracted, problem);
+    const std::size_t left = start_debt(attracted);
+    result.convergence = result.paths.report +
+                         (result.construct ? construct_summary(*result.construct) : std::string()) +
+                         stage_detail::convergence_text(result, left) + illegal_entry + illegal_separated +
+                         listed_breaches(attracted, "after repair");
+    append_left_convergence(attracted, settings, left, result);
+}
+
+Problem build_held_problem(Problem problem, const Kernel& attracted, StageResult& result) {
+    Problem held = problem;
+    for (NetOrder& rule : net_orders_of(problem))
+        if (net_order_met(problem, rule, attracted.placement(), rule.lead, nullptr))
+            held.constraints.net_orders.push_back(std::move(rule));
+    for (const PadGap& rule : problem.constraints.soft_gaps)
+        if (rule.same_face && pair_faced_under(problem, attracted.board(), rule.anchor,
+                                               attracted.placement()[rule.anchor], rule.member,
+                                               attracted.placement()[rule.member], rule.or_under)) {
+            held.constraints.face_pairs.push_back({rule.anchor, rule.member, "face of " + rule.source, rule.or_under});
+            ++result.faced;
+        } else if (rule.same_face) {
+            ++result.unfaced;
+        }
+    for (const auto& [lead, part] : stage_detail::path_face_pairs(problem))
+        if (attracted.placement()[lead].face == attracted.placement()[part].face) {
+            held.constraints.face_pairs.push_back(
+                {lead, part, "face of the heavy-current path through " + problem.parts[lead].reference, false});
+            ++result.faced;
+        } else {
+            ++result.unfaced;
+        }
+    tighten_holds(held, attracted.placement(), hold_policy());
+    held.rules.tall_module_clearance = to_nm(constants::tall_module_clearance.value);
+    return held;
+}
+
+bool evict_for_owner_pull(Kernel& kernel, const Problem& held, std::size_t part, std::size_t owner,
+                          const Pose& owner_pose, const std::vector<Face>& faces,
+                          const std::vector<const std::vector<Point>*>& rings, const std::vector<Point>& aside) {
+    const std::size_t evict_budget = static_cast<std::size_t>(constants::evict_tries.value);
+    const std::size_t probe_cap = static_cast<std::size_t>(constants::evict_probe_scans.value);
+    for (const Face target_face : faces) {
+        for (const std::vector<Point>* ring : rings) {
+            std::size_t tries = 0, probe_scans = 0;
+            for (const Point by : *ring) {
+                if (tries >= evict_budget || probe_scans >= probe_cap) break;
+                for (int turn = 0; turn < turn_count && tries < evict_budget && probe_scans < probe_cap; ++turn) {
+                    const Pose pose{shifted(owner_pose.at, by), static_cast<Turn>(turn), target_face};
+                    if (target_face == Face::bottom && kernel.crowds_escape(part, pose)) continue;
+                    ++probe_scans;
+                    const Probe probe = kernel.probe({{part, pose}});
+                    if (!probe.placeable || probe.blockers.empty()) continue;
+                    const bool evictable = std::all_of(
+                        probe.blockers.begin(), probe.blockers.end(), [&](std::size_t blocker) {
+                            const Part& b = held.parts[blocker];
+                            return blocker != owner && !b.fixed && !b.connector &&
+                                   b.fanout_pins <= static_cast<int>(constants::small_pins.value);
+                        });
+                    if (!evictable) continue;
+                    ++tries;
+                    if (takes_seat(kernel, part, pose, aside) && !kernel.breach(part)) return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool pull_part_to_owner(Kernel& kernel, const Problem& held, const SqueezeOptions& settings, std::size_t part) {
+    if (part >= held.ownership.size() || !held.ownership[part].owner) return false;
+    const std::size_t owner = *held.ownership[part].owner;
+    if (owner == part || kernel.parked(owner)) return false;
+    const Part& item = held.parts[part];
+    if (!stage_detail::is_movable_non_edge(item, true)) return false;
+    const Snapshot before = kernel.snapshot();
+    if (!kernel.movable_alone(part) && !kernel.release(part)) return false;
+    const Pose owner_pose = kernel.placement()[owner];
+    const Pose from = kernel.placement()[part];
+    std::vector<Face> faces;
+    const auto can_face = [&](Face target_face) {
+        return target_face == from.face || stage_detail::can_flip_to_face(held, item, target_face);
+    };
+    if (can_face(owner_pose.face)) faces.push_back(owner_pose.face);
+    const Face alt_face = opposite(owner_pose.face);
+    if (can_face(alt_face)) faces.push_back(alt_face);
+    if (faces.empty()) {
+        kernel.restore(before);
+        return false;
+    }
+    const std::vector<Point> near_ring = seat_ring(settings.pitch, static_cast<Nm>(constants::ring_limit.value), {0, 0});
+    const std::vector<Point> wide_ring = seat_ring(static_cast<Nm>(constants::far_pitch.value),
+                                                   static_cast<Nm>(constants::wide_reach.value), {0, 0});
+    const std::vector<Point> aside = seat_ring(settings.pitch, static_cast<Nm>(constants::aside_reach.value), {0, 0});
+    const std::vector<const std::vector<Point>*> rings{&near_ring, &wide_ring};
+    for (const Face target_face : faces)
+        for (const std::vector<Point>* ring : rings)
+            for (const Point by : *ring)
+                for (int turn = 0; turn < turn_count; ++turn) {
+                    const Pose pose{shifted(owner_pose.at, by), static_cast<Turn>(turn), target_face};
+                    if (target_face == Face::bottom && kernel.crowds_escape(part, pose)) continue;
+                    if (kernel.move(part, pose) && !kernel.breach(part)) return true;
+                }
+    if (evict_for_owner_pull(kernel, held, part, owner, owner_pose, faces, rings, aside)) return true;
+    kernel.restore(before);
+    return false;
+}
+
+bool try_flip_part_to_bottom(Kernel& kernel, const Problem& held, std::size_t part) {
+    if (!stage_detail::can_flip_to_face(held, held.parts[part], Face::bottom)) return false;
+    Pose flipped = kernel.placement()[part];
+    flipped.face = Face::bottom;
+    return kernel.move(part, flipped) && !kernel.breach(part);
+}
+
+bool rehome_core_crowding_unit(Kernel& kernel, Problem& held, const SqueezeOptions& settings,
+                               const StageResult& result, const std::vector<std::size_t>& unit, std::size_t part) {
+    bool homed = unit.size() == 1 && try_flip_part_to_bottom(kernel, held, part);
+    if (!homed) homed = rehome(kernel, unit);
+    if (!homed && unit.size() > 1) homed = try_flip_part_to_bottom(kernel, held, part);
+    if (!homed && unit.size() > 1) homed = rehome(kernel, {part});
+    if (!homed) homed = pull_part_to_owner(kernel, held, settings, part);
+    for (std::size_t round = 0; !homed && round < static_cast<std::size_t>(constants::spread_rounds.value); ++round) {
+        const Box hull = hull_at(held, kernel.placement(), unit);
+        const Nm room = std::max(hull.width(), hull.height()) + result.spread.widest;
+        bool opened = false;
+        for (const Side side : {Side::north, Side::south, Side::west, Side::east}) {
+            if (homed) break;
+            const std::vector<Violation> known = kernel.violations();
+            const Snapshot closed = kernel.snapshot();
+            if (!open_side(kernel, settings, side, room) || stage_detail::adds_breach(known, kernel.violations())) {
+                kernel.restore(closed);
+                continue;
+            }
+            opened = true;
+            homed = rehome(kernel, unit) || (unit.size() > 1 && rehome(kernel, {part})) ||
+                    pull_part_to_owner(kernel, held, settings, part);
+        }
+        if (!opened) break;
+    }
+    if (!homed) {
+        const std::vector<std::size_t> relaxed = stage_detail::collect_derived_holds_for_part(held, part, false);
+        if (!relaxed.empty()) {
+            const Snapshot before_relax = kernel.snapshot();
+            stage_detail::relax_holds_to_span(kernel, relaxed, stage_detail::board_diagonal_span(kernel.board()));
+            homed = pull_part_to_owner(kernel, held, settings, part) || rehome(kernel, {part}) || rehome(kernel, unit);
+            if (homed) stage_detail::tighten_relaxed_holds(held, kernel, relaxed, &held);
+            else kernel.restore(before_relax);
+        }
+    }
+    return homed;
+}
+
+void clear_module_core_crowding(Kernel& kernel, Problem& held, const SqueezeOptions& settings,
+                                StageResult& result, const Bundles& clusters) {
+    bool parked_for_core = false;
+    for (const Violation& crowding : kernel.violations()) {
+        if (crowding.kind != Breach::module_core || !kernel.breach(crowding.part)) continue;
+        const std::vector<std::size_t>& unit = clusters.units[clusters.unit_of[crowding.part]];
+        std::set<int> unit_nets;
+        for (const std::size_t member : unit)
+            for (const int net : held.parts[member].pad_nets)
+                if (net != no_net) unit_nets.insert(net);
+        const auto field_bound = [&](std::size_t part) {
+            return std::any_of(held.reserves.begin(), held.reserves.end(), [&](const Reserve& reserve) {
+                return std::find(reserve.members.begin(), reserve.members.end(), part) != reserve.members.end();
+            });
+        };
+        for (const Tap& tap : held.constraints.taps)
+            if (unit_nets.count(tap.net) != 0 && !kernel.parked(tap.part) && !held.parts[tap.part].fixed &&
+                !field_bound(tap.part)) {
+                kernel.park(tap.part);
+                parked_for_core = true;
+            }
+        if (!rehome_core_crowding_unit(kernel, held, settings, result, unit, crowding.part))
+            throw LayoutError("layout: " + held.parts[crowding.part].reference +
+                              " is taller than the module's underside and no place clears the module by the tall-part margin");
+        ++result.cleared;
+    }
+    if (parked_for_core) seat_taps(kernel, settings);
+}
+
+std::vector<RepairRow> require_taps_seated(Kernel& kernel, const SqueezeOptions& settings) {
+    std::vector<RepairRow> seated_points = seat_taps(kernel, settings);
+    std::string why;
+    for (const RepairRow& row : seated_points)
+        if (!row.kept) why += "\n  " + row.subject + ": " + row.action;
+    if (!why.empty())
+        throw LayoutError("layout: test points lost their net when other parts moved and have no seat within the stub limit" + why);
+    return seated_points;
+}
+
+DrawReport run_draw_in_safe(Kernel& kernel, const SqueezeOptions& settings) {
+    const Snapshot undrawn = kernel.snapshot();
+    DrawReport report = draw_in(kernel);
+    seat_taps(kernel, settings);
+    if (const std::string stranded = stage_detail::stranded_taps(kernel); !stranded.empty()) {
+        kernel.restore(undrawn);
+        report.moved = 0;
+        report.routed_after = report.routed_before;
+        report.pulled_after = report.pulled_before;
+        report.stranded = stranded;
+    }
+    return report;
+}
+
+ArrangeReport run_arrange_safe(Kernel& kernel, const SqueezeOptions& settings) {
+    return arrange(kernel, settings, [&] {
+        seat_taps(kernel, settings);
+        return stage_detail::stranded_taps(kernel).empty();
+    });
+}
+
+void run_lay_plan_and_arrange(Kernel& kernel, const SqueezeOptions& settings, const LayFlags& flags,
+                              StageResult& result) {
+    if (flags.plan) {
+        const Snapshot unplanned = kernel.snapshot();
+        result.lay = lay_out(kernel);
+        seat_taps(kernel, settings);
+        if (const std::string stranded = stage_detail::stranded_taps(kernel); !stranded.empty()) {
+            kernel.restore(unplanned);
+            result.lay->taken = false;
+            result.lay->unseated.push_back("test points left off their nets:" + stranded);
+        }
+        result.draw = run_draw_in_safe(kernel, settings);
+    }
+    if (flags.arrange) result.arrange = run_arrange_safe(kernel, settings);
+}
+
+struct ParallelJob {
+    std::optional<std::size_t> trial_index;
+    std::vector<RepairRow> tap_repairs;
+    Snapshot start_state;
+    bool needs_draw = false;
+    bool needs_arrange = false;
+};
+
+struct ParallelOutcome {
+    SqueezeReport report;
+    Snapshot state;
+    std::vector<RepairRow> tap_repairs;
+};
+
+ParallelOutcome run_balance_job(Kernel& worker, const SqueezeOptions& job_opts, const ParallelJob& job) {
+    ParallelOutcome out;
+    if (job.needs_draw) (void)run_draw_in_safe(worker, job_opts);
+    if (job.needs_arrange) (void)run_arrange_safe(worker, job_opts);
+    if (job.trial_index) {
+        out.tap_repairs = require_taps_seated(worker, job_opts);
+        (void)worker.routed_length();
+    }
+    out.report = squeeze_best(worker, job_opts);
+    out.state = worker.snapshot();
+    return out;
+}
+
+std::vector<ParallelJob> collect_balance_jobs(Kernel& kernel, const SqueezeOptions& settings, const LayFlags& flags,
+                                              const Snapshot& seated, StageResult& result) {
+    const Nm sink_reach = static_cast<Nm>(constants::sink_reach.value);
+    std::vector<RepairRow> plain_taps = require_taps_seated(kernel, settings);
+    (void)kernel.routed_length();
+    std::vector<ParallelJob> jobs;
+    jobs.push_back({std::nullopt, std::move(plain_taps), kernel.snapshot(), false, false});
+    const bool should_arrange = flags.arrange && result.arrange.plans.size() > 1;
+    std::vector<Placement> starts;
+    for (const BalanceScope scope : {BalanceScope::mirrored, BalanceScope::anywhere}) {
+        kernel.restore(seated);
+        BalanceTrial trial{scope, balance_faces(kernel, settings.pitch, sink_reach, scope)};
+        const bool repeats = std::find(starts.begin(), starts.end(), kernel.placement()) != starts.end();
+        const std::size_t tidx = result.trials.size();
+        result.trials.push_back(std::move(trial));
+        if (result.trials.back().balance.flipped != 0 && !repeats) {
+            starts.push_back(kernel.placement());
+            jobs.push_back({tidx, {}, kernel.snapshot(), flags.plan, should_arrange});
+        }
+    }
+    return jobs;
+}
+
+std::vector<ParallelOutcome> execute_balance_jobs(Kernel& kernel, const SqueezeOptions& settings,
+                                                  const std::vector<ParallelJob>& jobs) {
+    std::vector<ParallelOutcome> outcomes;
+    const std::size_t max_workers = std::max<std::size_t>(
+        1, settings.workers > 0 ? settings.workers : static_cast<std::size_t>(constants::squeeze_workers.value));
+    if (jobs.size() == 1 || max_workers == 1) {
+        outcomes.reserve(jobs.size());
+        for (const ParallelJob& job : jobs) {
+            kernel.restore(job.start_state);
+            SqueezeOptions job_opts = settings;
+            job_opts.diagnose_blockers = false;
+            outcomes.push_back(run_balance_job(kernel, job_opts, job));
+        }
+        return outcomes;
+    }
+    outcomes.resize(jobs.size());
+    SqueezeOptions job_opts = settings;
+    job_opts.diagnose_blockers = false;
+    const std::size_t concurrency = std::max<std::size_t>(1, std::min(max_workers, jobs.size()));
+    job_opts.workers = std::max<std::size_t>(1, max_workers / concurrency);
+    for (std::size_t at = 0; at < jobs.size(); at += concurrency) {
+        const std::size_t batch = std::min(concurrency, jobs.size() - at);
+        std::vector<std::future<ParallelOutcome>> futures;
+        futures.reserve(batch);
+        for (std::size_t offset = 0; offset < batch; ++offset) {
+            const ParallelJob& job = jobs[at + offset];
+            kernel.restore(job.start_state);
+            Kernel worker(kernel);
+            futures.push_back(std::async(std::launch::async, [w = std::move(worker), job_opts, &job]() mutable {
+                return run_balance_job(w, job_opts, job);
+            }));
+        }
+        for (std::size_t offset = 0; offset < batch; ++offset) outcomes[at + offset] = futures[offset].get();
+    }
+    return outcomes;
+}
+
+void apply_best_balance_outcome(Kernel& kernel, const std::vector<ParallelJob>& jobs,
+                                std::vector<ParallelOutcome>& outcomes, StageResult& result) {
+    for (std::size_t idx = 0; idx < jobs.size(); ++idx) {
+        result.repairs.insert(result.repairs.end(), jobs[idx].tap_repairs.begin(), jobs[idx].tap_repairs.end());
+        result.repairs.insert(result.repairs.end(), outcomes[idx].tap_repairs.begin(), outcomes[idx].tap_repairs.end());
+    }
+    SqueezeReport plain = std::move(outcomes.front().report);
+    const Snapshot plain_state = std::move(outcomes.front().state);
+    std::optional<SqueezeReport> balanced;
+    std::optional<Snapshot> balanced_state;
+    for (std::size_t idx = 1; idx < jobs.size(); ++idx) {
+        const std::size_t tidx = *jobs[idx].trial_index;
+        BalanceTrial& trial = result.trials[tidx];
+        SqueezeReport squeezed = std::move(outcomes[idx].report);
+        trial.area = squeeze_area(squeezed);
+        trial.squeezed = true;
+        if (!balanced || smaller_squeeze(squeezed, *balanced)) {
+            balanced = std::move(squeezed);
+            balanced_state = std::move(outcomes[idx].state);
+            for (std::size_t prev = 0; prev < tidx; ++prev) result.trials[prev].kept = false;
+            trial.kept = true;
+        }
+    }
+    result.plain_area = squeeze_area(plain);
+    result.balanced_area = balanced ? squeeze_area(*balanced) : result.plain_area;
+    result.balanced = balanced && smaller_squeeze(*balanced, plain);
+    if (!result.balanced)
+        for (BalanceTrial& trial : result.trials) trial.kept = false;
+    kernel.restore(result.balanced ? *balanced_state : plain_state);
+    result.squeeze = result.balanced ? std::move(*balanced) : std::move(plain);
+    for (const BalanceTrial& trial : result.trials) {
+        if (trial.kept || (!result.balanced && trial.scope == BalanceScope::anywhere)) result.balance = trial.balance;
+        if (trial.scope == BalanceScope::anywhere) result.left_on_top = trial.balance.kept_on_top;
+    }
+}
+
+void run_rebalance_passes(Kernel& kernel, const SqueezeOptions& settings, StageResult& result) {
+    const Nm sink_reach = static_cast<Nm>(constants::sink_reach.value);
+    SqueezeOptions rebalance_opts = settings;
+    rebalance_opts.diagnose_blockers = false;
+    for (bool improved = true; improved;) {
+        improved = false;
+        std::optional<Placement> tried;
+        bool anywhere_exhausted = false;
+        for (const BalanceScope scope : {BalanceScope::anywhere, BalanceScope::mirrored}) {
+            if (scope == BalanceScope::mirrored && anywhere_exhausted) continue;
+            const Snapshot squeezed = kernel.snapshot();
+            const BalanceReport again = balance_faces(kernel, settings.pitch, sink_reach, scope);
+            if (scope == BalanceScope::anywhere) result.left_on_top = again.kept_on_top;
+            if (again.flipped == 0) continue;
+            if (tried && *tried == kernel.placement()) {
+                kernel.restore(squeezed);
+                continue;
+            }
+            tried = kernel.placement();
+            const std::vector<RepairRow> seated_points = require_taps_seated(kernel, settings);
+            result.repairs.insert(result.repairs.end(), seated_points.begin(), seated_points.end());
+            SqueezeReport next = squeeze_best(kernel, rebalance_opts);
+            Rebalance pass{again, squeeze_area(result.squeeze), squeeze_area(next),
+                           squeeze_area(next) < squeeze_area(result.squeeze), scope};
+            result.rebalances.push_back(pass);
+            if (!pass.kept) {
+                if (scope == BalanceScope::anywhere && again.risen == 0 && again.exchanged == 0 &&
+                    again.top_after > again.rear_after)
+                    anywhere_exhausted = true;
+                kernel.restore(squeezed);
+                continue;
+            }
+            result.squeeze.after = next.after;
+            result.squeeze.routed_after = next.routed_after;
+            result.squeeze.pulled_after = next.pulled_after;
+            result.squeeze.fallen += next.fallen;
+            result.squeeze.attempts.insert(result.squeeze.attempts.end(), next.attempts.begin(), next.attempts.end());
+            improved = true;
+            break;
+        }
+    }
+}
+
+void finalize_lay_problem(Kernel& kernel, const SqueezeOptions& settings, StageResult& result) {
+    result.reseat = attract(kernel, settings.pitch, static_cast<Nm>(constants::sink_reach.value));
+    result.rear_after = stage_detail::count_rear_parts(kernel.placement());
+    std::tie(result.turned, result.turned_gain) = stage_detail::turn_about(kernel, settings.pitch);
+    const std::vector<RepairRow> settled = seat_taps(kernel, settings);
+    result.repairs.insert(result.repairs.end(), settled.begin(), settled.end());
+    stage_detail::follow_taps(kernel, settings, {});
+    kernel.verify();
+    if (!kernel.violations().empty() || !kernel.outline_holds()) {
+        std::string left;
+        std::size_t shown = 0;
+        for (const Violation& violation : kernel.violations()) {
+            if (++shown > stage_detail::straggler_rows) break;
+            left += " " + std::string(breach_name(violation.kind)) + ":" + kernel.problem().parts[violation.part].reference;
+        }
+        throw LayoutError("layout: the squeeze left an illegal placement:" + left +
+                          (kernel.outline_holds() ? "" : " outline"));
+    }
+}
+
+}
+
+LaidProblem lay_problem(const Problem& stated, const Placement& handed, const LayFlags& flags,
+                        const SearchChoice& choice) {
+    StageResult result;
+    result.rear_before = stage_detail::count_rear_parts(handed);
+    SqueezeOptions settings = default_squeeze();
+    settings.order = choice.order;
+    settings.plan_skip = choice.plan_skip;
+    settings.workers = choice.workers > 0 ? choice.workers : static_cast<std::size_t>(constants::squeeze_workers.value);
+    Placement placement = handed;
+    Board seated_board;
+    Problem problem = prepare_seated_problem(stated, handed, settings, result, seated_board, placement);
+    const Problem dense = without_density(problem);
+    Kernel attracted(dense, placement);
+    attracted.set_board(seated_board);
+    run_entry_repair_and_verify(attracted, problem, settings, flags, result);
+    Problem held = build_held_problem(std::move(problem), attracted, result);
+    Kernel kernel(held, attracted.placement());
+    kernel.set_board(attracted.board());
+    open_spacing(kernel, settings, result.spread);
+    clear_module_core_crowding(kernel, held, settings, result, bundle(held));
+    run_lay_plan_and_arrange(kernel, settings, flags, result);
+    const Snapshot seated = kernel.snapshot();
+    std::vector<ParallelJob> jobs = collect_balance_jobs(kernel, settings, flags, seated, result);
+    std::vector<ParallelOutcome> outcomes = execute_balance_jobs(kernel, settings, jobs);
+    apply_best_balance_outcome(kernel, jobs, outcomes, result);
+    run_rebalance_passes(kernel, settings, result);
+    finalize_lay_problem(kernel, settings, result);
+    return LaidProblem{std::move(result), std::move(held), kernel.placement(), kernel.board()};
+}
+
+}

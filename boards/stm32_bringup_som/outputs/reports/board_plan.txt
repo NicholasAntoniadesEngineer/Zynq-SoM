@@ -1,40 +1,39 @@
 BOARD PLAN
-  airwire between blocks: 1351.0 of 1813.2 mm (74.5%); weighted by net kind 1660.9 of 2109.5 (78.7%)
-  block links: 22; pairs of links that cross between block centres: 16
+  airwire between blocks: 1664.3 of 2122.7 mm (78.4%); weighted by net kind 2096.5 of 2535.0 (82.7%)
+  block links: 21; pairs of links that cross between block centres: 32
   blocks, most spread first (parts, own area mm2, hull mm2, hull over own area; edge parts, fixed parts and test points left out of the areas):
-    stm32_rail_sense: 33, 44, 398, 9.0
-    stm32_buttons: 5, 29, 252, 8.8
-    stm32_power_or: 14, 89, 374, 4.2
-    stm32_usb_port: 6, 26, 86, 3.3
-    stm32_debug_io: 27, 170, 553, 3.3
-    stm32_power_load: 14, 48, 81, 1.7
-    stm32_h7_clock: 3, 22, 30, 1.4
-    stm32_h7_mcu: 8, 601, 774, 1.3
+    stm32_power_or: 14, 89, 761, 8.6
+    stm32_buttons: 5, 29, 239, 8.4
+    stm32_usb_port: 6, 21, 104, 4.9
+    stm32_power_load: 14, 54, 90, 1.7
+    stm32_rail_sense: 35, 59, 98, 1.6
+    stm32_debug_io: 27, 170, 255, 1.5
+    stm32_h7_mcu: 12, 597, 798, 1.3
+    stm32_h7_clock: 3, 13, 15, 1.2
     mechanical: 3, 0, 0, 0.0
     som_j1 (module): 1, 0, 0, 0.0
     som_j2 (module): 1, 0, 0, 0.0
     som_j3 (module): 1, 0, 0, 0.0
   links, heaviest first (weighted mm, mm, nets):
-    stm32_h7_mcu - stm32_debug_io: 296.5, 307.0, 17
-    stm32_h7_mcu - som_j1: 245.0, 245.0, 13
+    stm32_h7_mcu - som_j1: 517.0, 336.8, 16
+    stm32_h7_mcu - stm32_debug_io: 374.7, 378.0, 18
+    stm32_h7_mcu - stm32_usb_port: 274.1, 68.5, 2
     stm32_h7_mcu - som_j2: 241.7, 241.7, 15
-    stm32_h7_mcu - stm32_usb_port: 239.0, 59.7, 2
-    stm32_usb_port - som_j1: 120.1, 30.0, 2
-    stm32_debug_io - som_j1: 107.3, 76.2, 7
+    stm32_rail_sense - som_j3: 142.8, 71.4, 2
     stm32_h7_mcu - som_j3: 100.0, 100.0, 7
-    stm32_rail_sense - som_j3: 55.3, 27.7, 2
-    stm32_rail_sense - som_j2: 53.6, 26.8, 2
-    stm32_rail_sense - som_j1: 46.1, 23.0, 2
-    stm32_rail_sense - stm32_h7_mcu: 41.8, 41.8, 7
-    stm32_usb_port - stm32_power_or: 31.4, 15.7, 1
-    stm32_power_or - som_j1: 25.3, 12.7, 1
-    stm32_h7_mcu - stm32_buttons: 19.7, 30.6, 3
-    stm32_buttons - som_j1: 16.7, 16.7, 1
-    stm32_h7_mcu - stm32_h7_clock: 8.0, 8.0, 2
-    stm32_power_load - stm32_h7_mcu: 8.0, 14.6, 2
-    stm32_debug_io - som_j2: 5.4, 5.4, 1
-    stm32_power_load - stm32_power_or: 0.0, 25.0, 2
-    stm32_power_load - stm32_debug_io: 0.0, 12.2, 1
-    stm32_power_load - som_j1: 0.0, 15.3, 1
-    stm32_rail_sense - stm32_power_or: 0.0, 15.7, 1
+    stm32_rail_sense - stm32_h7_mcu: 97.7, 109.6, 8
+    stm32_rail_sense - som_j2: 82.8, 41.4, 2
+    stm32_usb_port - stm32_power_or: 71.2, 35.6, 1
+    stm32_debug_io - som_j1: 65.9, 57.2, 6
+    stm32_h7_mcu - stm32_buttons: 45.9, 49.3, 3
+    stm32_rail_sense - som_j1: 31.9, 16.0, 2
+    stm32_power_or - som_j1: 22.9, 28.4, 2
+    stm32_power_load - stm32_h7_mcu: 12.9, 23.3, 2
+    stm32_h7_mcu - stm32_h7_clock: 8.1, 8.1, 2
+    stm32_debug_io - som_j2: 7.1, 7.1, 1
+    stm32_power_load - stm32_power_or: 0.0, 18.8, 1
+    stm32_power_load - stm32_debug_io: 0.0, 10.0, 1
+    stm32_power_load - stm32_buttons: 0.0, 3.6, 1
+    stm32_power_load - som_j1: 0.0, 30.5, 1
+    stm32_rail_sense - stm32_power_or: 0.0, 29.1, 1
 

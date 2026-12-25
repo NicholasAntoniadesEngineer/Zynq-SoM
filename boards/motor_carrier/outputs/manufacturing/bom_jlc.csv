@@ -8,7 +8,7 @@ Comment,Designator,Footprint,LCSC
 100n/100V,"esc_power_and_control:C1,esc_power_and_control:C11,esc_power_and_control:C5,esc_power_and_control:C6,vbat_supply:C2,vbat_supply:C5,vbat_supply:C6",Capacitor_SMD:C_0603_1608Metric,C15725
 10A,esc_power_and_control:F1,0458010.DR:0458010.DR,C187564
 10R,"power:R11,power:R13,power_som:R17,vbat_supply:R6",Resistor_SMD:R_0603_1608Metric,C22859
-10k,"board_control:R3,board_control:R7,can_bus:R1,debug_boot:R4,debug_boot:R5,debug_boot:R6,esc_power_and_control:R1,esc_power_and_control:R10,esc_power_and_control:R13,esc_power_and_control:R14,esc_power_and_control:R17,esc_power_and_control:R20,esc_power_and_control:R21,esc_power_and_control:R22,esc_power_and_control:R23,esc_power_and_control:R24,esc_power_and_control:R25,esc_power_and_control:R26,esc_power_and_control:R27,esc_power_and_control:R30,esc_power_and_control:R32,esc_power_and_control:R9,fan:R3,microsd:R6,power:R2,power:R5,power_mon:R1,vbat_supply:R18",Resistor_SMD:R_0402_1005Metric,C25744
+10k,"board_control:R3,board_control:R7,can_bus:R1,debug_boot:R4,debug_boot:R5,debug_boot:R6,esc_power_and_control:R1,esc_power_and_control:R10,esc_power_and_control:R13,esc_power_and_control:R14,esc_power_and_control:R17,esc_power_and_control:R20,esc_power_and_control:R21,esc_power_and_control:R22,esc_power_and_control:R23,esc_power_and_control:R24,esc_power_and_control:R25,esc_power_and_control:R26,esc_power_and_control:R27,esc_power_and_control:R30,esc_power_and_control:R32,esc_power_and_control:R9,fan:R3,microsd:R6,pd_input:R7,power:R2,power:R5,power_mon:R1,vbat_supply:R18",Resistor_SMD:R_0402_1005Metric,C25744
 10mR,"power_mon:RS1,power_mon:RS2,power_mon:RS3",RLM12FTCMR010:RLM12FTCMR010,C188070
 10n,vbat_supply:C19,Capacitor_SMD:C_0603_1608Metric,C57112
 10u,"esc_power_and_control:C13,esc_power_and_control:C14,fan:C1,fan:C2,power_mon:C3,uart_bridge:C2,usb_uart_connector:C1",Capacitor_SMD:C_0603_1608Metric,C962136
@@ -20,7 +20,7 @@ Comment,Designator,Footprint,LCSC
 18.2k,esc_power_and_control:R7,Resistor_SMD:R_0603_1608Metric,C22892
 1M,"esc_power_and_control:R15,vbat_supply:R1,vbat_supply:R17",Resistor_SMD:R_0603_1608Metric,C22935
 1N4148WS,vbat_supply:D4,Diode_SMD:D_SOD-323,C60580
-1k,"board_control:R5,board_control:R6,board_control:R8,esc_power_and_control:R29,esc_power_and_control:R31,fan:R4,power:R12,power:R15,power:R3,power:R7,power_som:R16,power_som:R19,uart_bridge:R1,vbat_supply:R10",Resistor_SMD:R_0402_1005Metric,C11702
+1k,"board_control:R6,board_control:R8,can_bus:R3,esc_power_and_control:R29,esc_power_and_control:R31,fan:R4,fan:R5,power:R12,power:R15,power:R3,power:R7,power_som:R16,power_som:R19,uart_bridge:R1,uart_bridge:R4,uart_bridge:R6,vbat_supply:R10",Resistor_SMD:R_0402_1005Metric,C11702
 1k,vbat_supply:R11,Resistor_SMD:R_0603_1608Metric,C21190
 1n,"ethernet:C1,ethernet:C2,ethernet:C3,ethernet:C4,ethernet:C5",Capacitor_SMD:C_1206_3225Metric,C9196
 1u,"esc_power_and_control:C7,esc_power_and_control:C9,power:C12,power:C13,power:C24,power:C28,power:C31,power:C32,power_som:C22,power_som:C23,vbat_supply:C7,vbat_supply:C8",Capacitor_SMD:C_0603_1608Metric,C15849
@@ -33,7 +33,7 @@ Comment,Designator,Footprint,LCSC
 22p,"power:C23,power:C27,power_som:C21,vbat_supply:C12",Capacitor_SMD:C_0603_1608Metric,C1653
 22u,"microsd:C3,power:C10,power:C11,power:C26,power:C30,power:C5,power:C6,power:C8,power_som:C18,power_som:C19,som_decoupling:C1,som_decoupling:C13,som_decoupling:C14,som_decoupling:C2,som_decoupling:C7,som_decoupling:C8,vbat_supply:C10,vbat_supply:C11",Capacitor_SMD:C_0805_2012Metric,C45783
 23.2k,power:R4,Resistor_SMD:R_0603_1608Metric,C23346
-330R,"power:R6,power:R9,rj45_connector:R1,rj45_connector:R2",Resistor_SMD:R_0402_1005Metric,C25104
+330R,"board_control:R5,microsd:R7,power:R6,power:R9,power_mon:R2,rj45_connector:R1,rj45_connector:R2,uart_bridge:R5",Resistor_SMD:R_0402_1005Metric,C25104
 40.2k,power:R1,Resistor_SMD:R_0603_1608Metric,C12447
 470k,vbat_supply:R12,Resistor_SMD:R_0603_1608Metric,C23178
 470u,"esc_power_and_control:C3,esc_power_and_control:C4,vbat_supply:C14",RVT1H471M1213:RVT1H471M1213,C90272
@@ -93,5 +93,5 @@ XT60PW-F,esc_power_and_control:J2,XT60PW-F:XT60PW-F,C428722
 XT60PW-M,esc_power_and_control:J1,XT60PW-M:XT60PW-M,C98732
 ZX-SH1.0-4PLT,"can_bus:J1,can_bus:J2,esc_power_and_control:J4,fan:J1",ZX-SH1.0-4PLT:ZX-SH1.0-4PLT,C7430453
 blue,esc_power_and_control:D9,LED_SMD:LED_0603_1608Metric,C2288
-green,board_control:D1,LED_SMD:LED_0201_0603Metric,C52675907
-red,"board_control:D2,esc_power_and_control:D4,power:D1,power:D2,power:D3,power_som:D4,vbat_supply:D1",LED_SMD:LED_0201_0603Metric,C3646923
+green,"board_control:D1,can_bus:D2,fan:D1,microsd:D1,pd_input:D2,power_mon:D1,uart_bridge:D1,uart_bridge:D2",LED_SMD:LED_0201_0603Metric,C52675907
+red,"board_control:D2,esc_power_and_control:D4,power:D1,power:D2,power:D3,power_som:D4,uart_bridge:D3,vbat_supply:D1",LED_SMD:LED_0201_0603Metric,C3646923

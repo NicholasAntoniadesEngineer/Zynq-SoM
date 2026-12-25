@@ -72,6 +72,13 @@
   (constraint skew (max 3.81mm))
 )
 
+(rule "intra_skew_USBC_MCU_DP"
+  # USB 2.0 FS/HS (STM32 OTG_FS device port) — USB2 D+/D- (STM32); Zdiff 90ohm; DC-coupled
+  # spec: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil
+  (condition "(A.NetName == 'USBC_MCU_DP' && B.NetName == 'USBC_MCU_DM') || (A.NetName == 'USBC_MCU_DM' && B.NetName == 'USBC_MCU_DP')")
+  (constraint skew (max 3.81mm))
+)
+
 (rule "intra_skew_USB_D"
   # USB 2.0 HS (OTG) — USB2 D+/D- (OTG); Zdiff 90ohm; DC-coupled
   # spec: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil
@@ -86,8 +93,8 @@
 )
 
 (rule "lenmatch_LM_USB_2_0_FS_HS_STM32_OTG_FS_DEVICE_PORT"
-  # USB 2.0 FS/HS (STM32 OTG_FS device port): 1 pair(s) length-matched as a group (inter-pair), tol +/-150 mil
-  (condition "A.NetName == 'STM32_USB_D_P' || A.NetName == 'STM32_USB_D_N'")
+  # USB 2.0 FS/HS (STM32 OTG_FS device port): 2 pair(s) length-matched as a group (inter-pair), tol +/-150 mil
+  (condition "A.NetName == 'STM32_USB_D_P' || A.NetName == 'STM32_USB_D_N' || A.NetName == 'USBC_MCU_DP' || A.NetName == 'USBC_MCU_DM'")
   (constraint skew (max 3.81mm))
 )
 

@@ -1,5 +1,6 @@
 #include "floorplan_internal.hpp"
 #include "schgen/board_schematic.hpp"
+#include "schgen/layout_adapter.hpp"
 #include "schgen/precision_ops.hpp"
 #include "schgen/pcb_escape.hpp"
 
@@ -143,6 +144,8 @@ void Engine::prepare_cross() {
 
 void Engine::prepare_escape_rows() {
     escape_rows.clear();
+    daughter_stitch_windows.clear();
+    std::map<std::string, std::tuple<const ModuleConnectorGeom*, PcbCheckFootprintPtr, std::map<std::string, FloorplanPoint>>> conn_meta;
     for(const auto& sheet:in.sheets) {
         const auto& ref=sheet_role(in.roles,sheet.name).module_connector;
         if(ref.empty())continue;
@@ -155,12 +158,13 @@ void Engine::prepare_escape_rows() {
             const auto fp=pcb_check_footprint(source.source,sexpr_dumps(source.document),source.document);
             const auto contacts=pcb_escape_contact_geometry(*fp,&plan.accounting.quantization_engagements);
             std::set<std::string> netted;
-            for(const auto& net:sheet.nets)for(const auto& pin:net.pins)if(pin.ref==ref)netted.insert(pin.pin);
-            // Match the emitted escape planner's named-pad resolution (last
-            // occurrence wins), including footprints with duplicate pad IDs.
+            for(const auto& net:sheet.nets)for(const auto& pin:net.pins)if(pin.ref==ref)
+                netted.insert(pin.pin);
             std::map<std::string,FloorplanPoint> pad_positions;
             for(const auto& p:fp->pads)if(!std::get<0>(p).empty())
                 pad_positions[std::get<0>(p)]={std::get<2>(p),std::get<3>(p)};
+            if(in.project.daughter_mode)
+                conn_meta[ref]={&*jack,fp,pad_positions};
             std::map<int,std::vector<double>> rows;
             for(const auto& [pad,xy]:pad_positions)if(netted.count(pad)) {
                 const int row=pad_row_sign(xy.second,.5);
@@ -171,6 +175,20 @@ void Engine::prepare_escape_rows() {
                 escape_rows.push_back({"escape:"+ref+(row>0?":S":":N"),{jack->x,jack->y},
                     jack->turn,*lo,*hi,row,contacts});
             }
+        }
+    }
+    if(in.project.daughter_mode && !in.return_path_violations.empty()) {
+        const double seat = layout::constants::daughter_stitch_seat_half_mm.value;
+        for(const auto& [vref, vpad] : in.return_path_violations) {
+            const auto mit = conn_meta.find(vref);
+            if(mit == conn_meta.end()) continue;
+            const auto& [jack, fp, pads] = mit->second;
+            (void)fp;
+            const auto pit = pads.find(vpad);
+            if(pit == pads.end()) continue;
+            const Box4 local_win{pit->second.first - seat, -seat,
+                                 pit->second.first + seat, seat};
+            daughter_stitch_windows.push_back(corridor_board_rect(local_win, jack->x, jack->y, jack->turn));
         }
     }
 }

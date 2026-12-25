@@ -76,10 +76,10 @@
     {
       "ref": "R2",
       "symbol": "Device:R",
-      "value": "1k",
+      "value": "330R",
       "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C11702"
+        "LCSC": "C25104"
       }
     },
     {
@@ -100,10 +100,10 @@
     {
       "ref": "R4",
       "symbol": "Device:R",
-      "value": "10R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "180R",
+      "footprint": "Resistor_SMD:R_1206_3216Metric",
       "fields": {
-        "LCSC": "C22859"
+        "LCSC": "C606183"
       }
     },
     {
@@ -232,8 +232,8 @@
     },
     {
       "rail": "+5V_SOM",
-      "amps": 0.47,
-      "note": "pulsed 10R dummy load ~465 mA at 4.65 V when LOAD_EN asserted; carrier +5V_SOM only"
+      "amps": 0.03,
+      "note": "switched 180R 0.5W 1206 dummy load ~25.8 mA (0.120 W, 4.16x continuous derated) at 4.65 V when LOAD_EN asserted"
     },
     {
       "rail": "+3V3_SC",

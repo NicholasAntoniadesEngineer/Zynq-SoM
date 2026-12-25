@@ -1,0 +1,26 @@
+connector_pins	order=sheet,ref,pin
+sheet	ref	board_ref	part	pin	pin_name	net	net_type	port	route_class	ohm	declared	protect
+stm32_debug_io	J2	J7002	HDR_2X4_254_SMD	1	1	+3V3_SC	power	-	-	-	-	-
+stm32_debug_io	J2	J7002	HDR_2X4_254_SMD	2	2	GND	ground	-	-	-	-	-
+stm32_debug_io	J2	J7002	HDR_2X4_254_SMD	3	3	HDR_UART_TX	port	single	Default	-	-	-
+stm32_debug_io	J2	J7002	HDR_2X4_254_SMD	4	4	HDR_UART_RX	port	single	Default	-	-	-
+stm32_debug_io	J2	J7002	HDR_2X4_254_SMD	5	5	STM32_I2C2_SCL	port	i2c	I2C	-	-	-
+stm32_debug_io	J2	J7002	HDR_2X4_254_SMD	6	6	STM32_I2C2_SDA	port	i2c	I2C	-	-	-
+stm32_debug_io	J2	J7002	HDR_2X4_254_SMD	7	7	HDR_GPIO1	port	single	Default	-	-	-
+stm32_debug_io	J2	J7002	HDR_2X4_254_SMD	8	8	HDR_GPIO2	port	single	Default	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	1	EH	GND	ground	-	-	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	2	EH	GND	ground	-	-	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	3	EH	GND	ground	-	-	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	4	EH	GND	ground	-	-	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	A1B12	GND	GND	ground	-	-	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	A4B9	VBUS	+USBC_VBUS	power	-	-	-	-	U5001:USBLC6-2SC6
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	A5	CC1	USBC_CC1	signal	-	-	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	A6	DP1	USBC_DP_CONN	signal	-	-	-	-	U5001:USBLC6-2SC6
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	A7	DN1	USBC_DM_CONN	signal	-	-	-	-	U5001:USBLC6-2SC6
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	A8	SBU1	-	-	-	-	-	nc	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	B1A12	GND	GND	ground	-	-	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	B4A9	VBUS	+USBC_VBUS	power	-	-	-	-	U5001:USBLC6-2SC6
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	B5	CC2	USBC_CC2	signal	-	-	-	-	-
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	B6	DP2	USBC_DP_CONN	signal	-	-	-	-	U5001:USBLC6-2SC6
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	B7	DN2	USBC_DM_CONN	signal	-	-	-	-	U5001:USBLC6-2SC6
+stm32_usb_port	J1	J5001	TYPE-C-31-M-12	B8	SBU2	-	-	-	-	-	nc	-

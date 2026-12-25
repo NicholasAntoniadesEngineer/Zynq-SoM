@@ -19,51 +19,51 @@ SoM outline: **50 x 42 mm**.
 | J2 | (136.5, 129.5) rot 180 | (29, 38.5) | 19.8 x 3.78 mm |
 | J3 | (154.5, 112) rot 90 | (47, 21) | 3.78 x 19.8 mm |
 
-Derived board: **172 x 146 mm**; SoM origin at **(51, 58)** (centered). All coordinates below are board-frame mm, origin top-left, +y down (KiCad convention).
+Derived board: **166 x 151 mm**; SoM origin at **(48, 60.5)** (centered). All coordinates below are board-frame mm, origin top-left, +y down (KiCad convention).
 
-Outline derivation: SoM 50x42 + 7mm halo + 11mm connector band/edge -> core 86x78; component area 6407mm2 / 0.6 fill -> area floor 125x114; + 3mm perimeter keepout -> 135x120 mm (rounded up to 5mm grid); then bounded search over aspects 1, 1.1, 1.125, 1.2, 1.3, 1.4 -> 172x146 mm (the smallest feasible board FOUND by this bounded aspect/grid search and greedy packing order, not a global minimum; holding the REAL 2-sided packed blocks with the estimated cross-subsystem airwire 14551 mm; advisory airwire reference 15213 mm, not an acceptance constraint), SoM 50x42 centered.
+Outline derivation: SoM 50x42 + 7mm halo + 11mm connector band/edge -> core 86x78; component area 6413mm2 / 0.6 fill -> area floor 125x114; + 3mm perimeter keepout -> 135x120 mm (rounded up to 5mm grid); then bounded search over aspects 1, 1.1, 1.125, 1.2, 1.3, 1.4 -> 166x151 mm (the smallest feasible board FOUND by this bounded aspect/grid search and greedy packing order, not a global minimum; holding the REAL 2-sided packed blocks with the estimated cross-subsystem airwire 17190 mm; advisory airwire reference 15199 mm, not an acceptance constraint), SoM 50x42 centered.
 
 ## Edge connectors (pinned to edges by their mating direction)
 
 | edge | sheet | block (x, y, w x h) | connector(s) | notes |
 |---|---|---|---|---|
-| N | usb_jtag_connector | (12.2549, 1.5, 10.9551 x 19.1891) | TYPE-C-31-M-12 (USB-C receptacle) |  |
-| N | usb_uart_connector | (28.21, 1.5, 10.9551 x 13.8891) | TYPE-C-31-M-12 (USB-C receptacle) |  |
-| N | microsd | (44.1651, 1.5, 21.87 x 25.8011) | TF-01A (microSD push-pull) |  |
-| N | pd_input | (71.0351, 1.5, 24.9604 x 22.0264) | TYPE-C-31-M-12 (USB-C receptacle) |  |
-| N | usbc_otg | (100.996, 1.5, 29.3301 x 23.2682) | TYPE-C-31-M-12 (USB-C receptacle) |  |
-| E | lcd | (147.295, 67.4462, 23.205 x 45.155) | AFC07-S40FCA-00 (FFC 40-pin 0.5mm (LCD)) |  |
-| E | camera | (154.725, 34.8065, 15.7751 x 27.6397) | SFW15R-1STE1LF (FFC 15-pin 1mm (camera)) |  |
-| S | hdmi_rx | (12.0075, 127.918, 24.2225 x 16.5816) | HDMI-019S (HDMI receptacle) |  |
-| S | hdmi_tx | (56.2301, 119.217, 17.1547 x 25.2827) | HDMI-019S (HDMI receptacle) |  |
-| S | pmod | (78.3848, 129.916, 46.545 x 14.584) | DS1024-2x6R2 (PMOD 2x6 socket), DS1024-2x6R2 (PMOD 2x6 socket) |  |
-| S | pmod_expansion | (129.93, 121.231, 30.2 x 23.269) | DS1024-2x6R2 (PMOD 2x6 socket) |  |
+| N | hdmi_tx | (26.269, 1.5, 17.3998 x 26.4827) | HDMI-019S (HDMI receptacle) |  |
+| N | microsd | (48.6688, 1.5, 21.87 x 25.8011) | TF-01A (microSD push-pull) |  |
+| N | lcd | (75.5388, 1.5, 50.505 x 19.6469) | AFC07-S40FCA-00 (FFC 40-pin 0.5mm (LCD)) |  |
+| N | camera | (131.044, 1.5, 20.2897 x 21.3301) | SFW15R-1STE1LF (FFC 15-pin 1mm (camera)) |  |
+| W | pd_input | (1.5, 24.6576, 16.6982 x 36.2062) | TYPE-C-31-M-12 (USB-C receptacle) |  |
+| W | usbc_otg | (1.5, 65.8638, 17.9682 x 30.0499) | TYPE-C-31-M-12 (USB-C receptacle) |  |
+| W | usb_uart_connector | (1.5, 100.914, 13.8891 x 10.9551) | TYPE-C-31-M-12 (USB-C receptacle) |  |
+| E | pmod | (149.916, 41.1226, 14.584 x 46.545) | DS1024-2x6R2 (PMOD 2x6 socket), DS1024-2x6R2 (PMOD 2x6 socket) |  |
+| E | usb_jtag_connector | (153.477, 12.0575, 11.0232 x 24.0651) | TYPE-C-31-M-12 (USB-C receptacle) |  |
+| E | pmod_expansion | (154.091, 92.6676, 10.409 x 47.6324) | DS1024-2x6R2 (PMOD 2x6 socket) |  |
+| S | hdmi_rx | (64.8888, 132.918, 24.2225 x 16.5816) | HDMI-019S (HDMI receptacle) |  |
 
 ## Interior blocks (zone = dominant SoM connector side, or the power cluster)
 
 | sheet | anchor | block (x, y, w x h) | parts | est mm2 | notes |
 |---|---|---|---|---|---|
-| board_aux | E | (89, 30, 11.29 x 17.06) | 18 | 192.6 |  |
-| board_qwiic | E | (101, 29, 7.5101 x 11.6491) | 3 | 87.5 |  |
-| board_services | E | (64, 28, 23.3 x 26.72) | 11 | 622.6 |  |
-| bringup_en | E | (55, 41, 8.2 x 14.4) | 15 | 118.1 |  |
-| bringup_en_modules | E | (25, 43, 7.68 x 72) | 54 | 553 |  |
-| bringup_modules | E | (15, 116, 39.45 x 10.63) | 71 | 419.4 |  |
-| bringup_rails | E | (34, 45, 13.34 x 64.96) | 21 | 866.6 |  |
-| debug_boot | N | (5, 29, 18.76 x 34.53) | 10 | 647.8 |  |
-| ethernet | N | (2, 64, 21.745 x 29.2276) | 11 | 635.6 |  |
-| fan | E | (101, 42, 18.88 x 7.5) | 10 | 141.6 |  |
-| fmc | E | (103, 50, 18.115 x 57.74) | 8 | 1046 |  |
-| hdmi_rx_term | @hdmi_rx | (70, 104.09, 11.805 x 9.305) | 10 | 109.8 |  |
-| mechanical | E | (41, 31, 13 x 13) | 4 | 169 |  |
-| power | E | (123, 63, 23.94 x 52.5604) | 50 | 1258.3 |  |
-| power_mon | E | (83, 109, 35.6466 x 12.6785) | 10 | 451.9 |  |
-| power_som | E | (131, 5, 24.4202 x 23.94) | 20 | 584.6 |  |
-| rj45_connector | E | (3, 94, 20.41 x 20.25) | 3 | 413.3 |  |
-| uart_bridge | @usb_uart_connector | (26, 17, 15.03 x 9.3051) | 10 | 139.9 |  |
-| usb_jtag | E | (122, 30, 28.582 x 31.4146) | 19 | 897.9 |  |
-| usb_pd | @pd_input | (89, 48, 10.28 x 8.18) | 6 | 84.1 |  |
-| user_io | S | (50, 102, 19.36 x 13.7) | 17 | 265.2 |  |
+| board_aux | E | (64, 120, 23.88 x 10.76) | 18 | 256.9 |  |
+| board_qwiic | E | (22, 61, 7.5101 x 11.6491) | 3 | 87.5 |  |
+| board_services | E | (23, 30, 36.79 x 16.05) | 13 | 590.5 |  |
+| bringup_en | E | (49, 105, 17.08 x 7.5) | 15 | 128.1 |  |
+| bringup_en_modules | E | (29, 137, 33.8 x 12.45) | 54 | 420.8 |  |
+| bringup_modules | E | (86, 29, 17.9 x 22.77) | 71 | 407.6 |  |
+| bringup_rails | E | (31, 48, 13.34 x 64.96) | 21 | 866.6 |  |
+| debug_boot | N | (120, 66, 18.76 x 29.98) | 10 | 562.4 |  |
+| ethernet | N | (34, 114, 29.2276 x 21.745) | 11 | 635.6 |  |
+| fan | E | (21, 74, 8.78 x 16.76) | 12 | 147.2 |  |
+| fmc | E | (100, 53, 18.115 x 57.74) | 8 | 1046 |  |
+| hdmi_rx_term | @hdmi_rx | (67, 106.59, 11.805 x 9.305) | 10 | 109.8 |  |
+| mechanical | E | (105, 38, 13 x 13) | 4 | 169 |  |
+| power | E | (127, 97, 23.94 x 52.5604) | 50 | 1258.3 |  |
+| power_mon | E | (91, 119, 35.6466 x 16.4185) | 12 | 585.3 |  |
+| power_som | E | (61, 29, 23.94 x 24.4202) | 20 | 584.6 |  |
+| rj45_connector | E | (12, 115, 20.41 x 20.25) | 3 | 413.3 |  |
+| uart_bridge | @usb_uart_connector | (17, 98, 9.3051 x 15.63) | 16 | 145.4 |  |
+| usb_jtag | E | (119, 33, 28.582 x 31.4146) | 19 | 897.9 |  |
+| usb_pd | @pd_input | (52, 48, 8.18 x 10.28) | 6 | 84.1 |  |
+| user_io | S | (80, 105, 19.36 x 13.7) | 17 | 265.2 |  |
 
 ## Routing constraint classes (JLC10161H-2116 — from tool/src/core/constraints.cpp)
 

@@ -112,10 +112,10 @@
     {
       "ref": "R5",
       "symbol": "Device:R",
-      "value": "1k",
+      "value": "330R",
       "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C11702"
+        "LCSC": "C25104"
       }
     },
     {

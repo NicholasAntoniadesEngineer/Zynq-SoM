@@ -60,7 +60,8 @@ Context::Context(const PcbPlacementInput &input)
                     continue;
                 }
             }
-            if (net.net_class == "power" ||
+            const bool alt_power_ground = net.net_class == "ground" && net.name != "GND" && net.name != "CHASSIS_GND";
+            if (net.net_class == "power" || alt_power_ground ||
                 (net.net_class != "ground" && declared_power_rails.count(net.name) != 0)) {
                 classes.emplace("POWER", std::nullopt);
                 netclass_of[net.name] = "POWER";

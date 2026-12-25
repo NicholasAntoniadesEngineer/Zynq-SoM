@@ -1,16 +1,16 @@
-PLACEMENT-FLOW GATE: PASS (3 external contract(s); board_area=12836mm^2, flow_budget=106.9mm)
+PLACEMENT-FLOW GATE: PASS (3 external contract(s); board_area=12196mm^2, flow_budget=105.9mm)
   fails: flow=0/1 facing=0/1 far=0/2 near_max=0/2
   unresolved: 0
   n/a (subsystem not in this project): 1
     flow usb_pd->power: n/a — usb_pd not a subsystem of this project
   violations: 0
   advisory preferences (not hardware qualification): 2
-    ADVISORY facing power->power_som: preference NOT satisfied (angle=131.7deg; not hardware qualification) [Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.]
-    ADVISORY flow power->power_som: 12.41mm / 106.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY facing power->power_som: preference satisfied (angle=67.3deg; not hardware qualification) [Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.]
+    ADVISORY flow power->power_som: 19.60mm / 105.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
   detail: 6
-    facing power->power_som: dot=-123.13 angle=131.7deg (output@(141.8101, 64.93) zone@(134.6014, 78.001) down@(122.5044, 80.7499))
-    far ethernet vs power: 49.74mm / >= 10mm
-    far power vs ethernet.line_side: 49.74mm / >= 10mm
-    flow power->power_som: 12.41mm / 106.9mm budget
-    near_max ethernet to rj45_connector: 0.77mm gap / <= 20mm
-    near_max uart_bridge to usb_uart_connector: 6.08mm gap / <= 40mm
+    facing power->power_som: dot=+114.87 angle=67.3deg (output@(83.202, 60.6698) zone@(78.814, 75.1806) down@(98.308, 73.1596))
+    far ethernet vs power: 68.03mm / >= 10mm
+    far power vs ethernet.line_side: 68.03mm / >= 10mm
+    flow power->power_som: 19.60mm / 105.9mm budget
+    near_max ethernet to rj45_connector: 0.00mm gap / <= 20mm
+    near_max uart_bridge to usb_uart_connector: 14.97mm gap / <= 40mm

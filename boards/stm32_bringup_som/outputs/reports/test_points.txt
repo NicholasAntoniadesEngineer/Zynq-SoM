@@ -1,24 +1,24 @@
 test_points	order=sheet,ref
 ref	net	sheet	face	x	y
-TP7001	STM32_I2C2_SCL	stm32_debug_io	top	20.275	15.315
-TP7002	STM32_I2C2_SDA	stm32_debug_io	top	13.185	19.025
-TP7005	ESC_PWR_EN	stm32_debug_io	top	23.750	34.750
-TP7009	+3V3_SC_EXT	stm32_debug_io	top	34.250	1.500
-TP7010	SDIO_CLK	stm32_debug_io	top	26.000	2.500
-TP7011	SDIO_CMD	stm32_debug_io	top	31.500	2.000
-TP7012	VBUS_OUT_EN	stm32_debug_io	top	23.250	3.000
-TP1001	+3V3_SC	stm32_power_load	top	10.250	29.000
-TP1002	LOAD_EN	stm32_power_load	top	17.000	20.000
-TP1003	+5V_SOM	stm32_power_load	top	11.750	26.500
-TP1004	GND	stm32_power_load	top	14.425	26.475
-TP6001	+USB_VBUS	stm32_power_or	top	10.250	7.000
-TP6002	+VIN	stm32_power_or	top	10.000	1.500
-TP2001	+3V3	stm32_rail_sense	top	23.250	6.250
-TP2002	+1V8	stm32_rail_sense	top	36.500	4.500
-TP2003	+3V3_VCCO13	stm32_rail_sense	top	20.250	32.000
-TP2004	+3V3_VCCO33	stm32_rail_sense	top	32.500	39.500
-TP2005	+3V3_VCCO34	stm32_rail_sense	top	47.250	34.500
-TP2006	+3V3_VCCO35	stm32_rail_sense	top	40.750	7.250
-TP5001	+USBC_VBUS	stm32_usb_port	top	3.500	11.000
+TP7001	STM32_I2C2_SCL	stm32_debug_io	top	19.435	28.525
+TP7002	STM32_I2C2_SDA	stm32_debug_io	top	19.435	30.775
+TP7005	ESC_PWR_EN	stm32_debug_io	top	22.000	33.000
+TP7009	+3V3_SC_EXT	stm32_debug_io	top	26.250	1.750
+TP7010	SDIO_CLK	stm32_debug_io	top	32.500	1.750
+TP7011	SDIO_CMD	stm32_debug_io	top	30.250	1.750
+TP7012	VBUS_OUT_EN	stm32_debug_io	top	28.750	5.750
+TP1001	+3V3_SC	stm32_power_load	top	40.000	36.750
+TP1002	LOAD_EN	stm32_power_load	top	21.750	27.750
+TP1003	+5V_SOM	stm32_power_load	top	17.000	35.500
+TP1004	GND	stm32_power_load	top	43.000	36.500
+TP6001	+USB_VBUS	stm32_power_or	top	16.750	14.500
+TP6002	+VIN	stm32_power_or	top	45.250	5.500
+TP2001	+3V3	stm32_rail_sense	top	17.000	3.750
+TP2002	+1V8	stm32_rail_sense	top	20.750	5.000
+TP2003	+3V3_VCCO13	stm32_rail_sense	top	17.000	33.000
+TP2004	+3V3_VCCO33	stm32_rail_sense	top	14.750	9.000
+TP2005	+3V3_VCCO34	stm32_rail_sense	top	12.500	5.250
+TP2006	+3V3_VCCO35	stm32_rail_sense	top	18.500	6.000
+TP5001	+USBC_VBUS	stm32_usb_port	top	20.750	11.750
 waived	order=net,sheet
 net	sheet	reason

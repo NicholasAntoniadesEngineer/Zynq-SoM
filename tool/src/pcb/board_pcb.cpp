@@ -206,6 +206,16 @@ void apply_switching_and_surge_floors(const BoardPcbStage& stage, const PcbEmitP
             }
         }
     }
+    for (const PcbCheckInstance& xtal : stage.placement.model.insts) {
+        if (part_class_of(xtal) != PartClass::crystal) continue;
+        for (const auto& [pad, net] : xtal.pad_nets) {
+            (void)pad;
+            if (net.second.empty() || net.second == pcb_ground_plane_net || power_rails.count(net.second) != 0) continue;
+            if (stage.placement.model.net_numbers.count(net.second) == 0) continue;
+            const std::vector<std::string> xtal_faces = collect_outer_faces(net.second);
+            if (!xtal_faces.empty()) setup.net_layers[net.second] = xtal_faces;
+        }
+    }
     for (const PcbCheckInstance& part : stage.placement.model.insts) {
         if (part_class_of(part) != PartClass::diode || !part.mod) continue;
         const std::vector<std::string> gnd_pads = instance_pads_on(part, pcb_ground_plane_net);
@@ -655,6 +665,88 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
                 mark_bulk(rail);
     }
     apply_switching_and_surge_floors(stage, policy, setup);
+    {
+        const std::string front = board_stackup().copper.front().name;
+        const std::string back = board_stackup().copper.back().name;
+        std::vector<const PcbCheckInstance*> iso_insts;
+        for (const PcbCheckInstance& inst : stage.placement.model.insts) {
+            if (!part_fact_for(policy.isolation, inst.value, inst.footprint)) continue;
+            iso_insts.push_back(&inst);
+        }
+        std::set<std::string> iso_line_nets;
+        std::set<std::string> iso_sheets;
+        for (std::size_t a = 0; a < iso_insts.size(); ++a) {
+            for (std::size_t b = a + 1; b < iso_insts.size(); ++b) {
+                for (const auto& [pa, na] : iso_insts[a]->pad_nets) {
+                    (void)pa;
+                    if (na.second.empty() || na.second == pcb_ground_plane_net) continue;
+                    for (const auto& [pb, nb] : iso_insts[b]->pad_nets) {
+                        (void)pb;
+                        if (nb.second == na.second) {
+                            iso_line_nets.insert(na.second);
+                            iso_sheets.insert(iso_insts[a]->sheet);
+                            iso_sheets.insert(iso_insts[b]->sheet);
+                        }
+                    }
+                }
+            }
+        }
+        for (const PcbCheckInstance* inst : iso_insts) {
+            if (!inst->mod) continue;
+            double sx = 0.0;
+            double sy = 0.0;
+            std::size_t count = 0;
+            for (const auto& [pname, ptype, px, py, rot, pw, ph] : inst->mod->pads) {
+                (void)ptype;
+                (void)rot;
+                (void)pw;
+                (void)ph;
+                const auto it = inst->pad_nets.find(pname);
+                if (it != inst->pad_nets.end() && iso_line_nets.count(it->second.second) != 0) {
+                    sx += px;
+                    sy += py;
+                    ++count;
+                }
+            }
+            if (count == 0) continue;
+            const double mx = sx / static_cast<double>(count);
+            const double my = sy / static_cast<double>(count);
+            const bool use_x = std::abs(mx) >= std::abs(my);
+            const double sign = use_x ? mx : my;
+            if (sign == 0.0) continue;
+            for (const auto& [pname, ptype, px, py, rot, pw, ph] : inst->mod->pads) {
+                (void)ptype;
+                (void)rot;
+                (void)pw;
+                (void)ph;
+                const double coord = use_x ? px : py;
+                if ((sign > 0.0 && coord <= 0.0) || (sign < 0.0 && coord >= 0.0)) continue;
+                const auto it = inst->pad_nets.find(pname);
+                if (it == inst->pad_nets.end() || it->second.second.empty() || it->second.second == pcb_ground_plane_net) continue;
+                iso_line_nets.insert(it->second.second);
+            }
+        }
+        for (double pass = 0; pass < series_pair_max_hops.value; ++pass) {
+            bool changed = false;
+            for (const PcbCheckInstance& inst : stage.placement.model.insts) {
+                if (iso_sheets.count(inst.sheet) == 0) continue;
+                const PartClass cls = part_class_of(inst);
+                if (cls != PartClass::resistor && cls != PartClass::capacitor) continue;
+                if (inst.pad_nets.size() != static_cast<std::size_t>(two_pin_passive_pads.value)) continue;
+                const auto first = inst.pad_nets.begin();
+                const auto second = std::next(first);
+                const std::string& n0 = first->second.second;
+                const std::string& n1 = second->second.second;
+                if (n0 == pcb_ground_plane_net || n1 == pcb_ground_plane_net) continue;
+                if (iso_line_nets.count(n0) != 0 && !n1.empty() && iso_line_nets.insert(n1).second) changed = true;
+                if (iso_line_nets.count(n1) != 0 && !n0.empty() && iso_line_nets.insert(n0).second) changed = true;
+            }
+            if (!changed) break;
+        }
+        for (const std::string& net : iso_line_nets) {
+            setup.net_layers[net] = {front, back};
+        }
+    }
     const std::vector<CircuitSheetIr> fallback_sheets =
         stage.inputs.floorplan.sheets.empty() ? sheets_from_circuits(stage.circuits) : std::vector<CircuitSheetIr>{};
     const std::vector<CircuitSheetIr>& active_sheets =
@@ -851,8 +943,10 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
     route::Readiness ready = planned ? *planned : route::route_ready(board_text, project, setup);
     if (planned) ready.report = "ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again\n" + ready.report;
     if (!ready.ready())
-        return {board_text, ready.report, route::setup_text(setup), "not route ready, " + std::to_string(ready.findings()) + " findings (reports/route_ready.txt)", false, false, ready.report};
+        return {board_text, ready.report, route::setup_text(setup), "not route ready, " + std::to_string(ready.findings()) + " findings (reports/route_ready.txt)", false, false, ready.report, true, {}};
     route::RoutedBoard routed = route::route_board(board_text, project, setup);
+    bool dfm_ok = true;
+    std::string dfm_report;
     if (!routed.board_text.empty()) {
         const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);
         routed.board_text =
@@ -863,20 +957,23 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
                 dfm_policy.silk_clearance_mm = policy.drc_floors->silk_clearance;
             }
             const PcbDfmAuditResult dfm = check_pcb_dfm(sexpr_loads(routed.board_text), dfm_policy);
-            const std::string dfm_report = format_pcb_dfm_report(dfm);
-            routed.report += "\n" + dfm_report;
-            if (const auto dir = find_published_dir(board_text)) {
-                const auto reports_dir = *dir / "reports";
-                std::filesystem::create_directories(reports_dir);
-                write_atomic_file((reports_dir / "dfm_audit.txt").string(),
-                                  {dfm_report.begin(), dfm_report.end()});
-            }
+            dfm_ok = dfm.ok;
+            dfm_report = format_pcb_dfm_report(dfm);
         } catch (const std::bad_alloc&) {
             throw;
-        } catch (const std::exception&) {
+        } catch (const std::exception& error) {
+            dfm_ok = false;
+            dfm_report = std::string("MICROSCOPIC DFM AUDIT: FAIL\n  ERROR: ") + error.what() + "\n";
+        }
+        routed.report += "\n" + dfm_report;
+        if (const auto dir = find_published_dir(board_text)) {
+            const auto reports_dir = *dir / "reports";
+            std::filesystem::create_directories(reports_dir);
+            write_atomic_file((reports_dir / "dfm_audit.txt").string(),
+                              {dfm_report.begin(), dfm_report.end()});
         }
     }
-    return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete, true, ready.report};
+    return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete, true, ready.report, dfm_ok, std::move(dfm_report)};
 }
 PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds, std::size_t threads) {
     if (power_seeds == 0) throw ProjectError("power layer: at least one power seed must be planned");

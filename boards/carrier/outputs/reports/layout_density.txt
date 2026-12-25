@@ -2,42 +2,42 @@ LAYOUT DENSITY: board level 8 of 1 to 10; 0 subsystems state their own level
   a lower level only adds a gap between courtyards on the same face; every other rule keeps its limit
   two parts of different subsystems keep the larger of their two gaps; two fixed parts keep none
 SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap measured where the full gap applies):
-    board_aux: level 8 (board level), 0.5 mm, 18 parts, 64 limited pairs, smallest 0.5649 mm (C1005 / TP6006)
-    board_qwiic: level 8 (board level), 0.5 mm, 3 parts, 8 limited pairs, smallest 0.7709 mm (C2001 / SW1001)
-    board_services: level 8 (board level), 0.5 mm, 11 parts, 21 limited pairs, smallest 0.5 mm (TP6003 / U3002)
-    bringup_en: level 8 (board level), 0.5 mm, 15 parts, 33 limited pairs, smallest 0.5 mm (TP20003 / TP4003)
-    bringup_en_modules: level 8 (board level), 0.5 mm, 54 parts, 116 limited pairs, smallest 0.50125 mm (R5019 / U5009)
-    bringup_modules: level 8 (board level), 0.5 mm, 71 parts, 189 limited pairs, smallest 0.5 mm (TP36001 / TP6001)
-    bringup_rails: level 8 (board level), 0.5 mm, 21 parts, 168 limited pairs, smallest 0.5 mm (TP22001 / TP7002)
-    camera: level 8 (board level), 0.5 mm, 13 parts, 75 limited pairs, smallest 0.527 mm (RS21004 / TP8001)
-    debug_boot: level 8 (board level), 0.5 mm, 10 parts, 35 limited pairs, smallest 0.52 mm (SW28001 / SW9001)
-    ethernet: level 8 (board level), 0.5 mm, 11 parts, 55 limited pairs, smallest 1.3899 mm (C10004 / J23001)
-    fan: level 8 (board level), 0.5 mm, 10 parts, 16 limited pairs, smallest 0.5 mm (TP36001 / TP6001)
-    fmc: level 8 (board level), 0.5 mm, 8 parts, 19 limited pairs, smallest 0.685 mm (TP4001 / U11001)
-    hdmi_rx: level 8 (board level), 0.5 mm, 10 parts, 46 limited pairs, smallest 1.05022 mm (U12001 / U5010)
-    hdmi_rx_term: level 8 (board level), 0.5 mm, 10 parts, 143 limited pairs, smallest 0.655 mm (C7002 / R13004)
-    hdmi_tx: level 8 (board level), 0.5 mm, 12 parts, 52 limited pairs, smallest 0.5 mm (TP14002 / TP14003)
-    lcd: level 8 (board level), 0.5 mm, 21 parts, 96 limited pairs, smallest 0.559017 mm (TP15002 / TP15003)
-    mechanical: level 8 (board level), 0.5 mm, 9 parts, 0 limited pairs, smallest 0.510188 mm (J29001 / FID1)
-    microsd: level 8 (board level), 0.5 mm, 15 parts, 96 limited pairs, smallest 0.5 mm (TP16001 / TP27001)
-    pd_input: level 8 (board level), 0.5 mm, 14 parts, 48 limited pairs, smallest 0.57 mm (TP17001 / U32001)
-    pmod: level 8 (board level), 0.5 mm, 26 parts, 162 limited pairs, smallest 1.201 mm (BT3001 / U18004)
-    pmod_expansion: level 8 (board level), 0.5 mm, 15 parts, 36 limited pairs, smallest 0.5004 mm (D19001 / SW19001)
-    power: level 8 (board level), 0.5 mm, 50 parts, 398 limited pairs, smallest 0.5 mm (TP20003 / TP4003)
-    power_mon: level 8 (board level), 0.5 mm, 10 parts, 42 limited pairs, smallest 0.5185 mm (R21001 / U21002)
-    power_som: level 8 (board level), 0.5 mm, 20 parts, 151 limited pairs, smallest 0.5 mm (TP22001 / TP7002)
-    rj45_connector: level 8 (board level), 0.5 mm, 3 parts, 5 limited pairs, smallest 1.3899 mm (C10004 / J23001)
-    som_decoupling: level 8 (board level), 0.5 mm, 18 parts, 187 limited pairs, smallest 0.5102 mm (C35017 / R22016)
-    som_j1: level 8 (board level), 0.5 mm, 1 parts, 22 limited pairs, smallest 3.675 mm (D22004 / J24001)
-    som_j2: level 8 (board level), 0.5 mm, 1 parts, 25 limited pairs, smallest 3.69 mm (C13002 / J25002)
+    board_aux: level 8 (board level), 0.5 mm, 18 parts, 65 limited pairs, smallest 0.5 mm (TP1002 / TP16001)
+    board_qwiic: level 8 (board level), 0.5 mm, 3 parts, 8 limited pairs, smallest 0.6825 mm (C2001 / C30003)
+    board_services: level 8 (board level), 0.5 mm, 13 parts, 25 limited pairs, smallest 0.53 mm (BT3001 / D27001)
+    bringup_en: level 8 (board level), 0.5 mm, 15 parts, 33 limited pairs, smallest 0.5358 mm (R15007 / R4003)
+    bringup_en_modules: level 8 (board level), 0.5 mm, 54 parts, 116 limited pairs, smallest 0.5 mm (R5005 / R5014)
+    bringup_modules: level 8 (board level), 0.5 mm, 71 parts, 190 limited pairs, smallest 0.5 mm (D6001 / SW33001)
+    bringup_rails: level 8 (board level), 0.5 mm, 21 parts, 169 limited pairs, smallest 0.5 mm (TP27002 / TP7002)
+    camera: level 8 (board level), 0.5 mm, 13 parts, 57 limited pairs, smallest 0.52 mm (J9002 / R8003)
+    debug_boot: level 8 (board level), 0.5 mm, 10 parts, 35 limited pairs, smallest 0.5 mm (D20001 / SW9002)
+    ethernet: level 8 (board level), 0.5 mm, 11 parts, 66 limited pairs, smallest 1.13 mm (C10004 / SW9001)
+    fan: level 8 (board level), 0.5 mm, 12 parts, 21 limited pairs, smallest 0.54815 mm (R36005 / U6005)
+    fmc: level 8 (board level), 0.5 mm, 8 parts, 19 limited pairs, smallest 0.635 mm (C11001 / TP11001)
+    hdmi_rx: level 8 (board level), 0.5 mm, 10 parts, 37 limited pairs, smallest 0.7274 mm (J36001 / R12001)
+    hdmi_rx_term: level 8 (board level), 0.5 mm, 10 parts, 143 limited pairs, smallest 0.555 mm (C13002 / D6004)
+    hdmi_tx: level 8 (board level), 0.5 mm, 12 parts, 52 limited pairs, smallest 0.745 mm (C35008 / TP14002)
+    lcd: level 8 (board level), 0.5 mm, 21 parts, 91 limited pairs, smallest 0.5358 mm (R15007 / R4003)
+    mechanical: level 8 (board level), 0.5 mm, 9 parts, 0 limited pairs, smallest 1.97462 mm (J8001 / FID2)
+    microsd: level 8 (board level), 0.5 mm, 17 parts, 103 limited pairs, smallest 0.5 mm (TP1002 / TP16001)
+    pd_input: level 8 (board level), 0.5 mm, 16 parts, 58 limited pairs, smallest 0.5 mm (TP17002 / TP22001)
+    pmod: level 8 (board level), 0.5 mm, 26 parts, 162 limited pairs, smallest 1.1298 mm (R18012 / TP6007)
+    pmod_expansion: level 8 (board level), 0.5 mm, 15 parts, 36 limited pairs, smallest 0.531 mm (C19003 / R19003)
+    power: level 8 (board level), 0.5 mm, 50 parts, 395 limited pairs, smallest 0.5 mm (D20001 / SW9002)
+    power_mon: level 8 (board level), 0.5 mm, 12 parts, 51 limited pairs, smallest 0.55 mm (C21001 / R21002)
+    power_som: level 8 (board level), 0.5 mm, 20 parts, 151 limited pairs, smallest 0.5 mm (TP17002 / TP22001)
+    rj45_connector: level 8 (board level), 0.5 mm, 3 parts, 16 limited pairs, smallest 1.62 mm (J23001 / J9001)
+    som_decoupling: level 8 (board level), 0.5 mm, 18 parts, 187 limited pairs, smallest 0.505 mm (C35017 / R1005)
+    som_j1: level 8 (board level), 0.5 mm, 1 parts, 22 limited pairs, smallest 3.7448 mm (D22004 / J24001)
+    som_j2: level 8 (board level), 0.5 mm, 1 parts, 25 limited pairs, smallest 3.835 mm (C13001 / J25002)
     som_j3: level 8 (board level), 0.5 mm, 1 parts, 12 limited pairs, smallest 5.3 mm (J11001 / J26003)
-    uart_bridge: level 8 (board level), 0.5 mm, 10 parts, 38 limited pairs, smallest 0.5 mm (TP16001 / TP27001)
-    usb_jtag: level 8 (board level), 0.5 mm, 19 parts, 52 limited pairs, smallest 0.52 mm (SW28001 / SW9001)
-    usb_jtag_connector: level 8 (board level), 0.5 mm, 6 parts, 15 limited pairs, smallest 0.510188 mm (J29001 / FID1)
-    usb_pd: level 8 (board level), 0.5 mm, 6 parts, 22 limited pairs, smallest 0.6168 mm (C30003 / D17001)
-    usb_uart_connector: level 8 (board level), 0.5 mm, 5 parts, 10 limited pairs, smallest 1.25186 mm (J31001 / U29001)
-    usbc_otg: level 8 (board level), 0.5 mm, 12 parts, 33 limited pairs, smallest 0.57 mm (TP17001 / U32001)
-    user_io: level 8 (board level), 0.5 mm, 17 parts, 85 limited pairs, smallest 0.5 mm (R33005 / R33008)
+    uart_bridge: level 8 (board level), 0.5 mm, 16 parts, 62 limited pairs, smallest 0.5 mm (TP16002 / TP27001)
+    usb_jtag: level 8 (board level), 0.5 mm, 19 parts, 52 limited pairs, smallest 0.525 mm (C35007 / TP28002)
+    usb_jtag_connector: level 8 (board level), 0.5 mm, 6 parts, 15 limited pairs, smallest 2.267 mm (C28002 / TP29001)
+    usb_pd: level 8 (board level), 0.5 mm, 6 parts, 22 limited pairs, smallest 0.6825 mm (C2001 / C30003)
+    usb_uart_connector: level 8 (board level), 0.5 mm, 5 parts, 10 limited pairs, smallest 0.6249 mm (C32003 / R31001)
+    usbc_otg: level 8 (board level), 0.5 mm, 14 parts, 38 limited pairs, smallest 0.55 mm (D22004 / TP32001)
+    user_io: level 8 (board level), 0.5 mm, 17 parts, 85 limited pairs, smallest 0.5 mm (D6001 / SW33001)
 GAPS NOT KEPT: 0
 TABLE (level: gap added between courtyards on one face):
     10: 0 mm  (the densest level and the stated default: courtyards may touch and nothing is added. PCB Libraries, Footprint Expert Guideline edition 1.8 (2026-11-09), section 10.0: 'In the average case, courtyards can be bumped next to each other')
@@ -58,7 +58,23 @@ TABLE (level: gap added between courtyards on one face):
   constant inspect_gap = 1 mm [standard]: clearance given to a ball-grid package for inspection and rework heat in PCB Libraries, Footprint Expert Guideline edition 1.8, section 10.0, and the smallest gap JLCPCB accepts from a no-lead package to any other part (jlcpcb.com/help/article/minimum-spacing-for-smd-components, read 2026-11-23)
   constant iron_gap = 2 mm [standard]: smallest gap JLCPCB accepts between two ball-grid packages (same page) and the upper end of the 1 to 2 mm allowed around parts soldered with an iron (applied-ee.github.io ee-notebook, design for assembly, read 2026-11-23)
   status: the figures come from the pages named above, opened on 2026-11-23; the IPC-7351 and IPC-7352 texts were not opened, so the table is proposed for review
-PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 2127 in 191 rules (the rule wins: parts it binds together keep no added gap, and a distance limit between subsystems caps the gap at that limit)
+PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 2165 in 347 rules (the rule wins: parts it binds together keep no added gap, and a distance limit between subsystems caps the gap at that limit)
+    camera/proximity#1: 3 pairs keep 0 mm
+    diff pair of R13004: R13003 / R13004 keep 0 mm instead of 0.5 mm
+    diff pair of R13006: R13005 / R13006 keep 0 mm instead of 0.5 mm
+    diff pair of R13008: R13007 / R13008 keep 0 mm instead of 0.5 mm
+    hdmi_rx/proximity#2: J12001 / U12001 keep 0 mm instead of 0.5 mm
+    hdmi_rx_term/proximity#0: 7 pairs keep 0 mm
+    hold of BT3001: BT3001 / J3001 keep 0 mm instead of 0.5 mm
+    hold of C1001: C1001 / U1001 keep 0 mm instead of 0.5 mm
+    hold of C1002: C1002 / U1001 keep 0 mm instead of 0.5 mm
+    hold of C1003: C1003 / U1001 keep 0 mm instead of 0.5 mm
+    hold of C1004: C1004 / U1002 keep 0 mm instead of 0.5 mm
+    hold of C1005: C1005 / U1002 keep 0 mm instead of 0.5 mm
+    hold of C15006: C15006 / U15002 keep 0 mm instead of 0.5 mm
+    hold of C3001: C3001 / U3001 keep 0 mm instead of 0.5 mm
+    hold of C3002: C3002 / U3002 keep 0 mm instead of 0.5 mm
+    hold of C3003: C3003 / U3003 keep 0 mm instead of 0.5 mm
     hold of C35001: C35001 / J24001 keep 0 mm instead of 0.5 mm
     hold of C35002: C35002 / J24001 keep 0 mm instead of 0.5 mm
     hold of C35003: C35003 / J24001 keep 0 mm instead of 0.5 mm
@@ -77,6 +93,58 @@ PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 2127 in 191 rules (the rule wins: parts
     hold of C35016: C35016 / J24001 keep 0 mm instead of 0.5 mm
     hold of C35017: C35017 / J24001 keep 0 mm instead of 0.5 mm
     hold of C35018: C35018 / J24001 keep 0 mm instead of 0.5 mm
+    hold of C36001: C36001 / U36001 keep 0 mm instead of 0.5 mm
+    hold of C36002: C36002 / U36001 keep 0 mm instead of 0.5 mm
+    hold of C4001: C4001 / U4001 keep 0 mm instead of 0.5 mm
+    hold of C4003: C4003 / U4003 keep 0 mm instead of 0.5 mm
+    hold of C5001: C5001 / U5001 keep 0 mm instead of 0.5 mm
+    hold of C5002: C5002 / U5002 keep 0 mm instead of 0.5 mm
+    hold of C5003: C5003 / U5003 keep 0 mm instead of 0.5 mm
+    hold of C5004: C5004 / U5004 keep 0 mm instead of 0.5 mm
+    hold of C5005: C5005 / U5005 keep 0 mm instead of 0.5 mm
+    hold of C5006: C5006 / U5006 keep 0 mm instead of 0.5 mm
+    hold of C5007: C5007 / U5007 keep 0 mm instead of 0.5 mm
+    hold of C5008: C5008 / U5008 keep 0 mm instead of 0.5 mm
+    hold of C5009: C5009 / U5009 keep 0 mm instead of 0.5 mm
+    hold of C5010: C5010 / U5010 keep 0 mm instead of 0.5 mm
+    hold of C5011: C5011 / U5011 keep 0 mm instead of 0.5 mm
+    hold of C6001: C6001 / U6001 keep 0 mm instead of 0.5 mm
+    hold of C6002: C6002 / U6001 keep 0 mm instead of 0.5 mm
+    hold of C6003: C6003 / U6002 keep 0 mm instead of 0.5 mm
+    hold of C6004: C6004 / U6002 keep 0 mm instead of 0.5 mm
+    hold of C6005: C6005 / U6003 keep 0 mm instead of 0.5 mm
+    hold of C6006: C6006 / U6003 keep 0 mm instead of 0.5 mm
+    hold of C6007: C6007 / U6004 keep 0 mm instead of 0.5 mm
+    hold of C6008: C6008 / U6004 keep 0 mm instead of 0.5 mm
+    hold of C6009: C6009 / U6005 keep 0 mm instead of 0.5 mm
+    hold of C6010: C6010 / U6005 keep 0 mm instead of 0.5 mm
+    hold of C6011: C6011 / U6006 keep 0 mm instead of 0.5 mm
+    hold of C6012: C6012 / U6006 keep 0 mm instead of 0.5 mm
+    hold of C6013: C6013 / U6007 keep 0 mm instead of 0.5 mm
+    hold of C6014: C6014 / U6007 keep 0 mm instead of 0.5 mm
+    hold of C6015: C6015 / U6008 keep 0 mm instead of 0.5 mm
+    hold of C6016: C6016 / U6008 keep 0 mm instead of 0.5 mm
+    hold of C6017: C6017 / U6009 keep 0 mm instead of 0.5 mm
+    hold of C6020: C6020 / U6010 keep 0 mm instead of 0.5 mm
+    hold of C7001: C7001 / U7001 keep 0 mm instead of 0.5 mm
+    hold of C7002: C7002 / SW7003 keep 0 mm instead of 0.5 mm
+    hold of C7003: C7003 / SW7004 keep 0 mm instead of 0.5 mm
+    hold of D16001: D16001 / J16001 keep 0 mm instead of 0.5 mm
+    hold of D17002: D17002 / U17001 keep 0 mm instead of 0.5 mm
+    hold of D21001: D21001 / U21001 keep 0 mm instead of 0.5 mm
+    hold of D27001: D27001 / R27002 keep 0 mm instead of 0.5 mm
+    hold of D27002: D27002 / U27001 keep 0 mm instead of 0.5 mm
+    hold of D27003: D27003 / U27001 keep 0 mm instead of 0.5 mm
+    hold of D3001: D3001 / U3001 keep 0 mm instead of 0.5 mm
+    hold of D32001: D32001 / U32001 keep 0 mm instead of 0.5 mm
+    hold of D36001: D36001 / U36001 keep 0 mm instead of 0.5 mm
+    hold of Q20001: Q20001 / R20009 keep 0 mm instead of 0.5 mm
+    hold of R1001: R1001 / U1001 keep 0 mm instead of 0.5 mm
+    hold of R1002: R1002 / U1001 keep 0 mm instead of 0.5 mm
+    hold of R1003: D1001 / R1003 keep 0 mm instead of 0.5 mm
+    hold of R1004: R1004 / U1002 keep 0 mm instead of 0.5 mm
+    hold of R1005: R1005 / U1002 keep 0 mm instead of 0.5 mm
+    hold of R1006: R1006 / U1002 keep 0 mm instead of 0.5 mm
     hold of R13001: J25002 / R13001 keep 0 mm instead of 0.5 mm
     hold of R13002: J25002 / R13002 keep 0 mm instead of 0.5 mm
     hold of R13003: J25002 / R13003 keep 0 mm instead of 0.5 mm
@@ -86,23 +154,158 @@ PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 2127 in 191 rules (the rule wins: parts
     hold of R13007: J25002 / R13007 keep 0 mm instead of 0.5 mm
     hold of R13008: J25002 / R13008 keep 0 mm instead of 0.5 mm
     hold of R15007: J26003 / R15007 keep 0 mm instead of 0.5 mm
+    hold of R20003: D20001 / R20003 keep 0 mm instead of 0.5 mm
+    hold of R20006: D20002 / R20006 keep 0 mm instead of 0.5 mm
+    hold of R20008: Q20001 / R20008 keep 0 mm instead of 0.5 mm
+    hold of R20009: D20003 / R20009 keep 0 mm instead of 0.5 mm
+    hold of R22016: D22004 / R22016 keep 0 mm instead of 0.5 mm
+    hold of R23001: J23001 / R23001 keep 0 mm instead of 0.5 mm
+    hold of R23002: J23001 / R23002 keep 0 mm instead of 0.5 mm
+    hold of R3001: R3001 / U3002 keep 0 mm instead of 0.5 mm
+    hold of R3002: R3002 / U3003 keep 0 mm instead of 0.5 mm
+    hold of R3003: J3001 / R3003 keep 0 mm instead of 0.5 mm
+    hold of R3004: D3001 / R3004 keep 0 mm instead of 0.5 mm
+    hold of R33001: D33001 / R33001 keep 0 mm instead of 0.5 mm
+    hold of R33002: D33002 / R33002 keep 0 mm instead of 0.5 mm
+    hold of R33003: D33003 / R33003 keep 0 mm instead of 0.5 mm
+    hold of R33004: D33004 / R33004 keep 0 mm instead of 0.5 mm
+    hold of R33005: R33005 / SW33001 keep 0 mm instead of 0.5 mm
+    hold of R33006: R33006 / SW33002 keep 0 mm instead of 0.5 mm
+    hold of R33007: R33007 / SW33003 keep 0 mm instead of 0.5 mm
+    hold of R33008: R33008 / SW33004 keep 0 mm instead of 0.5 mm
+    hold of R36001: R36001 / U36001 keep 0 mm instead of 0.5 mm
+    hold of R36002: Q36001 / R36002 keep 0 mm instead of 0.5 mm
+    hold of R36003: R36003 / R36004 keep 0 mm instead of 0.5 mm
+    hold of R36004: J36001 / R36004 keep 0 mm instead of 0.5 mm
+    hold of R36005: D36001 / R36005 keep 0 mm instead of 0.5 mm
+    hold of R4001: R4001 / U4001 keep 0 mm instead of 0.5 mm
+    hold of R4002: R4002 / U4001 keep 0 mm instead of 0.5 mm
+    hold of R4003: R4003 / U4002 keep 0 mm instead of 0.5 mm
+    hold of R4004: R4004 / U4002 keep 0 mm instead of 0.5 mm
+    hold of R4005: R4005 / U4003 keep 0 mm instead of 0.5 mm
+    hold of R4006: R4006 / U4003 keep 0 mm instead of 0.5 mm
+    hold of R5001: R5001 / U5001 keep 0 mm instead of 0.5 mm
+    hold of R5002: R5002 / U5001 keep 0 mm instead of 0.5 mm
+    hold of R5003: R5003 / U5002 keep 0 mm instead of 0.5 mm
+    hold of R5004: R5004 / U5002 keep 0 mm instead of 0.5 mm
+    hold of R5005: R5005 / U5003 keep 0 mm instead of 0.5 mm
+    hold of R5006: R5006 / U5003 keep 0 mm instead of 0.5 mm
+    hold of R5007: R5007 / U5004 keep 0 mm instead of 0.5 mm
+    hold of R5008: R5008 / U5004 keep 0 mm instead of 0.5 mm
+    hold of R5009: R5009 / U5005 keep 0 mm instead of 0.5 mm
+    hold of R5010: R5010 / U5005 keep 0 mm instead of 0.5 mm
+    hold of R5011: R5011 / U5006 keep 0 mm instead of 0.5 mm
+    hold of R5012: R5012 / U5006 keep 0 mm instead of 0.5 mm
+    hold of R5013: R5013 / U5007 keep 0 mm instead of 0.5 mm
+    hold of R5014: R5014 / U5007 keep 0 mm instead of 0.5 mm
+    hold of R5015: R5015 / U5008 keep 0 mm instead of 0.5 mm
+    hold of R5016: R5016 / U5008 keep 0 mm instead of 0.5 mm
+    hold of R5017: R5017 / U5009 keep 0 mm instead of 0.5 mm
+    hold of R5018: R5018 / U5010 keep 0 mm instead of 0.5 mm
+    hold of R5019: R5019 / U5010 keep 0 mm instead of 0.5 mm
+    hold of R5020: R5020 / U5011 keep 0 mm instead of 0.5 mm
+    hold of R5021: R5021 / U5011 keep 0 mm instead of 0.5 mm
+    hold of R6001: R6001 / U6001 keep 0 mm instead of 0.5 mm
+    hold of R6002: D6001 / R6002 keep 0 mm instead of 0.5 mm
+    hold of R6003: R6003 / U6002 keep 0 mm instead of 0.5 mm
+    hold of R6004: D6002 / R6004 keep 0 mm instead of 0.5 mm
+    hold of R6005: R6005 / U6003 keep 0 mm instead of 0.5 mm
+    hold of R6006: D6003 / R6006 keep 0 mm instead of 0.5 mm
+    hold of R6007: R6007 / U6004 keep 0 mm instead of 0.5 mm
+    hold of R6008: D6004 / R6008 keep 0 mm instead of 0.5 mm
+    hold of R6009: R6009 / U6005 keep 0 mm instead of 0.5 mm
+    hold of R6010: D6005 / R6010 keep 0 mm instead of 0.5 mm
+    hold of R6011: R6011 / U6006 keep 0 mm instead of 0.5 mm
+    hold of R6012: D6006 / R6012 keep 0 mm instead of 0.5 mm
+    hold of R6013: R6013 / U6007 keep 0 mm instead of 0.5 mm
+    hold of R6014: D6007 / R6014 keep 0 mm instead of 0.5 mm
+    hold of R6015: R6015 / U6008 keep 0 mm instead of 0.5 mm
+    hold of R6016: D6008 / R6016 keep 0 mm instead of 0.5 mm
+    hold of R6017: R6017 / U6009 keep 0 mm instead of 0.5 mm
+    hold of R6018: D6009 / R6018 keep 0 mm instead of 0.5 mm
+    hold of R6020: D6010 / R6020 keep 0 mm instead of 0.5 mm
+    hold of R6021: R6021 / U6005 keep 0 mm instead of 0.5 mm
+    hold of R7001: R7001 / U7001 keep 0 mm instead of 0.5 mm
+    hold of R7002: R7002 / U7001 keep 0 mm instead of 0.5 mm
+    hold of R7003: R7003 / U7001 keep 0 mm instead of 0.5 mm
+    hold of R7004: R7004 / U7001 keep 0 mm instead of 0.5 mm
+    hold of R7005: R7005 / U7001 keep 0 mm instead of 0.5 mm
+    hold of R7006: R7006 / U7001 keep 0 mm instead of 0.5 mm
+    hold of R7007: R7007 / SW7003 keep 0 mm instead of 0.5 mm
+    hold of R7008: R7008 / SW7004 keep 0 mm instead of 0.5 mm
     hold of R7009: J26003 / R7009 keep 0 mm instead of 0.5 mm
     hold of R8001: J26003 / R8001 keep 0 mm instead of 0.5 mm
     hold of R8002: J26003 / R8002 keep 0 mm instead of 0.5 mm
     hold of R8003: J26003 / R8003 keep 0 mm instead of 0.5 mm
+    hold of R9001: J9001 / R9001 keep 0 mm instead of 0.5 mm
+    hold of R9002: J9001 / R9002 keep 0 mm instead of 0.5 mm
+    hold of R9003: R9003 / SW9001 keep 0 mm instead of 0.5 mm
+    hold of R9004: R9004 / SW9001 keep 0 mm instead of 0.5 mm
+    hold of R9005: R9005 / SW9001 keep 0 mm instead of 0.5 mm
+    hold of R9006: R9006 / SW9001 keep 0 mm instead of 0.5 mm
     hold of SW33001: J25002 / SW33001 keep 0 mm instead of 0.5 mm
     hold of SW33002: J25002 / SW33002 keep 0 mm instead of 0.5 mm
     hold of SW33003: J25002 / SW33003 keep 0 mm instead of 0.5 mm
     hold of SW33004: J25002 / SW33004 keep 0 mm instead of 0.5 mm
     hold of SW7003: J25002 / SW7003 keep 0 mm instead of 0.5 mm
     hold of SW7004: J25002 / SW7004 keep 0 mm instead of 0.5 mm
+    loop of R1004: C1005 / R1004 keep 0 mm instead of 0.5 mm
+    parts that serve D33002: C33001 / R33002 keep 0 mm instead of 0.5 mm
+    parts that serve J12001: 6 pairs keep 0 mm
+    parts that serve J16001: 4 pairs keep 0 mm
+    parts that serve J23001: R23001 / R23002 keep 0 mm instead of 0.5 mm
     parts that serve J24001: 78 pairs keep 0 mm
-    parts that serve J25002: 125 pairs keep 0 mm
+    parts that serve J25002: 143 pairs keep 0 mm
     parts that serve J26003: 18 pairs keep 0 mm
+    parts that serve J3001: BT3001 / R3003 keep 0 mm instead of 0.5 mm
+    parts that serve J32002: 5 pairs keep 0 mm
+    parts that serve J9001: R9001 / R9002 keep 0 mm instead of 0.5 mm
+    parts that serve Q20001: R20007 / R20008 keep 0 mm instead of 0.5 mm
+    parts that serve R13001: 14 pairs keep 0 mm
+    parts that serve R27002: D27001 / R27003 keep 0 mm instead of 0.5 mm
+    parts that serve SW7003: C7002 / R7007 keep 0 mm instead of 0.5 mm
+    parts that serve SW7004: C7003 / R7008 keep 0 mm instead of 0.5 mm
+    parts that serve SW9001: 6 pairs keep 0 mm
+    parts that serve U1001: 10 pairs keep 0 mm
+    parts that serve U1002: 9 pairs keep 0 mm
+    parts that serve U15002: 2 pairs keep 0 mm
+    parts that serve U17001: 7 pairs keep 0 mm
+    parts that serve U21001: 6 pairs keep 0 mm
+    parts that serve U27001: 15 pairs keep 0 mm
+    parts that serve U3001: C3001 / D3001 keep 0 mm instead of 0.5 mm
+    parts that serve U3002: C3002 / R3001 keep 0 mm instead of 0.5 mm
+    parts that serve U3003: C3003 / R3002 keep 0 mm instead of 0.5 mm
+    parts that serve U32001: 3 pairs keep 0 mm
+    parts that serve U36001: 6 pairs keep 0 mm
+    parts that serve U4001: 3 pairs keep 0 mm
+    parts that serve U4002: 3 pairs keep 0 mm
+    parts that serve U4003: 3 pairs keep 0 mm
+    parts that serve U5001: 3 pairs keep 0 mm
+    parts that serve U5002: 3 pairs keep 0 mm
+    parts that serve U5003: 3 pairs keep 0 mm
+    parts that serve U5004: 3 pairs keep 0 mm
+    parts that serve U5005: 3 pairs keep 0 mm
+    parts that serve U5006: 3 pairs keep 0 mm
+    parts that serve U5007: 3 pairs keep 0 mm
+    parts that serve U5008: 3 pairs keep 0 mm
+    parts that serve U5009: C5009 / R5017 keep 0 mm instead of 0.5 mm
+    parts that serve U5010: 3 pairs keep 0 mm
+    parts that serve U5011: 3 pairs keep 0 mm
+    parts that serve U6001: 3 pairs keep 0 mm
+    parts that serve U6002: 3 pairs keep 0 mm
+    parts that serve U6003: 3 pairs keep 0 mm
+    parts that serve U6004: 3 pairs keep 0 mm
+    parts that serve U6005: 6 pairs keep 0 mm
+    parts that serve U6006: 3 pairs keep 0 mm
+    parts that serve U6007: 3 pairs keep 0 mm
+    parts that serve U6008: 3 pairs keep 0 mm
+    parts that serve U6009: 3 pairs keep 0 mm
+    parts that serve U6010: 2 pairs keep 0 mm
+    parts that serve U7001: 21 pairs keep 0 mm
     test point on +1V8, within the stub limit of its net: 5 pairs keep 0 mm
     test point on +2V5_VADJ, within the stub limit of its net: 5 pairs keep 0 mm
-    test point on +3V3, within the stub limit of its net: 71 pairs keep 0 mm
-    test point on +3V3_AUX, within the stub limit of its net: 16 pairs keep 0 mm
+    test point on +3V3, within the stub limit of its net: 73 pairs keep 0 mm
+    test point on +3V3_AUX, within the stub limit of its net: 17 pairs keep 0 mm
     test point on +3V3_CAM, within the stub limit of its net: 8 pairs keep 0 mm
     test point on +3V3_DBG, within the stub limit of its net: 9 pairs keep 0 mm
     test point on +3V3_HDMI_RX, within the stub limit of its net: 4 pairs keep 0 mm
@@ -110,18 +313,18 @@ PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 2127 in 191 rules (the rule wins: parts
     test point on +3V3_LCD, within the stub limit of its net: 9 pairs keep 0 mm
     test point on +3V3_PMOD, within the stub limit of its net: 9 pairs keep 0 mm
     test point on +3V3_PMODX, within the stub limit of its net: 6 pairs keep 0 mm
-    test point on +3V3_SC, within the stub limit of its net: 76 pairs keep 0 mm
-    test point on +3V3_SD, within the stub limit of its net: 16 pairs keep 0 mm
+    test point on +3V3_SC, within the stub limit of its net: 77 pairs keep 0 mm
+    test point on +3V3_SD, within the stub limit of its net: 17 pairs keep 0 mm
     test point on +3V3_USER_LED, within the stub limit of its net: 8 pairs keep 0 mm
     test point on +5V, within the stub limit of its net: 15 pairs keep 0 mm
     test point on +5V_DBG, within the stub limit of its net: 5 pairs keep 0 mm
-    test point on +5V_FAN, within the stub limit of its net: 3 pairs keep 0 mm
+    test point on +5V_FAN, within the stub limit of its net: 4 pairs keep 0 mm
     test point on +5V_HDMI_TX, within the stub limit of its net: 10 pairs keep 0 mm
     test point on +5V_LCD, within the stub limit of its net: 14 pairs keep 0 mm
     test point on +5V_SOM, within the stub limit of its net: 14 pairs keep 0 mm
     test point on +5V_USB, within the stub limit of its net: 5 pairs keep 0 mm
     test point on +VBUS_IN, within the stub limit of its net: 7 pairs keep 0 mm
-    test point on +VIN, within the stub limit of its net: 4 pairs keep 0 mm
+    test point on +VIN, within the stub limit of its net: 5 pairs keep 0 mm
     test point on AUX_I2C_SCL, within the stub limit of its net: 5 pairs keep 0 mm
     test point on AUX_I2C_SDA, within the stub limit of its net: 5 pairs keep 0 mm
     test point on CAM_EN, within the stub limit of its net: 2 pairs keep 0 mm
@@ -155,17 +358,14 @@ PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 2127 in 191 rules (the rule wins: parts
     test point on fast net SDIO_CLK, within the stub limit of its net: 2 pairs keep 0 mm
     test point on fast net SDIO_CMD, within the stub limit of its net: 2 pairs keep 0 mm
     tether of SW9002: 2 pairs keep 0 mm
-    tied cluster of BT3001: 3 pairs keep 0 mm
-    tied cluster of C10001: 55 pairs keep 0 mm
-    tied cluster of C1001: 15 pairs keep 0 mm
-    tied cluster of C1004: 15 pairs keep 0 mm
+    tied cluster of C10001: 66 pairs keep 0 mm
     tied cluster of C11001: 6 pairs keep 0 mm
     tied cluster of C11003: 3 pairs keep 0 mm
-    tied cluster of C12001: 45 pairs keep 0 mm
-    tied cluster of C13001: 45 pairs keep 0 mm
+    tied cluster of C12001: C12001 / U12001 keep 0 mm instead of 0.5 mm
+    tied cluster of C13001: 3 pairs keep 0 mm
     tied cluster of C14001: 36 pairs keep 0 mm
     tied cluster of C15001: 28 pairs keep 0 mm
-    tied cluster of C15003: 36 pairs keep 0 mm
+    tied cluster of C15003: 28 pairs keep 0 mm
     tied cluster of C16001: 78 pairs keep 0 mm
     tied cluster of C17001: 28 pairs keep 0 mm
     tied cluster of C17004: 6 pairs keep 0 mm
@@ -186,69 +386,25 @@ PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 2127 in 191 rules (the rule wins: parts
     tied cluster of C28007: 3 pairs keep 0 mm
     tied cluster of C29001: 10 pairs keep 0 mm
     tied cluster of C30001: 15 pairs keep 0 mm
-    tied cluster of C3001: C3001 / U3001 keep 0 mm instead of 0.5 mm
-    tied cluster of C3002: 3 pairs keep 0 mm
-    tied cluster of C3003: 3 pairs keep 0 mm
     tied cluster of C31001: 10 pairs keep 0 mm
     tied cluster of C32001: 6 pairs keep 0 mm
-    tied cluster of C32002: 21 pairs keep 0 mm
-    tied cluster of C33001: 3 pairs keep 0 mm
-    tied cluster of C36001: 6 pairs keep 0 mm
-    tied cluster of C4001: 6 pairs keep 0 mm
-    tied cluster of C4002: 6 pairs keep 0 mm
-    tied cluster of C4003: 6 pairs keep 0 mm
-    tied cluster of C5001: 6 pairs keep 0 mm
-    tied cluster of C5002: 6 pairs keep 0 mm
-    tied cluster of C5003: 6 pairs keep 0 mm
-    tied cluster of C5004: 6 pairs keep 0 mm
-    tied cluster of C5005: 6 pairs keep 0 mm
-    tied cluster of C5006: 6 pairs keep 0 mm
-    tied cluster of C5007: 6 pairs keep 0 mm
-    tied cluster of C5008: 6 pairs keep 0 mm
-    tied cluster of C5009: 3 pairs keep 0 mm
-    tied cluster of C5010: 6 pairs keep 0 mm
-    tied cluster of C5011: 6 pairs keep 0 mm
-    tied cluster of C6001: 6 pairs keep 0 mm
-    tied cluster of C6003: 6 pairs keep 0 mm
-    tied cluster of C6005: 6 pairs keep 0 mm
-    tied cluster of C6007: 6 pairs keep 0 mm
-    tied cluster of C6009: 10 pairs keep 0 mm
-    tied cluster of C6011: 6 pairs keep 0 mm
-    tied cluster of C6013: 6 pairs keep 0 mm
-    tied cluster of C6015: 6 pairs keep 0 mm
-    tied cluster of C6017: 6 pairs keep 0 mm
-    tied cluster of C6019: 6 pairs keep 0 mm
-    tied cluster of C7001: 28 pairs keep 0 mm
-    tied cluster of C7002: 3 pairs keep 0 mm
-    tied cluster of C7003: 3 pairs keep 0 mm
-    tied cluster of C8001: 45 pairs keep 0 mm
-    tied cluster of D1001: D1001 / R1003 keep 0 mm instead of 0.5 mm
+    tied cluster of C32002: 15 pairs keep 0 mm
+    tied cluster of C33001: C33001 / D33002 keep 0 mm instead of 0.5 mm
+    tied cluster of C4002: C4002 / U4002 keep 0 mm instead of 0.5 mm
+    tied cluster of C6018: C6018 / U6009 keep 0 mm instead of 0.5 mm
+    tied cluster of C6019: 3 pairs keep 0 mm
+    tied cluster of C8001: 21 pairs keep 0 mm
+    tied cluster of D16001: D16001 / R16007 keep 0 mm instead of 0.5 mm
+    tied cluster of D17002: D17002 / R17007 keep 0 mm instead of 0.5 mm
     tied cluster of D19001: D19001 / R19003 keep 0 mm instead of 0.5 mm
-    tied cluster of D20001: D20001 / R20003 keep 0 mm instead of 0.5 mm
-    tied cluster of D20002: D20002 / R20006 keep 0 mm instead of 0.5 mm
-    tied cluster of D20003: 10 pairs keep 0 mm
-    tied cluster of D22004: D22004 / R22016 keep 0 mm instead of 0.5 mm
-    tied cluster of D33001: D33001 / R33001 keep 0 mm instead of 0.5 mm
-    tied cluster of D33003: D33003 / R33003 keep 0 mm instead of 0.5 mm
-    tied cluster of D33004: D33004 / R33004 keep 0 mm instead of 0.5 mm
-    tied cluster of D6001: D6001 / R6002 keep 0 mm instead of 0.5 mm
-    tied cluster of D6002: D6002 / R6004 keep 0 mm instead of 0.5 mm
-    tied cluster of D6003: D6003 / R6006 keep 0 mm instead of 0.5 mm
-    tied cluster of D6004: D6004 / R6008 keep 0 mm instead of 0.5 mm
-    tied cluster of D6005: D6005 / R6010 keep 0 mm instead of 0.5 mm
-    tied cluster of D6006: D6006 / R6012 keep 0 mm instead of 0.5 mm
-    tied cluster of D6007: D6007 / R6014 keep 0 mm instead of 0.5 mm
-    tied cluster of D6008: D6008 / R6016 keep 0 mm instead of 0.5 mm
-    tied cluster of D6009: D6009 / R6018 keep 0 mm instead of 0.5 mm
-    tied cluster of D6010: D6010 / R6020 keep 0 mm instead of 0.5 mm
-    tied cluster of J23001: 3 pairs keep 0 mm
-    tied cluster of J36001: 3 pairs keep 0 mm
-    tied cluster of J9001: 3 pairs keep 0 mm
-    tied cluster of Q36001: Q36001 / R36002 keep 0 mm instead of 0.5 mm
-    tied cluster of R33005: R33005 / SW33001 keep 0 mm instead of 0.5 mm
-    tied cluster of R33006: R33006 / SW33002 keep 0 mm instead of 0.5 mm
-    tied cluster of R33007: R33007 / SW33003 keep 0 mm instead of 0.5 mm
-    tied cluster of R33008: R33008 / SW33004 keep 0 mm instead of 0.5 mm
-    tied cluster of R9003: 10 pairs keep 0 mm
-OPENING: 94 gaps were closed in the placement handed over; 56 cluster moves opened them, and the outline was opened 0 times by 0.5 mm a side, from 172 x 146 mm to 172 x 146 mm, before the squeeze closed it to 164 x 108.5 mm
+    tied cluster of D21001: D21001 / R21002 keep 0 mm instead of 0.5 mm
+    tied cluster of D27001: D27001 / R27004 keep 0 mm instead of 0.5 mm
+    tied cluster of D27002: D27002 / R27005 keep 0 mm instead of 0.5 mm
+    tied cluster of D27003: D27003 / R27006 keep 0 mm instead of 0.5 mm
+    tied cluster of D32001: D32001 / R32006 keep 0 mm instead of 0.5 mm
+    tied cluster of J12001: 28 pairs keep 0 mm
+    tied cluster of Q20001: Q20001 / R20007 keep 0 mm instead of 0.5 mm
+    tied cluster of R8001: 3 pairs keep 0 mm
+    usbc_otg/proximity#8: J32002 / R32004 keep 0 mm instead of 0.5 mm
+OPENING: 81 gaps were closed in the placement handed over; 57 cluster moves opened them, and the outline was opened 0 times by 0.5 mm a side, from 166 x 151 mm to 166 x 151 mm, before the squeeze closed it to 137.5 x 123 mm
 

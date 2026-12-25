@@ -158,6 +158,7 @@ public:
     };
     std::vector<EscapeRow> escape_rows;
     std::vector<CrossNet> cross_nets;
+    std::vector<Box4> daughter_stitch_windows;
     struct CrossCostMemo {
         std::vector<std::tuple<double,double,int,int>> points;
         std::vector<std::uint8_t> flags;
@@ -219,7 +220,8 @@ public:
                            std::optional<FloorplanPoint> first_anchor=std::nullopt,
                            std::optional<FloorplanPoint> second_anchor=std::nullopt,
                            std::optional<FloorplanPoint> third_anchor=std::nullopt,
-                           bool daughter_area_first=true);
+                           bool daughter_area_first=true,
+                           int daughter_edge_align=0);
     double refine_screened_incumbent(double incumbent_estimate);
     void choose_connector_shapes();
     PackAnchorIn anchor_row(const FloorplanBlock& b,

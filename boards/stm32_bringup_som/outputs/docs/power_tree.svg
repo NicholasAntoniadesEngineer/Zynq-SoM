@@ -6,7 +6,7 @@
 <line x1="220" y1="532" x2="360" y2="70" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="5,4"/>
 <rect x="30" y="50" width="190" height="40" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
 <text x="40" y="66" font-weight="bold" font-size="12">+1V8 (1.8 V)</text>
-<text x="40" y="82" fill="#374151">load 0.002 A / 0.2 A</text>
+<text x="40" y="82" fill="#374151">load 0.001 A / 0.2 A</text>
 <rect x="30" y="116" width="190" height="40" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
 <text x="40" y="132" font-weight="bold" font-size="12">+3V3 (3.3 V)</text>
 <text x="40" y="148" fill="#374151">load 0.005 A / 0.5 A</text>
@@ -27,18 +27,18 @@
 <text x="40" y="478" fill="#374151">load 0.001 A / 0.2 A</text>
 <rect x="30" y="512" width="190" height="40" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
 <text x="40" y="528" font-weight="bold" font-size="12">+5V_SOM (4.65 V)</text>
-<text x="40" y="544" fill="#374151">load 2.480 A / 3 A</text>
+<text x="40" y="544" fill="#374151">load 2.043 A / 3 A</text>
 <rect x="30" y="578" width="190" height="40" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
 <text x="40" y="594" font-weight="bold" font-size="12">+USBC_VBUS (5 V)</text>
-<text x="40" y="610" fill="#374151">load 0.161 A / 1.5 A</text>
+<text x="40" y="610" fill="#374151">load 0.164 A / 1.5 A</text>
 <rect x="30" y="644" width="190" height="40" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
 <text x="40" y="660" font-weight="bold" font-size="12">+USB_VBUS (5 V)</text>
-<text x="40" y="676" fill="#374151">load 0.160 A / 0.5 A</text>
+<text x="40" y="676" fill="#374151">load 0.163 A / 0.5 A</text>
 <rect x="360" y="50" width="190" height="40" rx="8" fill="#eff6ff" stroke="#1e3a8a" stroke-width="1.5"/>
 <text x="370" y="66" font-weight="bold" font-size="12">+VIN (4.65 V)</text>
-<text x="370" y="82" fill="#374151">load 0.159 A</text>
+<text x="370" y="82" fill="#374151">load 0.162 A</text>
 <text x="30" y="740" font-weight="bold" fill="#6b7280">unsourced rails (PLAN deferrals / findings):</text>
-<text x="30" y="758" fill="#6b7280">+3V3_SC (0.151 A)</text>
+<text x="30" y="758" fill="#6b7280">+3V3_SC (0.154 A)</text>
 <text x="30" y="818" font-weight="bold">regulators:</text>
-<text x="30" y="836" fill="#374151">(1) stm32_power_load:U1 AP2112K-3.3TRG1 +VIN -&gt; +3V3_SC — load 0.151 A / limit 0.600 A [ldo]</text>
+<text x="30" y="836" fill="#374151">(1) stm32_power_load:U1 AP2112K-3.3TRG1 +VIN -&gt; +3V3_SC — load 0.154 A / limit 0.600 A [ldo]</text>
 </svg>

@@ -10,6 +10,11 @@
       "pattern": "FAN_(PWM|TACH)",
       "class": "LOW",
       "note": "fan PWM (25 kHz class) and tachometer"
+    },
+    {
+      "pattern": "GPIO_[AB]_\\d+",
+      "class": "LOW",
+      "note": "2.54 mm vertical SMD male breakout headers (Zynq PL + STM32 shared)"
     }
   ]
 }

@@ -219,6 +219,13 @@
       "type": "Device:R"
     },
     {
+      "sheet": "stm32_rail_sense",
+      "target": "R18",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_PWR_LOAD_GATE_PULL",
+      "type": "Device:R"
+    },
+    {
       "sheet": "stm32_h7_mcu",
       "target": "C1",
       "attribute": "value",
@@ -265,7 +272,7 @@
       "target": "Y1",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_HSE_FREQ",
-      "type": "1C208000BC0R:1C208000BC0R"
+      "type": "X201616MOB4SI:X201616MOB4SI"
     },
     {
       "sheet": "stm32_h7_clock",
@@ -486,7 +493,42 @@
     },
     {
       "sheet": "stm32_usb_port",
-      "target": "STM32_USB_D_P",
+      "target": "USBC_MCU_DP",
+      "attribute": "impedance",
+      "declaration": "subsystems.STM32_MCU_USB_IMPEDANCE",
+      "type": "usb_hs_pair"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "USBC_MCU_DP",
       "attribute": "impedance",
       "declaration": "subsystems.STM32_MCU_USB_IMPEDANCE",
       "type": "usb_hs_pair"

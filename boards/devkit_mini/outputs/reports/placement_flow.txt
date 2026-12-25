@@ -1,4 +1,4 @@
-PLACEMENT-FLOW GATE: PASS (2 external contract(s); board_area=5635mm^2, flow_budget=93.5mm)
+PLACEMENT-FLOW GATE: PASS (2 external contract(s); board_area=5600mm^2, flow_budget=93.4mm)
   fails: flow=0/1 facing=0/1 far=0/0 near_max=0/1
   unresolved: 0
   n/a (subsystem not in this project): 2
@@ -6,9 +6,9 @@ PLACEMENT-FLOW GATE: PASS (2 external contract(s); board_area=5635mm^2, flow_bud
     flow usb_pd->power: n/a — usb_pd not a subsystem of this project
   violations: 0
   advisory preferences (not hardware qualification): 2
-    ADVISORY facing power->power_som: preference NOT satisfied (angle=152.7deg; not hardware qualification) [Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.]
-    ADVISORY flow power->power_som: 21.50mm / 93.5mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY facing power->power_som: preference NOT satisfied (angle=93.4deg; not hardware qualification) [Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.]
+    ADVISORY flow power->power_som: 20.18mm / 93.4mm heuristic reference; preference satisfied; not a trace-length or hardware limit
   detail: 3
-    facing power->power_som: dot=-126.21 angle=152.7deg (output@(117.326, 75.8078) zone@(111.6077, 72.5004) down@(100.0021, 54.4045))
-    flow power->power_som: 21.50mm / 93.5mm budget
-    near_max uart_bridge to usb_uart_connector: 13.21mm gap / <= 40mm
+    facing power->power_som: dot=-15.95 angle=93.4deg (output@(62.518, 91.4381) zone@(58.0467, 78.9088) down@(76.6162, 71.0089))
+    flow power->power_som: 20.18mm / 93.4mm budget
+    near_max uart_bridge to usb_uart_connector: 1.15mm gap / <= 40mm

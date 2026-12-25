@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -15,6 +16,10 @@
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
+
+#if defined(__ARM_NEON) && defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 
 namespace schgen::route {
 
@@ -308,21 +313,78 @@ public:
     std::vector<Item> routed() const;
 
 private:
+    static constexpr std::size_t chunk_width = 4;
+    struct alignas(16) BucketChunk {
+        std::array<Nm, chunk_width> x0{};
+        std::array<Nm, chunk_width> y0{};
+        std::array<Nm, chunk_width> x1{};
+        std::array<Nm, chunk_width> y1{};
+        std::array<std::uint32_t, chunk_width> id{};
+        std::array<std::int32_t, chunk_width> net{};
+        std::array<std::int32_t, chunk_width> col{};
+        std::array<std::int32_t, chunk_width> row{};
+        std::array<std::uint8_t, chunk_width> layer{};
+        std::array<std::uint8_t, chunk_width> kind{};
+        std::array<std::uint8_t, chunk_width> flags{};
+        std::uint8_t count = 0;
+    };
+    static std::uint32_t chunk_overlap_mask(const BucketChunk& chunk, const Box& box) {
+#if defined(__ARM_NEON) && defined(__aarch64__)
+        const int64x2_t vx0 = vdupq_n_s64(box.x0);
+        const int64x2_t vy0 = vdupq_n_s64(box.y0);
+        const int64x2_t vx1 = vdupq_n_s64(box.x1);
+        const int64x2_t vy1 = vdupq_n_s64(box.y1);
+        const uint64x2_t m0 = vandq_u64(
+            vandq_u64(vcleq_s64(vld1q_s64(chunk.x0.data()), vx1), vcgeq_s64(vld1q_s64(chunk.x1.data()), vx0)),
+            vandq_u64(vcleq_s64(vld1q_s64(chunk.y0.data()), vy1), vcgeq_s64(vld1q_s64(chunk.y1.data()), vy0)));
+        const uint64x2_t m1 = vandq_u64(
+            vandq_u64(vcleq_s64(vld1q_s64(chunk.x0.data() + 2), vx1), vcgeq_s64(vld1q_s64(chunk.x1.data() + 2), vx0)),
+            vandq_u64(vcleq_s64(vld1q_s64(chunk.y0.data() + 2), vy1), vcgeq_s64(vld1q_s64(chunk.y1.data() + 2), vy0)));
+        const uint64x2_t any = vorrq_u64(m0, m1);
+        if ((vgetq_lane_u64(any, 0) | vgetq_lane_u64(any, 1)) == 0) return 0;
+        const std::uint32_t raw = static_cast<std::uint32_t>(
+            (vgetq_lane_u64(m0, 0) & 1u) | ((vgetq_lane_u64(m0, 1) & 1u) << 1) |
+            ((vgetq_lane_u64(m1, 0) & 1u) << 2) | ((vgetq_lane_u64(m1, 1) & 1u) << 3));
+        return raw & ((std::uint32_t{1} << chunk.count) - 1u);
+#else
+        std::uint32_t mask = 0;
+        for (std::uint32_t i = 0; i < chunk.count; ++i) {
+            if (box.x0 <= chunk.x1[i] && chunk.x0[i] <= box.x1 && box.y0 <= chunk.y1[i] && chunk.y0[i] <= box.y1)
+                mask |= (std::uint32_t{1} << i);
+        }
+        return mask;
+#endif
+    }
     static Nm floor_step(Nm value, Nm step) { return value >= 0 ? value / step : -((-value + step - 1) / step); }
     template <typename Visit> void each_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const;
     template <typename Visit> void each_wide_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const;
+    template <typename Visit>
+    bool each_near_in(const std::vector<std::vector<BucketChunk>>& soa, Nm low_col, Nm high_col, Nm low_row, Nm high_row,
+                      Nm cols, Nm rows, const Item& candidate, const Box& near, int ignore_net, bool skip_own_non_via,
+                      bool skip_own_via_track, const Visit& visit) const;
+    template <typename Visit> void each_near_filtered(const Item& candidate, int ignore_net, const Visit& visit) const;
     template <typename Visit> void each_near(const Item& candidate, const Visit& visit) const;
+    template <typename Fn>
+    bool each_meeting_in(const std::vector<std::vector<BucketChunk>>& soa, Nm col_origin, Nm row_origin, Nm cols, Nm rows,
+                         Nm step, const Item& candidate, const Box& bound, Fn&& fn) const;
     Nm own_reach(const Item& item) const;
     bool clash(const Item& candidate, const Item& other) const;
     bool split_pours_admit(const Item& drilled) const;
     void ensure_split_guard_cache(const PourGuard& pg) const;
     bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
+    static void clear_soa_lane(BucketChunk& chunk, std::size_t lane);
+    static void copy_soa_lane(BucketChunk& dst, std::size_t dl, const BucketChunk& src, std::size_t sl);
+    static void erase_soa_entry(std::vector<BucketChunk>& chunks, std::uint32_t target_id);
+    void index_soa_entry(std::vector<std::vector<BucketChunk>>& soa, std::size_t slot, std::size_t id, const Box& box,
+                         bool insert);
     PourGuard& guard() const;
 
     const Board& board_;
     std::vector<Item> items_;
     std::vector<char> live_;
+    std::vector<Box> bounds_;
+    std::vector<std::uint8_t> is_wide_;
     struct Reach {
         Box box;
         Nm column = 0, row = 0;
@@ -334,6 +396,8 @@ private:
     Nm wide_cell_ = 0, wide_column_ = 0, wide_row_ = 0, wide_columns_ = 0, wide_rows_ = 0;
     std::vector<std::vector<std::size_t>> grid_;
     std::vector<std::vector<std::size_t>> wide_grid_;
+    std::vector<std::vector<BucketChunk>> grid_soa_;
+    std::vector<std::vector<BucketChunk>> wide_grid_soa_;
     std::size_t wide_count_ = 0;
     std::vector<std::size_t> smd_layers_;
     std::vector<std::vector<std::size_t>> smd_pad_grid_;
@@ -360,51 +424,51 @@ private:
     mutable std::shared_ptr<MainIslands> main_islands_;
 };
 
-template <typename Fn> void World::each_meeting(const Item& candidate, Fn&& fn) const {
-    const Box bound = candidate.shape.bound();
-    const Nm cell = static_cast<Nm>(constants::index_cell.value);
-    const Nm low_col = std::clamp<Nm>(floor_step(bound.x0 - 1, cell) - grid_column_, 0, grid_columns_ - 1);
-    const Nm high_col = std::clamp<Nm>(floor_step(bound.x1 + 1, cell) - grid_column_, 0, grid_columns_ - 1);
-    const Nm low_row = std::clamp<Nm>(floor_step(bound.y0 - 1, cell) - grid_row_, 0, grid_rows_ - 1);
-    const Nm high_row = std::clamp<Nm>(floor_step(bound.y1 + 1, cell) - grid_row_, 0, grid_rows_ - 1);
-    for (std::size_t layer = candidate.first; layer <= candidate.last; ++layer)
-        for (Nm col = low_col; col <= high_col; ++col)
-            for (Nm row = low_row; row <= high_row; ++row)
-                for (const std::size_t id : grid_[static_cast<std::size_t>((static_cast<Nm>(layer) * grid_columns_ + col) * grid_rows_ + row)]) {
-                    const Reach& seat = reaches_[id];
-                    if (std::max(candidate.first, seat.layer) != layer || std::max(low_col, seat.column) != col || std::max(low_row, seat.row) != row) continue;
-                    const Item& other = items_[id];
-                    if (live_[id] && other.kind != ItemKind::keepout && other.first <= candidate.last && candidate.first <= other.last &&
-                        touching(candidate.shape, other.shape)) {
-                        if constexpr (std::is_convertible_v<std::invoke_result_t<Fn&, std::size_t>, bool>) {
-                            if (!fn(id)) return;
-                        } else {
-                            fn(id);
-                        }
-                    }
-                }
-    if (wide_count_ > 0) {
-        const Nm w_low_col = std::clamp<Nm>(floor_step(bound.x0 - 1, wide_cell_) - wide_column_, 0, wide_columns_ - 1);
-        const Nm w_high_col = std::clamp<Nm>(floor_step(bound.x1 + 1, wide_cell_) - wide_column_, 0, wide_columns_ - 1);
-        const Nm w_low_row = std::clamp<Nm>(floor_step(bound.y0 - 1, wide_cell_) - wide_row_, 0, wide_rows_ - 1);
-        const Nm w_high_row = std::clamp<Nm>(floor_step(bound.y1 + 1, wide_cell_) - wide_row_, 0, wide_rows_ - 1);
-        for (std::size_t layer = candidate.first; layer <= candidate.last; ++layer)
-            for (Nm col = w_low_col; col <= w_high_col; ++col)
-                for (Nm row = w_low_row; row <= w_high_row; ++row)
-                    for (const std::size_t id : wide_grid_[static_cast<std::size_t>((static_cast<Nm>(layer) * wide_columns_ + col) * wide_rows_ + row)]) {
-                        const Reach& seat = reaches_[id];
-                        if (std::max(candidate.first, seat.layer) != layer || std::max(w_low_col, seat.column) != col || std::max(w_low_row, seat.row) != row) continue;
-                        const Item& other = items_[id];
-                        if (live_[id] && other.kind != ItemKind::keepout && other.first <= candidate.last && candidate.first <= other.last &&
-                            touching(candidate.shape, other.shape)) {
+template <typename Fn>
+bool World::each_meeting_in(const std::vector<std::vector<BucketChunk>>& soa, Nm col_origin, Nm row_origin, Nm cols,
+                            Nm rows, Nm step, const Item& candidate, const Box& bound, Fn&& fn) const {
+    const Nm low_col = std::clamp<Nm>(floor_step(bound.x0 - 1, step) - col_origin, 0, cols - 1);
+    const Nm high_col = std::clamp<Nm>(floor_step(bound.x1 + 1, step) - col_origin, 0, cols - 1);
+    const Nm low_row = std::clamp<Nm>(floor_step(bound.y0 - 1, step) - row_origin, 0, rows - 1);
+    const Nm high_row = std::clamp<Nm>(floor_step(bound.y1 + 1, step) - row_origin, 0, rows - 1);
+    for (std::size_t layer = candidate.first; layer <= candidate.last; ++layer) {
+        const Nm layer_base = static_cast<Nm>(layer) * cols;
+        for (Nm col = low_col; col <= high_col; ++col) {
+            const Nm col_base = (layer_base + col) * rows;
+            for (Nm row = low_row; row <= high_row; ++row) {
+                for (const BucketChunk& chunk : soa[static_cast<std::size_t>(col_base + row)]) {
+                    const std::uint32_t mask = chunk_overlap_mask(chunk, bound);
+                    if (mask == 0) continue;
+                    for (std::uint32_t i = 0; i < chunk.count; ++i) {
+                        if ((mask & (std::uint32_t{1} << i)) == 0) continue;
+                        if (chunk.kind[i] == static_cast<std::uint8_t>(ItemKind::keepout)) continue;
+                        if (std::max(candidate.first, static_cast<std::size_t>(chunk.layer[i])) != layer ||
+                            std::max(low_col, static_cast<Nm>(chunk.col[i])) != col ||
+                            std::max(low_row, static_cast<Nm>(chunk.row[i])) != row)
+                            continue;
+                        const std::size_t id = static_cast<std::size_t>(chunk.id[i]);
+                        if (touching(candidate.shape, items_[id].shape)) {
                             if constexpr (std::is_convertible_v<std::invoke_result_t<Fn&, std::size_t>, bool>) {
-                                if (!fn(id)) return;
+                                if (!fn(id)) return false;
                             } else {
                                 fn(id);
                             }
                         }
                     }
+                }
+            }
+        }
     }
+    return true;
+}
+
+template <typename Fn> void World::each_meeting(const Item& candidate, Fn&& fn) const {
+    const Box bound = candidate.shape.bound();
+    const Nm cell = static_cast<Nm>(constants::index_cell.value);
+    if (!each_meeting_in(grid_soa_, grid_column_, grid_row_, grid_columns_, grid_rows_, cell, candidate, bound, fn))
+        return;
+    if (wide_count_ > 0)
+        each_meeting_in(wide_grid_soa_, wide_column_, wide_row_, wide_columns_, wide_rows_, wide_cell_, candidate, bound, fn);
 }
 
 }

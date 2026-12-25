@@ -2,86 +2,86 @@
 
 | Metric | Value |
 | --- | --- |
-| Verdict | PASS |
-| Total Wall Time (s) | 4810.447 |
-| Gates (pass / fail / skip) | 76 / 4 / 0 |
-| Envelope (W x D x T mm) | 105.000 x 122.250 x 1.600 |
-| Area (mm^2) | 12836.250 |
-| Renders (3D views / layers) | 8 / 11 |
+| Verdict | FAIL |
+| Total Wall Time (s) | 8858.772 |
+| Gates (pass / fail / skip) | 74 / 6 / 0 |
+| Envelope (W x D x T mm) | 101.000 x 120.750 x 1.600 |
+| Area (mm^2) | 12195.750 |
+| Renders (3D views / layers) | 8 / 18 |
 
 ## Stage Timings
 
 | Stage | Seconds |
 | --- | ---: |
 | pipeline_setup_and_other | 0.008 |
-| inputs | 0.011 |
-| authoring_audit | 10.645 |
+| inputs | 0.009 |
+| authoring_audit | 11.889 |
 | authoring_guard_reporting_and_recheck | 0.001 |
-| input_factory_generation_and_ir_conversion | 0.017 |
-| input_circuit_validation | 0.004 |
+| input_factory_generation_and_ir_conversion | 0.019 |
+| input_circuit_validation | 0.003 |
 | input_publication | 0.018 |
 | board_definition | 0.055 |
-| subsystem_structure | 0.025 |
-| carrier_structure | 0.012 |
-| sheet_prepare_other | 0.004 |
-| sheet_place_route_with_internal_checks | 6.251 |
-| sheet_parallel_checks_and_render_wall | 27.626 |
-| symbol_law | 0.000 |
+| subsystem_structure | 0.026 |
+| carrier_structure | 0.013 |
+| sheet_prepare_other | 0.003 |
+| sheet_place_route_with_internal_checks | 5.451 |
+| sheet_parallel_checks_and_render_wall | 26.952 |
+| symbol_law | 0.001 |
 | link | 0.002 |
 | constraints | 0.001 |
 | diagram | 0.001 |
-| board_schematic | 6.611 |
+| board_schematic | 6.514 |
 | bom_footprints | 0.001 |
 | power_tree | 0.004 |
 | rail_ampacity | 0.000 |
-| testpoints | 0.000 |
+| testpoints | 0.001 |
 | design_rules | 0.002 |
-| part_rules | 0.002 |
-| bom_values | 0.001 |
+| part_rules | 0.001 |
+| bom_values | 0.002 |
 | footprint_pads | 0.013 |
 | pin_completeness | 0.001 |
-| spice | 0.250 |
-| xdc | 1.485 |
+| spice | 0.251 |
+| xdc | 1.504 |
 | power_sequence | 0.001 |
-| model3d | 5.160 |
+| model3d | 5.355 |
 | i2c_bus_map | 0.001 |
-| module_pin_map | 1.472 |
+| module_pin_map | 1.452 |
 | connector_pinout | 0.001 |
 | assembly_codes | 0.003 |
 | bom_ratings | 0.001 |
-| pcb | 0.034 |
-| pcb_input_loading_and_netlist_validation | 1.891 |
-| pcb_build_model_with_internal_checks | 27.448 |
-| pcb_layout_squeeze | 310.255 |
-| pcb_seed_routing | 4321.808 |
-| pcb_render | 0.036 |
-| placement_requirements | 0.003 |
-| pcb_drc | 5.041 |
-| routing | 0.007 |
-| pcb_routing | 0.010 |
-| pcb_geometry | 0.169 |
+| pcb | 0.030 |
+| pcb_input_loading_and_netlist_validation | 1.971 |
+| pcb_build_model_with_internal_checks | 14.536 |
+| pcb_layout_squeeze | 499.290 |
+| pcb_seed_routing | 8121.604 |
+| pcb_render | 0.035 |
+| placement_requirements | 0.002 |
+| pcb_drc | 3.432 |
+| routing | 0.006 |
+| pcb_routing | 0.014 |
+| pcb_geometry | 0.157 |
 | testpoint_map | 0.001 |
 | decoupling_report | 0.002 |
-| assembly | 0.415 |
-| ratsnest_images | 0.790 |
-| thermal | 0.035 |
-| copper_debt | 0.086 |
-| order_files | 0.008 |
-| fab_profile | 0.064 |
+| assembly | 0.302 |
+| ratsnest_images | 0.560 |
+| thermal | 0.034 |
+| copper_debt | 0.076 |
+| order_files | 0.006 |
+| fab_profile | 0.168 |
 | stage_movement | 0.000 |
 | floorplan | 0.001 |
-| render3d | 55.929 |
-| render_layers | 10.713 |
-| gallery | 0.002 |
+| render3d | 52.500 |
+| render_layers | 89.150 |
+| gallery | 0.001 |
 | si | 0.002 |
-| manifest | 0.071 |
-| golden | 1.711 |
+| manifest | 0.057 |
+| golden | 1.684 |
 | contract_coverage_lint | 0.002 |
 | fallbacks | 0.001 |
 | ledger_import | 0.001 |
 | quantize_census | 0.001 |
-| source_audit | 14.167 |
-| pipeline_doc | 0.002 |
+| source_audit | 13.531 |
+| pipeline_doc | 0.001 |
 
 ## Gate Statuses
 
@@ -126,7 +126,7 @@
 | placement_requirements | yes | PASS |
 | pcb_drc | yes | PASS |
 | route_ready | yes | PASS |
-| routing | yes | PASS |
+| routing | yes | FAIL |
 | ratsnest | yes | PASS |
 | placement_mech | yes | PASS |
 | connector_model | yes | PASS |
@@ -137,7 +137,7 @@
 | placement_contract | yes | PASS |
 | placement_flow | yes | PASS |
 | contract_coverage | no | PASS |
-| floorplan_composition | no | FAIL |
+| floorplan_composition | no | PASS |
 | return_stitch | yes | PASS |
 | escape_lanes | yes | PASS |
 | placement_integrity | yes | PASS |
@@ -164,6 +164,6 @@
 | contract_coverage_lint | no | FAIL |
 | fallbacks | yes | PASS |
 | ledger_import | yes | PASS |
-| quantize_census | yes | PASS |
-| ledger | yes | PASS |
+| quantize_census | yes | FAIL |
+| ledger | yes | FAIL |
 | pipeline_doc | yes | PASS |

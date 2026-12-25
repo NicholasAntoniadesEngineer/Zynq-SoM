@@ -9,11 +9,12 @@ AuthoringPurityScope native_authoring_purity_scope() {
     for (const auto* name : {"authoring", "authoring_ir", "circuit_helpers", "subsystem_authoring", "subsystem_authoring_data",
             "subsystem_registration", "project_authoring"})
         s.units.push_back(std::string("tool/src/schematic/") + name + ".cpp");
-    for (const auto* name : {"tool/src/core/json.cpp", "tool/src/schematic/circuit.cpp", "tool/src/schematic/circuit_layout.cpp", "tool/src/core/roles.cpp", "tool/src/catalog/catalog.cpp", "tool/src/schematic/link.cpp", "tool/src/schematic/som_interface.cpp", "tool/src/schematic/authoring_context.cpp", "tool/src/catalog/symbols.cpp", "tool/src/core/sexpr.cpp", "tool/src/placement/occupancy.cpp", "tool/src/schematic/board_definition.cpp"})
+    for (const auto* name : {"tool/src/core/json.cpp", "tool/src/schematic/circuit.cpp", "tool/src/schematic/circuit_parse.cpp", "tool/src/schematic/circuit_compile.cpp", "tool/src/schematic/circuit_catalog.cpp", "tool/src/schematic/circuit_layout.cpp", "tool/src/core/roles.cpp", "tool/src/catalog/catalog.cpp", "tool/src/schematic/link.cpp", "tool/src/schematic/som_interface.cpp", "tool/src/schematic/authoring_context.cpp", "tool/src/catalog/symbols.cpp", "tool/src/core/sexpr.cpp", "tool/src/placement/occupancy.cpp", "tool/src/schematic/board_definition.cpp"})
         s.providers.push_back(name);
     for (const auto* name : {"authoring_context", "symbols", "sexpr", "occupancy", "turn", "seat", "quantize", "execution_accounting", "roles",
             "named_constant", "repo_paths"})
         s.provider_headers.push_back(std::string("tool/include/schgen/") + name + ".hpp");
+    s.provider_headers.push_back("tool/src/schematic/circuit_internal.hpp");
     const std::string guard="tool/src/schematic/authoring_context.cpp::schgen::require_native_authoring_context | void (const schgen::AuthoringContext &)";
     s.capabilities = {
         {"tool/include/schgen/authoring.hpp::schgen::AuthoringContext::part | std::function<schgen::CatalogPart (const std::string &)>",
@@ -50,7 +51,7 @@ AuthoringPurityScope native_authoring_purity_scope() {
         "tool/src/schematic/subsystem_authoring_data.cpp::schgen::add_port | void (schgen::CircuitAuthor &, const schgen::JsonNode &, const schgen::SubsystemMeta &, const std::string &)",
         "tool/src/schematic/subsystem_authoring_data.cpp::schgen::add_purpose | void (schgen::CircuitAuthor &, const schgen::JsonNode &, const std::string &)",
         "tool/src/schematic/subsystem_authoring_data.cpp::schgen::apply_sections | void (schgen::CircuitAuthor &, const schgen::JsonNode &, const schgen::SubsystemMeta &, const std::string &, bool)",
-        "tool/src/schematic/circuit.cpp::schgen::parse_sheet_ir | schgen::CircuitSheetIr (const schgen::JsonNode &)",
+        "tool/src/schematic/circuit_parse.cpp::schgen::circuit_detail::parse_sheet_ir | schgen::CircuitSheetIr (const schgen::JsonNode &)",
         "tool/src/schematic/circuit.cpp::schgen::decode_intermediate_circuit_ir | schgen::CircuitSheetIr (const schgen::JsonNode &)"
     };
     // Reviewed census roles, NOT allowed constructor dependencies. These are
@@ -59,7 +60,7 @@ AuthoringPurityScope native_authoring_purity_scope() {
     // Their sources/headers are not added to the constructor helper closure.
     for (const auto* identity : {
         "tool/src/schematic/circuit.cpp::schgen::load_circuit_json | schgen::CircuitSheetIr (const std::filesystem::path &)",
-        "tool/src/schematic/circuit.cpp::schgen::lookup_circuit_catalog | schgen::CircuitSheetIr (const std::string &)",
+        "tool/src/schematic/circuit_catalog.cpp::schgen::lookup_circuit_catalog | schgen::CircuitSheetIr (const std::string &)",
         "tool/src/power/copper_debt.cpp::schgen::sheet | const schgen::CircuitSheetIr &(const schgen::CopperDebtSources &, const std::string &, const std::string &)",
         "tool/src/schematic/schematic_place_pages.cpp::schgen::schematic_place::split_auxiliary | std::pair<schgen::CircuitSheetIr, std::vector<std::string>> (const schgen::CircuitSheetIr &)",
         "tool/src/schematic/schematic_place_pages.cpp::schgen::schematic_place::subset_page | schgen::CircuitSheetIr (const schgen::CircuitSheetIr &, const std::set<std::string> &, int)",

@@ -1,13 +1,20 @@
-CONVERGENCE: 3 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 73 repair steps kept of 94 tried; 0 left
+CONVERGENCE: 4 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 71 repair steps kept of 128 tried; 0 left
 level | rule | subject | action | breaches before>after | kept
+0 | owner of U18001 | U18001 -> R18002 | reseat at the pin on its face | 4>4 | no
+1 | owner of U18001 | U18001 -> R18002 | reseat after moving small parts aside | 4>4 | no
+1 | owner of U18001 | U18001 -> R18002 | reseat in the wide ring | 4>4 | no
+1 | owner of U18001 | U18001 -> R18002 | reseat together with the parts tied to it | 4>4 | no
+1 | owner of U18001 | U18001 -> R18002 | take the seat at the pin and reseat the parts in it by their own rules | 4>4 | no
+1 | owner of U18001 | U18001 -> R18002 | seat every part owned by R18002 again by rule, face-bound parts first | 4>4 | no
+2 | owner of U18001 | U18001 -> R18002 | move R18002 and its face-tied set to the other face | 4>4 | no
+2 | owner of U18001 | U18001 -> R18002 | move R18002 to the face of U18001 at the nearest free seat and reseat | 4>3 | yes
 0 | owner of U18002 | U18002 -> R18006 | reseat at the pin on its face | 3>3 | no
 1 | owner of U18002 | U18002 -> R18006 | reseat after moving small parts aside | 3>3 | no
 1 | owner of U18002 | U18002 -> R18006 | reseat in the wide ring | 3>3 | no
 1 | owner of U18002 | U18002 -> R18006 | reseat together with the parts tied to it | 3>3 | no
 1 | owner of U18002 | U18002 -> R18006 | take the seat at the pin and reseat the parts in it by their own rules | 3>3 | no
 1 | owner of U18002 | U18002 -> R18006 | seat every part owned by R18006 again by rule, face-bound parts first | 3>3 | no
-2 | owner of U18002 | U18002 -> R18006 | move R18006 and its face-tied set to the other face | 3>3 | no
-2 | owner of U18002 | U18002 -> R18006 | move R18006 to the face of U18002 at the nearest free seat and reseat | 3>2 | yes
+2 | owner of U18002 | U18002 -> R18006 | move R18006 and its face-tied set to the other face | 3>2 | yes
 0 | owner of U18003 | U18003 -> R18010 | reseat at the pin on its face | 2>2 | no
 1 | owner of U18003 | U18003 -> R18010 | reseat after moving small parts aside | 2>2 | no
 1 | owner of U18003 | U18003 -> R18010 | reseat in the wide ring | 2>2 | no
@@ -22,21 +29,28 @@ level | rule | subject | action | breaches before>after | kept
 1 | owner of U18004 | U18004 -> R18014 | reseat together with the parts tied to it | 1>1 | no
 1 | owner of U18004 | U18004 -> R18014 | take the seat at the pin and reseat the parts in it by their own rules | 1>1 | no
 1 | owner of U18004 | U18004 -> R18014 | seat every part owned by R18014 again by rule, face-bound parts first | 1>1 | no
-2 | owner of U18004 | U18004 -> R18014 | move R18014 and its face-tied set to the other face | 1>1 | no
-2 | owner of U18004 | U18004 -> R18014 | move R18014 to the face of U18004 at the nearest free seat and reseat | 1>0 | yes
-2 | exit | C14002 / U14001 | move C14002 to the nearest legal seat | 13>12 | yes
-2 | exit | C16001 / U16001 | move C16001 to the nearest legal seat | 12>11 | yes
-2 | exit | C16002 / U16001 | move C16002 to the nearest legal seat | 11>10 | yes
-2 | exit | C16003 / U16001 | move C16003 to the nearest legal seat | 10>9 | yes
-2 | exit | C27001 / U27001 | move C27001 to the nearest legal seat | 9>8 | yes
-2 | exit | C28004 / U28001 | move C28004 to the nearest legal seat | 8>7 | yes
-2 | exit | J25002 / R33006 | move R33006 to the nearest legal seat | 7>6 | yes
+2 | owner of U18004 | U18004 -> R18014 | move R18014 and its face-tied set to the other face | 1>0 | yes
+2 | exit | C16001 / U16001 | move C16001 to the nearest legal seat | 11>10 | yes
+2 | exit | C16002 / U16001 | move C16002 to the nearest legal seat | 10>9 | yes
+2 | exit | C16003 / U16001 | move C16003 to the nearest legal seat | 9>8 | yes
+2 | exit | C27001 / U27001 | move C27001 to the nearest legal seat | 8>7 | yes
+2 | exit | C27003 / U27001 | move C27003 to the nearest legal seat; seats nearby refused by overlap against U27001 (232 seats), overlap against R27003 (149 seats), contract against U27001 (117 seats), overlap against R27002 (109 seats), overlap against C27004 (99 seats), overlap against C27001 (81 seats), overlap against C27002 (4 seats), exit against U27001 (3 seats), fanout against J36001 (2 seats) | 7>7 | no
+2 | exit | C27003 / U27001 | move U27001 to the nearest legal seat; seats nearby refused by overlap against C27001 (256 seats), overlap against C27003 (166 seats), overlap against J36001 (89 seats), fanout against J36001 (68 seats), overlap against C27002 (52 seats), exit against C27001 (38 seats), exit against C27002 (26 seats), exit against C27003 (20 seats), contract against C27001 (18 seats), overlap against C27004 (16 seats), exit against C27004 (13 seats), contract against C27003 (9 seats) | 7>7 | no
+2 | exit | C27003 / U27001 | move C27003 with the parts tied to it | 7>7 | no
+3 | exit | C27003 / U27001 | re-home the cluster of C27003 | 7>7 | no
+2 | exit | C27003 / U27001 | move U27001 with the parts tied to it | 7>7 | no
+3 | exit | C27003 / U27001 | re-home the cluster of U27001 | 7>7 | no
+2 | exit | R14001 / U14001 | move R14001 to the nearest legal seat | 7>6 | yes
 2 | exit | R14002 / U14001 | move R14002 to the nearest legal seat | 6>5 | yes
 2 | exit | R16006 / U16001 | move R16006 to the nearest legal seat | 5>4 | yes
-2 | exit | R20005 / U20002 | move R20005 to the nearest legal seat | 4>3 | yes
-2 | exit | R20012 / U20001 | move R20012 to the nearest legal seat | 3>2 | yes
-2 | exit | R21001 / U21001 | move R21001 to the nearest legal seat | 2>1 | yes
-2 | exit | R28002 / U28001 | move R28002 to the nearest legal seat | 1>0 | yes
+2 | exit | R20012 / U20001 | move R20012 to the nearest legal seat; seats nearby refused by overlap against C20001 (180 seats), overlap against U20001 (135 seats), overlap against R20001 (128 seats), overlap against C20002 (122 seats), overlap against C20024 (102 seats), overlap against R20010 (93 seats), contract against U20001 (31 seats), exit against U20001 (5 seats) | 4>4 | no
+2 | exit | R20012 / U20001 | move U20001 to the nearest legal seat; it owns a copper pour and cannot leave it | 4>4 | no
+2 | exit | R20012 / U20001 | move R20012 with the parts tied to it | 4>4 | no
+3 | exit | R20012 / U20001 | re-home the cluster of R20012 | 4>4 | no
+2 | exit | R20012 / U20001 | move U20001 with the parts tied to it | 4>4 | no
+3 | exit | R20012 / U20001 | re-home the cluster of U20001 | 4>4 | no
+2 | exit | R21001 / U21001 | move R21001 to the nearest legal seat | 4>3 | yes
+2 | exit | R28002 / U28001 | move R28002 to the nearest legal seat | 3>2 | yes
 2 | test point on fast net SDIO_CMD | TP16001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on fast net SDIO_CLK | TP16002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_LCD_BL | TP5009 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
@@ -72,9 +86,9 @@ level | rule | subject | action | breaches before>after | kept
 2 | test point on +1V8 | TP20003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V_USB | TP6006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V_HDMI_TX | TP14001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VIN | TP17002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V_HDMI_TX | TP6009 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +2V5_VADJ | TP11001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VIN | TP17002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +3V3_PMODX | TP19001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V_DBG | TP29001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on STM32_I2C2_SDA | TP7002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
@@ -88,13 +102,33 @@ level | rule | subject | action | breaches before>after | kept
 2 | test point on +3V3_LCD | TP6003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +3V3_PMOD | TP6007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +VBUS_IN | TP17001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +3V3_AUX | TP1001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V | TP20001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3_AUX | TP1001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +3V3_SD | TP6005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V_SOM | TP22001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +3V3 | TP20002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +3V3_SC | TP7001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-ILLEGAL handed over: exit:C1004/J24001 exit:C14001/U14001 exit:C14002/U14001 exit:C14003/U14001 exit:C16001/U16001 exit:C16002/U16001 exit:C16003/U16001 exit:C21001/U21001 exit:C21002/U21002 exit:C27001/U27001 exit:C27003/U27001 exit:C28004/U28001 (22)
-ILLEGAL after connector separation: exit:C1004/J24001 exit:C14001/U14001 exit:C14002/U14001 exit:C14003/U14001 exit:C16001/U16001 exit:C16002/U16001 exit:C16003/U16001 exit:C21001/U21001 exit:C21002/U21002 exit:C27001/U27001 exit:C27003/U27001 exit:C28004/U28001 (22)
-ILLEGAL after repair: (0)
+0 | owner of U18001 | U18001 -> R18002 | reseat at the pin on its face | 1>1 | no
+1 | owner of U18001 | U18001 -> R18002 | reseat after moving small parts aside | 1>1 | no
+1 | owner of U18001 | U18001 -> R18002 | reseat in the wide ring | 1>1 | no
+1 | owner of U18001 | U18001 -> R18002 | reseat together with the parts tied to it | 1>1 | no
+1 | owner of U18001 | U18001 -> R18002 | take the seat at the pin and reseat the parts in it by their own rules | 1>1 | no
+1 | owner of U18001 | U18001 -> R18002 | seat every part owned by R18002 again by rule, face-bound parts first | 1>1 | no
+2 | owner of U18001 | U18001 -> R18002 | move R18002 and its face-tied set to the other face | 1>1 | no
+2 | owner of U18001 | U18001 -> R18002 | move R18002 to the face of U18001 at the nearest free seat and reseat | 1>0 | yes
+2 | exit | C27003 / U27001 | move C27003 to the nearest legal seat; seats nearby refused by overlap against U27001 (232 seats), overlap against R27003 (149 seats), contract against U27001 (117 seats), overlap against R27002 (109 seats), overlap against C27004 (99 seats), overlap against C27001 (81 seats), overlap against C27002 (4 seats), exit against U27001 (3 seats), fanout against J36001 (2 seats) | 2>2 | no
+2 | exit | C27003 / U27001 | move U27001 to the nearest legal seat; seats nearby refused by overlap against C27001 (256 seats), overlap against C27003 (166 seats), overlap against J36001 (89 seats), fanout against J36001 (68 seats), overlap against C27002 (52 seats), exit against C27001 (38 seats), overlap against TP27001 (36 seats), exit against C27002 (26 seats), exit against C27003 (20 seats), overlap against C27004 (16 seats), exit against C27004 (13 seats), fanout against R7005 (7 seats) | 2>2 | no
+2 | exit | C27003 / U27001 | move C27003 with the parts tied to it | 2>2 | no
+3 | exit | C27003 / U27001 | re-home the cluster of C27003 | 2>2 | no
+2 | exit | C27003 / U27001 | move U27001 with the parts tied to it | 2>2 | no
+3 | exit | C27003 / U27001 | re-home the cluster of U27001 | 2>2 | no
+2 | exit | R20012 / U20001 | move R20012 to the nearest legal seat; seats nearby refused by overlap against C20001 (180 seats), overlap against U20001 (135 seats), overlap against R20001 (128 seats), overlap against C20002 (122 seats), overlap against C20024 (102 seats), overlap against R20010 (93 seats), contract against U20001 (31 seats), exit against U20001 (5 seats) | 2>2 | no
+2 | exit | R20012 / U20001 | move U20001 to the nearest legal seat; it owns a copper pour and cannot leave it | 2>2 | no
+2 | exit | R20012 / U20001 | move R20012 with the parts tied to it | 2>2 | no
+3 | exit | R20012 / U20001 | re-home the cluster of R20012 | 2>2 | no
+2 | exit | R20012 / U20001 | move U20001 with the parts tied to it | 2>2 | no
+3 | exit | R20012 / U20001 | re-home the cluster of U20001 | 2>2 | no
+ILLEGAL handed over: exit:C14001/U14001 exit:C14002/U14001 exit:C14003/U14001 exit:C16001/U16001 exit:C16002/U16001 exit:C16003/U16001 exit:C21001/U21001 exit:C21002/U21002 exit:C27001/U27001 exit:C27003/U27001 exit:C28004/U28001 exit:C28005/U28001 (43)
+ILLEGAL after connector separation: exit:C14001/U14001 exit:C14002/U14001 exit:C14003/U14001 exit:C16001/U16001 exit:C16002/U16001 exit:C16003/U16001 exit:C21001/U21001 exit:C21002/U21002 exit:C27001/U27001 exit:C27003/U27001 exit:C28004/U28001 exit:C28005/U28001 (43)
+ILLEGAL after repair: exit:C27003/U27001 exit:R20012/U20001 (2)
 

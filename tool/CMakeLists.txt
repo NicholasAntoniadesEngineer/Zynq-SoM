@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 project(schgen_native LANGUAGES CXX)
-set_source_files_properties(src/placement/legalize.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+set_source_files_properties(src/placement/legalize.cpp src/placement/legalize_geometry.cpp src/placement/legalize_eval.cpp src/placement/legalize_graph.cpp src/placement/legalize_descend.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 set_source_files_properties(src/catalog/part_import_symbol.cpp src/catalog/part_import_footprint.cpp
     PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 
@@ -8,6 +8,36 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(SCHGEN_PERF_CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/../perf.json" CACHE FILEPATH "Single hardware performance config JSON")
+if(SCHGEN_PERF_CONFIG AND EXISTS "${SCHGEN_PERF_CONFIG}")
+    file(READ "${SCHGEN_PERF_CONFIG}" SCHGEN_PERF_JSON)
+    string(JSON SCHGEN_PERF_PROFILE ERROR_VARIABLE _perf_err GET "${SCHGEN_PERF_JSON}" "profile")
+    string(JSON SCHGEN_PERF_CPU_ARCH ERROR_VARIABLE _perf_err GET "${SCHGEN_PERF_JSON}" "build" "cpu_arch")
+    string(JSON SCHGEN_PERF_THIN_LTO ERROR_VARIABLE _perf_err GET "${SCHGEN_PERF_JSON}" "build" "thin_lto")
+    if(SCHGEN_PERF_CPU_ARCH STREQUAL "native")
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64|ARM64")
+            add_compile_options(-mcpu=native)
+        else()
+            add_compile_options(-march=native)
+        endif()
+    elseif(SCHGEN_PERF_CPU_ARCH AND NOT SCHGEN_PERF_CPU_ARCH STREQUAL "portable")
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64|ARM64")
+            add_compile_options("-mcpu=${SCHGEN_PERF_CPU_ARCH}")
+        else()
+            add_compile_options("-march=${SCHGEN_PERF_CPU_ARCH}")
+        endif()
+    endif()
+    if(SCHGEN_PERF_THIN_LTO STREQUAL "ON" OR SCHGEN_PERF_THIN_LTO STREQUAL "true")
+        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            add_compile_options($<$<CONFIG:Release>:-flto=thin>)
+            add_link_options($<$<CONFIG:Release>:-flto=thin>)
+        elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            add_compile_options($<$<CONFIG:Release>:-flto=auto>)
+            add_link_options($<$<CONFIG:Release>:-flto=auto>)
+        endif()
+    endif()
+    message(STATUS "Perf config: ${SCHGEN_PERF_PROFILE} (${SCHGEN_PERF_CONFIG}, cpu_arch=${SCHGEN_PERF_CPU_ARCH}, thin_lto=${SCHGEN_PERF_THIN_LTO})")
+endif()
 option(SCHGEN_BUILD_PYTHON "Retired compatibility option; must remain OFF" OFF)
 if(SCHGEN_BUILD_PYTHON)
     message(FATAL_ERROR "Python bindings have been retired; use the native schgen executable (SCHGEN_BUILD_PYTHON=OFF)")
@@ -29,8 +59,9 @@ set(SCHGEN_SRC_INCLUDE_DIRS
 )
 include(cmake/AuthoringPurity.cmake)
 add_library(schgen_core STATIC
-    src/placement/occupancy.cpp src/placement/occupancy_precision.cpp src/core/seat.cpp src/core/sexpr.cpp src/routing/route.cpp src/manufacturing/emit.cpp src/core/stackup.cpp src/cli/run_config.cpp src/cli/study.cpp src/schematic/board_definition.cpp src/core/sheet_roles.cpp src/schematic/board_files.cpp
-    src/placement/legalize.cpp src/core/quantize.cpp src/core/precision_ops.cpp src/core/turn.cpp src/placement/pack.cpp
+    src/placement/occupancy.cpp src/placement/occupancy_precision.cpp src/core/seat.cpp src/core/sexpr.cpp src/routing/route.cpp src/manufacturing/emit.cpp src/core/stackup.cpp src/core/perf_config.cpp src/cli/run_config.cpp src/cli/study.cpp src/schematic/board_definition.cpp src/core/sheet_roles.cpp src/schematic/board_files.cpp
+    src/placement/legalize.cpp src/placement/legalize_geometry.cpp src/placement/legalize_eval.cpp src/placement/legalize_graph.cpp src/placement/legalize_descend.cpp src/core/quantize.cpp src/core/precision_ops.cpp src/core/turn.cpp
+    src/placement/pack.cpp src/placement/pack_shelf.cpp src/placement/pack_via.cpp src/placement/pack_seat.cpp src/placement/pack_ladder.cpp src/placement/pack_grid.cpp src/placement/pack_geom.cpp src/placement/pack_xform.cpp src/placement/pack_parts.cpp src/placement/pack_cluster.cpp
     src/placement/legalize_precision.cpp src/core/stage_precision.cpp
     src/placement/placement_precision.cpp src/core/output_precision.cpp src/placement/pack_precision.cpp
     src/placement/pack_geometry_precision.cpp
@@ -38,13 +69,15 @@ add_library(schgen_core STATIC
     src/placement/pack_plain_precision.cpp
     src/placement/pack_grid_precision.cpp
     src/placement/pack_anchor.cpp src/placement/place_search.cpp src/manufacturing/cc.cpp src/catalog/embed_fp.cpp
-    src/placement/pack_edges.cpp src/pcb/pcb_scan.cpp src/schematic/module_mating.cpp src/catalog/module_symbols.cpp src/pcb/ladder_stub_rule.cpp src/pcb/land_spacing.cpp src/placement/pack_refine.cpp src/placement/place_geom.cpp
-    src/catalog/catalog.cpp src/catalog/part_facts.cpp src/core/json.cpp src/schematic/circuit.cpp src/schematic/circuit_layout.cpp src/core/reorder.cpp src/core/atomic_file.cpp
+    src/placement/pack_edges.cpp
+    src/pcb/pcb_scan.cpp src/pcb/pcb_scan_pads.cpp src/pcb/pcb_scan_extent.cpp src/pcb/pcb_scan_text.cpp src/pcb/pcb_scan_som.cpp
+    src/schematic/module_mating.cpp src/catalog/module_symbols.cpp src/pcb/ladder_stub_rule.cpp src/pcb/land_spacing.cpp src/placement/pack_refine.cpp src/placement/place_geom.cpp
+    src/catalog/catalog.cpp src/catalog/part_facts.cpp src/core/json.cpp src/schematic/circuit.cpp src/schematic/circuit_parse.cpp src/schematic/circuit_compile.cpp src/schematic/circuit_catalog.cpp src/schematic/circuit_layout.cpp src/core/reorder.cpp src/core/atomic_file.cpp
     src/placement/ratsnest.cpp src/catalog/footprint_library.cpp src/schematic/xdc.cpp
     src/catalog/bom.cpp src/manufacturing/fabricator.cpp src/catalog/assembly_facts.cpp src/catalog/assembly_refresh.cpp src/cli/assembly_refresh_cli.cpp src/catalog/assembly_parts.cpp src/manufacturing/order_files.cpp src/schematic/project.cpp src/schematic/project_catalog.cpp src/schematic/project_outputs.cpp src/schematic/som_interface.cpp
     src/schematic/link.cpp src/catalog/symbols.cpp src/core/validation.cpp
     src/schematic/schematic.cpp src/schematic/schematic_route.cpp src/schematic/netlist_gate.cpp src/core/design_rules.cpp
-    src/schematic/schematic_place_core.cpp src/schematic/schematic_place_fanout.cpp
+    src/schematic/schematic_place_core.cpp src/schematic/schematic_place_fanout.cpp src/schematic/schematic_place_fanout_side.cpp src/schematic/schematic_place_fanout_rails.cpp src/schematic/schematic_place_fanout_attach.cpp src/schematic/schematic_place_fanout_trunks.cpp src/schematic/schematic_place_fanout_ladders.cpp
     src/schematic/schematic_place_templates.cpp src/schematic/schematic_place_chain.cpp src/schematic/schematic_place_pages.cpp
     src/schematic/schematic_place_path.cpp src/schematic/schematic_place_graft.cpp
     src/audit/selftest.cpp src/schematic/board_schematic.cpp src/catalog/mirror.cpp src/core/constraints.cpp
@@ -53,18 +86,19 @@ add_library(schgen_core STATIC
     src/power/spice.cpp src/power/spice_process.cpp src/core/process.cpp
     src/schematic/bringup_facts.cpp src/schematic/firmware_docs_power_sequence.cpp
     src/pcb/pcb_checks_model.cpp src/pcb/pcb_checks_connectors.cpp src/pcb/pcb_checks_placement.cpp src/pcb/pcb_checks_plug_paths.cpp
-    src/pcb/pcb_checks_return_path.cpp src/pcb/pcb_checks_ampacity.cpp src/pcb/pcb_checks_escape.cpp src/pcb/pcb_checks_stitch.cpp src/pcb/pcb_checks_dfm.cpp)
+    src/pcb/pcb_checks_return_path.cpp src/pcb/pcb_checks_ampacity.cpp src/pcb/pcb_checks_escape.cpp src/pcb/pcb_checks_stitch.cpp src/pcb/pcb_checks_dfm.cpp src/pcb/pcb_checks_dfm_geom.cpp src/pcb/pcb_checks_dfm_parse.cpp src/pcb/pcb_checks_dfm_copper.cpp src/pcb/pcb_checks_dfm_silk.cpp)
 target_compile_definitions(schgen_core PRIVATE SCHGEN_STACKUP_CATALOG="${CMAKE_CURRENT_SOURCE_DIR}/../library/stackups.json")
 target_compile_definitions(schgen_core PRIVATE SCHGEN_FABRICATOR_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../library/fabricators")
 target_compile_definitions(schgen_core PRIVATE SCHGEN_PART_RATINGS="${CMAKE_CURRENT_SOURCE_DIR}/../library/parts/part_ratings.json")
 target_compile_definitions(schgen_core PRIVATE SCHGEN_PART_FACTS="${CMAKE_CURRENT_SOURCE_DIR}/../library/parts/part_facts.json")
 set(SCHGEN_FLOORPLAN_SOURCES
     src/placement/floorplan_spec.cpp src/placement/floorplan_geometry.cpp src/placement/floorplan_cross.cpp
-    src/placement/floorplan_pack.cpp src/placement/floorplan_compose.cpp src/placement/floorplan_build.cpp
+    src/placement/floorplan_pack.cpp src/placement/floorplan_pack_edges.cpp src/placement/floorplan_pack_seat.cpp src/placement/floorplan_pack_reseat.cpp src/placement/floorplan_pack_legalize.cpp src/placement/floorplan_compose.cpp src/placement/floorplan_build.cpp
     src/placement/floorplan_ledger.cpp src/placement/floorplan_json.cpp
     src/placement/floorplan_svg.cpp src/placement/floorplan_md.cpp src/placement/floorplan_output.cpp src/placement/floorplan_export.cpp)
 set(SCHGEN_PCB_EMIT_SOURCES
-    src/pcb/pcb_model.cpp src/pcb/pcb_embed.cpp src/pcb/pcb_emit.cpp src/pcb/pcb_project.cpp src/pcb/pcb_silk.cpp)
+    src/pcb/pcb_model.cpp src/pcb/pcb_embed.cpp src/pcb/pcb_emit.cpp src/pcb/pcb_project.cpp
+    src/pcb/pcb_silk.cpp src/pcb/pcb_silk_geom.cpp src/pcb/pcb_silk_obstacles.cpp src/pcb/pcb_silk_clip.cpp src/pcb/pcb_silk_gr_text.cpp src/pcb/pcb_silk_descriptors.cpp src/pcb/pcb_silk_sanitize.cpp)
 target_sources(schgen_core PRIVATE ${SCHGEN_FLOORPLAN_SOURCES} ${SCHGEN_PCB_EMIT_SOURCES})
 set(SCHGEN_SELFTEST_SOURCES
     src/audit/selftest_full.cpp src/audit/selftest_full_fixtures.cpp src/audit/selftest_full_models.cpp
@@ -92,10 +126,33 @@ target_sources(schgen_core PRIVATE src/schematic/subsystem_build.cpp)
 target_sources(schgen_core PRIVATE src/core/net_contract.cpp)
 target_sources(schgen_core PRIVATE src/cli/regression_cli.cpp)
 target_sources(schgen_core PRIVATE src/pcb/measure_board.cpp src/pcb/measure_metrics.cpp src/pcb/measure_report.cpp src/cli/measure_cli.cpp)
-target_sources(schgen_core PRIVATE src/core/json_text.cpp src/placement/layout_geometry.cpp src/placement/layout_problem.cpp src/placement/layout_kernel.cpp
-    src/placement/layout_adapter.cpp src/placement/layout_json.cpp src/cli/layout_cli.cpp src/placement/layout_squeeze.cpp src/placement/layout_arrange.cpp src/placement/layout_plan.cpp src/placement/layout_stage.cpp src/placement/layout_path_unit.cpp
-    src/routing/route_geometry.cpp src/routing/route_board.cpp src/routing/route_check.cpp src/routing/route_search.cpp src/routing/route_run_core.cpp src/routing/route_run_state.cpp src/routing/route_run_prep.cpp src/routing/route_run_cleanup_snap.cpp src/routing/route_run_cleanup_geom.cpp src/routing/route_run_returns.cpp src/routing/route_run.cpp src/routing/route_checkpoint.cpp src/routing/route_bridge_pcb.cpp src/routing/route_bridge_tracks.cpp src/power/route_power_sweep.cpp src/cli/route_cli.cpp src/routing/route_pcb.cpp src/routing/route_pair.cpp src/routing/route_meander.cpp src/power/route_power_plan.cpp src/power/route_power_drops.cpp src/power/route_power_judge.cpp src/power/route_power_stitch.cpp src/routing/route_islands.cpp src/routing/route_guard.cpp src/power/route_ampacity.cpp src/routing/route_global.cpp src/routing/route_branch.cpp src/routing/route_ready.cpp src/routing/route_escape.cpp
-    src/placement/layout_sink.cpp src/placement/layout_construct.cpp src/placement/layout_density.cpp src/placement/placement_integrity.cpp src/placement/label_seats.cpp
+target_sources(schgen_core PRIVATE src/core/json_text.cpp src/placement/layout_geometry.cpp src/placement/layout_problem.cpp src/placement/layout_problem_queries.cpp src/placement/layout_problem_ownership_helpers.cpp src/placement/layout_problem_ownership_nodes.cpp src/placement/layout_problem_ownership_assign.cpp
+    src/placement/layout_kernel.cpp src/placement/layout_kernel_shapes.cpp src/placement/layout_kernel_grid.cpp src/placement/layout_kernel_state.cpp src/placement/layout_kernel_moves.cpp src/placement/layout_kernel_clearance.cpp src/placement/layout_kernel_rules.cpp src/placement/layout_kernel_breach.cpp
+    src/placement/layout_adapter.cpp src/placement/layout_adapter_footprints.cpp src/placement/layout_adapter_gates.cpp src/placement/layout_adapter_paths.cpp src/placement/layout_adapter_roles.cpp src/placement/layout_json.cpp src/cli/layout_cli.cpp
+    src/placement/layout_squeeze.cpp src/placement/layout_squeeze_bundle.cpp src/placement/layout_squeeze_move.cpp src/placement/layout_squeeze_settle.cpp
+    src/placement/layout_arrange.cpp src/placement/layout_arrange_geom.cpp src/placement/layout_arrange_seat.cpp src/placement/layout_arrange_lay.cpp
+    src/placement/layout_plan.cpp
+    src/placement/layout_stage.cpp src/placement/layout_stage_connectors.cpp src/placement/layout_stage_repair.cpp src/placement/layout_stage_legalize.cpp src/placement/layout_stage_taps.cpp src/placement/layout_stage_turn.cpp src/placement/layout_stage_lay.cpp src/placement/layout_stage_warm.cpp src/placement/layout_stage_report.cpp
+    src/placement/layout_path_unit.cpp src/placement/layout_path_unit_geom.cpp src/placement/layout_path_unit_seat.cpp src/placement/layout_path_unit_cluster.cpp src/placement/layout_path_unit_compose.cpp src/placement/layout_path_unit_evict.cpp src/placement/layout_path_unit_breach.cpp
+    src/routing/route_geometry.cpp src/routing/route_board.cpp src/routing/route_board_layers.cpp src/routing/route_board_queries.cpp src/routing/route_board_pours.cpp src/routing/route_check.cpp
+    src/routing/route_search.cpp src/routing/route_search_arena.cpp src/routing/route_search_model.cpp src/routing/route_search_costs.cpp src/routing/route_search_vias.cpp src/routing/route_search_sparse.cpp src/routing/route_search_flat.cpp src/routing/route_search_spine_init.cpp src/routing/route_search_spine_run.cpp src/routing/route_search_driver.cpp src/routing/route_search_snap.cpp src/routing/route_search_drop.cpp
+    src/routing/route_run_core.cpp src/routing/route_run_core_jobs.cpp src/routing/route_run_core_commit.cpp src/routing/route_run_core_planes.cpp src/routing/route_run_core_keeper.cpp
+    src/routing/route_run_state.cpp src/routing/route_run_state_plane_drops.cpp src/routing/route_run_state_plane_lean.cpp src/routing/route_run_state_plane_clusters.cpp src/routing/route_run_state_plane_hotcaps.cpp src/routing/route_run_state_signal.cpp src/routing/route_run_state_signal_goals.cpp src/routing/route_run_state_signal_pick.cpp src/routing/route_run_state_escape.cpp
+    src/routing/route_run_prep.cpp src/routing/route_run_prep_stubs.cpp src/routing/route_run_prep_stubs_escape.cpp src/routing/route_run_prep_resume.cpp src/routing/route_run_prep_kelvin.cpp src/routing/route_run_prep_bridge_plan.cpp src/routing/route_run_prep_bridge_planar.cpp src/routing/route_run_prep_bridge.cpp
+    src/routing/route_run_cleanup_common.cpp
+    src/routing/route_run_cleanup_snap.cpp src/routing/route_run_cleanup_snap_audit.cpp src/routing/route_run_cleanup_snap_tips.cpp src/routing/route_run_cleanup_snap_weld.cpp src/routing/route_run_cleanup_snap_kiss.cpp src/routing/route_run_cleanup_snap_prune.cpp
+    src/routing/route_run_cleanup_geom.cpp src/routing/route_run_cleanup_geom_split.cpp src/routing/route_run_cleanup_geom_acute_prune.cpp src/routing/route_run_cleanup_geom_acute_vertex.cpp src/routing/route_run_cleanup_geom_acute_notch.cpp src/routing/route_run_cleanup_geom_merge.cpp
+    src/routing/route_run_returns.cpp
+    src/routing/route_run.cpp src/routing/route_run_driver_lanes.cpp src/routing/route_run_driver_ckpt.cpp src/routing/route_run_driver_pairs.cpp src/routing/route_run_driver_pairs_apply.cpp src/routing/route_run_driver_senses.cpp src/routing/route_run_driver_negotiate_probe.cpp src/routing/route_run_driver_negotiate.cpp src/routing/route_run_driver_negotiate_passes.cpp src/routing/route_run_driver_caged.cpp src/routing/route_run_driver_caged_pour.cpp src/routing/route_run_driver_post.cpp
+    src/routing/route_checkpoint.cpp src/routing/route_bridge_pcb.cpp src/routing/route_bridge_tracks.cpp
+    src/power/route_power_sweep.cpp src/power/route_power_sweep_rails.cpp src/power/route_power_sweep_lay.cpp src/power/route_power_sweep_split.cpp src/power/route_power_sweep_witness.cpp src/power/route_power_sweep_report.cpp
+    src/cli/route_cli.cpp src/routing/route_pcb.cpp src/routing/route_pcb_custom_pad.cpp src/routing/route_pcb_footprints.cpp src/routing/route_pcb_iso.cpp src/routing/route_pcb_parse.cpp src/routing/route_pair.cpp src/routing/route_pair_geom.cpp src/routing/route_pair_even.cpp src/routing/route_pair_spine.cpp src/routing/route_pair_breakout.cpp src/routing/route_pair_kelvin_tier1.cpp src/routing/route_pair_kelvin_tier2.cpp src/routing/route_meander.cpp
+    src/power/route_power_plan.cpp src/power/route_power_plan_geom.cpp src/power/route_power_plan_grid.cpp src/power/route_power_plan_tree.cpp src/power/route_power_plan_relief.cpp
+    src/power/route_power_drops.cpp src/power/route_power_judge.cpp src/power/route_power_stitch.cpp src/routing/route_islands.cpp
+    src/routing/route_guard.cpp src/routing/route_guard_admits.cpp src/routing/route_guard_admits_group.cpp src/routing/route_guard_augment.cpp src/routing/route_guard_connectivity.cpp src/routing/route_guard_diagnostics.cpp src/routing/route_guard_holds.cpp src/routing/route_guard_parallel.cpp src/routing/route_guard_refresh.cpp src/routing/route_guard_reland.cpp src/routing/route_guard_reroute_dinic.cpp src/routing/route_guard_reroute_prog.cpp src/routing/route_guard_reroute_ref.cpp
+    src/power/route_ampacity.cpp src/routing/route_global.cpp src/routing/route_branch.cpp src/routing/route_ready.cpp src/routing/route_escape.cpp
+    src/placement/layout_sink.cpp src/placement/layout_sink_evict.cpp src/placement/layout_sink_crossings.cpp src/placement/layout_sink_corridors.cpp src/placement/layout_sink_balance_ties.cpp src/placement/layout_sink_balance.cpp src/placement/layout_sink_order.cpp src/placement/layout_sink_orient.cpp src/placement/layout_sink_attract_eval.cpp src/placement/layout_sink_attract.cpp
+    src/placement/layout_construct.cpp src/placement/layout_density.cpp src/placement/placement_integrity.cpp src/placement/label_seats.cpp
     src/placement/placement_report.cpp src/schematic/testpoint_map.cpp src/schematic/decoupling_report.cpp src/schematic/i2c_inventory.cpp src/schematic/module_pin_map.cpp src/schematic/connector_pinout.cpp src/catalog/rated_bom.cpp)
 set(SCHGEN_RULE_SOURCES
     src/rules/rule_context.cpp src/core/roles.cpp src/rules/rule_book.cpp src/rules/rule_index.cpp
@@ -174,7 +231,7 @@ set(SCHGEN_PCB_PLACEMENT_SOURCES
     src/pcb/pcb_escape_copper.cpp src/pcb/pcb_escape_json.cpp
     src/placement/pcb_stage_geometry.cpp src/placement/pcb_stage_search.cpp src/placement/pcb_stage_power.cpp src/placement/pcb_stage_zone.cpp
     src/placement/pcb_placement_inputs.cpp src/placement/pcb_placement_pack.cpp src/placement/pcb_placement_variants.cpp
-    src/placement/pcb_placement_zones.cpp src/placement/pcb_placement_model.cpp src/placement/pcb_placement_moves.cpp
+    src/placement/pcb_placement_zones.cpp src/placement/pcb_placement_model.cpp src/placement/pcb_placement_moves.cpp src/placement/pcb_placement_moves_geom.cpp src/placement/pcb_placement_moves_thermal.cpp src/placement/pcb_placement_moves_evict.cpp src/placement/pcb_placement_moves_refit.cpp
     src/placement/pcb_placement_breathe.cpp src/placement/pcb_placement_build.cpp src/schematic/board_inputs.cpp src/pcb/board_pcb.cpp src/power/rail_currents.cpp)
 target_sources(schgen_core PRIVATE ${SCHGEN_PCB_PLACEMENT_SOURCES})
 set_source_files_properties(${SCHGEN_PCB_PLACEMENT_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
@@ -195,13 +252,13 @@ target_include_directories(schgen_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/inclu
 target_compile_options(schgen_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 set_source_files_properties(src/core/turn.cpp src/placement/pack_anchor.cpp src/catalog/symbols.cpp
                             src/schematic/schematic_route.cpp src/schematic/schematic_place_core.cpp
-                            src/schematic/schematic_place_fanout.cpp src/schematic/schematic_place_templates.cpp
+                            src/schematic/schematic_place_fanout.cpp src/schematic/schematic_place_fanout_side.cpp src/schematic/schematic_place_fanout_rails.cpp src/schematic/schematic_place_fanout_attach.cpp src/schematic/schematic_place_fanout_trunks.cpp src/schematic/schematic_place_fanout_ladders.cpp src/schematic/schematic_place_templates.cpp
                             src/schematic/schematic_place_chain.cpp src/schematic/schematic_place_pages.cpp src/schematic/board_schematic.cpp
                             src/schematic/schematic_place_path.cpp src/schematic/schematic_place_graft.cpp
                             src/placement/pack_edges.cpp src/power/power_checks.cpp src/power/board_power.cpp src/power/thermal_checks.cpp src/catalog/part_checks.cpp
                             src/catalog/bom_values.cpp src/power/spice.cpp src/power/spice_process.cpp
                             src/pcb/pcb_checks_model.cpp src/pcb/pcb_checks_connectors.cpp src/pcb/pcb_checks_placement.cpp src/pcb/pcb_checks_plug_paths.cpp
-                            src/pcb/pcb_checks_return_path.cpp src/pcb/pcb_checks_ampacity.cpp src/pcb/pcb_checks_escape.cpp src/pcb/pcb_checks_stitch.cpp src/pcb/pcb_checks_dfm.cpp src/placement/placement_integrity.cpp PROPERTIES
+                            src/pcb/pcb_checks_return_path.cpp src/pcb/pcb_checks_ampacity.cpp src/pcb/pcb_checks_escape.cpp src/pcb/pcb_checks_stitch.cpp src/pcb/pcb_checks_dfm.cpp src/pcb/pcb_checks_dfm_geom.cpp src/pcb/pcb_checks_dfm_parse.cpp src/pcb/pcb_checks_dfm_copper.cpp src/pcb/pcb_checks_dfm_silk.cpp src/placement/placement_integrity.cpp PROPERTIES
     COMPILE_OPTIONS "-ffp-contract=off")
 
 add_executable(schgen src/cli/main.cpp src/cli/project_cli.cpp src/cli/run_cli.cpp src/cli/study_cli.cpp)

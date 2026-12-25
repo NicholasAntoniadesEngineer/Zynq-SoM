@@ -607,6 +607,10 @@
         "pattern": "ETH_PHY_MDI3_P"
       },
       {
+        "netclass": "POWER",
+        "pattern": "GND_MOTOR"
+      },
+      {
         "netclass": "SD_1V8",
         "pattern": "SDIO_CLK"
       },

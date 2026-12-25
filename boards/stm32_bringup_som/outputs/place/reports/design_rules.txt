@@ -1,0 +1,32 @@
+schgen design-rule completeness gate
+================================================================
+
+rules (model-only, pin FUNCTION inferred by NAME):
+  DECAP every multi-pin IC supply pin has a cap to GND on its sheet
+  I2C   every i2c-typed bus net has a pull-up to a rail (board-wide)
+  RESET every reset net carries an RC (cap-to-GND + pull resistor)
+  STRAP no config-input pin floats on a passive-only undriven net
+  EP    every exposed/thermal pad is netted to a GROUND net (never nc/floating, never a non-GND net)
+
+checked: 4 IC supply pins, 2 i2c nets, 2 reset nets, 0 config pins, 0 exposed pads
+
+DECAP — missing decoupling (0):
+  (none)
+
+I2C — i2c bus with no pull-up (0):
+  (none)
+
+RESET — reset without a full RC (0):
+  (none)
+
+STRAP — floating control input (0):
+  (none)
+
+EP — exposed pad not on GND (0):
+  (none)
+
+waivers — author-declared, verbatim (2):
+  RESET STM32_NRST (on som_j1): internal-pull whitelist (part provides its own pull; external RC optional)
+  RESET WATCHDOG_RST_N (on som_j3): Carrier TPS3823 RESET# is a push-pull supervisor OUTPUT sampled by STM32 PE4 as a bring-up event input (not a POR line): no pull or RC cap needed on the daughter board
+
+DESIGN RULES: PASS (0 findings, 2 waived)

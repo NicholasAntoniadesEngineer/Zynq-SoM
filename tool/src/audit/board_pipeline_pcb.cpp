@@ -18,6 +18,7 @@
 #include "schgen/stackup.hpp"
 #include "schgen/land_spacing.hpp"
 #include "schgen/run_config.hpp"
+#include "schgen/perf_config.hpp"
 #include "schgen/layout_json.hpp"
 #include "schgen/seed_draw.hpp"
 #include <chrono>
@@ -25,6 +26,9 @@
 #include <climits>
 #include <cstdlib>
 #include <future>
+#include <iomanip>
+#include <iostream>
+#include <mutex>
 #include <sstream>
 #include <unistd.h>
 
@@ -73,10 +77,10 @@ FanoutCeiling fanout_ceiling(const fs::path& p){if(!fs::exists(p))return {};cons
     if(!n||n->kind!=JsonKind::Number||!std::isfinite(n->number_value)||n->number_value<0||n->number_value>INT_MAX||std::floor(n->number_value)!=n->number_value)
         throw ProjectError(p.string()+": 'starved_baseline' is missing or is not a whole number of at least zero");
     return {static_cast<int>(n->number_value),true};}
-PcbDrcResult drc(const fs::path& pcb,const std::string& executable,bool warnings){
+PcbDrcResult drc(const fs::path& pcb,const std::string& executable,bool warnings,bool save_board=false){
     auto pattern=(fs::temp_directory_path()/"schgen_pipeline_drc_XXXXXX").string();if(!::mkdtemp(pattern.data()))throw ProjectError("cannot create DRC scratch");
     struct Cleanup{fs::path p;~Cleanup(){std::error_code e;fs::remove_all(p,e);}}cleanup{pattern};
-    const auto report=cleanup.p/"drc.json";auto args=pcb_drc_arguments(pcb,report,warnings);args[0]=executable;
+    const auto report=cleanup.p/"drc.json";auto args=pcb_drc_arguments(pcb,report,warnings,save_board);args[0]=executable;
     const auto process=run_process(args,std::chrono::minutes{5});return read_pcb_drc_report(report,process);
 }
 }
@@ -149,7 +153,12 @@ void carrier_surface_requirements_stage(Context& c) {
         c.gate(gate_name,hard_ok,hard_report);
     });
 }
-const Context::RoutedTrial& route_judged(Context& c,const BoardPcbStage& stage,const fs::path& from,const fs::path& folder){
+void log_route_stderr(const std::string& line){
+    static std::mutex route_stderr_mu;
+    std::lock_guard<std::mutex> lock(route_stderr_mu);
+    std::cerr<<line<<"\n"<<std::flush;
+}
+const Context::RoutedTrial& route_judged(Context& c,const BoardPcbStage& stage,const fs::path& from,const fs::path& folder,std::uint64_t seed=0){
     const auto& stem=stage.inputs.floorplan.project.file_stem;
     std::string board=read(from/board_file_name(stem,BoardFileKind::Pcb)),project=read(from/board_file_name(stem,BoardFileKind::Project));
     const auto path=folder/board_file_name(stem,BoardFileKind::Pcb);
@@ -159,13 +168,15 @@ const Context::RoutedTrial& route_judged(Context& c,const BoardPcbStage& stage,c
     if(fresh){
         publish_text(folder/"route_setup.json",board_route_setup(stage));
         try{
+            log_route_stderr("[route seed="+std::to_string(seed)+"] start");
+            ScopedRouteSeed seed_scope(seed);
             RoutedBoardFiles routed=route_board_files(stage,board,project);
             c.routed_trials.push_back({std::move(board),std::move(project),std::move(routed),0,0,false});
             known=std::prev(c.routed_trials.end());
         }catch(const std::bad_alloc&){
             throw;
         }catch(const std::exception& error){
-            c.routed_trials.push_back({std::move(board),std::move(project),RoutedBoardFiles{{},error.what(),{},{},false,false,{}},0,0,true});
+            c.routed_trials.push_back({std::move(board),std::move(project),RoutedBoardFiles{{},error.what(),{},{},false,false,{},false,{}},0,0,true});
             throw;
         }
     }
@@ -177,8 +188,10 @@ const Context::RoutedTrial& route_judged(Context& c,const BoardPcbStage& stage,c
     publish_text(folder/"route_setup.json",known->routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),known->project);
     publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(from/board_file_name(stem,BoardFileKind::ProjectRules)));
     if(!known->judged&&known->routed.ready){
-        const auto judged=drc(path,c.options.extraction.kicad_cli,true);
+        const auto judged=drc(path,c.options.extraction.kicad_cli,true,true);
+        known->routed.board_text=read(path);
         known->errors=judged.n_errors?*judged.n_errors:judged.n_violations;known->unconnected=judged.n_unconnected;known->judged=true;
+        log_route_stderr("[route seed="+std::to_string(seed)+"] KiCad DRC done ("+std::to_string(known->errors)+" errors, "+std::to_string(known->unconnected)+" unconnected)");
     }
     return *known;
 }
@@ -186,28 +199,41 @@ std::string routed_cells(const Context::RoutedTrial& judged){
     if(!judged.routed.ready)return "NOT ROUTED: "+judged.routed.left+" | -";
     return (judged.routed.complete?std::string("complete"):"INCOMPLETE: "+judged.routed.left)+" | "+std::to_string(judged.errors)+" errors, "+std::to_string(judged.unconnected)+" unconnected";
 }
-struct RouteJob{const BoardPcbStage* stage;fs::path from;};
+struct RouteJob{const BoardPcbStage* stage;fs::path from;std::uint64_t seed=0;};
 void route_ahead(Context& c,const std::vector<RouteJob>& jobs){
-    struct Pending{const BoardPcbStage* stage;std::string board,project;std::optional<RoutedBoardFiles> routed;bool failed=false;std::string error;};
+    struct Pending{const BoardPcbStage* stage;std::uint64_t seed;std::string board,project;std::optional<RoutedBoardFiles> routed;bool failed=false;std::string error;};
     std::vector<Pending> pending;
+    std::size_t max_orders=1;
     for(const auto& job:jobs){
         const auto& stem=job.stage->inputs.floorplan.project.file_stem;
-        Pending next{job.stage,read(job.from/board_file_name(stem,BoardFileKind::Pcb)),read(job.from/board_file_name(stem,BoardFileKind::Project)),std::nullopt,false,{}};
+        Pending next{job.stage,job.seed,read(job.from/board_file_name(stem,BoardFileKind::Pcb)),read(job.from/board_file_name(stem,BoardFileKind::Project)),std::nullopt,false,{}};
         const auto same=[&](const auto& known){return known.board==next.board&&known.project==next.project;};
         if(std::any_of(c.routed_trials.begin(),c.routed_trials.end(),same)||std::any_of(pending.begin(),pending.end(),same))continue;
+        max_orders=std::max<std::size_t>(max_orders,job.stage->inputs.floorplan.project.route_seeds);
         pending.push_back(std::move(next));
     }
-    for(std::size_t at=0;at<pending.size();at+=c.route_threads){
+    const std::size_t board_workers=active_perf_config().route_batch_workers_for(c.route_threads,max_orders);
+    const auto run_one=[&](Pending& item){
+        try{
+            log_route_stderr("[route seed="+std::to_string(item.seed)+"] start");
+            ScopedRouteSeed seed_scope(item.seed);
+            item.routed=route_board_files(*item.stage,item.board,item.project);
+        }catch(const std::bad_alloc&){throw;}
+        catch(const std::exception& error){item.failed=true;item.error=error.what();}
+    };
+    for(std::size_t at=0;at<pending.size();at+=board_workers){
+        const std::size_t end=std::min(pending.size(),at+board_workers);
+        if(end-at<=1){
+            run_one(pending[at]);
+            continue;
+        }
         std::vector<std::future<void>> running;
-        for(std::size_t k=at;k<pending.size()&&k<at+c.route_threads;++k)running.push_back(std::async(std::launch::async,[&pending,k]{
-            try{pending[k].routed=route_board_files(*pending[k].stage,pending[k].board,pending[k].project);}
-            catch(const std::bad_alloc&){throw;}
-            catch(const std::exception& error){pending[k].failed=true;pending[k].error=error.what();}}));
+        for(std::size_t k=at;k<end;++k)running.push_back(std::async(std::launch::async,[&,k]{run_one(pending[k]);}));
         for(auto& run:running)run.get();
     }
     for(auto& done:pending){
         if(done.routed)c.routed_trials.push_back({std::move(done.board),std::move(done.project),std::move(*done.routed),0,0,false});
-        else if(done.failed)c.routed_trials.push_back({std::move(done.board),std::move(done.project),RoutedBoardFiles{{},std::move(done.error),{},{},false,false,{}},0,0,true});
+        else if(done.failed)c.routed_trials.push_back({std::move(done.board),std::move(done.project),RoutedBoardFiles{{},std::move(done.error),{},{},false,false,{},false,{}},0,0,true});
     }
 }
 void pcb_stages(Context& c){
@@ -229,7 +255,15 @@ void pcb_stages(Context& c){
         if(!c.options.layout&&density.spaced())throw ProjectError("a density below the densest level needs the layout squeeze; set 'squeeze' in the run configuration");
         const auto run_file=c.paths.run_config?*c.paths.run_config:c.paths.repository_root/run_config_file;
         const SearchConfig search=load_run_config(run_file).search;
-        c.route_threads=std::max<std::size_t>(search.threads,1);
+        const PerfConfig& perf=active_perf_config();
+        const std::size_t layout_threads=perf.layout_threads_for(search.threads);
+        const std::size_t power_threads=perf.power_workers_for(search.threads);
+        c.route_threads=perf.route_workers_for(search.threads);
+        std::mutex log_mu;
+        const auto log_live=[&](const std::string& line){
+            std::lock_guard<std::mutex> lock(log_mu);
+            std::cout<<line<<"\n"<<std::flush;
+        };
         const auto started=std::chrono::steady_clock::now();
         const auto out_of_time=[&]{return search.max_minutes&&std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()>*search.max_minutes*seconds_per_minute;};
         std::vector<SearchAttempt> attempts;
@@ -244,9 +278,9 @@ void pcb_stages(Context& c){
             attempts.push_back(std::move(a));
         }
         const auto batch=[&](const std::vector<std::size_t>& work,auto&& job){
-            for(std::size_t at=0;at<work.size();at+=search.threads){
+            for(std::size_t at=0;at<work.size();at+=layout_threads){
                 std::vector<std::future<void>> running;
-                for(std::size_t k=at;k<work.size()&&k<at+search.threads;++k)running.push_back(std::async(std::launch::async,[&,k]{job(attempts[work[k]]);}));
+                for(std::size_t k=at;k<work.size()&&k<at+layout_threads;++k)running.push_back(std::async(std::launch::async,[&,k]{job(attempts[work[k]]);}));
                 for(auto& f:running)f.get();
             }
         };
@@ -283,6 +317,8 @@ void pcb_stages(Context& c){
                 c.options.layout->overmold_parts,stage.inputs.floorplan.place_clear,layout::authored_intent(stage.inputs),density,currents.pins,currents.taps};};
             const auto lay=[&](SearchAttempt& a){
                 a.promoted=true;
+                const auto t0=std::chrono::steady_clock::now();
+                log_live("[place seed "+std::to_string(a.seed)+"] start (workers="+std::to_string(a.tuning.workers)+")");
                 try{
                     a.layout=layout::squeeze_stage(stage.inputs,a.placement->model,pcb_emit_policy(stage.inputs.floorplan.project),layout_options(a.placement->model),a.tuning);
                     const auto& m=a.layout->model;a.reached="S3";a.area=m.board_w*m.board_h;a.long_side=std::max(m.board_w,m.board_h);
@@ -290,20 +326,29 @@ void pcb_stages(Context& c){
                     a.correct=!search.max_outline_mm||(std::max(m.board_w,m.board_h)<=std::max(search.max_outline_mm->first,search.max_outline_mm->second)&&
                                                      std::min(m.board_w,m.board_h)<=std::min(search.max_outline_mm->first,search.max_outline_mm->second));
                     if(!a.correct)a.first_finding="outline above search.max_outline_mm";
+                    const double secs=std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count();
+                    std::ostringstream oss;
+                    oss<<std::fixed<<std::setprecision(1)<<"[place seed "<<a.seed<<"] done ("<<m.board_w<<" x "<<m.board_h<<" mm = "<<a.area<<" mm2, airwire "<<a.airwire<<" mm, "<<secs<<"s)";
+                    log_live(oss.str());
                 }catch(const std::exception& error){
                     a.reached="S3";a.first_finding=first_line(error.what());a.detail=error.what();
                     const PcbPlacementGatePolicy gates=pcb_placement_gate_policy(stage.inputs);
                     const layout::ModelBinding handed=layout::bind_model(a.placement->model,pcb_emit_policy(stage.inputs.floorplan.project),&gates,layout_options(a.placement->model));
                     a.handed=layout::document_json(handed.problem,handed.placement);
+                    const double secs=std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count();
+                    std::ostringstream oss;
+                    oss<<std::fixed<<std::setprecision(1)<<"[place seed "<<a.seed<<"] FAIL ("<<secs<<"s): "<<a.first_finding;
+                    log_live(oss.str());
                 }
             };
             c.measure("pcb_layout_squeeze",[&]{
-                const std::size_t first=search.mode=="release"?std::min(search.promote,screened.size()):std::min(search.threads,screened.size());
+                const std::size_t first=search.mode=="release"?std::min(search.promote,screened.size()):std::min(layout_threads,screened.size());
                 std::size_t done=0;
-                for(std::size_t take=first;done<screened.size();take=std::min(screened.size(),done+search.threads)){
+                for(std::size_t take=first;done<screened.size();take=std::min(screened.size(),done+layout_threads)){
                     if(out_of_time()){incomplete=true;break;}
-                    const std::size_t active_seeds=std::max<std::size_t>(1,std::min(search.threads,take-done));
-                    for(std::size_t k=done;k<take;++k)attempts[screened[k]].tuning.workers=std::max<std::size_t>(1,search.threads/active_seeds);
+                    const std::size_t active_seeds=std::max<std::size_t>(1,std::min(layout_threads,take-done));
+                    const std::size_t nested_workers=perf.layout_workers_for(search.threads,active_seeds);
+                    for(std::size_t k=done;k<take;++k)attempts[screened[k]].tuning.workers=nested_workers;
                     batch(std::vector<std::size_t>(screened.begin()+static_cast<std::ptrdiff_t>(done),screened.begin()+static_cast<std::ptrdiff_t>(take)),lay);
                     done=take;
                     for(std::size_t k=0;k<done;++k){const auto& a=attempts[screened[k]];
@@ -369,7 +414,7 @@ void pcb_stages(Context& c){
             throw ProjectError(why+"\nCLOSEST seed "+std::to_string(closest->seed)+":\n"+closest->detail);
         }
         const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
-        PourMemo pours(search.power_seeds,search.threads);
+        PourMemo pours(search.power_seeds,power_threads);
         std::vector<std::size_t> order;
         for(std::size_t k=0;k<attempts.size();++k){const auto& a=attempts[k];if(!a.same_as&&a.correct&&a.placement&&a.layout)order.push_back(k);}
         std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return better(attempts[a],attempts[b]);});
@@ -446,20 +491,32 @@ void pcb_stages(Context& c){
                   "layout seed | power plane | routed | KiCad on the routed board\n";
             std::optional<std::size_t> clean;
             std::vector<std::optional<BoardPcbStage>> trials(attempts.size());
-            for(const std::size_t k:order){
+            const auto plan_seed_power=[&](std::size_t k){
                 auto& a=attempts[k];
+                if(a.plane||!a.plane_failure.empty())return;
                 try{
+                    log_live("[power seed_layout="+std::to_string(a.seed)+"] start (threads="+std::to_string(power_threads)+")");
                     trials[k]=trial_of(a);
                     fs::create_directories(folder_of(a));
                     a.plane=publish_board_pcb(*trials[k],folder_of(a),pours).plane;
-                }catch(const std::exception& error){a.plane_failure=first_line(error.what());}
+                    log_live("[power seed_layout="+std::to_string(a.seed)+"] done ("+plane_text(*a.plane)+")");
+                }catch(const std::exception& error){
+                    a.plane_failure=first_line(error.what());
+                    log_live("[power seed_layout="+std::to_string(a.seed)+"] FAIL: "+a.plane_failure);
+                }
+            };
+            if(!perf.runtime.short_circuit_seed_power){
+                for(const std::size_t k:order)plan_seed_power(k);
             }
             for(std::size_t at=0;at<order.size()&&!clean;){
                 std::vector<RouteJob> batch;
                 std::size_t next=at;
-                for(;next<order.size()&&batch.size()<c.route_threads;++next){
-                    const auto& a=attempts[order[next]];
-                    if(a.plane&&a.plane->ample)batch.push_back({&*trials[order[next]],folder_of(a)});
+                const std::size_t batch_cap=perf.runtime.short_circuit_seed_power?std::size_t{1}:perf.route_batch_workers_for(c.route_threads,std::max<std::size_t>(1,stage.inputs.floorplan.project.route_seeds));
+                for(;next<order.size()&&batch.size()<batch_cap;++next){
+                    const std::size_t k=order[next];
+                    if(perf.runtime.short_circuit_seed_power)plan_seed_power(k);
+                    const auto& a=attempts[k];
+                    if(a.plane&&a.plane->ample)batch.push_back({&*trials[k],folder_of(a),a.seed});
                 }
                 route_ahead(c,batch);
                 for(std::size_t i=at;i<next&&!clean;++i){
@@ -472,9 +529,10 @@ void pcb_stages(Context& c){
                         continue;
                     }
                     try{
-                        const auto& judged=route_judged(c,*trials[k],folder,folder/"routed");
+                        const auto& judged=route_judged(c,*trials[k],folder,folder/"routed",a.seed);
                         publish_text(folder/"reports"/"route_ready.txt",judged.routed.ready_report);
                         publish_text(folder/"reports"/"routing.txt",judged.routed.report);
+                        if(!judged.routed.dfm_report.empty())publish_text(folder/"reports"/"dfm_audit.txt",judged.routed.dfm_report);
                         text<<a.seed<<" | "<<plane_text(*a.plane)<<" | "<<routed_cells(judged)<<"\n";
                         if(!judged.routed.ready||!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
                     }catch(const std::exception& error){
@@ -559,7 +617,7 @@ void pcb_stages(Context& c){
             "\nlayout seed | folder | outline mm | power plane | routed | KiCad on the routed board\n";
         if(asked){
             std::vector<RouteJob> boards;
-            for(const auto& kept:c.seed_boards)if(!kept.published)boards.push_back({&kept.stage,kept.folder});
+            for(const auto& kept:c.seed_boards)if(!kept.published)boards.push_back({&kept.stage,kept.folder,kept.seed});
             route_ahead(c,boards);
         }
         for(auto& kept:c.seed_boards){
@@ -567,9 +625,10 @@ void pcb_stages(Context& c){
             std::ostringstream row;
             row<<kept.seed<<" | "<<(kept.published?std::string(". (the published board)"):"seeds/seed_"+std::to_string(kept.seed))<<" | "<<model.board_w<<" x "<<model.board_h<<" | "<<plane_text(kept.plane);
             if(asked&&!kept.published){
-                const auto& judged=route_judged(c,kept.stage,kept.folder,kept.folder/"routed");
+                const auto& judged=route_judged(c,kept.stage,kept.folder,kept.folder/"routed",kept.seed);
                 publish_text(kept.folder/"reports"/"route_ready.txt",judged.routed.ready_report);
                 publish_text(kept.folder/"reports"/"routing.txt",judged.routed.report);
+                if(!judged.routed.dfm_report.empty())publish_text(kept.folder/"reports"/"dfm_audit.txt",judged.routed.dfm_report);
                 row<<" | "<<routed_cells(judged);
             }
             kept.power=row.str();
@@ -583,7 +642,9 @@ void pcb_stages(Context& c){
         c.report("route_setup.json",board_route_setup(*c.pcb));
         if(!asked){c.report("routing.txt","ROUTING: not asked for (run setting 'route' is false); the board is published unrouted");
             seeds_table({});c.gate("routing",true,"not asked for in this run");return;}
-        const Context::RoutedTrial* judged=c.measure("pcb_routing",[&]{return &route_judged(c,*c.pcb,c.out,c.out/"routed");});
+        std::uint64_t published_seed=0;
+        for(const auto& kept:c.seed_boards)if(kept.published){published_seed=kept.seed;break;}
+        const Context::RoutedTrial* judged=c.measure("pcb_routing",[&]{return &route_judged(c,*c.pcb,c.out,c.out/"routed",published_seed);});
         const RoutedBoardFiles& routed=judged->routed;
         const std::size_t errors=judged->errors;
         c.report("route_ready.txt",routed.ready_report);c.gate("route_ready",routed.ready,routed.ready_report);
@@ -592,6 +653,9 @@ void pcb_stages(Context& c){
             const std::string verdict="ROUTING: NOT ROUTED ("+routed.left+")\n"+routed.ready_report;
             c.report("routing.txt",verdict);c.gate("routing",false,verdict);return;}
         c.routed_board=c.out/"routed"/board_file_name(stem,BoardFileKind::Pcb);
+        const std::string dfm_text=routed.dfm_report.empty()?"MICROSCOPIC DFM AUDIT: FAIL\n  ERROR: no routed board text produced for DFM audit\n":routed.dfm_report;
+        publish_text(c.reports/"dfm_audit.txt",dfm_text);
+        c.gate("dfm_audit",!routed.dfm_report.empty()&&routed.dfm_ok,dfm_text);
         const std::string verdict="ROUTING: "+std::string(routed.complete&&errors==0&&judged->unconnected==0?"COMPLETE":routed.left.empty()?"INCOMPLETE":"INCOMPLETE ("+routed.left+")")+"; KiCad on the routed board with its pours filled: "+
             std::to_string(errors)+" errors, "+std::to_string(judged->unconnected)+" unconnected\n"+routed.report;
         c.report("routing.txt",verdict);c.gate("routing",routed.complete&&errors==0&&judged->unconnected==0,verdict);});

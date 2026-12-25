@@ -176,7 +176,17 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
         }
         lay_rails(*sensed_ptr, false, out);
     }
-    if (out.refused != no_net && rails.count(out.refused) != 0 && !sensing.empty() && !rails.empty() && !out.sense.empty()) {
+    const auto refused_involves_sense = [&]() {
+        if (sensing.count(out.refused) != 0) return true;
+        if (out.why.find("sense") != std::string::npos) return true;
+        for (const int snet : sensing) {
+            const std::string& sname = board.nets[static_cast<std::size_t>(snet)].name;
+            if (!sname.empty() && out.why.find(sname) != std::string::npos) return true;
+        }
+        return false;
+    };
+    if (out.refused != no_net && rails.count(out.refused) != 0 && !sensing.empty() && !rails.empty() && !out.sense.empty() &&
+        refused_involves_sense()) {
         TrackLaying retry;
         lay_rails(board, true, retry);
         if (retry.refused == no_net) {
@@ -586,7 +596,9 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
                 with_pro.held = proactive;
                 out = std::move(with_pro);
                 laid = true;
-            } else if (with_pro.why.find("shut in by parts and fixed copper alone") != std::string::npos) {
+            } else if (with_pro.why.find("shut in by parts and fixed copper alone") != std::string::npos ||
+                       with_pro.why.find("no way is left through copper that can move") != std::string::npos ||
+                       with_pro.why.find("before the budget was spent") != std::string::npos) {
                 const Nm reach = static_cast<Nm>(constants::keep_reach.value);
                 bool near_refused = false;
                 for (const Item& fixed_item : board.fixed) {

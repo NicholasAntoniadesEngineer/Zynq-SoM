@@ -2115,6 +2115,11 @@
       "part": "R27",
       "role": "pull",
       "pin": "RN2.5"
+    },
+    {
+      "part": "U2",
+      "role": "limit",
+      "pin": "Q1.1"
     }
   ],
   "free": [

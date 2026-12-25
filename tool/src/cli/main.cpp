@@ -1,4 +1,5 @@
 #include "schgen/run_config.hpp"
+#include "schgen/perf_config.hpp"
 #include "schgen/study.hpp"
 #include "schgen/catalog.hpp"
 #include "schgen/circuit.hpp"
@@ -27,6 +28,28 @@
 
 int main(int argc, char** argv) {
     try {
+        std::filesystem::path perf_config_path;
+        std::vector<char*> filtered_argv;
+        filtered_argv.reserve(static_cast<std::size_t>(argc));
+        if (argc > 0) filtered_argv.push_back(argv[0]);
+        for (int i = 1; i < argc; ++i) {
+            const std::string arg = argv[i];
+            if (arg == "--perf-config") {
+                if (i + 1 >= argc) throw std::runtime_error("--perf-config requires a file path");
+                perf_config_path = argv[++i];
+                continue;
+            }
+            const std::string prefix = "--perf-config=";
+            if (arg.rfind(prefix, 0) == 0) {
+                perf_config_path = arg.substr(prefix.size());
+                if (perf_config_path.empty()) throw std::runtime_error("--perf-config requires a file path");
+                continue;
+            }
+            filtered_argv.push_back(argv[i]);
+        }
+        schgen::init_active_perf_config(perf_config_path);
+        argc = static_cast<int>(filtered_argv.size());
+        argv = filtered_argv.data();
         if (argc == 2 && std::string(argv[1]) == "--help") {
             std::cout << schgen::run_usage();
             return 0;

@@ -18,9 +18,9 @@ J1	15	GND	GND	stm32_buttons,stm32_debug_io,stm32_h7_clock,stm32_h7_mcu,stm32_pow
 J1	16	GND	GND	stm32_buttons,stm32_debug_io,stm32_h7_clock,stm32_h7_mcu,stm32_power_load,stm32_power_or,stm32_rail_sense,stm32_usb_port	-	-	-	-	-	-
 J1	17	GND	GND	stm32_buttons,stm32_debug_io,stm32_h7_clock,stm32_h7_mcu,stm32_power_load,stm32_power_or,stm32_rail_sense,stm32_usb_port	-	-	-	-	-	-
 J1	18	GND	GND	stm32_buttons,stm32_debug_io,stm32_h7_clock,stm32_h7_mcu,stm32_power_load,stm32_power_or,stm32_rail_sense,stm32_usb_port	-	-	-	-	-	-
-J1	19	STM32_USB_D_P	STM32_USB_D_P	stm32_h7_mcu,stm32_usb_port	usb_hs_pair	-	-	-	A	12
+J1	19	STM32_USB_D_P	STM32_USB_D_P	stm32_h7_mcu	usb_hs_pair	-	-	-	A	12
 J1	20	USB_ID	USB_ID	-	-	-	-	-	-	-
-J1	21	STM32_USB_D_N	STM32_USB_D_N	stm32_h7_mcu,stm32_usb_port	usb_hs_pair	-	-	-	A	11
+J1	21	STM32_USB_D_N	STM32_USB_D_N	stm32_h7_mcu	usb_hs_pair	-	-	-	A	11
 J1	22	USB_VBUS	+USB_VBUS	stm32_power_or	-	-	-	-	-	-
 J1	23	GND	GND	stm32_buttons,stm32_debug_io,stm32_h7_clock,stm32_h7_mcu,stm32_power_load,stm32_power_or,stm32_rail_sense,stm32_usb_port	-	-	-	-	-	-
 J1	24	+3V3	+3V3	stm32_rail_sense	-	-	-	-	-	-

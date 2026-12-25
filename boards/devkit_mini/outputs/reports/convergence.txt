@@ -1,30 +1,36 @@
 HEAVY-CURRENT PATHS: 1 links in 1 paths, each composed as one unit on a cleared board and set in: its surface-mount parts on one face (the face any part is held to, else the face holding more of their courtyard area as handed over, top on a tie); composed outward from the parts that stay in place, the link whose current needs the widest track first, each part at the seat that first keeps every link within its reach and then shortens the track-weighted links; the parts each part owns seated by rule beside it; parts of the board in the way step aside. A path held at connectors on different edges is cut at the link whose current needs the narrowest track between them; a part its own subsystem's spread holds elsewhere leaves the unit with the links that join it
   path through L6003 (2 parts) on the top face, composed in the order L6003
-    U6004 -> L6003: 0.8 mm pad to pad (reach 3.0 mm)
-CONVERGENCE: 0 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 21 repair steps kept of 21 tried; 0 left
+    U6004 -> L6003: 1.3 mm pad to pad (reach 3.0 mm)
+CONVERGENCE: 0 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 21 repair steps kept of 27 tried; 0 left
 level | rule | subject | action | breaches before>after | kept
+2 | exit | C11001 / U11001 | move C11001 to the nearest legal seat | 4>3 | yes
 2 | fanout | D4001 / Q4001 | move D4001 to the nearest legal seat | 3>2 | yes
-2 | exit | R4005 / U4002 | move R4005 to the nearest legal seat | 2>1 | yes
-2 | exit | R4012 / U4001 | move R4012 to the nearest legal seat | 1>0 | yes
+2 | exit | J8001 / R5002 | move R5002 to the nearest legal seat | 2>1 | yes
+2 | exit | R4012 / U4001 | move R4012 to the nearest legal seat; seats nearby refused by overlap against C4001 (180 seats), overlap against U4001 (135 seats), overlap against R4001 (128 seats), overlap against C4002 (122 seats), overlap against C4024 (102 seats), overlap against R4010 (93 seats), contract against U4001 (31 seats), exit against U4001 (5 seats) | 1>1 | no
+2 | exit | R4012 / U4001 | move U4001 to the nearest legal seat; it owns a copper pour and cannot leave it | 1>1 | no
+2 | exit | R4012 / U4001 | move R4012 with the parts tied to it | 1>1 | no
+3 | exit | R4012 / U4001 | re-home the cluster of R4012 | 1>1 | no
+2 | exit | R4012 / U4001 | move U4001 with the parts tied to it | 1>1 | no
+3 | exit | R4012 / U4001 | re-home the cluster of U4001 | 1>1 | no
 2 | test point on fast net SDIO_CLK | TP1001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on fast net SDIO_CMD | TP1002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on VBUS_OUT_EN | TP1003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ZYNQ_PS_UART0_TXD | TP11001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ZYNQ_PS_UART0_RXD | TP11002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_5V0 | TP4005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_3V3 | TP4006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_1V8 | TP4007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on ZYNQ_PS_UART0_TXD | TP11001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on ZYNQ_PS_UART0_RXD | TP11002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +5V_FAN | TP13001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +1V8 | TP4003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_FAN | TP13001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on STM32_I2C2_SCL | TP5002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on STM32_I2C2_SDA | TP5003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +VIN | TP3002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +VBUS_IN | TP3001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V | TP4001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +3V3_SC | TP5001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +3V3 | TP4002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V_SOM | TP6001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-ILLEGAL handed over: exit:C11001/U11001 exit:C11003/U11001 exit:C5001/J9002 exit:C5002/J9002 exit:C5003/J9002 fanout:D4001/Q4001 exit:J9002/R13003 exit:J9002/R5001 exit:J9002/RS5001 exit:J9002/RS5002 exit:J9002/RS5004 exit:R4005/U4002 (13)
-ILLEGAL after connector separation: exit:C11001/U11001 exit:C11003/U11001 exit:C5001/J9002 exit:C5002/J9002 exit:C5003/J9002 fanout:D4001/Q4001 exit:J9002/R13003 exit:J9002/R5001 exit:J9002/RS5001 exit:J9002/RS5002 exit:J9002/RS5004 exit:R4005/U4002 (13)
-ILLEGAL after repair: (0)
+2 | test point on +3V3 | TP4002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+ILLEGAL handed over: exit:C11001/U11001 exit:C11003/U11001 fanout:D4001/Q4001 exit:J8001/R5002 exit:J8001/RS5001 exit:J8001/RS5002 exit:R4005/U4002 exit:R4012/U4001 (8)
+ILLEGAL after connector separation: exit:C11001/U11001 exit:C11003/U11001 fanout:D4001/Q4001 exit:J8001/R5002 exit:J8001/RS5001 exit:J8001/RS5002 exit:R4005/U4002 exit:R4012/U4001 (8)
+ILLEGAL after repair: exit:R4012/U4001 (1)
 

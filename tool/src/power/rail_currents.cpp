@@ -259,6 +259,80 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
             }
         }
     }
+    for (const PcbCheckInstance& part : parts) {
+        const auto owed = balance.find(&part);
+        if (owed == balance.end() || owed->second == 0 || !pads_on(part, ground).empty()) continue;
+        const PartClass kind = part_class_of(part);
+        if (kind != PartClass::resistor && kind != PartClass::inductor && kind != PartClass::diode && kind != PartClass::fuse) continue;
+        std::string exit_pad, exit_net;
+        std::size_t exit_count = 0;
+        for (const auto& [pad, net] : part.pad_nets) {
+            if (net.second.empty() || out.pins.count(part.ref + "." + pad) != 0) continue;
+            exit_pad = pad;
+            exit_net = net.second;
+            ++exit_count;
+        }
+        if (exit_count != 1 || exit_net.empty()) continue;
+        const double carry = -owed->second;
+        out.pins[part.ref + "." + exit_pad] += carry;
+        owed->second = 0.0;
+        std::vector<const PcbCheckInstance*> peers;
+        for (const PcbCheckInstance& other : parts) {
+            if (&other == &part) continue;
+            const PartClass okind = part_class_of(other);
+            if (okind == PartClass::capacitor || okind == PartClass::test_point) continue;
+            if (!pads_on(other, exit_net).empty()) peers.push_back(&other);
+        }
+        if (peers.size() == 1) {
+            const PcbCheckInstance* peer = peers.front();
+            const std::vector<std::string> ppads = pads_on(*peer, exit_net);
+            const std::vector<double> weights = pad_weights(*peer, ppads);
+            for (std::size_t idx = 0; idx < ppads.size(); ++idx)
+                out.pins[peer->ref + "." + ppads[idx]] -= carry * weights[idx];
+            balance[peer] -= carry;
+        }
+        text << "  series leg " << exit_net << ": " << std::abs(carry) << " A from " << part.ref << "." << exit_pad << "\n";
+    }
+    std::map<std::string, double> alt_ground_net_sum;
+    for (const PcbCheckInstance& part : parts) {
+        const auto owed = balance.find(&part);
+        if (owed == balance.end() || owed->second == 0 || !pads_on(part, ground).empty()) continue;
+        std::string alt_net;
+        for (const auto& [pad, net] : part.pad_nets) {
+            (void)pad;
+            if (net.second.size() > 4 && net.second.rfind("GND_", 0) == 0 && net.second != "CHASSIS_GND") {
+                alt_net = net.second;
+                break;
+            }
+        }
+        if (alt_net.empty()) continue;
+        const std::vector<std::string> pads = pads_on(part, alt_net);
+        const std::vector<double> weights = pad_weights(part, pads);
+        const double ret = -owed->second;
+        for (std::size_t idx = 0; idx < pads.size(); ++idx)
+            out.pins[part.ref + "." + pads[idx]] += ret * weights[idx];
+        alt_ground_net_sum[alt_net] += ret;
+        owed->second = 0.0;
+        text << "  " << alt_net << " return " << ret << " A: " << part.ref << ", over " << pads.size() << " pads\n";
+    }
+    for (const auto& [alt_net, residual] : alt_ground_net_sum) {
+        if (std::abs(residual) <= kcl_round_drift_limit.value) continue;
+        for (const PcbCheckInstance& tie : parts) {
+            const std::vector<std::string> a_pads = pads_on(tie, alt_net);
+            const std::vector<std::string> g_pads = pads_on(tie, ground);
+            if (a_pads.empty() || g_pads.empty()) continue;
+            const PartClass kind = part_class_of(tie);
+            if (kind != PartClass::resistor && kind != PartClass::inductor && kind != PartClass::fuse) continue;
+            const std::vector<double> aw = pad_weights(tie, a_pads);
+            const std::vector<double> gw = pad_weights(tie, g_pads);
+            for (std::size_t idx = 0; idx < a_pads.size(); ++idx)
+                out.pins[tie.ref + "." + a_pads[idx]] -= residual * aw[idx];
+            for (std::size_t idx = 0; idx < g_pads.size(); ++idx)
+                out.pins[tie.ref + "." + g_pads[idx]] += std::abs(residual) * gw[idx];
+            text << "  " << alt_net << " star-tie " << tie.ref << ": " << std::abs(residual) << " A to " << ground << "\n";
+            break;
+        }
+    }
     text << "  " << ground << ", the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on " << ground << "\n";
     for (const PcbCheckInstance& part : parts) {
         const auto owed = balance.find(&part);

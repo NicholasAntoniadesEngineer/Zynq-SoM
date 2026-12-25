@@ -1,0 +1,30 @@
+schgen test-point coverage gate
+================================================================
+
+rule: every POWER/GROUND rail + key single-ended bus (i2c ports, sd_bus CMD/CLK, UART RXD/TXD, EN lines) owns a probe point or an explicit waiver.
+
+required nets (20):
+  +1V8                   [rail     ] TP @ stm32_rail_sense:TP2
+  +3V3                   [rail     ] TP @ stm32_rail_sense:TP1
+  +3V3_SC                [rail     ] TP @ stm32_power_load:TP1
+  +3V3_SC_EXT            [rail     ] TP @ stm32_debug_io:TP9
+  +3V3_VCCO13            [rail     ] TP @ stm32_rail_sense:TP3
+  +3V3_VCCO33            [rail     ] TP @ stm32_rail_sense:TP4
+  +3V3_VCCO34            [rail     ] TP @ stm32_rail_sense:TP5
+  +3V3_VCCO35            [rail     ] TP @ stm32_rail_sense:TP6
+  +5V_SOM                [rail     ] TP @ stm32_power_load:TP3
+  +USBC_VBUS             [rail     ] TP @ stm32_usb_port:TP1
+  +USB_VBUS              [rail     ] TP @ stm32_power_or:TP1
+  +VIN                   [rail     ] TP @ stm32_power_or:TP2
+  ESC_PWR_EN             [enable   ] TP @ stm32_debug_io:TP5
+  GND                    [rail     ] TP @ stm32_power_load:TP4
+  LOAD_EN                [enable   ] TP @ stm32_power_load:TP2
+  SDIO_CLK               [sd_bus   ] TP @ stm32_debug_io:TP10
+  SDIO_CMD               [sd_bus   ] TP @ stm32_debug_io:TP11
+  STM32_I2C2_SCL         [i2c      ] TP @ stm32_debug_io:TP1
+  STM32_I2C2_SDA         [i2c      ] TP @ stm32_debug_io:TP2
+  VBUS_OUT_EN            [enable   ] TP @ stm32_debug_io:TP12
+
+errors: none
+
+TESTPOINTS: PASS (20/20 required nets covered, 0 waived)

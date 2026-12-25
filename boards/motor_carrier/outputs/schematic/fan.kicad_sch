@@ -338,6 +338,247 @@
 			(embedded_fonts no)
 		)
 		(symbol
+			"Device:LED"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property
+				"Reference"
+				"D"
+				(at 0 2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property
+				"Value"
+				"LED"
+				(at 0 -2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property
+				"Footprint"
+				""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property
+				"Datasheet"
+				""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property
+				"Description"
+				"Light emitting diode"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property
+				"Sim.Pins"
+				"1=K 2=A"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property
+				"ki_keywords"
+				"LED diode"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property
+				"ki_fp_filters"
+				"LED* LED_SMD:* LED_THT:*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol
+				"LED_0_1"
+				(polyline
+					(pts
+						(xy -3.048 -0.762)
+						(xy -4.572 -2.286)
+						(xy -3.81 -2.286)
+						(xy -4.572 -2.286)
+						(xy -4.572 -1.524)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -1.778 -0.762)
+						(xy -3.302 -2.286)
+						(xy -2.54 -2.286)
+						(xy -3.302 -2.286)
+						(xy -3.302 -1.524)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -1.27 0)
+						(xy 1.27 0)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -1.27 -1.27)
+						(xy -1.27 1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.27 -1.27)
+						(xy 1.27 1.27)
+						(xy -1.27 0)
+						(xy 1.27 -1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol
+				"LED_1_1"
+				(pin
+					passive
+					line
+					(at -3.81 0 0)
+					(length 2.54)
+					(name
+						"K"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number
+						"1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin
+					passive
+					line
+					(at 3.81 0 180)
+					(length 2.54)
+					(name
+						"A"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number
+						"2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol
 			"Device:R"
 			(pin_numbers
 				(hide yes)
@@ -2010,8 +2251,8 @@
 	)
 	(wire
 		(pts
-			(xy 138.43 100.33)
-			(xy 133.35 100.33)
+			(xy 123.19 100.33)
+			(xy 118.11 100.33)
 		)
 		(stroke
 			(width 0)
@@ -2021,8 +2262,8 @@
 	)
 	(wire
 		(pts
-			(xy 88.9 69.85)
-			(xy 83.82 69.85)
+			(xy 73.66 69.85)
+			(xy 68.58 69.85)
 		)
 		(stroke
 			(width 0)
@@ -2032,8 +2273,8 @@
 	)
 	(wire
 		(pts
-			(xy 104.14 85.09)
-			(xy 104.14 87.63)
+			(xy 88.9 85.09)
+			(xy 88.9 87.63)
 		)
 		(stroke
 			(width 0)
@@ -2043,8 +2284,8 @@
 	)
 	(wire
 		(pts
-			(xy 148.59 77.47)
-			(xy 144.78 77.47)
+			(xy 133.35 77.47)
+			(xy 129.54 77.47)
 		)
 		(stroke
 			(width 0)
@@ -2054,8 +2295,8 @@
 	)
 	(wire
 		(pts
-			(xy 144.78 77.47)
-			(xy 144.78 72.39)
+			(xy 129.54 77.47)
+			(xy 129.54 72.39)
 		)
 		(stroke
 			(width 0)
@@ -2065,8 +2306,8 @@
 	)
 	(wire
 		(pts
-			(xy 144.78 72.39)
-			(xy 142.24 72.39)
+			(xy 129.54 72.39)
+			(xy 127 72.39)
 		)
 		(stroke
 			(width 0)
@@ -2076,8 +2317,8 @@
 	)
 	(wire
 		(pts
-			(xy 158.75 80.01)
-			(xy 162.56 80.01)
+			(xy 143.51 80.01)
+			(xy 147.32 80.01)
 		)
 		(stroke
 			(width 0)
@@ -2087,8 +2328,8 @@
 	)
 	(wire
 		(pts
-			(xy 158.75 82.55)
-			(xy 162.56 82.55)
+			(xy 143.51 82.55)
+			(xy 147.32 82.55)
 		)
 		(stroke
 			(width 0)
@@ -2098,8 +2339,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 80.01)
-			(xy 162.56 82.55)
+			(xy 147.32 80.01)
+			(xy 147.32 82.55)
 		)
 		(stroke
 			(width 0)
@@ -2109,8 +2350,8 @@
 	)
 	(wire
 		(pts
-			(xy 226.06 64.77)
-			(xy 233.68 64.77)
+			(xy 210.82 64.77)
+			(xy 218.44 64.77)
 		)
 		(stroke
 			(width 0)
@@ -2120,8 +2361,8 @@
 	)
 	(wire
 		(pts
-			(xy 205.74 92.71)
-			(xy 205.74 95.25)
+			(xy 190.5 92.71)
+			(xy 190.5 95.25)
 		)
 		(stroke
 			(width 0)
@@ -2131,8 +2372,8 @@
 	)
 	(wire
 		(pts
-			(xy 213.36 77.47)
-			(xy 217.17 77.47)
+			(xy 241.3 95.25)
+			(xy 241.3 97.79)
 		)
 		(stroke
 			(width 0)
@@ -2142,8 +2383,8 @@
 	)
 	(wire
 		(pts
-			(xy 213.36 80.01)
-			(xy 217.17 80.01)
+			(xy 198.12 77.47)
+			(xy 201.93 77.47)
 		)
 		(stroke
 			(width 0)
@@ -2153,8 +2394,8 @@
 	)
 	(wire
 		(pts
-			(xy 217.17 77.47)
-			(xy 217.17 80.01)
+			(xy 198.12 80.01)
+			(xy 201.93 80.01)
 		)
 		(stroke
 			(width 0)
@@ -2164,8 +2405,8 @@
 	)
 	(wire
 		(pts
-			(xy 217.17 80.01)
-			(xy 219.71 80.01)
+			(xy 201.93 77.47)
+			(xy 201.93 80.01)
 		)
 		(stroke
 			(width 0)
@@ -2175,8 +2416,8 @@
 	)
 	(wire
 		(pts
-			(xy 148.59 80.01)
-			(xy 144.78 80.01)
+			(xy 201.93 80.01)
+			(xy 204.47 80.01)
 		)
 		(stroke
 			(width 0)
@@ -2186,8 +2427,8 @@
 	)
 	(wire
 		(pts
-			(xy 213.36 72.39)
-			(xy 217.17 72.39)
+			(xy 133.35 80.01)
+			(xy 129.54 80.01)
 		)
 		(stroke
 			(width 0)
@@ -2197,8 +2438,8 @@
 	)
 	(wire
 		(pts
-			(xy 217.17 72.39)
-			(xy 217.17 67.31)
+			(xy 198.12 72.39)
+			(xy 201.93 72.39)
 		)
 		(stroke
 			(width 0)
@@ -2208,8 +2449,8 @@
 	)
 	(wire
 		(pts
-			(xy 96.52 116.84)
-			(xy 96.52 119.38)
+			(xy 201.93 72.39)
+			(xy 201.93 67.31)
 		)
 		(stroke
 			(width 0)
@@ -2219,8 +2460,8 @@
 	)
 	(wire
 		(pts
-			(xy 66.04 129.54)
-			(xy 66.04 132.08)
+			(xy 81.28 116.84)
+			(xy 81.28 119.38)
 		)
 		(stroke
 			(width 0)
@@ -2230,8 +2471,8 @@
 	)
 	(wire
 		(pts
-			(xy 213.36 74.93)
-			(xy 226.06 74.93)
+			(xy 50.8 129.54)
+			(xy 50.8 132.08)
 		)
 		(stroke
 			(width 0)
@@ -2241,8 +2482,8 @@
 	)
 	(wire
 		(pts
-			(xy 226.06 74.93)
-			(xy 226.06 72.39)
+			(xy 198.12 74.93)
+			(xy 210.82 74.93)
 		)
 		(stroke
 			(width 0)
@@ -2252,8 +2493,8 @@
 	)
 	(wire
 		(pts
-			(xy 104.14 74.93)
-			(xy 104.14 64.77)
+			(xy 210.82 74.93)
+			(xy 210.82 72.39)
 		)
 		(stroke
 			(width 0)
@@ -2263,8 +2504,8 @@
 	)
 	(wire
 		(pts
-			(xy 158.75 77.47)
-			(xy 168.91 77.47)
+			(xy 88.9 74.93)
+			(xy 88.9 64.77)
 		)
 		(stroke
 			(width 0)
@@ -2274,8 +2515,8 @@
 	)
 	(wire
 		(pts
-			(xy 148.59 82.55)
-			(xy 138.43 82.55)
+			(xy 143.51 77.47)
+			(xy 153.67 77.47)
 		)
 		(stroke
 			(width 0)
@@ -2285,8 +2526,8 @@
 	)
 	(wire
 		(pts
-			(xy 138.43 82.55)
-			(xy 138.43 85.09)
+			(xy 133.35 82.55)
+			(xy 123.19 82.55)
 		)
 		(stroke
 			(width 0)
@@ -2296,8 +2537,8 @@
 	)
 	(wire
 		(pts
-			(xy 96.52 80.01)
-			(xy 88.9 80.01)
+			(xy 123.19 82.55)
+			(xy 123.19 85.09)
 		)
 		(stroke
 			(width 0)
@@ -2307,8 +2548,8 @@
 	)
 	(wire
 		(pts
-			(xy 88.9 80.01)
-			(xy 88.9 77.47)
+			(xy 81.28 80.01)
+			(xy 73.66 80.01)
 		)
 		(stroke
 			(width 0)
@@ -2318,8 +2559,8 @@
 	)
 	(wire
 		(pts
-			(xy 88.9 80.01)
-			(xy 86.36 80.01)
+			(xy 73.66 80.01)
+			(xy 73.66 77.47)
 		)
 		(stroke
 			(width 0)
@@ -2329,8 +2570,8 @@
 	)
 	(wire
 		(pts
-			(xy 135.89 92.71)
-			(xy 138.43 92.71)
+			(xy 73.66 80.01)
+			(xy 71.12 80.01)
 		)
 		(stroke
 			(width 0)
@@ -2338,26 +2579,37 @@
 		)
 		(uuid "93e17221-a3ad-575f-bccc-096fc781726f")
 	)
+	(wire
+		(pts
+			(xy 120.65 92.71)
+			(xy 123.19 92.71)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "06743db1-036d-51e8-a13a-f75ed11cdc54")
+	)
 	(junction
-		(at 162.56 82.55)
+		(at 147.32 82.55)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "035a15be-1b44-5dda-84c9-17bc9401a725")
 	)
 	(junction
-		(at 217.17 80.01)
+		(at 201.93 80.01)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "50194516-a993-5682-9c07-6bca3430da63")
 	)
 	(junction
-		(at 88.9 80.01)
+		(at 73.66 80.01)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "875d3629-1d76-59f4-8334-373c9b193a08")
 	)
 	(junction
-		(at 138.43 92.71)
+		(at 123.19 92.71)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "99a7de3e-4802-573c-9cd3-8cd8326a455a")
@@ -2365,7 +2617,7 @@
 	(hierarchical_label
 		"FAN_PWM"
 		(shape input)
-		(at 86.36 80.01 180)
+		(at 71.12 80.01 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2377,7 +2629,7 @@
 	(hierarchical_label
 		"FAN_TACH"
 		(shape bidirectional)
-		(at 135.89 92.71 180)
+		(at 120.65 92.71 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2388,7 +2640,7 @@
 	)
 	(label
 		"FAN_PWM_OD"
-		(at 104.14 64.77 0)
+		(at 88.9 64.77 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2399,7 +2651,7 @@
 	)
 	(label
 		"FAN_PWM_OD"
-		(at 168.91 77.47 0)
+		(at 153.67 77.47 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2410,7 +2662,7 @@
 	)
 	(symbol
 		(lib_id "Transistor_FET:Q_NMOS_GSD")
-		(at 101.6 80.01 0)
+		(at 86.36 80.01 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -2420,7 +2672,7 @@
 		(property
 			"Reference"
 			"Q22001"
-			(at 109.22 75.311 0)
+			(at 93.98 75.311 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2430,7 +2682,7 @@
 		(property
 			"Value"
 			"AO3400A"
-			(at 109.22 84.834 0)
+			(at 93.98 84.834 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2440,7 +2692,7 @@
 		(property
 			"Footprint"
 			"Package_TO_SOT_SMD:SOT-23"
-			(at 101.6 80.01 0)
+			(at 86.36 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2451,7 +2703,7 @@
 		(property
 			"Datasheet"
 			"https://www.lcsc.com/datasheet/C20917.pdf"
-			(at 101.6 80.01 0)
+			(at 86.36 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2462,7 +2714,7 @@
 		(property
 			"LCSC"
 			"C20917"
-			(at 101.6 80.01 0)
+			(at 86.36 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2473,7 +2725,7 @@
 		(property
 			"MPN"
 			"AO3400A"
-			(at 101.6 80.01 0)
+			(at 86.36 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2506,7 +2758,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 88.9 73.66 180)
+		(at 73.66 73.66 180)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -2516,7 +2768,7 @@
 		(property
 			"Reference"
 			"R22002"
-			(at 91.542 72.39 0)
+			(at 76.302 72.39 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2526,7 +2778,7 @@
 		(property
 			"Value"
 			"100k"
-			(at 92.749 74.93 0)
+			(at 77.509 74.93 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2536,7 +2788,7 @@
 		(property
 			"Footprint"
 			"Resistor_SMD:R_0402_1005Metric"
-			(at 88.9 73.66 0)
+			(at 73.66 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2547,7 +2799,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 88.9 73.66 0)
+			(at 73.66 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2558,7 +2810,7 @@
 		(property
 			"LCSC"
 			"C25741"
-			(at 88.9 73.66 0)
+			(at 73.66 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2587,7 +2839,7 @@
 	)
 	(symbol
 		(lib_id "ZX-SH1.0-4PLT:ZX-SH1.0-4PLT")
-		(at 153.67 80.01 0)
+		(at 138.43 80.01 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -2597,7 +2849,7 @@
 		(property
 			"Reference"
 			"J22001"
-			(at 153.67 73.025 0)
+			(at 138.43 73.025 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2607,7 +2859,7 @@
 		(property
 			"Value"
 			"ZX-SH1.0-4PLT"
-			(at 153.67 89.66 0)
+			(at 138.43 89.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2617,7 +2869,7 @@
 		(property
 			"Footprint"
 			"ZX-SH1.0-4PLT:ZX-SH1.0-4PLT"
-			(at 153.67 80.01 0)
+			(at 138.43 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2628,7 +2880,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 153.67 80.01 0)
+			(at 138.43 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2639,7 +2891,7 @@
 		(property
 			"LCSC"
 			"C7430453"
-			(at 153.67 80.01 0)
+			(at 138.43 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2684,7 +2936,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 138.43 88.9 0)
+		(at 123.19 88.9 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -2694,7 +2946,7 @@
 		(property
 			"Reference"
 			"R22004"
-			(at 141.072 87.63 0)
+			(at 125.832 87.63 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2704,7 +2956,7 @@
 		(property
 			"Value"
 			"1k"
-			(at 141.072 90.17 0)
+			(at 125.832 90.17 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2714,7 +2966,7 @@
 		(property
 			"Footprint"
 			"Resistor_SMD:R_0402_1005Metric"
-			(at 138.43 88.9 0)
+			(at 123.19 88.9 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2725,7 +2977,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 138.43 88.9 0)
+			(at 123.19 88.9 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2736,7 +2988,7 @@
 		(property
 			"LCSC"
 			"C11702"
-			(at 138.43 88.9 0)
+			(at 123.19 88.9 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2765,7 +3017,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 138.43 96.52 180)
+		(at 123.19 96.52 180)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -2775,7 +3027,7 @@
 		(property
 			"Reference"
 			"R22003"
-			(at 141.072 95.25 0)
+			(at 125.832 95.25 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2785,7 +3037,7 @@
 		(property
 			"Value"
 			"10k"
-			(at 141.676 97.79 0)
+			(at 126.436 97.79 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2795,7 +3047,7 @@
 		(property
 			"Footprint"
 			"Resistor_SMD:R_0402_1005Metric"
-			(at 138.43 96.52 0)
+			(at 123.19 96.52 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2806,7 +3058,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 138.43 96.52 0)
+			(at 123.19 96.52 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2817,7 +3069,7 @@
 		(property
 			"LCSC"
 			"C25744"
-			(at 138.43 96.52 0)
+			(at 123.19 96.52 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2846,7 +3098,7 @@
 	)
 	(symbol
 		(lib_id "SY6280AAC:SY6280AAC")
-		(at 205.74 80.01 0)
+		(at 190.5 80.01 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -2856,7 +3108,7 @@
 		(property
 			"Reference"
 			"U22001"
-			(at 208.28 67.945 0)
+			(at 193.04 67.945 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2866,7 +3118,7 @@
 		(property
 			"Value"
 			"SY6280AAC"
-			(at 213.36 92.2 0)
+			(at 198.12 92.2 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2876,7 +3128,7 @@
 		(property
 			"Footprint"
 			"SY6280AAC:SY6280AAC"
-			(at 205.74 80.01 0)
+			(at 190.5 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2887,7 +3139,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 205.74 80.01 0)
+			(at 190.5 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2898,7 +3150,7 @@
 		(property
 			"LCSC"
 			"C55136"
-			(at 205.74 80.01 0)
+			(at 190.5 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2939,7 +3191,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 226.06 68.58 180)
+		(at 210.82 68.58 180)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -2949,7 +3201,7 @@
 		(property
 			"Reference"
 			"R22001"
-			(at 228.702 67.31 0)
+			(at 213.463 67.31 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2959,7 +3211,7 @@
 		(property
 			"Value"
 			"13k"
-			(at 229.306 69.85 0)
+			(at 214.066 69.85 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2969,7 +3221,7 @@
 		(property
 			"Footprint"
 			"Resistor_SMD:R_0603_1608Metric"
-			(at 226.06 68.58 0)
+			(at 210.82 68.58 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2980,7 +3232,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 226.06 68.58 0)
+			(at 210.82 68.58 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2991,7 +3243,7 @@
 		(property
 			"LCSC"
 			"C22797"
-			(at 226.06 68.58 0)
+			(at 210.82 68.58 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3020,7 +3272,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 63.5 100.33 0)
+		(at 48.26 100.33 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -3030,7 +3282,7 @@
 		(property
 			"Reference"
 			"C22001"
-			(at 67.159 99.06 0)
+			(at 51.919 99.06 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3040,7 +3292,7 @@
 		(property
 			"Value"
 			"10u"
-			(at 67.762 101.6 0)
+			(at 52.522 101.6 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3050,7 +3302,7 @@
 		(property
 			"Footprint"
 			"Capacitor_SMD:C_0603_1608Metric"
-			(at 63.5 100.33 0)
+			(at 48.26 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3061,7 +3313,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 63.5 100.33 0)
+			(at 48.26 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3072,7 +3324,7 @@
 		(property
 			"LCSC"
 			"C962136"
-			(at 63.5 100.33 0)
+			(at 48.26 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3101,7 +3353,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 73.66 100.33 0)
+		(at 58.42 100.33 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -3111,7 +3363,7 @@
 		(property
 			"Reference"
 			"C22002"
-			(at 77.319 99.06 0)
+			(at 62.078 99.06 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3121,7 +3373,7 @@
 		(property
 			"Value"
 			"10u"
-			(at 77.922 101.6 0)
+			(at 62.682 101.6 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3131,7 +3383,7 @@
 		(property
 			"Footprint"
 			"Capacitor_SMD:C_0603_1608Metric"
-			(at 73.66 100.33 0)
+			(at 58.42 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3142,7 +3394,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 73.66 100.33 0)
+			(at 58.42 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3153,7 +3405,7 @@
 		(property
 			"LCSC"
 			"C962136"
-			(at 73.66 100.33 0)
+			(at 58.42 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3181,8 +3433,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Connector:TestPoint")
-		(at 66.04 132.08 180)
+		(lib_id "Device:LED")
+		(at 241.3 83.82 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -3191,8 +3443,8 @@
 		(uuid "63d95ab6-4085-5330-9055-6f6924df6501")
 		(property
 			"Reference"
-			"TP22001"
-			(at 69.032 134.112 0)
+			"D22001"
+			(at 245.212 82.55 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3201,8 +3453,8 @@
 		)
 		(property
 			"Value"
-			"+5V_FAN"
-			(at 71.445 136.652 0)
+			"green"
+			(at 247.022 85.09 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3211,8 +3463,8 @@
 		)
 		(property
 			"Footprint"
-			"TestPoint:TestPoint_Pad_D1.5mm"
-			(at 66.04 132.08 0)
+			"LED_SMD:LED_0201_0603Metric"
+			(at 241.3 83.82 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3223,7 +3475,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 66.04 132.08 0)
+			(at 241.3 83.82 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3232,9 +3484,9 @@
 			)
 		)
 		(property
-			"BOM"
-			"exclude"
-			(at 66.04 132.08 0)
+			"LCSC"
+			"C52675907"
+			(at 241.3 83.82 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3246,20 +3498,24 @@
 			"1"
 			(uuid "175eaec9-8cee-5dfb-a008-d51494ee0ffc")
 		)
+		(pin
+			"2"
+			(uuid "873d734a-76f3-52b3-b83e-30e3c803d0d1")
+		)
 		(instances
 			(project
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "TP22001")
+					(reference "D22001")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
-		(at 83.82 69.85 0)
+		(lib_id "Device:R")
+		(at 241.3 91.44 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -3268,19 +3524,18 @@
 		(uuid "ff91ca20-cf81-58e9-877a-40614ecdb7a7")
 		(property
 			"Reference"
-			"#PWR22001"
-			(at 83.82 67.31 0)
+			"R22005"
+			(at 243.942 90.17 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(hide yes)
 			)
 		)
 		(property
 			"Value"
-			"GND"
-			(at 83.82 73.66 0)
+			"1k"
+			(at 243.942 92.71 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3289,8 +3544,8 @@
 		)
 		(property
 			"Footprint"
-			""
-			(at 83.82 69.85 0)
+			"Resistor_SMD:R_0402_1005Metric"
+			(at 241.3 91.44 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3301,42 +3556,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 83.82 69.85 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin
-			"1"
-			(uuid "873d734a-76f3-52b3-b83e-30e3c803d0d1")
-		)
-		(instances
-			(project
-				"Zynq_Motor_Carrier"
-				(path
-					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22001")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 104.14 87.63 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "b091d1d4-c228-54be-85b5-9e3d46aeebd7")
-		(property
-			"Reference"
-			"#PWR22002"
-			(at 104.14 85.09 0)
+			(at 241.3 91.44 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3345,30 +3565,9 @@
 			)
 		)
 		(property
-			"Value"
-			"GND"
-			(at 104.14 91.44 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property
-			"Footprint"
-			""
-			(at 104.14 87.63 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property
-			"Datasheet"
-			""
-			(at 104.14 87.63 0)
+			"LCSC"
+			"C11702"
+			(at 241.3 91.44 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3380,71 +3579,8 @@
 			"1"
 			(uuid "229fb397-b314-540e-80ed-b51cb3061019")
 		)
-		(instances
-			(project
-				"Zynq_Motor_Carrier"
-				(path
-					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22002")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 142.24 72.39 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "21795ba2-7bfc-59e7-a6ff-52daac841ce4")
-		(property
-			"Reference"
-			"#PWR22003"
-			(at 142.24 69.85 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property
-			"Value"
-			"GND"
-			(at 142.24 76.2 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property
-			"Footprint"
-			""
-			(at 142.24 72.39 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property
-			"Datasheet"
-			""
-			(at 142.24 72.39 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
 		(pin
-			"1"
+			"2"
 			(uuid "6c11c807-f0e9-5362-993d-668179381fd2")
 		)
 		(instances
@@ -3452,36 +3588,35 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22003")
+					(reference "R22005")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "schgen:+5V_FAN")
-		(at 144.78 80.01 90)
+		(lib_id "Connector:TestPoint")
+		(at 50.8 132.08 180)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "f9fc1990-ab2b-593e-849b-2fdc53c7b6ed")
+		(uuid "b091d1d4-c228-54be-85b5-9e3d46aeebd7")
 		(property
 			"Reference"
-			"#PWR22004"
-			(at 144.78 77.47 0)
+			"TP22001"
+			(at 53.792 134.112 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(hide yes)
 			)
 		)
 		(property
 			"Value"
 			"+5V_FAN"
-			(at 137.597 80.01 90)
+			(at 56.205 136.652 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3490,8 +3625,8 @@
 		)
 		(property
 			"Footprint"
-			""
-			(at 144.78 80.01 0)
+			"TestPoint:TestPoint_Pad_D1.5mm"
+			(at 50.8 132.08 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3502,7 +3637,18 @@
 		(property
 			"Datasheet"
 			""
-			(at 144.78 80.01 0)
+			(at 50.8 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"BOM"
+			"exclude"
+			(at 50.8 132.08 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3519,25 +3665,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22004")
+					(reference "TP22001")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "power:+3V3")
-		(at 133.35 100.33 0)
+		(lib_id "power:GND")
+		(at 68.58 69.85 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "8df262ba-bc9d-5a81-bfc3-c84c5ae2d256")
+		(uuid "21795ba2-7bfc-59e7-a6ff-52daac841ce4")
 		(property
 			"Reference"
-			"#PWR22005"
-			(at 133.35 97.79 0)
+			"#PWR22001"
+			(at 68.58 67.31 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3547,8 +3693,8 @@
 		)
 		(property
 			"Value"
-			"+3V3"
-			(at 133.35 96.774 0)
+			"GND"
+			(at 68.58 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3558,7 +3704,7 @@
 		(property
 			"Footprint"
 			""
-			(at 133.35 100.33 0)
+			(at 68.58 69.85 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3569,7 +3715,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 133.35 100.33 0)
+			(at 68.58 69.85 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3586,7 +3732,7 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22005")
+					(reference "#PWR22001")
 					(unit 1)
 				)
 			)
@@ -3594,17 +3740,17 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 162.56 82.55 0)
+		(at 88.9 87.63 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "70181024-9991-5e43-9b67-850dbc2ebda8")
+		(uuid "f9fc1990-ab2b-593e-849b-2fdc53c7b6ed")
 		(property
 			"Reference"
-			"#PWR22006"
-			(at 162.56 80.01 0)
+			"#PWR22002"
+			(at 88.9 85.09 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3615,7 +3761,7 @@
 		(property
 			"Value"
 			"GND"
-			(at 162.56 86.36 0)
+			(at 88.9 91.44 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3625,7 +3771,7 @@
 		(property
 			"Footprint"
 			""
-			(at 162.56 82.55 0)
+			(at 88.9 87.63 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3636,7 +3782,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 162.56 82.55 0)
+			(at 88.9 87.63 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3653,25 +3799,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22006")
+					(reference "#PWR22002")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "schgen:+5V_FAN")
-		(at 217.17 67.31 0)
+		(lib_id "power:GND")
+		(at 127 72.39 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "6d35287d-a6d1-5f1b-8c84-2d7e5202734c")
+		(uuid "8df262ba-bc9d-5a81-bfc3-c84c5ae2d256")
 		(property
 			"Reference"
-			"#PWR22007"
-			(at 217.17 64.77 0)
+			"#PWR22003"
+			(at 127 69.85 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3681,8 +3827,8 @@
 		)
 		(property
 			"Value"
-			"+5V_FAN"
-			(at 217.17 63.754 0)
+			"GND"
+			(at 127 76.2 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3692,7 +3838,7 @@
 		(property
 			"Footprint"
 			""
-			(at 217.17 67.31 0)
+			(at 127 72.39 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3703,7 +3849,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 217.17 67.31 0)
+			(at 127 72.39 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3720,25 +3866,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22007")
+					(reference "#PWR22003")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "power:+5V")
-		(at 219.71 80.01 0)
+		(lib_id "schgen:+5V_FAN")
+		(at 129.54 80.01 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "5ac50fdf-1554-5be8-b751-67ebc2ac6bc4")
+		(uuid "70181024-9991-5e43-9b67-850dbc2ebda8")
 		(property
 			"Reference"
-			"#PWR22008"
-			(at 219.71 77.47 0)
+			"#PWR22004"
+			(at 129.54 77.47 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3748,8 +3894,8 @@
 		)
 		(property
 			"Value"
-			"+5V"
-			(at 219.71 76.454 0)
+			"+5V_FAN"
+			(at 122.357 80.01 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3759,7 +3905,7 @@
 		(property
 			"Footprint"
 			""
-			(at 219.71 80.01 0)
+			(at 129.54 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3770,7 +3916,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 219.71 80.01 0)
+			(at 129.54 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3787,25 +3933,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22008")
+					(reference "#PWR22004")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
-		(at 233.68 64.77 0)
+		(lib_id "power:+3V3")
+		(at 118.11 100.33 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "9fa6ff67-e339-55c7-9cea-03f484ef041b")
+		(uuid "6d35287d-a6d1-5f1b-8c84-2d7e5202734c")
 		(property
 			"Reference"
-			"#PWR22009"
-			(at 233.68 62.23 0)
+			"#PWR22005"
+			(at 118.11 97.79 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3815,8 +3961,8 @@
 		)
 		(property
 			"Value"
-			"GND"
-			(at 233.68 68.58 0)
+			"+3V3"
+			(at 118.11 96.774 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3826,7 +3972,7 @@
 		(property
 			"Footprint"
 			""
-			(at 233.68 64.77 0)
+			(at 118.11 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3837,7 +3983,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 233.68 64.77 0)
+			(at 118.11 100.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3854,7 +4000,7 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22009")
+					(reference "#PWR22005")
 					(unit 1)
 				)
 			)
@@ -3862,17 +4008,17 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 205.74 95.25 0)
+		(at 147.32 82.55 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "8ed34f86-1292-56c7-a984-6a484c7425ee")
+		(uuid "5ac50fdf-1554-5be8-b751-67ebc2ac6bc4")
 		(property
 			"Reference"
-			"#PWR22010"
-			(at 205.74 92.71 0)
+			"#PWR22006"
+			(at 147.32 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3883,7 +4029,7 @@
 		(property
 			"Value"
 			"GND"
-			(at 205.74 99.06 0)
+			(at 147.32 86.36 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3893,7 +4039,7 @@
 		(property
 			"Footprint"
 			""
-			(at 205.74 95.25 0)
+			(at 147.32 82.55 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3904,7 +4050,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 205.74 95.25 0)
+			(at 147.32 82.55 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3921,25 +4067,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22010")
+					(reference "#PWR22006")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
-		(at 63.5 104.14 0)
+		(lib_id "schgen:+5V_FAN")
+		(at 201.93 67.31 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "9ebc50b2-9e84-53a2-9466-469f42fffccf")
+		(uuid "9fa6ff67-e339-55c7-9cea-03f484ef041b")
 		(property
 			"Reference"
-			"#PWR22011"
-			(at 63.5 101.6 0)
+			"#PWR22007"
+			(at 201.93 64.77 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3949,8 +4095,8 @@
 		)
 		(property
 			"Value"
-			"GND"
-			(at 63.5 107.95 0)
+			"+5V_FAN"
+			(at 201.93 63.754 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3960,7 +4106,7 @@
 		(property
 			"Footprint"
 			""
-			(at 63.5 104.14 0)
+			(at 201.93 67.31 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3971,7 +4117,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 63.5 104.14 0)
+			(at 201.93 67.31 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3988,7 +4134,7 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22011")
+					(reference "#PWR22007")
 					(unit 1)
 				)
 			)
@@ -3996,17 +4142,17 @@
 	)
 	(symbol
 		(lib_id "power:+5V")
-		(at 63.5 96.52 0)
+		(at 204.47 80.01 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "1ba61e3c-68f5-59ba-918f-a5cb517a19a6")
+		(uuid "8ed34f86-1292-56c7-a984-6a484c7425ee")
 		(property
 			"Reference"
-			"#PWR22012"
-			(at 63.5 93.98 0)
+			"#PWR22008"
+			(at 204.47 77.47 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4017,7 +4163,7 @@
 		(property
 			"Value"
 			"+5V"
-			(at 63.5 92.964 0)
+			(at 204.47 76.454 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4027,7 +4173,7 @@
 		(property
 			"Footprint"
 			""
-			(at 63.5 96.52 0)
+			(at 204.47 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4038,7 +4184,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 63.5 96.52 0)
+			(at 204.47 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4055,7 +4201,7 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22012")
+					(reference "#PWR22008")
 					(unit 1)
 				)
 			)
@@ -4063,17 +4209,17 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 73.66 104.14 0)
+		(at 218.44 64.77 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "e94fa1ca-d5b5-5fce-a175-e91c19ac0e80")
+		(uuid "9ebc50b2-9e84-53a2-9466-469f42fffccf")
 		(property
 			"Reference"
-			"#PWR22013"
-			(at 73.66 101.6 0)
+			"#PWR22009"
+			(at 218.44 62.23 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4084,7 +4230,7 @@
 		(property
 			"Value"
 			"GND"
-			(at 73.66 107.95 0)
+			(at 218.44 68.58 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4094,7 +4240,7 @@
 		(property
 			"Footprint"
 			""
-			(at 73.66 104.14 0)
+			(at 218.44 64.77 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4105,7 +4251,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 73.66 104.14 0)
+			(at 218.44 64.77 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4122,25 +4268,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22013")
+					(reference "#PWR22009")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "schgen:+5V_FAN")
-		(at 73.66 96.52 0)
+		(lib_id "power:GND")
+		(at 190.5 95.25 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "2b5f51ae-3deb-5e9f-bf94-cee79294c712")
+		(uuid "1ba61e3c-68f5-59ba-918f-a5cb517a19a6")
 		(property
 			"Reference"
-			"#PWR22014"
-			(at 73.66 93.98 0)
+			"#PWR22010"
+			(at 190.5 92.71 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4150,8 +4296,8 @@
 		)
 		(property
 			"Value"
-			"+5V_FAN"
-			(at 73.66 92.964 0)
+			"GND"
+			(at 190.5 99.06 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4161,7 +4307,7 @@
 		(property
 			"Footprint"
 			""
-			(at 73.66 96.52 0)
+			(at 190.5 95.25 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4172,7 +4318,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 73.66 96.52 0)
+			(at 190.5 95.25 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4189,25 +4335,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22014")
+					(reference "#PWR22010")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "schgen:+5V_FAN")
-		(at 96.52 116.84 0)
+		(lib_id "power:GND")
+		(at 48.26 104.14 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "6a3c3344-5e45-5ed7-b04b-7d0fbbc50f65")
+		(uuid "e94fa1ca-d5b5-5fce-a175-e91c19ac0e80")
 		(property
 			"Reference"
-			"#PWR22018"
-			(at 96.52 114.3 0)
+			"#PWR22011"
+			(at 48.26 101.6 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4217,8 +4363,8 @@
 		)
 		(property
 			"Value"
-			"+5V_FAN"
-			(at 96.52 113.284 0)
+			"GND"
+			(at 48.26 107.95 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4228,7 +4374,7 @@
 		(property
 			"Footprint"
 			""
-			(at 96.52 116.84 0)
+			(at 48.26 104.14 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4239,7 +4385,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 96.52 116.84 0)
+			(at 48.26 104.14 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4256,25 +4402,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22018")
+					(reference "#PWR22011")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "power:PWR_FLAG")
-		(at 96.52 119.38 180)
+		(lib_id "power:+5V")
+		(at 48.26 96.52 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "18d9fda2-2caf-5b1c-b06e-2e3e98ffa9bd")
+		(uuid "2b5f51ae-3deb-5e9f-bf94-cee79294c712")
 		(property
 			"Reference"
-			"#FLG22004"
-			(at 96.52 116.84 0)
+			"#PWR22012"
+			(at 48.26 93.98 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4284,19 +4430,18 @@
 		)
 		(property
 			"Value"
-			"PWR_FLAG"
-			(at 96.52 121.92 0)
+			"+5V"
+			(at 48.26 92.964 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(hide yes)
 			)
 		)
 		(property
 			"Footprint"
 			""
-			(at 96.52 119.38 0)
+			(at 48.26 96.52 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4307,7 +4452,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 96.52 119.38 0)
+			(at 48.26 96.52 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4324,25 +4469,25 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#FLG22004")
+					(reference "#PWR22012")
 					(unit 1)
 				)
 			)
 		)
 	)
 	(symbol
-		(lib_id "schgen:+5V_FAN")
-		(at 66.04 129.54 0)
+		(lib_id "power:GND")
+		(at 58.42 104.14 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "31ef6b69-aa2e-562c-ba96-1b5f405fa5c6")
+		(uuid "6a3c3344-5e45-5ed7-b04b-7d0fbbc50f65")
 		(property
 			"Reference"
-			"#PWR22019"
-			(at 66.04 127 0)
+			"#PWR22013"
+			(at 58.42 101.6 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4352,19 +4497,18 @@
 		)
 		(property
 			"Value"
-			"+5V_FAN"
-			(at 66.04 125.984 0)
+			"GND"
+			(at 58.42 107.95 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(hide yes)
 			)
 		)
 		(property
 			"Footprint"
 			""
-			(at 66.04 129.54 0)
+			(at 58.42 104.14 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4375,7 +4519,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 66.04 129.54 0)
+			(at 58.42 104.14 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4392,7 +4536,411 @@
 				"Zynq_Motor_Carrier"
 				(path
 					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
-					(reference "#PWR22019")
+					(reference "#PWR22013")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "schgen:+5V_FAN")
+		(at 58.42 96.52 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "18d9fda2-2caf-5b1c-b06e-2e3e98ffa9bd")
+		(property
+			"Reference"
+			"#PWR22014"
+			(at 58.42 93.98 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Value"
+			"+5V_FAN"
+			(at 58.42 92.964 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property
+			"Footprint"
+			""
+			(at 58.42 96.52 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Datasheet"
+			""
+			(at 58.42 96.52 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin
+			"1"
+			(uuid "d5e1f35d-0d2b-544b-994a-1004964013c2")
+		)
+		(instances
+			(project
+				"Zynq_Motor_Carrier"
+				(path
+					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
+					(reference "#PWR22014")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "schgen:+5V_FAN")
+		(at 241.3 80.01 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "31ef6b69-aa2e-562c-ba96-1b5f405fa5c6")
+		(property
+			"Reference"
+			"#PWR22015"
+			(at 241.3 77.47 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Value"
+			"+5V_FAN"
+			(at 241.3 76.454 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property
+			"Footprint"
+			""
+			(at 241.3 80.01 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Datasheet"
+			""
+			(at 241.3 80.01 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin
+			"1"
+			(uuid "327934b6-7ba0-5f7d-85d0-66de242d40e4")
+		)
+		(instances
+			(project
+				"Zynq_Motor_Carrier"
+				(path
+					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
+					(reference "#PWR22015")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 241.3 97.79 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "88f5b57f-b287-598b-be78-16b23d7d2583")
+		(property
+			"Reference"
+			"#PWR22016"
+			(at 241.3 95.25 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Value"
+			"GND"
+			(at 241.3 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property
+			"Footprint"
+			""
+			(at 241.3 97.79 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Datasheet"
+			""
+			(at 241.3 97.79 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin
+			"1"
+			(uuid "59bf350c-05fa-59be-aa17-070c5a49fd56")
+		)
+		(instances
+			(project
+				"Zynq_Motor_Carrier"
+				(path
+					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
+					(reference "#PWR22016")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "schgen:+5V_FAN")
+		(at 81.28 116.84 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "7106f006-e258-5399-83eb-4e4f59e1fae2")
+		(property
+			"Reference"
+			"#PWR22020"
+			(at 81.28 114.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Value"
+			"+5V_FAN"
+			(at 81.28 113.284 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property
+			"Footprint"
+			""
+			(at 81.28 116.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Datasheet"
+			""
+			(at 81.28 116.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin
+			"1"
+			(uuid "f93288bd-c68f-5be5-80b6-b5cee54218f9")
+		)
+		(instances
+			(project
+				"Zynq_Motor_Carrier"
+				(path
+					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
+					(reference "#PWR22020")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 81.28 119.38 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "a1d9c953-8587-5025-ad31-f94ca84c8272")
+		(property
+			"Reference"
+			"#FLG22004"
+			(at 81.28 116.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Value"
+			"PWR_FLAG"
+			(at 81.28 121.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Footprint"
+			""
+			(at 81.28 119.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Datasheet"
+			""
+			(at 81.28 119.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin
+			"1"
+			(uuid "6c9820c1-d8f9-59fb-9ad6-c1ad77825e6a")
+		)
+		(instances
+			(project
+				"Zynq_Motor_Carrier"
+				(path
+					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
+					(reference "#FLG22004")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "schgen:+5V_FAN")
+		(at 50.8 129.54 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f3647413-595b-58b8-abde-6a3775c671c7")
+		(property
+			"Reference"
+			"#PWR22021"
+			(at 50.8 127 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Value"
+			"+5V_FAN"
+			(at 50.8 125.984 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Footprint"
+			""
+			(at 50.8 129.54 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Datasheet"
+			""
+			(at 50.8 129.54 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin
+			"1"
+			(uuid "61c5318d-8767-57ec-9022-19b344315723")
+		)
+		(instances
+			(project
+				"Zynq_Motor_Carrier"
+				(path
+					"/3a9247f0-eda1-5372-abd4-13ed85406cf4/0beba981-d90e-520b-9e2f-6c04341642c3"
+					(reference "#PWR22021")
 					(unit 1)
 				)
 			)

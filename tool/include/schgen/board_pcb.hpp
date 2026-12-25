@@ -46,6 +46,8 @@ struct RoutedBoardFiles {
     std::string board_text, report, setup_text, left;
     bool complete = false, ready = false;
     std::string ready_report;
+    bool dfm_ok = true;
+    std::string dfm_report = {};
 };
 struct SeriesPairContinuation {
     std::string one, two, net_class, source_one, source_two;

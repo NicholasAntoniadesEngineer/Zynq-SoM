@@ -35,18 +35,25 @@ inline constexpr NamedConstant eject_budget{"eject_budget", 4000, "positions", "
     "positions checked in total to free one jam"};
 inline constexpr NamedConstant pinned_rows{"pinned_rows", 4, "rows", "report",
     "most frequent reasons named for a cluster that stops an edge"};
-inline constexpr NamedConstant order_patience{"order_patience", 1, "orders", "policy",
+inline constexpr NamedConstant order_patience{"order_patience", 3, "orders", "policy",
     "edge orders tried in a row without a smaller board or shorter airwire before the search stops"};
 inline constexpr NamedConstant relocate_choices{"relocate_choices", 4, "seats", "policy",
     "legal relocation seats compared by weighted airwire length before one is taken for a jammed part or bundle"};
 inline constexpr NamedConstant fall_wire_slack{"fall_wire_slack", 2.0e6, "nm", "policy",
     "maximum weighted airwire increase permitted when a cluster falls inward before an edge step"};
+inline constexpr NamedConstant fall_edge_margin{"fall_edge_margin", 6.0e6, "nm", "policy",
+    "distance from an outer board edge within which a perimeter-blocking cluster receives relaxed inward-fall wire slack"};
+inline constexpr NamedConstant fall_edge_slack{"fall_edge_slack", 8.0e6, "nm", "policy",
+    "maximum weighted airwire increase permitted when a perimeter-blocking cluster falls inward before an edge step"};
+inline constexpr NamedConstant bundle_rigid_max{"bundle_rigid_max", 10.0e6, "nm", "policy",
+    "maximum rigid pad-gap reach that welds two parts into one indivisible squeeze bundle"};
 inline constexpr NamedConstant squeeze_workers{"squeeze_workers", 4, "threads", "policy",
     "maximum parallel worker threads used for independent deterministic squeeze trials"};
 inline constexpr std::array squeeze_registry{search_pitch, part_reach, unit_reach, first_step, last_step,
                                              step_ratio, settle_rounds, wide_reach, wide_pitch, order_patience, eject_depth,
                                              eject_width, eject_branch, eject_budget, pinned_rows, relocate_choices,
-                                             fall_wire_slack, squeeze_workers};
+                                             fall_wire_slack, fall_edge_margin, fall_edge_slack, bundle_rigid_max,
+                                             squeeze_workers};
 }
 
 enum class Side : std::uint8_t { north, south, west, east };

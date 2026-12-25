@@ -1,13 +1,11 @@
 pin completeness gate (every multi-pin IC pin is NETTED or explicit NC)
 ================================================================
 STATUS: REPORT-FIRST (does NOT fail the board yet; promotes to HARD-FAIL once the NC allowlist is fully blessed)
-93 multi-pin parts checked; 59 author-declared NC pins
+99 multi-pin parts checked; 55 author-declared NC pins
 silent floats: none
 
-NC ALLOWLIST — 0 blessed [seed], 59 to bless [new]:
+NC ALLOWLIST — 0 blessed [seed], 55 to bless [new]:
   [new]  stm32_debug_io:J1.6 (TC2030-IDC-NL Pin_6)
-  [new]  stm32_h7_clock:Y1.2 (8MHz NC)
-  [new]  stm32_h7_clock:Y1.4 (8MHz NC)
   [new]  stm32_h7_mcu:U1.8 (STM32H743ZIT6 PC14-OSC32_IN)
   [new]  stm32_h7_mcu:U1.9 (STM32H743ZIT6 PC15-OSC32_OUT)
   [new]  stm32_h7_mcu:U1.10 (STM32H743ZIT6 PF0)
@@ -24,8 +22,6 @@ NC ALLOWLIST — 0 blessed [seed], 59 to bless [new]:
   [new]  stm32_h7_mcu:U1.45 (STM32H743ZIT6 PC5)
   [new]  stm32_h7_mcu:U1.73 (STM32H743ZIT6 PB12)
   [new]  stm32_h7_mcu:U1.74 (STM32H743ZIT6 PB13)
-  [new]  stm32_h7_mcu:U1.75 (STM32H743ZIT6 PB14)
-  [new]  stm32_h7_mcu:U1.76 (STM32H743ZIT6 PB15)
   [new]  stm32_h7_mcu:U1.79 (STM32H743ZIT6 PD10)
   [new]  stm32_h7_mcu:U1.82 (STM32H743ZIT6 PD13)
   [new]  stm32_h7_mcu:U1.85 (STM32H743ZIT6 PD14)

@@ -42,8 +42,8 @@ every PNG below passed the netlist, ERC and visual gates.
 | [<img src="renders/pd_input.png" width="220" alt="pd_input">](renders/pd_input.png)<br>**pd_input** | [<img src="renders/power.png" width="220" alt="power">](renders/power.png)<br>**power** | [<img src="renders/power_mon.png" width="220" alt="power_mon">](renders/power_mon.png)<br>**power_mon** |
 | [<img src="renders/power_som.png" width="220" alt="power_som">](renders/power_som.png)<br>**power_som** | [<img src="renders/rj45_connector.png" width="220" alt="rj45_connector">](renders/rj45_connector.png)<br>**rj45_connector** | [<img src="renders/som_decoupling.png" width="220" alt="som_decoupling">](renders/som_decoupling.png)<br>**som_decoupling** |
 | [<img src="renders/som_j1.png" width="220" alt="som_j1">](renders/som_j1.png)<br>**som_j1** | [<img src="renders/som_j2.png" width="220" alt="som_j2">](renders/som_j2.png)<br>**som_j2** | [<img src="renders/som_j3.png" width="220" alt="som_j3">](renders/som_j3.png)<br>**som_j3** |
-| [<img src="renders/uart_bridge.png" width="220" alt="uart_bridge">](renders/uart_bridge.png)<br>**uart_bridge** | [<img src="renders/usb_uart_connector.png" width="220" alt="usb_uart_connector">](renders/usb_uart_connector.png)<br>**usb_uart_connector** | [<img src="renders/vbat_supply.1.png" width="220" alt="vbat_supply.1">](renders/vbat_supply.1.png)<br>**vbat_supply.1** |
-| [<img src="renders/vbat_supply.2.png" width="220" alt="vbat_supply.2">](renders/vbat_supply.2.png)<br>**vbat_supply.2** | [<img src="renders/vbat_supply.3.png" width="220" alt="vbat_supply.3">](renders/vbat_supply.3.png)<br>**vbat_supply.3** |   |
+| [<img src="renders/uart_bridge.1.png" width="220" alt="uart_bridge.1">](renders/uart_bridge.1.png)<br>**uart_bridge.1** | [<img src="renders/uart_bridge.2.png" width="220" alt="uart_bridge.2">](renders/uart_bridge.2.png)<br>**uart_bridge.2** | [<img src="renders/usb_uart_connector.png" width="220" alt="usb_uart_connector">](renders/usb_uart_connector.png)<br>**usb_uart_connector** |
+| [<img src="renders/vbat_supply.1.png" width="220" alt="vbat_supply.1">](renders/vbat_supply.1.png)<br>**vbat_supply.1** | [<img src="renders/vbat_supply.2.png" width="220" alt="vbat_supply.2">](renders/vbat_supply.2.png)<br>**vbat_supply.2** | [<img src="renders/vbat_supply.3.png" width="220" alt="vbat_supply.3">](renders/vbat_supply.3.png)<br>**vbat_supply.3** |
 
 | sheet | description |
 |---|---|
@@ -65,7 +65,7 @@ every PNG below passed the netlist, ERC and visual gates.
 | [som_j1](renders/som_j1.png) | SoM J1: power / USB / STM32 / JTAG / SDIO / ETH MDI |
 | [som_j2](renders/som_j2.png) | SoM J2: FPGA bank 13/33 IO + VCCO rails |
 | [som_j3](renders/som_j3.png) | SoM J3: FPGA bank 33/34/35 IO + VCCO rails |
-| [uart_bridge](renders/uart_bridge.png) | UART bridge: CP2102N USB-UART |
+| uart_bridge ([uart_bridge.1](renders/uart_bridge.1.png), [uart_bridge.2](renders/uart_bridge.2.png)) | UART bridge: CP2102N USB-UART |
 | [usb_uart_connector](renders/usb_uart_connector.png) | USB-C UFP console port -> CP2102N |
 | vbat_supply ([vbat_supply.1](renders/vbat_supply.1.png), [vbat_supply.2](renders/vbat_supply.2.png), [vbat_supply.3](renders/vbat_supply.3.png)) | Battery logic feed \| eFuse, cut-off latch, 8 V buck, USB-C diode OR |
 <!-- /schgen:gallery -->

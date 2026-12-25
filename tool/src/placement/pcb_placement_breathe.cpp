@@ -1,6 +1,8 @@
 #include "pcb_placement_internal.hpp"
 #include "schgen/board_decision_policy.hpp"
+#include "schgen/layout_adapter.hpp"
 #include "schgen/legalize.hpp"
+#include "schgen/pcb_escape.hpp"
 #include "schgen/precision_ops.hpp"
 
 namespace schgen::pcb_placement {
@@ -142,6 +144,31 @@ void Placer::breathe(const std::string &phase) {
                                FloorplanPoint{kPageOriginMm + width - 4.5, kPageOriginMm + height - 4.5},
                                FloorplanPoint{kPageOriginMm + 4.5, kPageOriginMm + height - 4.5}})
             top.stamp({fp.first - 1.2, fp.second - 1.2, fp.first + 1.2, fp.second + 1.2}, 1, &ctx.quantization);
+        const auto v1 = check_return_path(ctx.in.som_interface, ctx.in.return_path_footprints);
+        std::map<std::string, std::vector<std::string>> failing_pads;
+        for (const auto &v : v1.violations) failing_pads[v.ref].push_back(v.pad);
+        const double span = layout::constants::daughter_stitch_half_width.value;
+        for (const auto &[r, j] : som_refs) {
+            if (!pos.count(r) || !geometry.resolvable.count(r)) continue;
+            const auto fit = failing_pads.find(j);
+            if (fit == failing_pads.end()) continue;
+            const auto fp = mod(r);
+            if (!fp) continue;
+            const Box4 local_cor = pcb_escape_corridor_local(*fp);
+            const auto &at = pos.at(r);
+            const double rrot = rot(r);
+            for (const auto &pad_name : fit->second) {
+                for (const auto &[pname, ptype, px, py, prot, pw, ph] : fp->pads) {
+                    (void)ptype; (void)py; (void)prot; (void)pw; (void)ph;
+                    if (pname != pad_name) continue;
+                    const Box4 local_win{std::max(local_cor.x0, px - span), local_cor.y0,
+                                         std::min(local_cor.x1, px + span), local_cor.y1};
+                    const Box4 b = corridor_board_rect(local_win, at.first, at.second, rrot, &ctx.quantization);
+                    top.stamp(offset_rect(b, kPageOriginMm, kPageOriginMm), 1, &ctx.quantization);
+                    break;
+                }
+            }
+        }
     }
     for (const auto &r : fixed_parts)
         if (geometry.bbox_of.count(r) && geometry.resolvable.count(r))

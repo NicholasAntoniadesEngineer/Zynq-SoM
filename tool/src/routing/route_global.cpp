@@ -577,12 +577,23 @@ private:
         const std::uint32_t sink = static_cast<std::uint32_t>(count_);
         const std::vector<std::uint16_t>* over = drop ? &over_plane(net.net) : nullptr;
         for (const std::uint32_t goal : goals) goal_[goal] = mark_;
-        const std::size_t goal_column = goals.empty() ? 0 : column_of(goals.front()), goal_row = goals.empty() ? 0 : row_of(goals.front());
+        std::vector<std::pair<std::size_t, std::size_t>> goal_xy;
+        if (!drop) {
+            goal_xy.reserve(goals.size());
+            for (const std::uint32_t goal : goals) goal_xy.emplace_back(column_of(goal), row_of(goal));
+            std::sort(goal_xy.begin(), goal_xy.end());
+            goal_xy.erase(std::unique(goal_xy.begin(), goal_xy.end()), goal_xy.end());
+        }
         const auto ahead = [&](std::uint32_t at) {
-            if (drop) return 0.0;
+            if (drop || goal_xy.empty()) return 0.0;
             const std::size_t column = column_of(at), row = row_of(at);
-            const double across = static_cast<double>(column > goal_column ? column - goal_column : goal_column - column), down = static_cast<double>(row > goal_row ? row - goal_row : goal_row - row);
-            return std::max(across, down) + (std::sqrt(2.0) - 1) * std::min(across, down);
+            double best = std::numeric_limits<double>::max();
+            for (const auto& [goal_column, goal_row] : goal_xy) {
+                const double across = static_cast<double>(column > goal_column ? column - goal_column : goal_column - column);
+                const double down = static_cast<double>(row > goal_row ? row - goal_row : goal_row - row);
+                best = std::min(best, std::max(across, down) + (std::sqrt(2.0) - 1.0) * std::min(across, down));
+            }
+            return best;
         };
         open_heap_.clear();
         std::uint32_t serial = 0;

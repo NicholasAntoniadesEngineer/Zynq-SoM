@@ -1,80 +1,81 @@
 BOARD PLAN
-  airwire between blocks: 3596.2 of 7395.2 mm (48.6%); weighted by net kind 5668.5 of 9971.0 (56.8%)
-  block links: 53; pairs of links that cross between block centres: 113
+  airwire between blocks: 3983.6 of 6951.3 mm (57.3%); weighted by net kind 6530.1 of 9989.7 (65.4%)
+  block links: 54; pairs of links that cross between block centres: 103
   blocks, most spread first (parts, own area mm2, hull mm2, hull over own area; edge parts, fixed parts and test points left out of the areas):
-    bringup_en: 15, 57, 514, 9.0
-    can_bus: 11, 209, 1644, 7.9
-    debug_boot: 11, 330, 2138, 6.5
-    fan: 10, 83, 464, 5.6
-    power: 50, 410, 2216, 5.4
-    vbat_supply: 59, 724, 2860, 4.0
-    board_control: 23, 167, 573, 3.4
-    power_mon: 10, 112, 363, 3.2
-    power_som: 20, 190, 582, 3.1
-    esc_power_and_control: 91, 1779, 4150, 2.3
-    pd_input: 14, 139, 294, 2.1
-    usb_uart_connector: 5, 26, 55, 2.1
-    microsd: 15, 58, 115, 2.0
-    uart_bridge: 10, 48, 78, 1.6
-    ethernet: 11, 347, 553, 1.6
-    rj45_connector: 3, 345, 465, 1.3
+    fan: 12, 86, 610, 7.1
+    power: 50, 410, 2246, 5.5
+    vbat_supply: 59, 724, 3546, 4.9
+    power_mon: 12, 115, 500, 4.3
+    can_bus: 13, 212, 817, 3.9
+    pd_input: 16, 142, 498, 3.5
+    board_control: 23, 167, 480, 2.9
+    uart_bridge: 16, 56, 155, 2.8
+    bringup_en: 15, 57, 144, 2.5
+    debug_boot: 11, 330, 685, 2.1
+    esc_power_and_control: 91, 1779, 3596, 2.0
+    power_som: 20, 190, 371, 2.0
+    usb_uart_connector: 5, 26, 49, 1.9
+    microsd: 17, 61, 105, 1.7
+    ethernet: 11, 347, 513, 1.5
+    rj45_connector: 3, 345, 429, 1.2
     mechanical: 9, 0, 0, 0.0
     som_decoupling: 18, 0, 0, 0.0
     som_j1 (module): 1, 0, 0, 0.0
     som_j2 (module): 1, 0, 0, 0.0
     som_j3 (module): 1, 0, 0, 0.0
   links, heaviest first (weighted mm, mm, nets):
-    ethernet - som_j1: 1434.3, 358.6, 8
-    ethernet - rj45_connector: 907.6, 226.9, 8
-    microsd - som_j1: 582.1, 145.5, 6
-    pd_input - som_j1: 384.5, 159.3, 4
-    esc_power_and_control - som_j2: 357.3, 370.1, 17
-    som_j1 - debug_boot: 315.4, 315.4, 11
-    board_control - esc_power_and_control: 297.8, 317.3, 7
-    esc_power_and_control - som_j3: 139.1, 152.2, 5
-    uart_bridge - som_j2: 135.8, 135.8, 2
-    uart_bridge - usb_uart_connector: 126.1, 38.9, 3
-    esc_power_and_control - som_j1: 105.6, 105.6, 2
-    fan - som_j2: 88.7, 88.7, 2
-    bringup_en - som_j1: 72.2, 72.2, 3
-    board_control - som_j1: 68.3, 68.3, 3
-    microsd - som_j2: 67.7, 67.7, 1
-    power - power_mon: 62.8, 138.3, 6
-    board_control - vbat_supply: 61.1, 61.1, 2
-    power_mon - vbat_supply: 58.0, 29.0, 1
-    pd_input - board_control: 53.4, 53.4, 1
-    power - bringup_en: 50.6, 50.6, 3
-    uart_bridge - som_j1: 46.2, 46.2, 2
-    board_control - bringup_en: 45.3, 64.5, 4
-    can_bus - som_j2: 43.5, 43.5, 2
-    can_bus - esc_power_and_control: 41.4, 41.4, 1
-    board_control - power_mon: 40.2, 40.2, 1
-    pd_input - vbat_supply: 38.3, 19.2, 1
-    power_mon - som_j1: 35.9, 35.9, 2
-    vbat_supply - esc_power_and_control: 6.0, 18.0, 2
-    board_control - som_j3: 3.2, 13.4, 2
-    pd_input - power_mon: 0.0, 14.4, 1
-    board_control - som_decoupling: 0.0, 8.1, 1
-    board_control - debug_boot: 0.0, 10.0, 1
-    power - can_bus: 0.0, 14.4, 2
-    power - esc_power_and_control: 0.0, 27.4, 1
-    power - microsd: 0.0, 25.4, 2
-    power - debug_boot: 0.0, 28.9, 1
-    power_mon - power_som: 0.0, 2.8, 1
-    power_mon - fan: 0.0, 21.4, 2
-    power_mon - microsd: 0.0, 9.6, 1
-    power_mon - debug_boot: 0.0, 5.6, 1
-    power_som - som_decoupling: 0.0, 6.1, 1
-    som_decoupling - bringup_en: 0.0, 13.0, 1
-    som_decoupling - can_bus: 0.0, 6.7, 1
-    som_decoupling - esc_power_and_control: 0.0, 19.1, 1
-    som_decoupling - som_j1: 0.0, 4.4, 2
+    ethernet - som_j1: 1311.1, 327.8, 8
+    microsd - som_j1: 853.2, 213.3, 6
+    ethernet - rj45_connector: 733.1, 183.3, 8
+    uart_bridge - usb_uart_connector: 699.0, 210.1, 3
+    som_j1 - debug_boot: 475.4, 475.4, 11
+    esc_power_and_control - som_j2: 452.2, 456.0, 17
+    pd_input - som_j1: 315.5, 132.2, 4
+    board_control - esc_power_and_control: 226.6, 226.6, 4
+    esc_power_and_control - som_j3: 211.5, 211.5, 4
+    esc_power_and_control - som_j1: 152.6, 152.6, 3
+    power - power_mon: 126.9, 109.6, 6
+    pd_input - vbat_supply: 94.0, 47.0, 1
+    can_bus - som_j2: 90.8, 90.8, 2
+    uart_bridge - som_j2: 83.7, 83.7, 2
+    uart_bridge - som_j1: 82.8, 82.8, 2
+    fan - som_j2: 69.0, 69.0, 2
+    bringup_en - som_j1: 66.4, 66.4, 3
+    power - bringup_en: 62.8, 62.8, 3
+    board_control - som_j2: 54.6, 54.6, 1
+    microsd - som_j2: 50.8, 50.8, 1
+    vbat_supply - esc_power_and_control: 47.2, 23.6, 1
+    power_mon - vbat_supply: 44.1, 22.0, 1
+    power_mon - som_j1: 42.2, 42.2, 2
+    board_control - vbat_supply: 41.9, 50.8, 3
+    can_bus - esc_power_and_control: 39.1, 19.5, 1
+    board_control - som_j1: 36.7, 36.7, 3
+    board_control - bringup_en: 24.5, 30.4, 4
+    pd_input - board_control: 22.2, 41.3, 2
+    board_control - power_mon: 14.6, 14.6, 1
+    board_control - som_j3: 5.5, 5.5, 1
+    pd_input - bringup_en: 0.0, 7.8, 1
+    board_control - som_decoupling: 0.0, 20.1, 2
+    power - fan: 0.0, 19.0, 1
+    power - esc_power_and_control: 0.0, 38.1, 1
+    power - microsd: 0.0, 13.3, 2
+    power - debug_boot: 0.0, 15.7, 1
+    power_mon - power_som: 0.0, 8.9, 1
+    power_mon - som_decoupling: 0.0, 11.7, 1
+    power_mon - bringup_en: 0.0, 6.0, 1
+    power_mon - fan: 0.0, 28.0, 1
+    power_mon - microsd: 0.0, 20.9, 2
+    power_mon - debug_boot: 0.0, 23.3, 1
+    power_som - som_decoupling: 0.0, 1.9, 1
+    power_som - som_j1: 0.0, 12.6, 1
+    som_decoupling - som_j1: 0.0, 9.0, 2
     som_decoupling - som_j2: 0.0, 7.7, 1
     som_decoupling - som_j3: 0.0, 4.7, 1
-    som_decoupling - debug_boot: 0.0, 13.5, 1
-    uart_bridge - microsd: 0.0, 19.3, 1
-    bringup_en - debug_boot: 0.0, 5.5, 1
-    fan - som_j3: 0.0, 21.1, 1
-    can_bus - rj45_connector: 0.0, 18.1, 1
+    uart_bridge - esc_power_and_control: 0.0, 18.4, 1
+    fan - can_bus: 0.0, 42.5, 1
+    fan - rj45_connector: 0.0, 21.5, 1
+    can_bus - rj45_connector: 0.0, 6.5, 1
+    esc_power_and_control - debug_boot: 0.0, 31.7, 1
+    rj45_connector - som_j3: 0.0, 9.8, 1
     som_j2 - som_j3: 0.0, 11.5, 1
 

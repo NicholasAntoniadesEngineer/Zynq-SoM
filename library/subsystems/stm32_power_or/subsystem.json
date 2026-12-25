@@ -270,32 +270,35 @@
       "part": "C6",
       "role": "set",
       "pin": "U3.1"
+    },
+    {
+      "part": "Q1",
+      "role": "limit",
+      "pin": "U1.5"
+    },
+    {
+      "part": "Q2",
+      "role": "limit",
+      "pin": "U2.5"
+    },
+    {
+      "part": "Q3",
+      "role": "limit",
+      "pin": "U3.5"
     }
   ],
   "free": [
     {
       "part": "U1",
-      "reason": "ideal-diode controller; it sits with Q1 on the USB-C VBUS path"
-    },
-    {
-      "part": "Q1",
-      "reason": "ideal-diode FET; it sits with U1 on the USB-C VBUS path"
+      "reason": "ideal-diode controller; anchors Q1 on the USB-C VBUS path"
     },
     {
       "part": "U2",
-      "reason": "ideal-diode controller; it sits with Q2 on the carrier USB_VBUS path"
-    },
-    {
-      "part": "Q2",
-      "reason": "ideal-diode FET; it sits with U2 on the carrier USB_VBUS path"
+      "reason": "ideal-diode controller; anchors Q2 on the carrier USB_VBUS path"
     },
     {
       "part": "U3",
-      "reason": "ideal-diode controller; it sits with Q3 on the carrier +5V_SOM path"
-    },
-    {
-      "part": "Q3",
-      "reason": "ideal-diode FET; it sits with U3 on the carrier +5V_SOM path"
+      "reason": "ideal-diode controller; anchors Q3 on the carrier +5V_SOM path"
     },
     {
       "part": "TP1",

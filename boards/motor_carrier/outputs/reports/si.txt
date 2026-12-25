@@ -1,1 +1,1 @@
-FAIL: PCB emission must precede SI extension
+SI constraints: 11 diff pairs, 5 length-match groups emitted — every declared pair covered.

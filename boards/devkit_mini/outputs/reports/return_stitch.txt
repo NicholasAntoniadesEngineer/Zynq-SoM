@@ -10,11 +10,11 @@ RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm, HARD, class-blind)
     J2: 28 contacts, 0 uncovered
     J3: 0 contacts, 0 uncovered
   triage-ranked coverage (GENUINE first — ordering only, never a waiver):
-    [LOW     ] J1 pad  90 IO_L5_P_35                   -> 1.3550 mm
+    [LOW     ] J1 pad  90 GPIO_B_2                     -> 1.3550 mm
     [LOW     ] J2 pad  10 IO_L24_P_13                  -> 1.6841 mm
     [LOW     ] J2 pad  11 ZYNQ_PS_UART0_CTS_N          -> 1.4819 mm
-    [LOW     ] J2 pad  20 IO_L2_P_13                   -> 1.6841 mm
-    [LOW     ] J2 pad  29 IO_L13_MRCC_P_13             -> 1.6841 mm
+    [LOW     ] J2 pad  20 GPIO_A_6                     -> 1.6841 mm
+    [LOW     ] J2 pad  29 GPIO_A_0                     -> 1.6841 mm
     [LOW     ] J2 pad  30 IO_L16_P_13                  -> 1.6841 mm
     [LOW     ] J2 pad  31 IO_L23_N_13                  -> 1.4819 mm
     [LOW     ] J2 pad  32 IO_L17_N_13                  -> 1.4819 mm
@@ -34,10 +34,10 @@ RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm, HARD, class-blind)
     [LOW     ] J2 pad  71 IO_L21_DQS_P_33              -> 1.6841 mm
     [LOW     ] J2 pad  72 IO_L24_P_33                  -> 1.6841 mm
     [LOW     ] J2 pad  80 IO_L18_N_33                  -> 1.4819 mm
-    [LOW     ] J2 pad  81 IO_L14_SRCC_P_33             -> 1.6841 mm
+    [LOW     ] J2 pad  81 GPIO_A_10                    -> 1.6841 mm
     [LOW     ] J2 pad  82 IO_L17_P_33                  -> 1.6841 mm
     [LOW     ] J2 pad  90 IO_L12_MRCC_P_33             -> 1.3697 mm
-    [LOW     ] J2 pad  91 IO_L11_SRCC_N_33             -> 1.3697 mm
+    [LOW     ] J2 pad  91 GPIO_A_13                    -> 1.3697 mm
     [LOW     ] J2 pad  92 IO_L10_P_33                  -> 1.3697 mm
 
   ---- return-path v1 verdict (SoM-design fact, quoted verbatim; NOT waived by this gate) ----

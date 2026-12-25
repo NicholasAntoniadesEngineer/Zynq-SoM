@@ -1,9 +1,12 @@
 bom value gate (LCSC actual value == declared value)
 ============================================================
-catalog: 116 LCSC codes; 111 inline-passive checks
+catalog: 121 LCSC codes; 120 inline-passive checks
 mismatches: none
 
-UNVERIFIED — reported, NOT failing (4):
+UNVERIFIED — reported, NOT failing (7):
+  debug_boot:J3 'HDR_2X4_254_SMD' LCSC C192300 (not in catalog)
+  debug_boot:J4 'HDR_2X10_254_SMD' LCSC C42372532 (not in catalog)
+  debug_boot:J5 'HDR_2X10_254_SMD' LCSC C42372532 (not in catalog)
   fan:J1 'ZX-SH1.0-4PLT' LCSC C7430453 (not in catalog)
   som_j1:J1 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
   som_j2:J2 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)

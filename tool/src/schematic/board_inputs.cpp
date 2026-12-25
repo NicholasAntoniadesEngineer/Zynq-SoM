@@ -216,6 +216,11 @@ PcbPlacementInput load_board_inputs(const ProjectPaths& paths,
         if (!fs::is_regular_file(dossier)) throw std::runtime_error(ref + ": cannot resolve return-path footprint dossier");
         result.return_path_footprints.emplace(ref, snapshot(dossier));
     }
+    if (floor.project.daughter_mode) {
+        const ReturnPathResult rp = check_return_path(result.som_interface, result.return_path_footprints);
+        for (const ReturnPathViolation& v : rp.violations)
+            floor.return_path_violations.emplace_back(v.ref, v.pad);
+    }
     result.land_spacing = board_land_spacing(facts, result.netlist, floor.power);
     if (options.compact_search)
         result.owned_groups = resolve_owned_group_inputs(paths, circuits, result);

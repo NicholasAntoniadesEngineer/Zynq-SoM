@@ -312,7 +312,7 @@ LayerRenderImage render_single_layer_job(const std::string& exe, const fs::path&
     const fs::path tmp_pdf = tmp_dir / (job.name + ".pdf");
     const fs::path tmp_png = tmp_dir / job.name;
     const std::vector<std::string> command{
-        exe, "pcb", "export", "pdf", "--layers", csv, "--mode-single", "-o", tmp_pdf.string(), abs_pcb.string()
+        exe, "pcb", "export", "pdf", "--layers", csv, "--mode-single", "--check-zones", "-o", tmp_pdf.string(), abs_pcb.string()
     };
     const auto r = run_process(command, options.timeout);
     if (r.exit_code != 0 || !fs::is_regular_file(tmp_pdf)) {

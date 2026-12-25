@@ -838,7 +838,14 @@ PartFacts load_part_facts(const std::filesystem::path& file) {
     facts.control_grid = section_from<ControlGridFact>(root, file, "control_grid", true, control_grid_from);
     facts.model_overrides = section_from<ModelOverrideFact>(root, file, "model_overrides", true, model_override_from);
     facts.footprint_aliases = section_from<FootprintAliasFact>(root, file, "footprint_aliases", false, footprint_alias_from);
-    facts.lands = section_from<LandFact>(root, file, "lands", true, land_from);
+    facts.lands = section_from<LandFact>(root, file, "lands", false, land_from);
+    for (const auto& [key, fact] : facts.lands) {
+        const std::string where = file.string() + " lands " + key;
+        const bool std_fp = key == fact.footprint && key.find(':') != std::string::npos &&
+                            key.find("..") == std::string::npos;
+        if (!std_fp && (!plain_folder_name(key) || !std::filesystem::is_directory(file.parent_path() / key)))
+            refuse(where + " names a part with no folder in " + file.parent_path().string());
+    }
     facts.electrical_spacing = electrical_spacing_from(root, file);
     facts.i2c_devices = pinned_section_from<I2cDeviceFact>(root, file, "i2c_devices", i2c_device_from);
     facts.i2c_bridges = pinned_section_from<I2cBridgeFact>(root, file, "i2c_bridges", i2c_bridge_from);

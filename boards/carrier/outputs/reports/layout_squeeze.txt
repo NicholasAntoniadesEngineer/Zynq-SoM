@@ -1,114 +1,128 @@
 SAME FACE: 205 parts held on the face of the pin they serve or of their heavy-current path (regulator loops, timing parts, heavy-current paths); 0 could not be brought to that face
 PROTECTION ORDER: 15 of 15 protection parts are the first part on their net after the connector pin and are held so; 0 were moved nearer to become so, and 0 parts ahead of one were moved back
-TALL PARTS: 3 clusters moved to give parts taller than the module's underside 3 mm from the module
-BOARD PLAN: 79 of 79 clusters seated by plan, 0 left where they stood, 0 without a seat, in 1 passes; taken; airwire 21600.3 to 18781.9 mm, weighted by net kind 36296.4 to 31530.8
-CLUSTERS DRAWN TOGETHER: 49 moves of 168 clusters in 3 passes; airwire 19045.2 to 18806.8 mm, weighted by net kind 31848.2 to 31519.4
-CLUSTER ARRANGEMENT: 168 tied clusters; parts and module span 161.764 x 142.913 mm as placed; squeezes to 18949.8 mm2 without rearranging
-        keep north+south+west+east: span 161.31 x 142.913 mm, 0 clusters moved after opening 0 mm on the kept sides, 1 tightening moves, squeezes to 19073.9 mm2, 0 could not leave
-  span of the taken arrangement is held by: north C32003, south U19003, west C6020, east C8001
+TALL PARTS: 0 clusters moved to give parts taller than the module's underside 3 mm from the module
+BOARD PLAN: 154 of 156 clusters seated by plan, 2 left where they stood, 0 without a seat, in 1 passes; taken; airwire 24335.3 to 20822.4 mm, weighted by net kind 38203.6 to 34253
+CLUSTERS DRAWN TOGETHER: 74 moves of 262 clusters in 4 passes; airwire 21074.2 to 20489.9 mm, weighted by net kind 34562.5 to 33882.7
+CLUSTER ARRANGEMENT: 262 tied clusters; parts and module span 160.731 x 141.8 mm as placed; squeezes to 18168.8 mm2 without rearranging
+  TAKEN keep north+south+west+east: span 157.843 x 141.8 mm, 0 clusters moved after opening 0 mm on the kept sides, 2 tightening moves, squeezes to 18168.8 mm2, 0 could not leave
+  span of the taken arrangement is held by: north C8002, south SW7006, west R32002, east U19003
   sides that cannot be cleared because a fixed or edge-bound cluster sits there: north, south, west, east
-  arranging took 0.00379613 s for 1 plans and 9.56696 s to squeeze the finalists
-OWNERSHIP: 380 authored 1 bridge 1 contract 77 released 7 signal; 0 off-sheet owners not found
-  parts within reach of the pin they serve: 175 to 359 of 412
-    SW7004 is 11.1438 mm from J25002 (reach 3 mm): SW7004 at 120.4,131.145 top, J25002 at 105,121.5 top; 1840 seats within reach; 993 copper board; 671 module_core board; 176 crowds an escape on the other face
-    SW7003 is 10.5327 mm from J25002 (reach 3 mm): SW7003 at 117.8,131.145 top, J25002 at 105,121.5 top; 1840 seats within reach; 1019 copper board; 621 module_core board; 200 crowds an escape on the other face
-    BT3001 is 9.24655 mm from J3001 (reach 3 mm): BT3001 at 141.17,133.06 top, J3001 at 148.43,122.43 top; 168 seats within reach; 168 crowds an escape on the other face
-    U12003 is 8.91532 mm from J12001 (reach 6 mm): U12003 at 48.2401,141.667 top, J12001 at 56.74,149.084 top; 7746 seats within reach; 5838 overlap J12001; 650 overlap C12001; 591 fanout J12001; 276 overlap U12001; 190 overlap R12001; 70 exit C12001; 40 overlap R12002; 32 exit R12001
-    R13002 is 8.31263 mm from J25002 (reach 3 mm): R13002 at 110.245,131.928 top, J25002 at 105,121.5 top; 4076 seats within reach; 1746 copper board; 633 exit J25002; 515 overlap C35012; 497 module_core board; 378 crowds an escape on the other face; 127 spacing C3003; 117 overlap C3003; 34 overlap C35007
-    SW33003 is 8.23929 mm from J25002 (reach 3 mm): SW33003 at 103.1,129.395 top, J25002 at 105,121.5 top; 1840 seats within reach; 936 copper board; 574 module_core board; 330 crowds an escape on the other face
-    SW33004 is 7.60861 mm from J25002 (reach 3 mm): SW33004 at 94.55,129.395 top, J25002 at 105,121.5 top; 1840 seats within reach; 1101 copper board; 558 module_core board; 181 crowds an escape on the other face
-    R13008 is 7.33194 mm from J25002 (reach 3 mm): R13008 at 105.795,128.602 top, J25002 at 105,121.5 top; 4076 seats within reach; 1678 copper board; 806 module_core board; 746 exit J25002; 646 overlap C35012; 50 contract R13001; 49 spacing C3003; 48 crowds an escape on the other face; 40 overlap C35007
-    R13006 is 6.8404 mm from J25002 (reach 3 mm): R13006 at 120.345,127.853 top, J25002 at 105,121.5 top; 4076 seats within reach; 1320 copper board; 1064 module_core board; 778 exit J25002; 588 overlap C35012; 299 contract R13001; 27 overlap C35007
-    SW33001 is 6.8201 mm from J25002 (reach 3 mm): SW33001 at 97.05,129.395 top, J25002 at 105,121.5 top; 1840 seats within reach; 793 copper board; 538 module_core board; 509 crowds an escape on the other face
-    R13001 is 6.77839 mm from J25002 (reach 3 mm): R13001 at 109.65,130.355 top, J25002 at 105,121.5 top; 4076 seats within reach; 1680 copper board; 629 exit J25002; 497 module_core board; 461 overlap C35012; 451 crowds an escape on the other face; 167 overlap C3003; 141 spacing C3003; 31 overlap C35007
-    R13007 is 6.45803 mm from J25002 (reach 3 mm): R13007 at 107.3,128.605 top, J25002 at 105,121.5 top; 4076 seats within reach; 1629 copper board; 856 module_core board; 778 exit J25002; 647 overlap C35012; 95 contract R13001; 36 overlap C35007; 20 spacing C3003; 13 crowds an escape on the other face
-OWNER HOLDS: 391 small parts held to the pin they serve; farthest 68.8019 mm before, 12.44 mm after
-OWNER ATTRACTION: 274 parts wanted a seat at the pin they serve, 241 seated (6 to the rear, 35 blockers moved aside, 3 seated together with the parts they are tied to, 9 took the nearest room beyond the first search); preferences met 175 to 359 of 412
-  routed airwire 23639.4 to 21568.3 mm
-FACE BALANCE: 138 of 148 movable clusters mirrored to the rear (266 parts); courtyard area top 7794.63 to 5975.38 mm2, rear 428.922 to 2248.17 mm2
-  10 clusters took a rear seat away from their mirrored place, 1 changed faces together with the parts in their way, 1 parts came up to the top in exchange, 0 face-bound parts were released from a copper field that went to the rear
-  tried mirrored in place only: 126 clusters (219 parts down, 0 up), squeezes to 18079.9 mm2
-  tried with seats away from the mirrored place, exchanges and releases: 138 clusters (266 parts down, 1 up), squeezes to 17794 mm2; KEPT
-  squeezed area with mirroring 17794 mm2, without 18949.8 mm2; kept the mirrored board
-  on the squeezed board, with seats away from the mirrored place, exchanges and releases: 2 of 8 movable clusters mirrored to the rear (4 parts, 1 away from their mirrored place, 0 exchanged, 0 parts up, 0 released); squeezed again 17794 to 17794 mm2; discarded
-  on the squeezed board, mirrored in place only: 1 of 7 movable clusters mirrored to the rear (3 parts, 0 away from their mirrored place, 0 exchanged, 0 parts up, 0 released); squeezed again 17794 to 17794 mm2; discarded
+  arranging took 0.00491258 s for 1 plans and 18.9673 s to squeeze the finalists
+OWNERSHIP: 398 authored 1 bridge 1 contract 77 released 7 signal; 0 off-sheet owners not found
+  parts within reach of the pin they serve: 201 to 376 of 430
+    R8003 is 18.7422 mm from J26003 (reach 3 mm): R8003 at 137.105,87.3 top, J26003 at 120,106.5 top; 6498 seats nearer than it is now; 2056 module_core board; 844 overlap J11001; 738 crowds an escape on the other face; 480 exit J26003; 356 contract R8001; 178 overlap J9002; 168 reserved thermal_pour_U11001_F; 146 reserved escape corridor of J24001
+    R8002 is 18.5653 mm from J26003 (reach 3 mm): R8002 at 135.355,87.15 top, J26003 at 120,106.5 top; 6576 seats nearer than it is now; 2122 module_core board; 828 overlap J11001; 734 crowds an escape on the other face; 490 exit J26003; 338 contract R8001; 192 reserved thermal_pour_U11001_F; 154 overlap J9002; 154 reserved escape corridor of J24001
+    R8001 is 18.2969 mm from J26003 (reach 3 mm): R8001 at 136.355,84.5 top, J26003 at 120,106.5 top; 6437 seats nearer than it is now; 1983 module_core board; 846 overlap J11001; 742 crowds an escape on the other face; 466 exit J26003; 340 contract R8002; 182 overlap J9002; 168 reserved thermal_pour_U11001_F; 148 reserved escape corridor of J24001
+    D3001 is 15.15 mm from U3001 (reach 15 mm): D3001 at 89.15,82.33 top, U3001 at 90.5,99.28 rear; 46722 seats within reach; 46722 rear face not permitted
+    SW33004 is 11.9229 mm from J25002 (reach 3 mm): SW33004 at 84.05,130.895 top, J25002 at 102,124 top; 1840 seats within reach; 912 copper board; 521 module_core board; 407 crowds an escape on the other face
+    SW33003 is 11.2983 mm from J25002 (reach 3 mm): SW33003 at 100.6,135.145 top, J25002 at 102,124 top; 1840 seats within reach; 694 copper board; 592 module_core board; 554 crowds an escape on the other face
+    SW7004 is 8.96252 mm from J25002 (reach 3 mm): SW7004 at 105.9,133.645 top, J25002 at 102,124 top; 1840 seats within reach; 1019 copper board; 797 module_core board; 24 crowds an escape on the other face
+    SW7003 is 8.61859 mm from J25002 (reach 3 mm): SW7003 at 103.3,132.895 top, J25002 at 102,124 top; 1840 seats within reach; 1148 copper board; 690 module_core board; 2 crowds an escape on the other face
+    R13006 is 8.06719 mm from J25002 (reach 3 mm): R13006 at 112.72,133.852 top, J25002 at 102,124 top; 4076 seats within reach; 1300 copper board; 1112 exit J25002; 850 module_core board; 234 crowds an escape on the other face; 149 overlap C6010; 140 spacing C6010; 126 contract R13001; 43 spacing C6007
+    R13002 is 7.86314 mm from R13001 (reach 2 mm): R13002 at 110.67,131.977 top, R13001 at 101.15,131.105 top; 990 seats within reach; 546 module_core board; 222 overlap C13001; 163 overlap R13001; 41 crowds an escape on the other face; 18 overlap SW7003
+    SW33001 is 7.79163 mm from J25002 (reach 3 mm): SW33001 at 96.105,130.8 top, J25002 at 102,124 top; 1840 seats within reach; 660 crowds an escape on the other face; 615 module_core board; 565 copper board
+    R13008 is 7.45491 mm from J25002 (reach 3 mm): R13008 at 110.42,134.352 top, J25002 at 102,124 top; 4076 seats within reach; 1674 copper board; 1177 exit J25002; 592 module_core board; 266 crowds an escape on the other face; 105 overlap Q36001; 101 spacing C6010; 62 overlap C6010; 61 spacing Q36001
+OWNER HOLDS: 409 small parts held to the pin they serve; farthest 74.9571 mm before, 18.7422 mm after
+OWNER ATTRACTION: 269 parts wanted a seat at the pin they serve, 248 seated (7 to the rear, 22 blockers moved aside, 0 seated together with the parts they are tied to, 13 took the nearest room beyond the first search); preferences met 201 to 377 of 430
+  routed airwire 26219.7 to 24372.7 mm
+FACE BALANCE: 123 of 145 movable clusters mirrored to the rear (276 parts); courtyard area top 10073.9 to 8153.27 mm2, rear 462.201 to 2382.84 mm2
+  13 clusters took a rear seat away from their mirrored place, 1 changed faces together with the parts in their way, 7 parts came up to the top in exchange, 0 face-bound parts were released from a copper field that went to the rear
+  tried mirrored in place only: 113 clusters (187 parts down, 0 up), squeezes to 19273.1 mm2
+  tried with seats away from the mirrored place, exchanges and releases: 123 clusters (276 parts down, 7 up), squeezes to 16912.5 mm2; KEPT
+  squeezed area with mirroring 16912.5 mm2, without 18168.8 mm2; kept the mirrored board
+  on the squeezed board, with seats away from the mirrored place, exchanges and releases: 16 of 21 movable clusters mirrored to the rear (18 parts, 7 away from their mirrored place, 0 exchanged, 3 parts up, 0 released); squeezed again 16912.5 to 16912.5 mm2; discarded
+  on the squeezed board, mirrored in place only: 5 of 18 movable clusters mirrored to the rear (5 parts, 0 away from their mirrored place, 0 exchanged, 0 parts up, 0 released); squeezed again 16912.5 to 16912.5 mm2; discarded
   rear-capable courtyard left on top when last examined, largest clusters:
     85.2232 mm2 C14001 and 7 more: held on top by top-only J14001; tied through hdmi_tx/proximity#4 (C14001 to U14001), then hdmi_tx/proximity#0 (U14001 to J14001)
     72.3144 mm2 C12001 and 8 more: held on top by top-only J12001; tied through hdmi_rx/proximity#3 (C12001 to U12001), then hdmi_rx/proximity#2 (U12001 to J12001)
     70.1864 mm2 C10001 and 8 more: held on top by top-only T10001; tied through ethernet/proximity#0 (C10001 to T10001)
-    69.6048 mm2 C21001: no mirrored seat within reach; 411 crowds an escape on the other face; 12 overlap C21001/C22016 on the rear; 12 overlap RS21003/C22016 on the rear; 6 spacing C21001/C22016 on the rear; no rear seat in any turn within 12 mm; changing faces with what is under it: J23001 is in the way and its cluster cannot change face
     51.3852 mm2 C16001 and 10 more: held on top by top-only J16001; tied through microsd/proximity#0 (C16001 to U16001), then microsd/proximity#5 (U16001 to J16001)
-    47.8716 mm2 C17004 and 2 more: held on top by top-only J17001; tied through face of owner of C17004 (C17004 to U17002), then pd_input/proximity#7 (U17002 to J17001)
-    42.7556 mm2 C21002: no mirrored seat within reach; 252 crowds an escape on the other face; 41 overlap C21002/TP8002 on the rear; 6 spacing C21002/TP8002 on the rear; no rear seat in any turn within 12 mm
-    40.5688 mm2 C13001: no mirrored seat within reach; 237 crowds an escape on the other face; 48 contract R13001/J25002 on top; no rear seat in any turn within 12 mm; changing faces with what is under it: J25002 is in the way and its cluster cannot change face
+    46.1972 mm2 D17001 and 1 more: held on top by top-only J17001; tied through pd_input/proximity#6 (D17001 to J17001)
+    40.5688 mm2 C13001: no mirrored seat within reach; 50 crowds an escape on the other face; no rear seat in any turn within 12 mm
     37.8832 mm2 R18002 and 3 more: held on top by top-only J18001; tied through face of owner of U18001 (R18002 to U18001), then pmod/proximity#0 (U18001 to J18001)
     37.8832 mm2 R18010 and 3 more: held on top by top-only J18002; tied through face of owner of U18003 (R18010 to U18003), then pmod/proximity#1 (U18003 to J18002)
     35.5032 mm2 C17001 and 6 more: held on top by top-only U17001; tied through pd_input/proximity#0 (C17001 to U17001)
     29.24 mm2 U19002 and 1 more: held on top by top-only J19001; tied through pmod_expansion/proximity#4 (U19002 to J19001)
-LAYOUT SQUEEZE: 172 x 146 mm to 164 x 108.5 mm, area 25112 to 17794 mm2 (-29.1414%)
-  routed airwire 19110.6 to 16606.6 mm
-  35 of 120 edge steps kept, 325 relocations, 112 pushes, 0 parts sunk to the rear, 11 jams freed (1 by moving neighbours aside in a chain, 1 by re-seating the cluster elsewhere on the board)
-  east stopped by R8003 contract J26003
-  height stopped by C10006 off_board C10006
-  north stopped by C10006 off_board C10006
-  south stopped by SW33004 fanout U14001
-  west stopped by J29001 overlap H34001
-  width stopped by R8003 contract J26003
-  14773 cluster steps taken toward the module before the edges moved
-  best of 2 edge orders, areas mm2: 17794 17794
-RESEAT AFTER SQUEEZE: 173 parts had drifted from the pin they serve, 104 reseated (0 to the rear, 3 to the nearest room beyond the first search); preferences met 348 to 362
-TURNED ABOUT: 110 two-pad parts turned half round where they stood, each because that shortened the wiring and broke no rule; airwire shorter by 96.8335 mm
-FACES: top 395 to 220, rear 161 to 336
-EDGE north: 164 mm long, connector bodies 61.16 mm (37.2927%): J29001 J31001 J16001 J17001 J32002
-EDGE south: 164 mm long, connector bodies 84.22 mm (51.3537%): J12001 J14001 J18001 J18002 J19001
-EDGE west: 108.5 mm long, connector bodies 0 mm (0%):
-EDGE east: 108.5 mm long, connector bodies 48.41 mm (44.6175%): J8001 J15001
-TOP FACE courtyard area by reason (rear holds 2176.37 mm2):
+    28.0112 mm2 C15003 and 7 more: held on top by top-only J15001; tied through lcd/proximity#7 (C15003 to J15001)
+    26.312 mm2 C29001 and 3 more: held on top by top-only J29001; tied through usb_jtag_connector/proximity#3 (C29001 to J29001)
+LAYOUT SQUEEZE: 166 x 151 mm to 137.5 x 123 mm, area 25066 to 16912.5 mm2 (-32.5281%)
+  routed airwire 20678.1 to 17846.3 mm
+  35 of 108 edge steps kept, 364 relocations, 271 pushes, 6 parts sunk to the rear, 9 jams freed (3 by moving neighbours aside in a chain, 0 by re-seating the cluster elsewhere on the board)
+  east stopped by J8001 fanout H34002
+  height stopped by T10001 fanout U16001
+  north stopped by T10001 fanout SW9001
+  south stopped by C13002 spacing SW33001
+  west stopped by J3001 fanout BT3001
+  width stopped by J8001 fanout H34002
+  12246 cluster steps taken toward the module before the edges moved
+  best of 4 edge orders, areas mm2: 16912.5 16912.5 16912.5 16912.5
+RESEAT AFTER SQUEEZE: 190 parts had drifted from the pin they serve, 108 reseated (2 to the rear, 2 to the nearest room beyond the first search); preferences met 361 to 380
+TURNED ABOUT: 125 two-pad parts turned half round where they stood, each because that shortened the wiring and broke no rule; airwire shorter by 132.517 mm
+FACES: top 404 to 226, rear 170 to 348
+EDGE north: 137.5 mm long, connector bodies 83.13 mm (60.4582%): J14001 J16001 J15001 J8001
+EDGE south: 137.5 mm long, connector bodies 17 mm (12.3636%): J12001
+EDGE west: 123 mm long, connector bodies 32.58 mm (26.4878%): J17001 J32002 J31001
+EDGE east: 123 mm long, connector bodies 61.08 mm (49.6585%): J29001 J18001 J18002 J19001
+TOP FACE courtyard area by reason (rear holds 2270.28 mm2):
     2249.24 mm2 edge connectors
     477.342 mm2 fixed parts
-    246.77 mm2 parts free to go to the rear
+    160.646 mm2 parts free to go to the rear
     13.69 mm2 parts that cannot be mirrored
-    677.235 mm2 parts tied to the face of a top-bound part
-    26.2832 mm2 top-only LEDs
+    685.176 mm2 parts tied to the face of a top-bound part
+    35.1032 mm2 top-only LEDs
     331.89 mm2 top-only battery holder
     1000.79 mm2 top-only connectors and headers
     405.743 mm2 top-only parts on controlled nets or with through holes
     618.2 mm2 top-only switches
 PLACEMENT INTEGRITY GATE: PASS
   mechanical/module-mating: checked 300, findings 0 [GATE]
-  mechanical/land-spacing: checked 22094, findings 0 [GATE]
-  mechanical/module-clearance: checked 208, findings 0 [GATE]
-  mechanical/module-escape-corridor: checked 1068, findings 0 [GATE]
-  mechanical/tall-part-beside-module: checked 217, findings 0 [MEASURED]
+  mechanical/land-spacing: checked 22133, findings 0 [GATE]
+  mechanical/module-clearance: checked 214, findings 0 [GATE]
+  mechanical/module-escape-corridor: checked 1104, findings 0 [GATE]
+  mechanical/tall-part-beside-module: checked 223, findings 0 [MEASURED]
   high_speed/controlled-net-needs-ground: checked 35, findings 0 [GATE]
-  high_speed/termination-distance-report: checked 24, findings 8 [MEASURED]
+  high_speed/termination-distance-report: checked 24, findings 12 [MEASURED]
   power/regulator-loop-one-face: checked 4, findings 0 [GATE]
   power/regulator-over-ground: checked 8, findings 0 [GATE]
-  power/input-capacitor-nearest: checked 7, findings 0 [MEASURED]
+  power/input-capacitor-nearest: checked 7, findings 1 [MEASURED]
   power/nothing-sensitive-under-inductor: checked 116, findings 0 [GATE]
   protection/protect-first-after-connector: checked 15, findings 0 [GATE]
   decoupling/bypass-on-pin-face-or-under: checked 99, findings 0 [GATE]
   sensing/sense-distance-report: checked 11, findings 0 [MEASURED]
   timing/timing-parts-on-crystal-face: checked 3, findings 0 [GATE]
-    FOUND termination-distance-report: R13002 (hdmi_rx_term) is 8.2675 mm from J25002 on HDMI_RX_D2_N; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13008 (hdmi_rx_term) is 7.33194 mm from J25002 on HDMI_RX_CLK_N; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13006 (hdmi_rx_term) is 6.8404 mm from J25002 on HDMI_RX_D0_N; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13001 (hdmi_rx_term) is 6.695 mm from J25002 on HDMI_RX_D2_P; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13007 (hdmi_rx_term) is 6.45803 mm from J25002 on HDMI_RX_CLK_P; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13005 (hdmi_rx_term) is 5.695 mm from J25002 on HDMI_RX_D0_P; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13004 (hdmi_rx_term) is 5.11232 mm from J25002 on HDMI_RX_D1_N; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13003 (hdmi_rx_term) is 4.19805 mm from J25002 on HDMI_RX_D1_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R8001 (camera) is 18.2969 mm from J26003 on CAM_D0_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R8003 (camera) is 17.7952 mm from J26003 on CAM_CLK_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R8002 (camera) is 17.4441 mm from J26003 on CAM_D1_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13006 (hdmi_rx_term) is 7.73194 mm from J25002 on HDMI_RX_D0_N; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13008 (hdmi_rx_term) is 7.45491 mm from J25002 on HDMI_RX_CLK_N; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13001 (hdmi_rx_term) is 7.04511 mm from J25002 on HDMI_RX_D2_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13002 (hdmi_rx_term) is 6.01533 mm from J25002 on HDMI_RX_D2_N; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: C10005 (ethernet) is 5.22883 mm from R10003.2; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13007 (hdmi_rx_term) is 4.96726 mm from J25002 on HDMI_RX_CLK_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13005 (hdmi_rx_term) is 4.35243 mm from J25002 on HDMI_RX_D0_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13004 (hdmi_rx_term) is 4.34842 mm from J25002 on HDMI_RX_D1_N; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13003 (hdmi_rx_term) is 4.2466 mm from J25002 on HDMI_RX_D1_P; the reach of a terminate part is 3 mm
+    FOUND input-capacitor-nearest: U20002 (power) input pin VIN2 (pad 12): the nearest authored part is C20009 (power) at 0.600956 mm, nearer than its input capacitor C20029 at 0.969901 mm
     NOTE module-mating: J24001 mates module J1: worst pad error 8.15239e-15 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE module-mating: J25002 mates module J2: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE module-mating: J26003 mates module J3: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE land-spacing: D1001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D16001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D17002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D19001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D20001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D20002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D20003 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D21001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D22004 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D27001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D27002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D27003 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D3001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D32001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D33001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D33002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D36001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D6001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D6002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D6003 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
@@ -122,122 +136,121 @@ PLACEMENT INTEGRITY GATE: PASS
     NOTE land-spacing: J24001 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
     NOTE land-spacing: J25002 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
     NOTE land-spacing: J26003 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
-    NOTE tall-part-beside-module: SW1001 (board_aux) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.04 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: SW9001 (debug_boot) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.03 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
     NOTE tall-part-beside-module: BT3001 (board_services) KH-CR1220-2 is 4.09991 mm tall, 2.59991 mm above the module underside at 1.5 mm, and 3.07 mm from the module body (battery_holder; highest point of the 3D model ${KIPRJMOD}/../parts/KH-CR1220-2/KH-CR1220-2.wrl)
-    NOTE tall-part-beside-module: C17002 (pd_input) 10u is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 3.1 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
-    NOTE tall-part-beside-module: U5003 (bringup_en_modules) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 3.1 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
-    NOTE tall-part-beside-module: SW9001 (debug_boot) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.1213 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
     NOTE tall-part-beside-module: J9001 (debug_boot) 878311420 is 5.89991 mm tall, 4.39991 mm above the module underside at 1.5 mm, and 3.13 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/878311420/878311420.wrl)
+    NOTE tall-part-beside-module: SW7001 (bringup_rails) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.22 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
     NOTE tall-part-beside-module: J11001 (fmc) Header_2x20_2.54mm is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 3.235 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x20_P2.54mm_Vertical.step)
-    NOTE tall-part-beside-module: J9002 (debug_boot) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 4.42 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
-    NOTE tall-part-beside-module: J36001 (fan) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 6.55 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
-    NOTE tall-part-beside-module: SW7006 (bringup_rails) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 6.97 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: U5001 (bringup_en_modules) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 8.43801 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
-    NOTE tall-part-beside-module: SW7001 (bringup_rails) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 8.55 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: U5010 (bringup_en_modules) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 8.93155 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
-    NOTE tall-part-beside-module: SW28001 (usb_jtag) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 9.51 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: U2001 (board_qwiic) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 11.42 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: U18002 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 14.561 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: J3001 (board_services) Header_1x03_2.54mm is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 14.58 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x03_P2.54mm_Vertical.step)
-    NOTE tall-part-beside-module: U18001 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 14.696 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: U12001 (hdmi_rx) M24C02-WMN6TP is 1.70002 mm tall, 0.200022 mm above the module underside at 1.5 mm, and 14.9635 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/M24C02-WMN6TP/M24C02-WMN6TP.wrl)
-    NOTE tall-part-beside-module: U18003 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 15.271 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: U18004 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 15.7734 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: J23001 (rj45_connector) KH-5224-8P8C-D is 16.3001 mm tall, 14.8001 mm above the module underside at 1.5 mm, and 15.8378 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl)
-    NOTE tall-part-beside-module: J2001 (board_qwiic) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 16.28 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
-    NOTE tall-part-beside-module: SW7002 (bringup_rails) DSHP08TSGER is 2.36068 mm tall, 0.860676 mm above the module underside at 1.5 mm, and 17.78 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP08TSGER/DSHP08TSGER.wrl)
-    NOTE tall-part-beside-module: J14001 (hdmi_tx) HDMI-019S is 5.69998 mm tall, 4.19998 mm above the module underside at 1.5 mm, and 18.3437 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl)
-    NOTE tall-part-beside-module: J12001 (hdmi_rx) HDMI-019S is 5.69998 mm tall, 4.19998 mm above the module underside at 1.5 mm, and 20.7786 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl)
-    NOTE tall-part-beside-module: U17002 (pd_input) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 20.8118 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: J18001 (pmod) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 23.031 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
-    NOTE tall-part-beside-module: J18002 (pmod) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 23.0399 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
-    NOTE tall-part-beside-module: J16001 (microsd) TF-01A is 1.94991 mm tall, 0.449906 mm above the module underside at 1.5 mm, and 23.1439 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl)
-    NOTE tall-part-beside-module: U32002 (usbc_otg) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 24.0618 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: U31001 (usb_uart_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 25.5455 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: SW19001 (pmod_expansion) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 25.809 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: C32003 (usbc_otg) 100u is 7.72008 mm tall, 6.22008 mm above the module underside at 1.5 mm, and 26.2018 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1C101M0605_100UF_16V/RVT1C101M0605_100UF_16V.wrl)
-    NOTE tall-part-beside-module: D17001 (pd_input) SMBJ22A is 2.15 mm tall, 0.65 mm above the module underside at 1.5 mm, and 27.7518 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SMB.step)
-    NOTE tall-part-beside-module: J17001 (pd_input) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 28.8459 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: J32002 (usbc_otg) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 28.8459 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: U19003 (pmod_expansion) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 29.9598 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: J31001 (usb_uart_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 30.4926 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: C10004 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 31.1821 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: U29001 (usb_jtag_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 33.0256 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: J19001 (pmod_expansion) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 33.0542 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
-    NOTE tall-part-beside-module: U19002 (pmod_expansion) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 33.7352 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: T10001 (ethernet) HX5008NLT is 6.37997 mm tall, 4.87997 mm above the module underside at 1.5 mm, and 34.6229 mm from the module body (transformer; highest point of the 3D model ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl)
-    NOTE tall-part-beside-module: C10003 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 35.9672 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: C10005 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 37.7854 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: J29001 (usb_jtag_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 38.7271 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: C10002 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 42.2107 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: C10001 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 47.5212 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: U15002 (lcd) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 54.1244 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: J8001 (camera) SFW15R-1STE1LF is 2.70993 mm tall, 1.20993 mm above the module underside at 1.5 mm, and 59.4177 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/SFW15R-1STE1LF/SFW15R-1STE1LF.wrl)
-    NOTE tall-part-beside-module: J15001 (lcd) AFC07-S40FCA-00 is 2 mm tall, 0.499996 mm above the module underside at 1.5 mm, and 59.4572 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/AFC07-S40FCA-00/AFC07-S40FCA-00.wrl)
-    NOTE termination-distance-report: R13002 (hdmi_rx_term) is 8.2675 mm from J25002 on HDMI_RX_D2_N; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13008 (hdmi_rx_term) is 7.33194 mm from J25002 on HDMI_RX_CLK_N; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13006 (hdmi_rx_term) is 6.8404 mm from J25002 on HDMI_RX_D0_N; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13001 (hdmi_rx_term) is 6.695 mm from J25002 on HDMI_RX_D2_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13007 (hdmi_rx_term) is 6.45803 mm from J25002 on HDMI_RX_CLK_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13005 (hdmi_rx_term) is 5.695 mm from J25002 on HDMI_RX_D0_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13004 (hdmi_rx_term) is 5.11232 mm from J25002 on HDMI_RX_D1_N; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13003 (hdmi_rx_term) is 4.19805 mm from J25002 on HDMI_RX_D1_P; the reach of a terminate part is 3 mm
+    NOTE tall-part-beside-module: J2001 (board_qwiic) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 5.0401 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: SW7002 (bringup_rails) DSHP08TSGER is 2.36068 mm tall, 0.860676 mm above the module underside at 1.5 mm, and 7.44 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP08TSGER/DSHP08TSGER.wrl)
+    NOTE tall-part-beside-module: U2001 (board_qwiic) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 7.5301 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: J36001 (fan) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 8.3 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: C17002 (pd_input) 10u is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 8.86213 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
+    NOTE tall-part-beside-module: U5004 (bringup_en_modules) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 9.55 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
+    NOTE tall-part-beside-module: SW1001 (board_aux) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 10.26 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: J9002 (debug_boot) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 10.42 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
+    NOTE tall-part-beside-module: U4002 (bringup_en) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 10.8 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
+    NOTE tall-part-beside-module: J23001 (rj45_connector) KH-5224-8P8C-D is 16.3001 mm tall, 14.8001 mm above the module underside at 1.5 mm, and 12.05 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl)
+    NOTE tall-part-beside-module: C10004 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 12.0849 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: T10001 (ethernet) HX5008NLT is 6.37997 mm tall, 4.87997 mm above the module underside at 1.5 mm, and 13.85 mm from the module body (transformer; highest point of the 3D model ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl)
+    NOTE tall-part-beside-module: U12001 (hdmi_rx) M24C02-WMN6TP is 1.70002 mm tall, 0.200022 mm above the module underside at 1.5 mm, and 14.7174 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/M24C02-WMN6TP/M24C02-WMN6TP.wrl)
+    NOTE tall-part-beside-module: J3001 (board_services) Header_1x03_2.54mm is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 16.9 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x03_P2.54mm_Vertical.step)
+    NOTE tall-part-beside-module: C10003 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 17.305 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: D17001 (pd_input) SMBJ22A is 2.15 mm tall, 0.65 mm above the module underside at 1.5 mm, and 18.1018 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SMB.step)
+    NOTE tall-part-beside-module: C32003 (usbc_otg) 100u is 7.72008 mm tall, 6.22008 mm above the module underside at 1.5 mm, and 18.5818 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1C101M0605_100UF_16V/RVT1C101M0605_100UF_16V.wrl)
+    NOTE tall-part-beside-module: J12001 (hdmi_rx) HDMI-019S is 5.69998 mm tall, 4.19998 mm above the module underside at 1.5 mm, and 18.5937 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl)
+    NOTE tall-part-beside-module: SW7006 (bringup_rails) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 18.74 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: U17002 (pd_input) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 20.5618 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: SW19001 (pmod_expansion) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 21.169 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: U32002 (usbc_otg) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 23.0618 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: U31001 (usb_uart_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 23.8118 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: SW28001 (usb_jtag) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 24.01 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: C10002 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 24.025 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: C10005 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 26.405 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: C10001 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 27.595 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J17001 (pd_input) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 28.5959 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: J31001 (usb_uart_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 28.5959 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: J32002 (usbc_otg) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 28.5959 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: U18002 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 35.736 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: U18001 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 35.771 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: U18004 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 36.236 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: U18003 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 36.971 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: U15002 (lcd) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 37.0922 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: J16001 (microsd) TF-01A is 1.94991 mm tall, 0.449906 mm above the module underside at 1.5 mm, and 37.3939 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl)
+    NOTE tall-part-beside-module: U19002 (pmod_expansion) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 37.7433 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: U29001 (usb_jtag_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 39.8475 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: J14001 (hdmi_tx) HDMI-019S is 5.69998 mm tall, 4.19998 mm above the module underside at 1.5 mm, and 40.5937 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl)
+    NOTE tall-part-beside-module: J29001 (usb_jtag_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 43.9923 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: J18001 (pmod) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 44.281 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
+    NOTE tall-part-beside-module: J18002 (pmod) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 44.281 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
+    NOTE tall-part-beside-module: J19001 (pmod_expansion) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 44.281 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
+    NOTE tall-part-beside-module: J15001 (lcd) AFC07-S40FCA-00 is 2 mm tall, 0.499996 mm above the module underside at 1.5 mm, and 44.4572 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/AFC07-S40FCA-00/AFC07-S40FCA-00.wrl)
+    NOTE tall-part-beside-module: U19003 (pmod_expansion) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 45.709 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: J8001 (camera) SFW15R-1STE1LF is 2.70993 mm tall, 1.20993 mm above the module underside at 1.5 mm, and 47.6235 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/SFW15R-1STE1LF/SFW15R-1STE1LF.wrl)
+    NOTE termination-distance-report: R8001 (camera) is 18.2969 mm from J26003 on CAM_D0_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R8003 (camera) is 17.7952 mm from J26003 on CAM_CLK_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R8002 (camera) is 17.4441 mm from J26003 on CAM_D1_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13006 (hdmi_rx_term) is 7.73194 mm from J25002 on HDMI_RX_D0_N; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13008 (hdmi_rx_term) is 7.45491 mm from J25002 on HDMI_RX_CLK_N; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13001 (hdmi_rx_term) is 7.04511 mm from J25002 on HDMI_RX_D2_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13002 (hdmi_rx_term) is 6.01533 mm from J25002 on HDMI_RX_D2_N; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C10005 (ethernet) is 5.22883 mm from R10003.2; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13007 (hdmi_rx_term) is 4.96726 mm from J25002 on HDMI_RX_CLK_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13005 (hdmi_rx_term) is 4.35243 mm from J25002 on HDMI_RX_D0_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13004 (hdmi_rx_term) is 4.34842 mm from J25002 on HDMI_RX_D1_N; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13003 (hdmi_rx_term) is 4.2466 mm from J25002 on HDMI_RX_D1_P; the reach of a terminate part is 3 mm
     NOTE termination-distance-report: C10004 (ethernet) is 2.95354 mm from T10001.15; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R3002 (board_services) is 2.58666 mm from U3003.4; the reach of a series part is 4 mm
-    NOTE termination-distance-report: C10002 (ethernet) is 2.55312 mm from T10001.21; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R10004 (ethernet) is 2.33153 mm from T10001.15; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R20007 (power) is 2.3175 mm from Q20001.1; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R3002 (board_services) is 2.89864 mm from U3003.4; the reach of a series part is 4 mm
     NOTE termination-distance-report: R15007 (lcd) is 2.13099 mm from J26003 on LCD_PCLK; the reach of a series part is 4 mm
     NOTE termination-distance-report: C10001 (ethernet) is 1.38 mm from T10001.24; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: C10003 (ethernet) is 1.26626 mm from T10001.18; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R8001 (camera) is 1.16 mm from J26003 on CAM_D0_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C10003 (ethernet) is 1.35542 mm from T10001.18; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R10004 (ethernet) is 1.33408 mm from T10001.15; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R10003 (ethernet) is 1.3225 mm from T10001.18; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C10002 (ethernet) is 1.26626 mm from T10001.21; the reach of a terminate part is 3 mm
     NOTE termination-distance-report: R10001 (ethernet) is 1.0833 mm from T10001.24; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R10002 (ethernet) is 1.0725 mm from T10001.21; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R10003 (ethernet) is 1.0725 mm from T10001.18; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R8003 (camera) is 1.03011 mm from J26003 on CAM_CLK_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R8002 (camera) is 0.946903 mm from J26003 on CAM_D1_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: C10005 (ethernet) is 0.55 mm from R10003.2; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R10002 (ethernet) is 0.8225 mm from T10001.21; the reach of a terminate part is 3 mm
     NOTE termination-distance-report: C10006 (ethernet) is 0.4875 mm from T10001.1; the reach of a terminate part is 3 mm
-    NOTE input-capacitor-nearest: U15001 (lcd) IN (pad 6): input capacitor C15001 at 0.75 mm
-    NOTE input-capacitor-nearest: U20001 (power) VIN2 (pad 12): input capacitor C20025 at 0.955001 mm
-    NOTE input-capacitor-nearest: U20001 (power) VIN1 (pad 8): input capacitor C20001 at 0.969401 mm
-    NOTE input-capacitor-nearest: U20002 (power) VIN2 (pad 12): input capacitor C20029 at 0.970201 mm
-    NOTE input-capacitor-nearest: U20002 (power) VIN1 (pad 8): input capacitor C20007 at 1.0415 mm
+    NOTE termination-distance-report: R20007 (power) is 0.4825 mm from Q20001.1; the reach of a series part is 4 mm
+    NOTE input-capacitor-nearest: U15001 (lcd) IN (pad 6): input capacitor C15001 at 0.975001 mm
+    NOTE input-capacitor-nearest: U20001 (power) VIN2 (pad 12): input capacitor C20025 at 0.969601 mm
+    NOTE input-capacitor-nearest: U20001 (power) VIN1 (pad 8): input capacitor C20001 at 0.955001 mm
+    NOTE input-capacitor-nearest: U20002 (power) VIN2 (pad 12): input capacitor C20029 at 0.969901 mm
+    NOTE input-capacitor-nearest: U20002 (power) VIN1 (pad 8): input capacitor C20007 at 1.04178 mm
     NOTE input-capacitor-nearest: U22004 (power_som) VIN2 (pad 12): input capacitor C22025 at 0.955001 mm
-    NOTE input-capacitor-nearest: U22004 (power_som) VIN1 (pad 8): input capacitor C22014 at 0.969901 mm
-    NOTE nothing-sensitive-under-inductor: inductor L15001 (lcd): nearest sense or timing part is R15001 (lcd), 6.03511 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L20001 (power): nearest sense or timing part is RS21001 (power_mon), 15.8521 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L20002 (power): nearest sense or timing part is R15001 (lcd), 22.8123 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L22003 (power_som): nearest sense or timing part is RS21002 (power_mon), 8.22731 mm centre to centre
+    NOTE input-capacitor-nearest: U22004 (power_som) VIN1 (pad 8): input capacitor C22014 at 0.969401 mm
+    NOTE nothing-sensitive-under-inductor: inductor L15001 (lcd): nearest sense or timing part is R15001 (lcd), 6.81707 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L20001 (power): nearest sense or timing part is RS21002 (power_mon), 12.0481 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L20002 (power): nearest sense or timing part is RS21003 (power_mon), 11.0368 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L22003 (power_som): nearest sense or timing part is R17003 (pd_input), 34.956 mm centre to centre
     NOTE protect-first-after-connector: U2001 (board_qwiic) is 1.79321 mm from J2001.3 on net /board_qwiic/QWIIC_SDA
-    NOTE protect-first-after-connector: U8001 (camera) is 6.08924 mm from J8001.3 on net CAM_D0_P
-    NOTE protect-first-after-connector: U8002 (camera) is 5.93514 mm from J8001.9 on net CAM_CLK_P
-    NOTE protect-first-after-connector: U12002 (hdmi_rx) is 5.97229 mm from J12001.3 on net HDMI_RX_D2_N
-    NOTE protect-first-after-connector: U12003 (hdmi_rx) is 8.91532 mm from J12001.9 on net HDMI_RX_D0_N
-    NOTE protect-first-after-connector: U12004 (hdmi_rx) is 2.32746 mm from J12001.16 on net /hdmi_rx/HDMI_RX_SDA
-    NOTE protect-first-after-connector: U15002 (lcd) is 3.63637 mm from J15001.37 on net /lcd/CTP_SDA_FFC
+    NOTE protect-first-after-connector: U8001 (camera) is 5.91742 mm from J8001.3 on net CAM_D0_P
+    NOTE protect-first-after-connector: U8002 (camera) is 6.16448 mm from J8001.9 on net CAM_CLK_P
+    NOTE protect-first-after-connector: U12002 (hdmi_rx) is 2.8501 mm from J12001.3 on net HDMI_RX_D2_N
+    NOTE protect-first-after-connector: U12003 (hdmi_rx) is 7.26938 mm from J12001.9 on net HDMI_RX_D0_N
+    NOTE protect-first-after-connector: U12004 (hdmi_rx) is 3.63597 mm from J12001.16 on net /hdmi_rx/HDMI_RX_SDA
+    NOTE protect-first-after-connector: U15002 (lcd) is 4.60556 mm from J15001.37 on net /lcd/CTP_SDA_FFC
     NOTE protect-first-after-connector: U16002 (microsd) is 4.39384 mm from J16001.5 on net /microsd/SD_CARD_CLK
-    NOTE protect-first-after-connector: D17001 (pd_input) is 3.3 mm from J17001.A4B9 on net +VBUS_IN
-    NOTE protect-first-after-connector: U17002 (pd_input) is 4.9231 mm from J17001.A6 on net /pd_input/PD_USB_DP_CONN
+    NOTE protect-first-after-connector: D17001 (pd_input) is 4.55 mm from J17001.A4B9 on net +VBUS_IN
+    NOTE protect-first-after-connector: U17002 (pd_input) is 5.41967 mm from J17001.A6 on net /pd_input/PD_USB_DP_CONN
     NOTE protect-first-after-connector: U18001 (pmod) protects R18002.1, which is not a connector pin; its order is not judged
     NOTE protect-first-after-connector: U18002 (pmod) protects R18006.1, which is not a connector pin; its order is not judged
     NOTE protect-first-after-connector: U18003 (pmod) protects R18010.1, which is not a connector pin; its order is not judged
     NOTE protect-first-after-connector: U18004 (pmod) protects R18014.1, which is not a connector pin; its order is not judged
-    NOTE protect-first-after-connector: U19002 (pmod_expansion) is 4.12404 mm from J19001.3 on net PMODX_IO2
+    NOTE protect-first-after-connector: U19002 (pmod_expansion) is 4.091 mm from J19001.3 on net PMODX_IO2
     NOTE protect-first-after-connector: U19003 (pmod_expansion) is 5.611 mm from J19001.4 on net PMODX_IO6
-    NOTE protect-first-after-connector: U29001 (usb_jtag_connector) is 5.65606 mm from J29001.A6 on net /usb_jtag_connector/DBG_USB_DP_CONN
-    NOTE protect-first-after-connector: U31001 (usb_uart_connector) is 4.57119 mm from J31001.A6 on net /usb_uart_connector/USB_UART_DP_CONN
-    NOTE protect-first-after-connector: U32002 (usbc_otg) is 2.01441 mm from J32002.A6 on net /usbc_otg/USBC_DP_CONN
-    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 99 capacitors: least 0.005 mm, median 0.801 mm, greatest 2.11 mm; 1 beyond the 2 mm bypass reach; 86 on the pin's face, 13 directly under
-    NOTE sense-distance-report: R12003 (hdmi_rx) is 4.36943 mm from J12001.18 (same face)
-    NOTE sense-distance-report: R27003 (uart_bridge) is 2.67749 mm from U27001.8 (same face)
-    NOTE sense-distance-report: RS21002 (power_mon) is 2.50273 mm from U21001.15 (same face)
-    NOTE sense-distance-report: R12004 (hdmi_rx) is 2.455 mm from R12003.2 (same face)
-    NOTE sense-distance-report: RS21003 (power_mon) is 2.39191 mm from U21001.2 (same face)
-    NOTE sense-distance-report: RS21004 (power_mon) is 2.37395 mm from U21002.12 (same face)
+    NOTE protect-first-after-connector: U29001 (usb_jtag_connector) is 3.24385 mm from J29001.A6 on net /usb_jtag_connector/DBG_USB_DP_CONN
+    NOTE protect-first-after-connector: U31001 (usb_uart_connector) is 1.68895 mm from J31001.A6 on net /usb_uart_connector/USB_UART_DP_CONN
+    NOTE protect-first-after-connector: U32002 (usbc_otg) is 2.73503 mm from J32002.A6 on net /usbc_otg/USBC_DP_CONN
+    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 99 capacitors: least 0 mm, median 0.8275 mm, greatest 2.14957 mm; 3 beyond the 2 mm bypass reach; 83 on the pin's face, 16 directly under
+    NOTE sense-distance-report: R12003 (hdmi_rx) is 4.60862 mm from J12001.18 (same face)
+    NOTE sense-distance-report: RS21004 (power_mon) is 3.356 mm from U21002.12 (same face)
+    NOTE sense-distance-report: R15001 (lcd) is 3.25979 mm from U15001.3 (same face)
+    NOTE sense-distance-report: RS21002 (power_mon) is 2.72891 mm from U21001.15 (same face)
     NOTE sense-distance-report: RS21001 (power_mon) is 2.37395 mm from U21001.12 (same face)
-    NOTE sense-distance-report: R27002 (uart_bridge) is 2.135 mm from U27001.8 (same face)
-    NOTE sense-distance-report: R15001 (lcd) is 1.475 mm from U15001.3 (same face)
-    NOTE sense-distance-report: R17003 (pd_input) is 0.8602 mm from U17001.8 (same face)
-    NOTE sense-distance-report: R17004 (pd_input) is 0.625122 mm from U17001.8 (same face)
+    NOTE sense-distance-report: RS21003 (power_mon) is 2.356 mm from U21001.2 (same face)
+    NOTE sense-distance-report: R27002 (uart_bridge) is 1.98591 mm from U27001.8 (same face)
+    NOTE sense-distance-report: R17003 (pd_input) is 1.1368 mm from U17001.8 (same face)
+    NOTE sense-distance-report: R27003 (uart_bridge) is 1.12879 mm from U27001.8 (same face)
+    NOTE sense-distance-report: R12004 (hdmi_rx) is 0.745 mm from R12003.2 (same face)
+    NOTE sense-distance-report: R17004 (pd_input) is 0.595122 mm from U17001.8 (same face)
 

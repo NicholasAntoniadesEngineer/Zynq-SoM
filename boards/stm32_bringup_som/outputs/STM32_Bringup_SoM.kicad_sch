@@ -3235,8 +3235,8 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 208.28)
-			(xy 199.39 208.28)
+			(xy 212.09 193.04)
+			(xy 199.39 193.04)
 		)
 		(stroke
 			(width 0)
@@ -3246,8 +3246,8 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 241.3)
-			(xy 199.39 241.3)
+			(xy 212.09 195.58)
+			(xy 199.39 195.58)
 		)
 		(stroke
 			(width 0)
@@ -3257,8 +3257,8 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 243.84)
-			(xy 199.39 243.84)
+			(xy 212.09 213.36)
+			(xy 199.39 213.36)
 		)
 		(stroke
 			(width 0)
@@ -3323,8 +3323,8 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 289.56)
-			(xy 199.39 289.56)
+			(xy 212.09 259.08)
+			(xy 199.39 259.08)
 		)
 		(stroke
 			(width 0)
@@ -3334,14 +3334,36 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 292.1)
-			(xy 199.39 292.1)
+			(xy 212.09 261.62)
+			(xy 199.39 261.62)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "6ea350db-de72-58ed-b32d-66c15e45996a")
+	)
+	(wire
+		(pts
+			(xy 212.09 279.4)
+			(xy 199.39 279.4)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ab34bf43-6f2b-5024-94f6-31179aee3282")
+	)
+	(wire
+		(pts
+			(xy 212.09 281.94)
+			(xy 199.39 281.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f515701f-b4f3-5a0f-872f-63d9e7f87364")
 	)
 	(global_label
 		"ESC_IMON"
@@ -6764,7 +6786,7 @@
 		(uuid "3fadbf94-55a6-5382-a2a8-5c30e0414cad")
 	)
 	(global_label
-		"USER_BTN1"
+		"USBC_MCU_DM"
 		(shape bidirectional)
 		(at 199.39 172.72 180)
 		(effects
@@ -6776,7 +6798,7 @@
 		(uuid "accae244-b357-5340-9094-6d5f042f1386")
 	)
 	(global_label
-		"VBUS_OUT_EN"
+		"USBC_MCU_DP"
 		(shape bidirectional)
 		(at 199.39 175.26 180)
 		(effects
@@ -6788,7 +6810,7 @@
 		(uuid "5d065571-0add-5eb9-bf4f-691898094528")
 	)
 	(global_label
-		"WATCHDOG_KICK"
+		"USER_BTN1"
 		(shape bidirectional)
 		(at 199.39 177.8 180)
 		(effects
@@ -6800,7 +6822,7 @@
 		(uuid "568f5b67-da86-573e-bfe6-aef0ff2bd74b")
 	)
 	(global_label
-		"WATCHDOG_RST_N"
+		"VBUS_OUT_EN"
 		(shape bidirectional)
 		(at 199.39 180.34 180)
 		(effects
@@ -6812,7 +6834,7 @@
 		(uuid "f7dac697-3368-52aa-8d3d-23b659fa3e96")
 	)
 	(global_label
-		"ZYNQ_PS_UART0_CTS_N"
+		"WATCHDOG_KICK"
 		(shape bidirectional)
 		(at 199.39 182.88 180)
 		(effects
@@ -6824,7 +6846,7 @@
 		(uuid "54e85dc7-8aeb-50ad-a1c8-4a2b963a82c6")
 	)
 	(global_label
-		"ZYNQ_PS_UART0_RTS_N"
+		"WATCHDOG_RST_N"
 		(shape bidirectional)
 		(at 199.39 185.42 180)
 		(effects
@@ -6836,7 +6858,7 @@
 		(uuid "3a0d6572-e9b8-591c-9361-0d4db27d81bf")
 	)
 	(global_label
-		"ZYNQ_PS_UART0_RX"
+		"ZYNQ_PS_UART0_CTS_N"
 		(shape bidirectional)
 		(at 199.39 187.96 180)
 		(effects
@@ -6848,7 +6870,7 @@
 		(uuid "39c5885a-f4e3-5e91-98b5-88a0ee108846")
 	)
 	(global_label
-		"ZYNQ_PS_UART0_TX"
+		"ZYNQ_PS_UART0_RTS_N"
 		(shape bidirectional)
 		(at 199.39 190.5 180)
 		(effects
@@ -6860,9 +6882,9 @@
 		(uuid "b83aef55-82f0-52e0-8777-777dc0e34d5a")
 	)
 	(global_label
-		"LOAD_EN"
+		"ZYNQ_PS_UART0_RX"
 		(shape bidirectional)
-		(at 199.39 208.28 180)
+		(at 199.39 193.04 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6872,9 +6894,9 @@
 		(uuid "e4f7c0f1-2855-52c8-8a22-4968d1f46bb7")
 	)
 	(global_label
-		"ADC_1V8"
+		"ZYNQ_PS_UART0_TX"
 		(shape bidirectional)
-		(at 199.39 241.3 180)
+		(at 199.39 195.58 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6884,9 +6906,9 @@
 		(uuid "ded17211-8ac2-5ad2-b4e9-5d9433740cae")
 	)
 	(global_label
-		"ADC_3V3"
+		"LOAD_EN"
 		(shape bidirectional)
-		(at 199.39 243.84 180)
+		(at 199.39 213.36 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6896,7 +6918,7 @@
 		(uuid "f6a478f4-a80d-57e7-bbee-e556d423a1d0")
 	)
 	(global_label
-		"ADC_VCCO13"
+		"ADC_1V8"
 		(shape bidirectional)
 		(at 199.39 246.38 180)
 		(effects
@@ -6908,7 +6930,7 @@
 		(uuid "245d222a-f17f-5b13-8b67-ebc99c979ec1")
 	)
 	(global_label
-		"ADC_VCCO33"
+		"ADC_3V3"
 		(shape bidirectional)
 		(at 199.39 248.92 180)
 		(effects
@@ -6920,7 +6942,7 @@
 		(uuid "06c48a18-9ded-594d-aa64-72732c466250")
 	)
 	(global_label
-		"ADC_VCCO34"
+		"ADC_VCCO13"
 		(shape bidirectional)
 		(at 199.39 251.46 180)
 		(effects
@@ -6932,7 +6954,7 @@
 		(uuid "57cd0b4f-0250-52e0-a687-d5fff52b47bc")
 	)
 	(global_label
-		"ADC_VCCO35"
+		"ADC_VCCO33"
 		(shape bidirectional)
 		(at 199.39 254 180)
 		(effects
@@ -6944,7 +6966,7 @@
 		(uuid "1905c341-f4b6-5953-98fa-2ef3aca48e5a")
 	)
 	(global_label
-		"ADC_VIN"
+		"ADC_VCCO34"
 		(shape bidirectional)
 		(at 199.39 256.54 180)
 		(effects
@@ -6956,9 +6978,9 @@
 		(uuid "2217493c-874e-5053-ab71-067c746863db")
 	)
 	(global_label
-		"STM32_USB_D_N"
+		"ADC_VCCO35"
 		(shape bidirectional)
-		(at 199.39 289.56 180)
+		(at 199.39 259.08 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6968,9 +6990,9 @@
 		(uuid "96b2b9b6-9d10-5366-91c1-1e7d5eb3a6d0")
 	)
 	(global_label
-		"STM32_USB_D_P"
+		"ADC_VIN"
 		(shape bidirectional)
-		(at 199.39 292.1 180)
+		(at 199.39 261.62 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6978,6 +7000,30 @@
 			(justify right)
 		)
 		(uuid "dadcf1bd-bc55-5886-b800-49b365938657")
+	)
+	(global_label
+		"USBC_MCU_DM"
+		(shape bidirectional)
+		(at 199.39 279.4 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "8c06cecf-96fb-52ee-bc20-1b6cae8cd629")
+	)
+	(global_label
+		"USBC_MCU_DP"
+		(shape bidirectional)
+		(at 199.39 281.94 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e735a64e-7c00-5ee3-a09b-9aed1105043a")
 	)
 	(sheet
 		(at 46.99 25.4)
@@ -10053,7 +10099,7 @@
 	)
 	(sheet
 		(at 212.09 25.4)
-		(size 36.83 167.64)
+		(size 36.83 172.72)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -10081,7 +10127,7 @@
 		(property
 			"Sheetfile"
 			"schematic/stm32_h7_mcu.kicad_sch"
-			(at 212.09 193.6246 0)
+			(at 212.09 198.7046 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10774,7 +10820,7 @@
 			(uuid "0734bf44-022a-5302-9f0a-0f3e483935ed")
 		)
 		(pin
-			"USER_BTN1"
+			"USBC_MCU_DM"
 			bidirectional
 			(at 212.09 172.72 180)
 			(effects
@@ -10786,7 +10832,7 @@
 			(uuid "f4de3a17-0022-500f-845a-ef3e5b203193")
 		)
 		(pin
-			"VBUS_OUT_EN"
+			"USBC_MCU_DP"
 			bidirectional
 			(at 212.09 175.26 180)
 			(effects
@@ -10798,7 +10844,7 @@
 			(uuid "edc28aba-2716-5c40-8ea3-7d340e990a8c")
 		)
 		(pin
-			"WATCHDOG_KICK"
+			"USER_BTN1"
 			bidirectional
 			(at 212.09 177.8 180)
 			(effects
@@ -10810,7 +10856,7 @@
 			(uuid "15f36b66-05fb-54fb-8eb7-bde265fea063")
 		)
 		(pin
-			"WATCHDOG_RST_N"
+			"VBUS_OUT_EN"
 			bidirectional
 			(at 212.09 180.34 180)
 			(effects
@@ -10822,7 +10868,7 @@
 			(uuid "4b4da4e0-201e-5c3b-945f-9a0903d84fb5")
 		)
 		(pin
-			"ZYNQ_PS_UART0_CTS_N"
+			"WATCHDOG_KICK"
 			bidirectional
 			(at 212.09 182.88 180)
 			(effects
@@ -10834,7 +10880,7 @@
 			(uuid "dcb24ba0-e99e-5163-9142-735566fd144e")
 		)
 		(pin
-			"ZYNQ_PS_UART0_RTS_N"
+			"WATCHDOG_RST_N"
 			bidirectional
 			(at 212.09 185.42 180)
 			(effects
@@ -10846,7 +10892,7 @@
 			(uuid "5bc63078-af0a-59ba-9731-4421cc0e13f3")
 		)
 		(pin
-			"ZYNQ_PS_UART0_RX"
+			"ZYNQ_PS_UART0_CTS_N"
 			bidirectional
 			(at 212.09 187.96 180)
 			(effects
@@ -10858,7 +10904,7 @@
 			(uuid "feed74c4-656c-5775-bb8b-0b93957d4f68")
 		)
 		(pin
-			"ZYNQ_PS_UART0_TX"
+			"ZYNQ_PS_UART0_RTS_N"
 			bidirectional
 			(at 212.09 190.5 180)
 			(effects
@@ -10868,6 +10914,30 @@
 				(justify right)
 			)
 			(uuid "f08566ef-f68a-53e2-b8a1-e02061139e99")
+		)
+		(pin
+			"ZYNQ_PS_UART0_RX"
+			bidirectional
+			(at 212.09 193.04 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "5da6b8ed-672e-5b33-95b8-26352d9afc0e")
+		)
+		(pin
+			"ZYNQ_PS_UART0_TX"
+			bidirectional
+			(at 212.09 195.58 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "32f81d5b-37da-59d3-8fce-66d1fa9fccc6")
 		)
 		(instances
 			(project
@@ -10880,7 +10950,7 @@
 		)
 	)
 	(sheet
-		(at 212.09 205.74)
+		(at 212.09 210.82)
 		(size 21.59 5.08)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -10898,7 +10968,7 @@
 		(property
 			"Sheetname"
 			"stm32_power_load"
-			(at 212.09 205.0284 0)
+			(at 212.09 210.1084 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10909,7 +10979,7 @@
 		(property
 			"Sheetfile"
 			"schematic/stm32_power_load.kicad_sch"
-			(at 212.09 211.4046 0)
+			(at 212.09 216.4846 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10920,14 +10990,14 @@
 		(pin
 			"LOAD_EN"
 			input
-			(at 212.09 208.28 180)
+			(at 212.09 213.36 180)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 				(justify right)
 			)
-			(uuid "5da6b8ed-672e-5b33-95b8-26352d9afc0e")
+			(uuid "4521b935-edbe-5540-925c-0368113a0875")
 		)
 		(instances
 			(project
@@ -10940,7 +11010,7 @@
 		)
 	)
 	(sheet
-		(at 212.09 223.52)
+		(at 212.09 228.6)
 		(size 22.86 2.54)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -10958,7 +11028,7 @@
 		(property
 			"Sheetname"
 			"stm32_power_or"
-			(at 212.09 222.8084 0)
+			(at 212.09 227.8884 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10969,7 +11039,7 @@
 		(property
 			"Sheetfile"
 			"schematic/stm32_power_or.kicad_sch"
-			(at 212.09 226.6446 0)
+			(at 212.09 231.7246 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10988,7 +11058,7 @@
 		)
 	)
 	(sheet
-		(at 212.09 238.76)
+		(at 212.09 243.84)
 		(size 25.4 20.32)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -11002,11 +11072,11 @@
 		(fill
 			(color 0 0 0 0)
 		)
-		(uuid "701d90ab-14e2-55ed-aba3-1780f6893848")
+		(uuid "562e18b0-9576-56c8-a36c-95a228abb1ff")
 		(property
 			"Sheetname"
-			"stm32_rail_sense.1"
-			(at 212.09 238.0484 0)
+			"stm32_rail_sense"
+			(at 212.09 243.1284 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11016,8 +11086,8 @@
 		)
 		(property
 			"Sheetfile"
-			"schematic/stm32_rail_sense.1.kicad_sch"
-			(at 212.09 259.6646 0)
+			"schematic/stm32_rail_sense.kicad_sch"
+			(at 212.09 264.7446 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11027,30 +11097,6 @@
 		)
 		(pin
 			"ADC_1V8"
-			bidirectional
-			(at 212.09 241.3 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "32f81d5b-37da-59d3-8fce-66d1fa9fccc6")
-		)
-		(pin
-			"ADC_3V3"
-			bidirectional
-			(at 212.09 243.84 180)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-			(uuid "4521b935-edbe-5540-925c-0368113a0875")
-		)
-		(pin
-			"ADC_VCCO13"
 			bidirectional
 			(at 212.09 246.38 180)
 			(effects
@@ -11062,7 +11108,7 @@
 			(uuid "5c4a5282-d5d9-5a1e-9c28-42a8290eabfd")
 		)
 		(pin
-			"ADC_VCCO33"
+			"ADC_3V3"
 			bidirectional
 			(at 212.09 248.92 180)
 			(effects
@@ -11074,7 +11120,7 @@
 			(uuid "ebf49a46-fc74-5bd4-9636-61e68e50a1d9")
 		)
 		(pin
-			"ADC_VCCO34"
+			"ADC_VCCO13"
 			bidirectional
 			(at 212.09 251.46 180)
 			(effects
@@ -11086,7 +11132,7 @@
 			(uuid "e4a6fe14-d89a-51b6-959a-3b57ed911c84")
 		)
 		(pin
-			"ADC_VCCO35"
+			"ADC_VCCO33"
 			bidirectional
 			(at 212.09 254 180)
 			(effects
@@ -11098,7 +11144,7 @@
 			(uuid "358662e6-4680-5acd-a1ff-532a6a4d3e90")
 		)
 		(pin
-			"ADC_VIN"
+			"ADC_VCCO34"
 			bidirectional
 			(at 212.09 256.54 180)
 			(effects
@@ -11108,6 +11154,30 @@
 				(justify right)
 			)
 			(uuid "530ca7f1-341e-5c35-b543-28e591a274ef")
+		)
+		(pin
+			"ADC_VCCO35"
+			bidirectional
+			(at 212.09 259.08 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "8c14de43-6321-5714-a630-277c88936c24")
+		)
+		(pin
+			"ADC_VIN"
+			bidirectional
+			(at 212.09 261.62 180)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "41efed85-cdbc-5458-83af-7645c34ae816")
 		)
 		(instances
 			(project
@@ -11120,56 +11190,8 @@
 		)
 	)
 	(sheet
-		(at 212.09 271.78)
-		(size 22.86 2.54)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "921c731b-0894-5d2c-98a1-fad9f905583a")
-		(property
-			"Sheetname"
-			"stm32_rail_sense.2"
-			(at 212.09 271.0684 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property
-			"Sheetfile"
-			"schematic/stm32_rail_sense.2.kicad_sch"
-			(at 212.09 274.9046 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(instances
-			(project
-				"STM32_Bringup_SoM"
-				(path
-					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "13")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 212.09 287.02)
-		(size 29.21 7.62)
+		(at 212.09 276.86)
+		(size 26.67 7.62)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -11186,7 +11208,7 @@
 		(property
 			"Sheetname"
 			"stm32_usb_port"
-			(at 212.09 286.3084 0)
+			(at 212.09 276.1484 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11197,7 +11219,7 @@
 		(property
 			"Sheetfile"
 			"schematic/stm32_usb_port.kicad_sch"
-			(at 212.09 295.2246 0)
+			(at 212.09 285.0646 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11206,35 +11228,35 @@
 			)
 		)
 		(pin
-			"STM32_USB_D_N"
+			"USBC_MCU_DM"
 			bidirectional
-			(at 212.09 289.56 180)
+			(at 212.09 279.4 180)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 				(justify right)
 			)
-			(uuid "8c14de43-6321-5714-a630-277c88936c24")
+			(uuid "656657d4-6fd4-58f0-a38a-53660ee0e88c")
 		)
 		(pin
-			"STM32_USB_D_P"
+			"USBC_MCU_DP"
 			bidirectional
-			(at 212.09 292.1 180)
+			(at 212.09 281.94 180)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 				(justify right)
 			)
-			(uuid "41efed85-cdbc-5458-83af-7645c34ae816")
+			(uuid "8d7ff727-4938-57d9-b289-392a49dc59a1")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "14")
+					(page "13")
 				)
 			)
 		)

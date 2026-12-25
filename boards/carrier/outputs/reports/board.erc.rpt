@@ -61,7 +61,9 @@ Report includes: Errors
 
 ***** Sheet /som_j3/
 
-***** Sheet /uart_bridge/
+***** Sheet /uart_bridge.1/
+
+***** Sheet /uart_bridge.2/
 
 ***** Sheet /usb_jtag/
 
@@ -71,7 +73,9 @@ Report includes: Errors
 
 ***** Sheet /usb_uart_connector/
 
-***** Sheet /usbc_otg/
+***** Sheet /usbc_otg.1/
+
+***** Sheet /usbc_otg.2/
 
 ***** Sheet /user_io/
 

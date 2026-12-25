@@ -698,8 +698,17 @@ MeanderReport match_buses(World& world) {
         double skew_after = skew_of(after_lens);
 
         if (group_waves > 0) {
+            const double max_before = *std::max_element(before_lens.begin(), before_lens.end());
+            const double max_after = *std::max_element(after_lens.begin(), after_lens.end());
+            double deficit_before = 0.0;
+            double deficit_after = 0.0;
+            for (std::size_t m = 0; m < mcount; ++m) {
+                deficit_before += std::max(0.0, max_before - before_lens[m]);
+                deficit_after += std::max(0.0, max_after - after_lens[m]);
+            }
             const std::size_t after_faults = verify(board, world.routed()).faults();
-            if (after_faults > before_faults || skew_after >= skew_before) {
+            const bool improved = skew_after < skew_before || (skew_after <= skew_before && deficit_after < deficit_before);
+            if (after_faults > before_faults || !improved) {
                 world.rollback(group_mark);
                 after_lens = before_lens;
                 after_copper = before_copper;

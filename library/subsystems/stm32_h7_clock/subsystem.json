@@ -1,7 +1,7 @@
 {
   "schema": "schgen.subsystem/1",
   "name": "stm32_h7_clock",
-  "title": "STM32 HSE | 8 MHz crystal and load capacitors",
+  "title": "STM32 HSE | 16 MHz crystal and load capacitors",
   "interface": [
     "GND",
     "HSE_OSC_IN",
@@ -24,8 +24,8 @@
   "parts": [
     {
       "ref": "Y1",
-      "part": "1C208000BC0R",
-      "value": "8MHz"
+      "part": "X201616MOB4SI",
+      "value": "16MHz"
     },
     {
       "ref": "C20",
@@ -51,6 +51,8 @@
       "name": "GND",
       "class": "ground",
       "pins": [
+        "Y1.2",
+        "Y1.4",
         "C20.2",
         "C21.2"
       ]
@@ -72,10 +74,7 @@
       ]
     }
   ],
-  "unconnected": [
-    "Y1.2",
-    "Y1.4"
-  ],
+  "unconnected": [],
   "ports": [
     {
       "net": "HSE_OSC_IN",

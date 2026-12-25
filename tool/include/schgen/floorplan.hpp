@@ -309,6 +309,7 @@ struct FloorplanInput {
     std::shared_ptr<const FloorplanExperiment> experiment;
     OwnedShapeQualityTable owned_shape_quality; // compact zone snapshot, stable sheet/index keys
     std::map<std::string, std::size_t> edge_choice;
+    std::vector<std::pair<std::string, std::string>> return_path_violations;
 };
 
 struct FloorplanSheetEdge {

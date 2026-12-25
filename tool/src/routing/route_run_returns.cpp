@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <deque>
@@ -32,6 +33,17 @@
 namespace schgen::route {
 using namespace run_detail;
 namespace {
+
+inline constexpr NamedConstant decap_gnd_via_trigger{"decap_gnd_via_trigger", 2400000, "nm", "policy",
+    "maximum distance from a decoupling capacitor ground pad to an existing ground via or through-hole pin before post-route reinforcement places a local ground via"};
+inline constexpr NamedConstant decap_gnd_via_reach{"decap_gnd_via_reach", 2000000, "nm", "policy",
+    "maximum Euclidean search radius from a decoupling capacitor ground pad when placing a post-route local ground return via"};
+inline constexpr NamedConstant decap_gnd_track_reach{"decap_gnd_track_reach", 2400000, "nm", "policy",
+    "maximum surface feeder track length allowed when connecting a post-route local ground return via to a decoupling capacitor ground pad"};
+inline constexpr NamedConstant decap_feeder_max_cos{"decap_feeder_max_cos", 0.020, "ratio", "policy",
+    "maximum cosine allowed at a decoupling capacitor ground feeder endpoint to guarantee non-acute angles above eighty-eight point eight five degrees"};
+[[maybe_unused]] inline constexpr std::array route_run_returns_local_registry{
+    decap_gnd_via_trigger, decap_gnd_via_reach, decap_gnd_track_reach, decap_feeder_max_cos};
 
 bool net_has_fixed_pad(const Board& board, int net) {
     return std::any_of(board.fixed.begin(), board.fixed.end(), [net](const Item& item) { return item.kind == ItemKind::pad && item.net == net; });
@@ -76,6 +88,127 @@ bool first_lattice_site(Point at, Nm start, Nm reach, const std::function<bool(P
     });
     for (const auto& site : sites)
         if (try_place(site.second)) return true;
+    return false;
+}
+
+bool first_fine_lattice_site(Point at, Nm start, Nm coarse_start, Nm reach, Nm half_step,
+                             const std::function<bool(Point)>& try_place) {
+    if (half_step <= 0 || reach < start) return false;
+    const Nm span = (reach + half_step - 1) / half_step;
+    std::vector<std::pair<double, Point>> sites;
+    for (Nm across = -span; across <= span; ++across)
+        for (Nm down = -span; down <= span; ++down) {
+            const Point spot{at.x + across * half_step, at.y + down * half_step};
+            const double away = length_of(spot, at);
+            if (away < static_cast<double>(start) || away > static_cast<double>(reach)) continue;
+            if ((across % 2 == 0) && (down % 2 == 0) && away >= static_cast<double>(coarse_start)) continue;
+            sites.emplace_back(away, spot);
+        }
+    std::sort(sites.begin(), sites.end(), [](const std::pair<double, Point>& a, const std::pair<double, Point>& b) {
+        if (a.first != b.first) return a.first < b.first;
+        return a.second.x != b.second.x ? a.second.x < b.second.x : a.second.y < b.second.y;
+    });
+    for (const auto& site : sites)
+        if (try_place(site.second)) return true;
+    return false;
+}
+
+std::string net_base_upper(const std::string& name) {
+    const std::size_t slash = name.rfind('/');
+    std::string out = slash == std::string::npos ? name : name.substr(slash + 1);
+    for (char& ch : out) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    return out;
+}
+
+bool is_ground_net_name(const std::string& name) {
+    if (name.empty()) return false;
+    const std::string up = net_base_upper(name);
+    return up == "GND" || up == "AGND" || up == "DGND" || up == "PGND" || up == "CHASSIS_GND" ||
+           up.rfind("GND_", 0) == 0 || (up.size() >= 4 && up.compare(up.size() - 4, 4, "_GND") == 0);
+}
+
+bool is_power_net_name(const std::string& name) {
+    if (name.empty() || is_ground_net_name(name)) return false;
+    const std::string up = net_base_upper(name);
+    if (up.empty()) return false;
+    if (up.front() == '+') return true;
+    return up == "VBUS" || (up.size() >= 5 && up.compare(up.size() - 5, 5, "_VBUS") == 0) ||
+           up == "VBAT" || up == "VIN" || up.rfind("VCC", 0) == 0 || up.rfind("VDD", 0) == 0 ||
+           up.rfind("PWR", 0) == 0;
+}
+
+bool is_cap_ref(const std::string& ref) {
+    return ref.size() >= 2 && ref[0] == 'C' && std::isdigit(static_cast<unsigned char>(ref[1])) != 0;
+}
+
+bool decap_feeder_non_acute(const World& world, int net, std::size_t face, Point vertex, Point next_pt) {
+    if (vertex == next_pt) return true;
+    const double len_n = length_of(vertex, next_pt);
+    const Item probe{ItemKind::track, net, face, face, disc(vertex, 0), 0, {}, 0};
+    for (const std::size_t oid : world.meeting(probe)) {
+        const Item& o = world.item(oid);
+        if (o.kind != ItemKind::track || o.net != net || o.first != face || o.sense || o.shape.count < 2) continue;
+        const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
+        if (q0 == q1 || (q0 != vertex && q1 != vertex)) continue;
+        const Point other = q0 == vertex ? q1 : q0;
+        const __int128 d128 = dot128(vertex, next_pt, vertex, other);
+        if (d128 > 0) {
+            const double len_o = length_of(vertex, other);
+            if (len_n <= 0.0 || len_o <= 0.0 ||
+                static_cast<double>(d128) > decap_feeder_max_cos.value * len_n * len_o)
+                return false;
+        }
+    }
+    return true;
+}
+
+bool try_decap_via_with_feeder(World& world, int gnd_net, std::size_t face,
+                               const Item& gnd_pad, const Item& cand) {
+    const Board& board = world.board();
+    if (touching(cand.shape, gnd_pad.shape)) {
+        const std::size_t mark = world.mark();
+        const std::size_t vid = world.add(cand);
+        return laid_sound(world, mark, {vid});
+    }
+    const Point pad_c = centre_of(gnd_pad);
+    const Point via_c = cand.shape.core[0];
+    const Net& net_entry = board.nets[static_cast<std::size_t>(gnd_net)];
+    const NetClass& cls = board.rules.classes[net_entry.net_class];
+    const Nm full_w = std::max({board.rules.least_track, net_entry.min_track, cls.track});
+    const Nm min_w = std::max(board.rules.least_track, net_entry.min_track);
+    std::vector<Nm> widths{full_w};
+    if (min_w < full_w) widths.push_back(min_w);
+    const double micro_lim = constants::micro_seg_collapse.value;
+    for (const Nm w : widths) {
+        const Nm rad = (w + 1) / 2;
+        for (const std::vector<Point>& pts : octilinear_paths(pad_c, via_c)) {
+            if (pts.size() < 2) continue;
+            double total_len = 0.0;
+            bool ok = true;
+            for (std::size_t k = 0; k + 1 < pts.size() && ok; ++k) {
+                const double seg_len = length_of(pts[k], pts[k + 1]);
+                total_len += seg_len;
+                if (pts.size() > 2 && seg_len < micro_lim) ok = false;
+                if (k == 0 && !decap_feeder_non_acute(world, gnd_net, face, pts[k], pts[k + 1])) ok = false;
+                if (k + 2 == pts.size() && !decap_feeder_non_acute(world, gnd_net, face, pts[k + 1], pts[k])) ok = false;
+            }
+            if (!ok || total_len > decap_gnd_track_reach.value) continue;
+            const std::size_t mark = world.mark();
+            std::vector<std::size_t> added{world.add(cand)};
+            for (std::size_t k = 0; k + 1 < pts.size() && ok; ++k) {
+                if (pts[k] == pts[k + 1]) continue;
+                const Item seg{ItemKind::track, gnd_net, face, face, capsule(pts[k], pts[k + 1], rad), 0, {}, 0};
+                if (!within(seg.shape, board.outline, board.rules.edge_clearance) || world.conflict(seg) ||
+                    track_crosses_split(board, seg)) {
+                    ok = false;
+                    break;
+                }
+                added.push_back(world.add(seg));
+            }
+            if (ok && laid_sound(world, mark, added)) return true;
+            world.rollback(mark);
+        }
+    }
     return false;
 }
 
@@ -387,6 +520,7 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
             for (const int n : member) high_speed_nets.insert(n);
     const Nm step = static_cast<Nm>(constants::lattice_pitch.value);
     const Nm existing_reach = static_cast<Nm>(constants::bound_return_existing.value);
+    const Nm primary_reach = static_cast<Nm>(constants::signal_return_reach.value);
     const Nm max_reach = static_cast<Nm>(constants::return_reach.value);
     const double h = constants::half_turn.value;
     const std::array dirs{std::make_pair(1.0, 0.0), std::make_pair(-1.0, 0.0), std::make_pair(0.0, 1.0), std::make_pair(0.0, -1.0),
@@ -448,8 +582,9 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
             const std::size_t low_ref = *ref_layers.begin(), high_ref = *ref_layers.rbegin();
             const Item probe{ItemKind::via, ref_net, low_ref, high_ref, disc(at, max_reach), 0, {}};
             bool already = false;
-            bool has_existing = false;
-            double nearest_existing = static_cast<double>(max_reach) + 1.0;
+            bool has_primary_existing = false;
+            bool has_far_existing = false;
+            double nearest_primary = static_cast<double>(primary_reach) + 1.0;
             world.each_meeting(probe, [&](std::size_t other_id) -> bool {
                 const Item& other = world.item(other_id);
                 if (other.net != ref_net) return true;
@@ -460,9 +595,11 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
                         already = true;
                         return false;
                     }
-                    if (dist <= static_cast<double>(max_reach)) {
-                        has_existing = true;
-                        if (dist < nearest_existing) nearest_existing = dist;
+                    if (dist <= static_cast<double>(primary_reach)) {
+                        has_primary_existing = true;
+                        if (dist < nearest_primary) nearest_primary = dist;
+                    } else if (dist <= static_cast<double>(max_reach)) {
+                        has_far_existing = true;
                     }
                 }
                 return true;
@@ -470,7 +607,9 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
             if (already) continue;
             const Item sample = via(board, ref_net, at);
             const Nm start = ((v.shape.radius + sample.shape.radius + board.rules.between(v, sample, board.nets) + step - 1) / step) * step;
-            const Nm search_limit = has_existing ? std::min(max_reach, static_cast<Nm>(std::floor(nearest_existing)) - step) : max_reach;
+            const Nm primary_limit = has_primary_existing
+                ? std::min(primary_reach, static_cast<Nm>(std::floor(nearest_primary)) - step)
+                : primary_reach;
             const auto try_spot = [&](Point spot) {
                 const Item cand = via(board, ref_net, spot);
                 if (cand.first > low_ref || cand.last < high_ref || !within(cand.shape, board.outline, board.rules.edge_clearance)) return false;
@@ -487,7 +626,7 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
                 return laid_sound(world, mark, {hole});
             };
             bool placed = false;
-            for (Nm away = std::max(step, start); away <= search_limit && !placed; away += step) {
+            for (Nm away = std::max(step, start); away <= primary_limit && !placed; away += step) {
                 for (const auto& [dx, dy] : dirs) {
                     const Point spot{at.x + static_cast<Nm>(std::llround(dx * static_cast<double>(away))),
                                      at.y + static_cast<Nm>(std::llround(dy * static_cast<double>(away)))};
@@ -496,10 +635,10 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
                     break;
                 }
             }
-            if (!placed) placed = first_lattice_site(at, std::max(step, start), std::min(search_limit, static_cast<Nm>(constants::signal_return_reach.value)), try_spot);
+            if (!placed) placed = first_lattice_site(at, std::max(step, start), primary_limit, try_spot);
             if (placed) ++report.bound_returns;
-            if (!placed && !has_existing)
-                report.bare_changes.push_back(where + ": no room for a return via within " + std::to_string(layout::to_mm(max_reach)) + " mm");
+            if (!placed && !has_primary_existing && !has_far_existing)
+                report.bare_changes.push_back(where + ": no room for a return via within " + std::to_string(layout::to_mm(primary_reach)) + " mm");
         }
     }
 }
@@ -517,16 +656,6 @@ void stitch_signal_returns(World& world, const std::vector<State>& states, RunRe
     std::set<int> padded_references;
     for (const int ref : board.references)
         if (padded_nets.count(ref) != 0) padded_references.insert(ref);
-    std::set<int> high_speed_nets;
-    for (std::size_t n = 0; n < board.nets.size(); ++n)
-        if (board.nets[n].bound) high_speed_nets.insert(static_cast<int>(n));
-    for (const auto& [first, second] : board.pairs) {
-        high_speed_nets.insert(first);
-        high_speed_nets.insert(second);
-    }
-    for (const BusMatchGroup& group : board.bus_matches)
-        for (const std::vector<int>& member : group.members)
-            for (const int n : member) high_speed_nets.insert(n);
     const Nm step = static_cast<Nm>(constants::lattice_pitch.value);
     const Nm existing_reach = static_cast<Nm>(constants::signal_return_existing.value);
     const Nm max_reach = static_cast<Nm>(constants::signal_return_reach.value);
@@ -625,7 +754,8 @@ void stitch_signal_returns(World& world, const std::vector<State>& states, RunRe
             });
             if (already) continue;
             const Item sample = via(board, ref_net, at);
-            const Nm start = ((v.shape.radius + sample.shape.radius + board.rules.between(v, sample, board.nets) + step - 1) / step) * step;
+            const Nm min_dist = v.shape.radius + sample.shape.radius + board.rules.between(v, sample, board.nets);
+            const Nm start = ((min_dist + step - 1) / step) * step;
             const auto try_spot = [&](Point spot) {
                 const Item cand = via(board, ref_net, spot);
                 if (cand.first > low_ref || cand.last < high_ref || !within(cand.shape, board.outline, board.rules.edge_clearance)) return false;
@@ -642,7 +772,8 @@ void stitch_signal_returns(World& world, const std::vector<State>& states, RunRe
                 return laid_sound(world, mark, {hole});
             };
             bool placed = false;
-            for (Nm away = std::max(step, start); away <= max_reach && !placed; away += step) {
+            const Nm coarse_start = std::max(step, start);
+            for (Nm away = coarse_start; away <= max_reach && !placed; away += step) {
                 for (const auto& [dx, dy] : dirs) {
                     const Point spot{at.x + static_cast<Nm>(std::llround(dx * static_cast<double>(away))),
                                      at.y + static_cast<Nm>(std::llround(dy * static_cast<double>(away)))};
@@ -651,32 +782,122 @@ void stitch_signal_returns(World& world, const std::vector<State>& states, RunRe
                     break;
                 }
             }
-            if (!placed) placed = first_lattice_site(at, std::max(step, start), max_reach, try_spot);
-            if (!placed && high_speed_nets.count(net) != 0 && step >= 2) {
+            if (!placed) placed = first_lattice_site(at, coarse_start, max_reach, try_spot);
+            if (!placed && step >= 2) {
                 const Nm half_step = step / 2;
-                const Nm span = (max_reach + half_step - 1) / half_step;
-                std::vector<std::pair<double, Point>> fine_sites;
-                for (Nm across = -span; across <= span; ++across)
-                    for (Nm down = -span; down <= span; ++down) {
-                        if ((across % 2 == 0) && (down % 2 == 0)) continue;
-                        const Point spot{at.x + across * half_step, at.y + down * half_step};
-                        const double away = length_of(spot, at);
-                        if (away < static_cast<double>(std::max(half_step, start)) || away > static_cast<double>(max_reach)) continue;
-                        fine_sites.emplace_back(away, spot);
-                    }
-                std::sort(fine_sites.begin(), fine_sites.end(), [](const std::pair<double, Point>& a, const std::pair<double, Point>& b) {
-                    if (a.first != b.first) return a.first < b.first;
-                    return a.second.x != b.second.x ? a.second.x < b.second.x : a.second.y < b.second.y;
-                });
-                for (const auto& site : fine_sites)
-                    if (try_spot(site.second)) {
-                        placed = true;
-                        break;
-                    }
+                placed = first_fine_lattice_site(at, std::max(half_step, min_dist), coarse_start,
+                                                 max_reach, half_step, try_spot);
             }
             if (placed) ++report.signal_returns;
         }
     }
+}
+
+static bool reinforce_one_decap(World& world, const Item& gnd_pad, int gnd_net,
+                         const std::vector<std::size_t>& gnd_planes,
+                         const std::function<bool(std::size_t, const Item&)>& on_main_plane) {
+    const Board& board = world.board();
+    const Nm step = static_cast<Nm>(constants::lattice_pitch.value);
+    const Nm trigger = static_cast<Nm>(decap_gnd_via_trigger.value);
+    const Nm reach = static_cast<Nm>(decap_gnd_via_reach.value);
+    const std::size_t last_layer = board.rules.layers.size() - 1;
+    const Point at = centre_of(gnd_pad);
+    const std::size_t face = gnd_pad.first;
+    const Item probe{ItemKind::via, gnd_net, 0, last_layer, disc(at, trigger), 0, {}};
+    bool covered = false;
+    world.each_meeting(probe, [&](std::size_t oid) -> bool {
+        const Item& o = world.item(oid);
+        if (o.net != gnd_net) return true;
+        if (o.kind != ItemKind::via && !(o.kind == ItemKind::pad && o.first != o.last)) return true;
+        if (length_of(centre_of(o), at) <= static_cast<double>(trigger)) {
+            covered = true;
+            return false;
+        }
+        return true;
+    });
+    if (covered) return false;
+    const auto via_ok = [&](const Item& cand) {
+        if (!within(cand.shape, board.outline, board.rules.edge_clearance) ||
+            in_same_net_tht_thermal_moat(world, cand))
+            return false;
+        bool lands_main = false;
+        for (const std::size_t pl : gnd_planes) {
+            if (cand.first <= pl && pl <= cand.last &&
+                board.rules.layers[pl].holds(gnd_net, cand.shape.core[0], cand.shape.radius, world.plane(pl)) &&
+                on_main_plane(pl, cand)) {
+                lands_main = true;
+                break;
+            }
+        }
+        return lands_main && !overlaps_existing_hole(world, cand) && !world.conflict(cand) &&
+               world.pierces_safely(cand) && world.pours_admit(cand) &&
+               world.has_pad_mask_dam(cand, static_cast<Nm>(constants::mask_dam_gap.value),
+                                      static_cast<Nm>(constants::vip_edge_inset.value)) &&
+               via_vip_inset_ok(world, cand);
+    };
+    const auto try_standalone = [&](Point spot) {
+        const Item cand = via(board, gnd_net, spot);
+        if (!via_ok(cand)) return false;
+        const std::size_t mark = world.mark();
+        const std::size_t vid = world.add(cand);
+        return laid_sound(world, mark, {vid});
+    };
+    if (try_standalone(at)) return true;
+    const auto try_connected = [&](Point spot) {
+        const Item cand = via(board, gnd_net, spot);
+        return via_ok(cand) && try_decap_via_with_feeder(world, gnd_net, face, gnd_pad, cand);
+    };
+    if (first_lattice_site(at, step, reach, try_connected)) return true;
+    if (step >= 2 && first_fine_lattice_site(at, step / 2, step, reach, step / 2, try_connected)) return true;
+    if (first_lattice_site(at, step, reach, try_standalone)) return true;
+    return step >= 2 && first_fine_lattice_site(at, step / 2, step, reach, step / 2, try_standalone);
+}
+
+std::size_t stitch_decap_gnd_returns(World& world, const std::vector<State>& states) {
+    (void)states;
+    const Board& board = world.board();
+    if (board.rules.layers.empty()) return 0;
+    std::map<std::string, std::vector<const Item*>> comp_pads;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.owner.empty()) continue;
+        const std::size_t dot = item.owner.find('.');
+        if (dot == std::string::npos || dot == 0) continue;
+        comp_pads[item.owner.substr(0, dot)].push_back(&item);
+    }
+    std::map<int, std::vector<std::size_t>> net_plane_layers;
+    for (std::size_t n = 0; n < board.nets.size(); ++n) {
+        const int ni = static_cast<int>(n);
+        for (std::size_t l = 0; l < board.rules.layers.size(); ++l) {
+            if (board.rules.layers[l].kind == LayerKind::plane && board.rules.layers[l].carries(ni))
+                net_plane_layers[ni].push_back(l);
+        }
+    }
+    std::optional<LiveMainIslands> live_islands;
+    const auto on_main_plane = [&](std::size_t rl, const Item& cand) {
+        if (!live_islands) live_islands.emplace(world);
+        return live_islands->on_main_plane(rl, cand);
+    };
+    std::size_t reinforced = 0;
+    for (const auto& [ref, pads] : comp_pads) {
+        if (!is_cap_ref(ref) || pads.size() != 2) continue;
+        const Item* gnd_pad = nullptr;
+        const Item* other_pad = nullptr;
+        for (const Item* p : pads) {
+            if (p->net == no_net) continue;
+            const std::string& nname = board.nets[static_cast<std::size_t>(p->net)].name;
+            if (board.references.count(p->net) != 0 || is_ground_net_name(nname)) gnd_pad = p;
+            else other_pad = p;
+        }
+        if (!gnd_pad || !other_pad || gnd_pad->first != gnd_pad->last) continue;
+        const int other_net = other_pad->net;
+        const bool other_power = is_power_net_name(board.nets[static_cast<std::size_t>(other_net)].name) ||
+                                 board.nets[static_cast<std::size_t>(other_net)].bulk ||
+                                 net_plane_layers.count(other_net) != 0;
+        const auto pl_it = net_plane_layers.find(gnd_pad->net);
+        if (!other_power || pl_it == net_plane_layers.end() || pl_it->second.empty()) continue;
+        if (reinforce_one_decap(world, *gnd_pad, gnd_pad->net, pl_it->second, on_main_plane)) ++reinforced;
+    }
+    return reinforced;
 }
 
 }

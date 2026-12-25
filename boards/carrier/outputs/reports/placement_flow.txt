@@ -1,30 +1,30 @@
-PLACEMENT-FLOW GATE: PASS (8 external contract(s); board_area=17794mm^2, flow_budget=113.9mm)
+PLACEMENT-FLOW GATE: PASS (8 external contract(s); board_area=16912mm^2, flow_budget=112.8mm)
   fails: flow=0/7 facing=0/2 far=0/3 near_max=0/3
   unresolved: 0
   violations: 0
   advisory preferences (not hardware qualification): 9
-    ADVISORY facing power->power_som: preference satisfied (angle=81.3deg; not hardware qualification) [Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.]
-    ADVISORY facing power_som->@som: preference NOT satisfied (angle=96.4deg; not hardware qualification) [Reviewed 2026-10-18: the all-component centroid angle to the SoM body is a placement preference, not an electrical limit; moving an unrelated test point can reverse it while regulator, output capacitors and load remain fixed. SNVSBD5D Rev. D section 11.1 specifies local loops, feedback, wide/direct power paths and thermal copper, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-power-som-facing-review.json. Local placement checks remain mandatory; routing, parasitics and thermal performance remain unverified.]
-    ADVISORY flow camera->@som: 64.60mm / 113.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
-    ADVISORY flow hdmi_tx->@som: 33.29mm / 113.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
-    ADVISORY flow pd_input->usb_pd: 9.68mm / 113.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
-    ADVISORY flow power->power_som: 29.98mm / 113.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
-    ADVISORY flow power_mon->power_som: 10.91mm / 113.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
-    ADVISORY flow usb_pd->power: 73.06mm / 113.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
-    ADVISORY flow usb_pd->power: 73.06mm / 113.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY facing power->power_som: preference NOT satisfied (angle=106.6deg; not hardware qualification) [Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.]
+    ADVISORY facing power_som->@som: preference satisfied (angle=26.7deg; not hardware qualification) [Reviewed 2026-10-18: the all-component centroid angle to the SoM body is a placement preference, not an electrical limit; moving an unrelated test point can reverse it while regulator, output capacitors and load remain fixed. SNVSBD5D Rev. D section 11.1 specifies local loops, feedback, wide/direct power paths and thermal copper, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-power-som-facing-review.json. Local placement checks remain mandatory; routing, parasitics and thermal performance remain unverified.]
+    ADVISORY flow camera->@som: 59.70mm / 112.8mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY flow hdmi_tx->@som: 48.37mm / 112.8mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY flow pd_input->usb_pd: 23.09mm / 112.8mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY flow power->power_som: 51.06mm / 112.8mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY flow power_mon->power_som: 44.31mm / 112.8mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY flow usb_pd->power: 76.65mm / 112.8mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY flow usb_pd->power: 76.65mm / 112.8mm heuristic reference; preference satisfied; not a trace-length or hardware limit
   detail: 15
-    facing power->power_som: dot=+32.48 angle=81.3deg (output@(151.268, 108.0924) zone@(158.3808, 107.4195) down@(151.065, 78.3501))
-    facing power_som->@som: dot=-97.22 angle=96.4deg (output@(159.5851, 91.19) zone@(151.065, 78.3501) down@(101.0, 104.0))
-    far ethernet vs power: 41.04mm / >= 10mm
-    far power vs ethernet.line_side: 41.04mm / >= 10mm
-    far power_som vs ethernet.line_side: 19.18mm / >= 10mm
-    flow camera->@som: 64.60mm / 113.9mm budget
-    flow hdmi_tx->@som: 33.29mm / 113.9mm budget
-    flow pd_input->usb_pd: 9.68mm / 113.9mm budget
-    flow power->power_som: 29.98mm / 113.9mm budget
-    flow power_mon->power_som: 10.91mm / 113.9mm budget
-    flow usb_pd->power: 73.06mm / 113.9mm budget
-    flow usb_pd->power: 73.06mm / 113.9mm budget
-    near_max ethernet to rj45_connector: 2.59mm gap / <= 20mm
+    facing power->power_som: dot=-183.81 angle=106.6deg (output@(147.7582, 134.142) zone@(148.3427, 121.5655) down@(100.1496, 104.7103))
+    facing power_som->@som: dot=+33.17 angle=26.7deg (output@(87.2175, 107.7105) zone@(100.1496, 104.7103) down@(98.0, 106.5))
+    far ethernet vs power: 72.27mm / >= 10mm
+    far power vs ethernet.line_side: 72.27mm / >= 10mm
+    far power_som vs ethernet.line_side: 43.47mm / >= 10mm
+    flow camera->@som: 59.70mm / 112.8mm budget
+    flow hdmi_tx->@som: 48.37mm / 112.8mm budget
+    flow pd_input->usb_pd: 23.09mm / 112.8mm budget
+    flow power->power_som: 51.06mm / 112.8mm budget
+    flow power_mon->power_som: 44.31mm / 112.8mm budget
+    flow usb_pd->power: 76.65mm / 112.8mm budget
+    flow usb_pd->power: 76.65mm / 112.8mm budget
+    near_max ethernet to rj45_connector: 2.27mm gap / <= 20mm
     near_max hdmi_rx_term to som_j2: 4.19mm gap / <= 10mm
-    near_max uart_bridge to usb_uart_connector: 16.39mm gap / <= 40mm
+    near_max uart_bridge to usb_uart_connector: 2.47mm gap / <= 40mm

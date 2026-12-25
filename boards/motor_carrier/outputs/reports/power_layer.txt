@@ -1,4 +1,4 @@
-POWER SEEDS: kept power seed 3, the first of the 4 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (4 tried)
+POWER SEEDS: kept power seed 1, the first of the 8 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (2 tried), after 2 rails the power layer could not carry were moved to tracks on outer copper
   power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere, whose rails left to tracks are laid on it and whose board is then route ready, is kept; else the one with the least copper missing, one whose rails are laid and route ready before one that is not, the lower seed on a tie
   constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
   constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
@@ -12,11 +12,30 @@ POWER SEEDS: kept power seed 3, the first of the 4 asked for whose plane is wide
   constant axis_pinch = 12: search axis A12, how much dearer a tight cell is under a power seed
   constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
   constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
+sweep 0: every rail on the power layer but those left to tracks
 power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
-0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | NOT LAID: +VESC_F: 1 of 8 connections open: no path between Q6001.3 and C6001.1, where any layer change of its 5.003000 A needs 6 vias side by side, shut in by the copper of +VESC_IN; moving +VESC_IN did not join it; moving +VESC_MID did not join it; no way is left through copper that can move; an order question between +VESC_F and +VESC_IN: with +VESC_F laid first, +VESC_F fails: 7 of 8 connections open: the copper already joined at F6001.2 cannot leave toward D21002.2, its search ending where it is enclosed, where any layer change of its 1.825000 A needs 3 vias side by side, shut in by parts and fixed copper alone | not checked
-1 | 1.351 | 10.088 | 3.126 | TOO NARROW: +VBAT_SW on In4.Cu 1.000 mm where 4.126 mm is needed at 140.150, 121.400 | not laid, as the plane is too narrow | not checked
-2 | 2.329 | 21.705 | 0.000 | wide enough everywhere | NOT LAID: +VESC_F: 1 of 8 connections open: no path between Q6001.3 and C6001.1, where any layer change of its 5.003000 A needs 6 vias side by side, and no way found even through routed copper before the budget was spent; moving +VESC_MID +VESC_P +VESC_IN did not join it; no way is left through copper that can move | not checked
-3 | 2.215 | 6.364 | 0.000 | wide enough everywhere | laid | ready (kept)
+0 | 2.000 | 8.000 | 9.993 | TOO NARROW: +VIN_SYS on In3.Cu 0.000 mm where 3.732 mm is needed at 104.140, 67.859; GND_MOTOR on In3.Cu 19.200 mm where 25.461 mm is needed at 78.883, 157.525 | not laid, as the plane is too narrow | not checked
+1 | 1.351 | 10.088 | 5.861 | TOO NARROW: GND_MOTOR on In3.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716; +5V on In4.Cu 0.700 mm where 1.000 mm is needed at 87.286, 65.671 | not laid, as the plane is too narrow | not checked
+2 | 2.329 | 21.705 | 7.161 | TOO NARROW: GND_MOTOR on In3.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716; +VBUS_IN on In4.Cu 2.200 mm where 3.800 mm is needed at 102.559, 52.436 | not laid, as the plane is too narrow | not checked
+3 | 2.215 | 6.364 | 5.561 | TOO NARROW: GND_MOTOR on In3.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked (kept)
+4 | 1.674 | 8.145 | 5.561 | TOO NARROW: GND_MOTOR on In4.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked
+5 | 1.548 | 4.248 | 7.561 | TOO NARROW: GND_MOTOR on In4.Cu 17.900 mm where 25.461 mm is needed at 80.185, 158.003 | not laid, as the plane is too narrow | not checked
+6 | 2.099 | 3.475 | 7.977 | TOO NARROW: +5V_SOM on In3.Cu 3.800 mm where 4.216 mm is needed at 110.671, 76.280; GND_MOTOR on In3.Cu 17.900 mm where 25.461 mm is needed at 80.185, 158.003 | not laid, as the plane is too narrow | not checked
+7 | 2.466 | 7.477 | 6.261 | TOO NARROW: GND_MOTOR on In3.Cu 19.200 mm where 25.461 mm is needed at 78.883, 157.525 | not laid, as the plane is too narrow | not checked
+sweep 1: with the rails moved to tracks and given a pour in the sweeps before
+power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
+0 | 2.000 | 8.000 | 5.561 | TOO NARROW: GND_MOTOR on In4.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked (kept)
+1 | 1.351 | 10.088 | 5.561 | TOO NARROW: GND_MOTOR on In3.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked
+2 | 2.329 | 21.705 | 5.561 | TOO NARROW: GND_MOTOR on In3.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked
+3 | 2.215 | 6.364 | 5.905 | TOO NARROW: GND_MOTOR on In3.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716; +VBUS_IN on In4.Cu 1.500 mm where 1.845 mm is needed at 105.300, 53.900 | not laid, as the plane is too narrow | not checked
+4 | 1.674 | 8.145 | 5.561 | TOO NARROW: GND_MOTOR on In3.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked
+5 | 1.548 | 4.248 | 5.561 | TOO NARROW: GND_MOTOR on In3.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked
+6 | 2.099 | 3.475 | 7.158 | TOO NARROW: +VIN_SYS on In4.Cu 0.000 mm where 3.732 mm is needed at 104.140, 67.859; +VBAT_D on In4.Cu 0.700 mm where 4.126 mm is needed at 129.000, 121.550 | not laid, as the plane is too narrow | not checked
+7 | 2.466 | 7.477 | 5.561 | TOO NARROW: GND_MOTOR on In4.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked
+sweep 2: with the rails moved to tracks and given a pour in the sweeps before
+power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
+0 | 2.000 | 8.000 | 5.561 | TOO NARROW: GND_MOTOR on In4.Cu 19.900 mm where 25.461 mm is needed at 78.247, 158.716 | not laid, as the plane is too narrow | not checked
+1 | 1.351 | 10.088 | 0.000 | wide enough everywhere | laid | ready (kept)
 RAILS LEFT TO TRACKS: a rail whose stated current is all drawn at one pin carries it along one path, where a pour divides nothing; where its pour would have to be wider than a track sized for the same current by the same IPC-2221 table on outer copper, or than its class width, it gets no power layer and its tracks are laid here, on the planned board, before any other net, and kept as planned copper the router does not move; a rail whose tracks cannot be laid is given a pour
   +3V3_REG: 0.360 A drawn at RS12003.1, 0.440 mm of pour against a 0.400 mm track
   +5V_REG: 0.628 A drawn at RS12002.1, 0.947 mm of pour against a 0.400 mm track
@@ -26,43 +45,52 @@ RAILS LEFT TO TRACKS: a rail whose stated current is all drawn at one pin carrie
   +VESC_P: 5.003 A drawn at RS6001.1, 16.580 mm of pour against a 2.768 mm track
   +VIN: 1.697 A drawn at RS12001.1, 3.732 mm of pour against a 0.623 mm track
   +VIN_PD: 1.697 A drawn at Q21001.2, 3.732 mm of pour against a 0.623 mm track
+RAILS MOVED TO OUTER COPPER: of the rails that the kept power seed of a sweep leaves narrower on their power layer than their current needs there, the one with the most width missing, if its whole current, the larger of what its pins feed and what they draw, which bounds the current along any stretch of a track tree between them, needs a narrower track on outer copper by the same IPC-2221 table (or its class width, when wider), gets no power layer; its tracks are laid here with the rails left to tracks, the route check measures them, and the power seeds are planned again without it
+  +3V3_SC (sweep 1): 0.006 mm on In4.Cu where 0.006 mm is needed; 0.016 A from the pins that feed it (moved to free inner-plane space for GND_MOTOR) needs a 0.400 mm track on outer copper
+  +5V (sweep 0): 0.947 mm on In3.Cu where 0.947 mm is needed; 0.628 A from the pins that feed it (moved to free inner-plane space for GND_MOTOR) needs a 0.400 mm track on outer copper
 PLANNED RAIL COPPER: the tracks and vias of the rails off the power layer, with their sense tracks, then the sense tracks of every other net, each taken on its own track to the pad it senses at, laid by the router on the planned board of the kept power seed with its pours and pin drops in place, before any other net, the rails needing the widest track first, each track as wide as its current needs; the router keeps this copper as it is, and the route check finds no fault in it, open nets aside, that the bare planned board does not have
-  +1V8_REG: 1 of 1 sense tracks, its other connections left to the router, 5.5 mm of track, 1 vias
-  +VPRE: 1 of 1 sense tracks, its other connections left to the router, 5.0 mm of track, 0 vias
-  +5V: 1 of 1 sense tracks, its other connections left to the router, 7.8 mm of track, 2 vias
-  +3V3: 1 of 1 sense tracks, its other connections left to the router, 8.3 mm of track, 1 vias
-  +1V8: 1 of 1 sense tracks, its other connections left to the router, 7.1 mm of track, 1 vias
-  +VIN_SYS: 1 of 1 sense tracks, its other connections left to the router, 16.8 mm of track, 1 vias
-  +VESC: 2 of 2 sense tracks, its other connections left to the router, 82.2 mm of track, 3 vias
-  +VESC_F: 8 of 8 connections, 167.4 mm of track, 13 vias
-  +VESC_IN: 2 of 2 connections, 8.6 mm of track, 2 vias
-  +VESC_MID: 2 of 2 connections, 94.5 mm of track, 1 vias
-  +5V_REG: 8 of 8 connections, 89.9 mm of track, 0 vias
-  +VESC_P: 5 of 5 connections, 80.1 mm of track, 11 vias
-  +VIN: 4 of 4 connections, 73.4 mm of track, 15 vias
-  +3V3_REG: 7 of 7 connections, 86.4 mm of track, 6 vias
-  +VIN_PD: 8 of 8 connections, 112.9 mm of track, 1 vias
-POWER LAYER In3.Cu: 6 rails in 6 regions over 10893.8 mm2 (84.9% of the board)
-  128 of 140 rail pins over their own copper; cells two rails wanted, round by round: 337 172 311 215 311 334 519 207 574 403 239 295 437 377 244 384 450 346 363 1002 679 645 447 482
+  +VESC_IN: 2 of 2 connections, 6.9 mm of track, 0 vias
+  +VESC_MID: 2 of 2 connections, 34.5 mm of track, 6 vias
+  +3V3_REG: 7 of 7 connections, 53.1 mm of track, 2 vias
+  +VESC_P: 5 of 5 connections, 61.7 mm of track, 0 vias
+  +5V_REG: 8 of 8 connections, 91.7 mm of track, 4 vias
+  +VIN: 4 of 4 connections, 81.9 mm of track, 0 vias
+  +VIN_PD: 9 of 9 connections, 117.8 mm of track, 9 vias
+  +VESC_F: 8 of 8 connections, 173.6 mm of track, 36 vias
+  +3V3_SC: 52 of 52 connections, 310.6 mm of track, 13 vias
+  +5V: 24 of 24 connections, 427.4 mm of track, 26 vias
+  +1V8_REG: 1 of 1 sense tracks, its other connections left to the router, 2.9 mm of track, 0 vias
+  +3V3: 1 of 1 sense tracks, its other connections left to the router, 3.5 mm of track, 1 vias
+  +1V8: 1 of 1 sense tracks, its other connections left to the router, 5.4 mm of track, 0 vias
+  +VPRE: 1 of 1 sense tracks, its other connections left to the router, 28.3 mm of track, 2 vias
+  +VIN_SYS: 1 of 1 sense tracks, its other connections left to the router, 33.0 mm of track, 1 vias
+  +VESC: 2 of 2 sense tracks, its other connections left to the router, 46.8 mm of track, 3 vias
+POWER LAYER In3.Cu: 6 rails in 6 regions over 10267.9 mm2 (84.2% of the board)
+  115 of 119 rail pins over their own copper; cells two rails wanted, round by round: 3030 2131 2341 2465 2597 2395 2773 2988 2170 3086 2509 3959 1646 2293 2012 1665 2423 2217 1880 2198 1995 2170 2082 1910
   each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
-  +VPRE: 493.4 mm2 in 1 regions, 11 of 12 pins over its copper; up to 1.703 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U21004.6
-  +VIN_SYS: 458.3 mm2 in 1 regions, 14 of 15 pins over its copper; up to 1.697 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U12001.11
-  +5V_SOM: 767.4 mm2 in 1 regions, 24 of 28 pins over its copper; up to 1.854 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C13021.1 R13014.1 R13017.1 TP13001.1
-  +VBAT_D: 1502.2 mm2 in 1 regions, 9 of 9 pins over its copper; up to 1.825 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
-  +VESC: 1836.9 mm2 in 1 regions, 9 of 11 pins over its copper; up to 5.002 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6001.9 U6002.19
-  +3V3: 5835.6 mm2 in 1 regions, 61 of 65 pins over its copper; up to 0.360 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C15009.1 J18003.1 U6006.14; copper kept clear of the sense pins: U12001.1
-POWER LAYER In4.Cu: 4 rails in 4 regions over 10902.1 mm2 (84.9% of the board)
-  97 of 101 rail pins over their own copper; cells two rails wanted, round by round: 790 252 73 517 321 98 431 382 668 122 506 240 88 587 126 147 293 132 128 216 165 179 122 302
+  +VBUS_IN: 962.4 mm2 in 1 regions, 11 of 11 pins over its copper; up to 2.349 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VBAT_SW: 651.9 mm2 in 1 regions, 13 of 13 pins over its copper; up to 1.825 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VESC: 434.8 mm2 in 1 regions, 7 of 11 pins over its copper; up to 5.002 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C6003.1 D6004.2; copper kept clear of the sense pins: U6001.9 U6002.19
+  +5V_SOM: 1865.0 mm2 in 1 regions, 28 of 28 pins over its copper; up to 1.854 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VBAT_D: 1711.2 mm2 in 1 regions, 9 of 9 pins over its copper; up to 1.825 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  GND_MOTOR: 4642.4 mm2 in 1 regions, 47 of 47 pins over its copper; up to 6.828 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  GND_MOTOR was too narrow for its current and took one cell along its whole boundary with +VESC, which keeps the width its own current needs
+POWER LAYER In4.Cu: 4 rails in 4 regions over 10290.8 mm2 (84.4% of the board)
+  138 of 142 rail pins over their own copper; cells two rails wanted, round by round: 159 144 77 117 37 22 64 28 62 22 24 70 30 22 74 26 65 32 23 61 24 78 22 28
   each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
-  +VBUS_IN: 1888.5 mm2 in 1 regions, 11 of 11 pins over its copper; up to 3.197 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
-  +VBAT_SW: 380.8 mm2 in 1 regions, 13 of 13 pins over its copper; up to 1.825 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
-  +3V3_SC: 6776.4 mm2 in 1 regions, 49 of 52 pins over its copper; up to 0.016 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C10004.1 R10006.1 U10002.5
-  +5V: 1856.4 mm2 in 1 regions, 24 of 25 pins over its copper; up to 0.624 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U12001.14
-PLANNED PIN DROPS: 2 pins whose vias, dropped beside the pad, would leave their pour too narrow or could not land on it at all take their current along outer copper sized for it to vias within the width that current needs of the pad, where the pour has more room; the router keeps this copper as it is, and the plan above is measured from these vias
-  RS6001.2 (+VESC): 6 vias from 92.518, 151.118 along 4.482 mm of B.Cu copper 2.768 mm wide; when chosen, 16.574 mm of the power layer around them where 16.574 mm is needed
-  L13003.2 (+5V_SOM): 3 vias from 135.050, 91.250 along 6.250 mm of B.Cu copper 0.704 mm wide; when chosen, 4.300 mm of the power layer around them where 4.216 mm is needed
+  +VIN_SYS: 1702.2 mm2 in 1 regions, 14 of 15 pins over its copper; up to 1.697 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U12001.11
+  +VPRE: 676.6 mm2 in 1 regions, 11 of 12 pins over its copper; up to 1.703 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U21004.6
+  GND_MOTOR: 6110.0 mm2 in 1 regions, 47 of 47 pins over its copper; up to 6.828 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +3V3: 1802.1 mm2 in 1 regions, 66 of 68 pins over its copper; up to 0.360 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: U3001.5; copper kept clear of the sense pins: U12001.1
+PLANNED PIN DROPS: 4 pins whose vias, dropped beside the pad, would leave their pour too narrow or could not land on it at all take their current along outer copper sized for it to vias within the width that current needs of the pad, where the pour has more room; the router keeps this copper as it is, and the plan above is measured from these vias
+  RS6001.2 (+VESC): 6 vias from 100.563, 159.287 along 10.732 mm of B.Cu copper 2.768 mm wide; when chosen, 16.574 mm of the power layer around them where 16.574 mm is needed
+  L13003.2 (+5V_SOM): 3 vias from 104.100, 79.950 along 11.000 mm of F.Cu copper 0.704 mm wide; when chosen, 4.300 mm of the power layer around them where 4.216 mm is needed
+  L21001.2 (+VPRE): 3 vias from 137.970, 46.250 along 5.750 mm of F.Cu copper 0.627 mm wide; when chosen, 3.800 mm of the power layer around them where 3.749 mm is needed
+  RT6001.1 (GND_MOTOR): 3 vias from 78.750, 152.536 along 2.250 mm of F.Cu copper 0.676 mm wide; when chosen, 2.100 mm of the power layer around them where 2.025 mm is needed
+RAILS SPLIT ACROSS PARALLEL POWER LAYERS:
+  GND_MOTOR split across In3.Cu (0.500000) + In4.Cu (0.500000): copper short by 5.660584 mm in all before, 0.000000 mm after, with 24 stitching vias
 ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ROUTE READY: PASS
-RAIL PIN CURRENTS, from the power tree (324 pins)
+RAIL PIN CURRENTS, from the power tree (397 pins)
   +1V8, 0.006 A in all
     feeds 0.006 A: RS12004 (series element from +1V8_REG), over 1 pads
     draws 0.005 A: sheet microsd, shared equally by 1 pads of 1 parts
@@ -75,12 +103,12 @@ RAIL PIN CURRENTS, from the power tree (324 pins)
     feeds 0.360 A: RS12003 (series element from +3V3_REG), over 1 pads
     draws 0.002 A: sheet debug_boot, shared equally by 3 pads of 3 parts
     draws 0.010 A: sheet esc_power_and_control, shared equally by 7 pads of 5 parts
-    draws 0.250 A: sheet microsd, shared equally by 10 pads of 9 parts
+    draws 0.250 A: sheet microsd, shared equally by 11 pads of 10 parts
     draws 0.009 A: sheet power, shared equally by 1 pads of 1 parts
     draws 0.008 A: sheet rj45_connector, shared equally by 2 pads of 2 parts
     draws 0.030 A: sheet som_j2, shared equally by 6 pads of 1 parts
     draws 0.030 A: sheet som_j3, shared equally by 5 pads of 1 parts
-    draws 0.015 A: sheet uart_bridge, shared equally by 4 pads of 2 parts
+    draws 0.015 A: sheet uart_bridge, shared equally by 6 pads of 4 parts
     reconciled feeder quantization drift: 0.360 A -> 0.360 A
   +3V3_REG, 0.360 A in all
     feeds 0.360 A: L11002 (inductor of a regulator), over 1 pads
@@ -91,18 +119,18 @@ RAIL PIN CURRENTS, from the power tree (324 pins)
     draws 0.002 A: sheet bringup_en, shared equally by 6 pads of 6 parts
     draws 0.004 A: sheet debug_boot, shared equally by 5 pads of 5 parts
     draws 0.002 A: sheet esc_power_and_control, shared equally by 4 pads of 3 parts
-    draws 0.002 A: sheet power_mon, shared equally by 6 pads of 3 parts
+    draws 0.002 A: sheet power_mon, shared equally by 7 pads of 4 parts
     feeds 0.016 A: J16001 (the one module connector on a rail no regulator feeds), over 1 pads
     reconciled feeder quantization drift: 0.016 A -> 0.016 A
   +5V_MOTOR_IO, 0.000 A in all
   +5V_FAN, 0.200 A in all
     feeds 0.200 A: U22001 (regulator output), over 1 pads
-    draws 0.200 A: sheet fan, shared equally by 1 pads of 1 parts
+    draws 0.200 A: sheet fan, shared equally by 2 pads of 2 parts
   +5V, 0.628 A in all
     draws 0.200 A: U22001 (regulator input), over 2 pads
     draws 0.264 A: U11002 (regulator input), over 2 pads
     feeds 0.628 A: RS12002 (series element from +5V_REG), over 1 pads
-    draws 0.080 A: sheet can_bus, shared equally by 1 pads of 1 parts
+    draws 0.080 A: sheet can_bus, shared equally by 2 pads of 2 parts
     draws 0.080 A: sheet esc_power_and_control, shared equally by 9 pads of 8 parts
     the draw declared on sheet power has no pin to stand at
   +5V_REG, 0.628 A in all
@@ -161,29 +189,75 @@ RAIL PIN CURRENTS, from the power tree (324 pins)
   +VESC_IN, 6.828 A in all
     draws 6.828 A: F6001 (series element to +VESC_F), over 1 pads
     feeds 6.828 A: J6001 (the one connector on a rail no regulator feeds), over 1 pads
+  series leg GND_MOTOR: 0.001 A from D6005.2
+  series leg STM32_I2C2_SCL: 0.001 A from R1001.2
+  series leg STM32_I2C2_SDA: 0.001 A from R1002.2
+  series leg SC_INT_N: 0.001 A from R1003.2
+  series leg Net-(D1001-A): 0.001 A from R1005.2
+  series leg Net-(D1002-A): 0.001 A from R1006.2
+  series leg /board_control/BTN_N: 0.001 A from R1007.2
+  series leg Net-(Q11001-G): 0.001 A from R11007.2
+  series leg PMON_ALERT_N: 0.000 A from R12001.2
+  series leg Net-(U13004-FB): 0.001 A from R13014.2
+  series leg /power_som/BIAS_5V_SOM: 0.001 A from R13017.2
+  series leg Net-(J14001-LED-L+): 0.004 A from R14001.2
+  series leg Net-(J14001-LED-R+): 0.004 A from R14002.2
+  series leg Net-(U19001-RSTb): 0.003 A from R19001.2
+  series leg STM32_RAIL_EN_5V0: 0.000 A from R2002.2
+  series leg STM32_RAIL_EN_3V3: 0.000 A from R2004.2
+  series leg STM32_RAIL_EN_1V8: 0.000 A from R2006.2
+  series leg /vbat_supply/BIAS_PRE: 0.001 A from R21006.2
+  series leg Net-(U21002-FB): 0.001 A from R21008.2
+  series leg ZYNQ_TMS: 0.001 A from R4001.2
+  series leg ZYNQ_TDI: 0.001 A from R4002.2
+  series leg Net-(R4003-Pad2): 0.001 A from R4003.2
+  series leg STM32_GPIO7: 0.001 A from R4004.2
+  series leg STM32_GPIO8: 0.001 A from R4005.2
+  series leg Net-(R4006-Pad2): 0.001 A from R4006.2
+  series leg ESC_FAULT_N: 0.001 A from R6001.2
+  series leg ESC_PWR_FLT_N: 0.001 A from R6010.2
+  series leg /esc_power_and_control/VSENSE_DIV: 0.001 A from R6012.2
+  series leg /esc_power_and_control/OE_BUF_N: 0.009 A from R6017.2
+  series leg Net-(R6029-Pad2): 0.001 A from R6030.2
+  series leg Net-(D6009-A): 0.009 A from R6031.2
+  series leg /microsd/SD_CARD_CMD: 0.023 A from R9001.2
+  series leg /microsd/SD_CARD_D0: 0.023 A from R9002.2
+  series leg /microsd/SD_CARD_D1: 0.023 A from R9003.2
+  series leg /microsd/SD_CARD_D2: 0.023 A from R9004.2
+  series leg /microsd/SD_CARD_D3: 0.023 A from R9005.2
+  series leg SD_CARD_DETECT: 0.023 A from R9006.2
+  GND_MOTOR return 0.009 A: D6006, over 1 pads
+  GND_MOTOR return 0.009 A: D6007, over 1 pads
+  GND_MOTOR return 0.009 A: D6008, over 1 pads
+  GND_MOTOR return -6.828 A: J6001, over 3 pads
+  GND_MOTOR return 5.000 A: J6002, over 3 pads
+  GND_MOTOR return 0.001 A: U6002, over 3 pads
+  GND_MOTOR star-tie RT6001: 1.801 A to GND
   GND, the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on GND
     returns 1.697 A: J10001, over 6 pads
+    returns 0.008 A: J14001, over 3 pads
     returns 1.834 A: J16001, over 20 pads
     returns 0.030 A: J17002, over 22 pads
     returns 0.030 A: J18003, over 21 pads
-    returns 0.200 A: J22001, over 3 pads
+    returns 0.100 A: J22001, over 3 pads
     returns 0.001 A: J4001, over 7 pads
     returns 0.001 A: J4002, over 3 pads
-    returns 0.025 A: J9001, over 5 pads
+    returns 0.023 A: J9001, over 5 pads
+    returns 0.002 A: SW4001, over 3 pads
     returns 0.001 A: U1001, over 4 pads
     returns 0.175 A: U11001, over 3 pads
     returns 0.096 A: U11002, over 3 pads
     returns 0.001 A: U12001, over 3 pads
     returns 0.001 A: U12002, over 6 pads
-    returns 0.610 A: U13004, over 3 pads
-    returns 0.011 A: U19001, over 2 pads
+    returns 0.609 A: U13004, over 3 pads
+    returns 0.010 A: U19001, over 2 pads
     returns 0.000 A: U2001, over 1 pads
     returns 0.000 A: U2002, over 1 pads
     returns 0.000 A: U2003, over 1 pads
     returns 0.000 A: U21001, over 4 pads
-    returns 0.121 A: U21002, over 3 pads
+    returns 0.122 A: U21002, over 3 pads
     returns 0.003 A: U21004, over 1 pads
-    returns 0.080 A: U3001, over 2 pads
+    returns 0.040 A: U3001, over 2 pads
     returns 0.002 A: U6001, over 2 pads
     returns 0.018 A: U6003, over 1 pads
     returns 0.009 A: U6004, over 1 pads
@@ -191,8 +265,8 @@ RAIL PIN CURRENTS, from the power tree (324 pins)
     returns 0.001 A: U6006, over 5 pads
     returns 0.003 A: U6007, over 1 pads
     returns 0.003 A: U6008, over 1 pads
-    returns 0.055 A: U9001, over 4 pads
-    returns 0.025 A: U9002, over 1 pads
+    returns 0.050 A: U9001, over 4 pads
+    returns 0.023 A: U9002, over 1 pads
   sense pins: a part with a pin on each side of a series element measures across it, and each such pin is taken to the element's own pad
     U6002.15 senses +VESC_MID at Q6002.2
     U6002.2 senses +VESC_MID at Q6002.2

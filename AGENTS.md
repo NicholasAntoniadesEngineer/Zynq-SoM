@@ -66,7 +66,8 @@
 1. **Schematics:** `ERC = 0`, `pin_completeness = PASS`, `bom_values = PASS`, `part_rules = PASS`.
 2. **Routing & DRC:** `100.00%` routed (`0` open nets), `route-check = PASS` (`0` keep-outs, `0` 2 kV bridge/barrier crossings), `kicad-cli pcb drc --refill-zones` = **`0` errors, `0` unconnected**.
 3. **Visual Outputs:** Individual layer PNGs (`layer_01..NN`), combined PNGs (`all_layers_combined`, `all_signal_layers`, `all_power_layers`), and 8× enclosure-dimensioned 3D model views (`3d_top..persp_rear`).
-4. **Lead EE Microscopic Visual Audit:** Split 1200-DPI auto-cropped signal copper into **20 tiles** and inspect every tile — must achieve **`0 CRITICAL`** findings.
+4. **Lead EE Holistic High-Level Routing Audit:** Inspect full-board `all_layers_combined.png`, `all_signal_layers.png`, `all_power_layers.png`, and every individual copper layer (`layer_01..NN`) together with `si.txt`, `return_path.txt`, `return_stitch.txt`, `power_layer.txt`, `decoupling.txt`, `thermal.txt`, `copper_debt.txt`, and `routing.txt` across **High-Speed Signals** (diff pairs, clocks/crystals, impedance/skew, reference-plane continuity, stitching vias, isolation moats), **Low-Speed Signals** (I2C/UART/SPI/JTAG/SWD/GPIO directness, noisy SW-node/inductor avoidance), and **Power & Planes** (ampacity bottlenecks, plane splits/swiss-cheesing, buck loops, Kelvin sense pairs, decoupling inductance, thermal vias) — must achieve **`0 CRITICAL`** findings.
+5. **Lead EE Microscopic Visual Audit:** Split 1200-DPI auto-cropped signal copper into **20 tiles** and inspect every tile — must achieve **`0 CRITICAL`** findings.
 
 ---
 

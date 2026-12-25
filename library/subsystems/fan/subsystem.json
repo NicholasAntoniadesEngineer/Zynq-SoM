@@ -101,6 +101,24 @@
       "fields": {
         "BOM": "exclude"
       }
+    },
+    {
+      "ref": "D1",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {
+        "LCSC": "C52675907"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C11702"
+      }
     }
   ],
   "nets": [
@@ -121,7 +139,8 @@
         "R2.2",
         "J1.1",
         "J1.5",
-        "J1.6"
+        "J1.6",
+        "R5.2"
       ]
     },
     {
@@ -138,7 +157,8 @@
         "U1.1",
         "C2.1",
         "J1.2",
-        "TP1.1"
+        "TP1.1",
+        "D1.2"
       ]
     },
     {
@@ -176,6 +196,13 @@
       "pins": [
         "R4.2",
         "R3.2"
+      ]
+    },
+    {
+      "name": "LED_FAN_PWR_K",
+      "pins": [
+        "D1.1",
+        "R5.1"
       ]
     }
   ],
@@ -238,6 +265,16 @@
       "part": "R4",
       "role": "limit",
       "pin": "J1.3"
+    },
+    {
+      "part": "D1",
+      "role": "indicate",
+      "pin": "U1.1"
+    },
+    {
+      "part": "R5",
+      "role": "limit",
+      "pin": "D1.1"
     }
   ],
   "free": [

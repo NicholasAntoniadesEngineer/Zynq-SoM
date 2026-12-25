@@ -81,6 +81,8 @@ std::string guide_dod_section() {
         "  - Schematics: ERC = 0 errors, pin_completeness = PASS, bom_values = PASS, part_rules = PASS.\n"
         "  - Routing & DRC: 100% routed (0 open nets), route-check = PASS (0 keep-outs), KiCad DRC = 0 errors, 0 unconnected.\n"
         "  - Visual outputs: per-layer PNGs + combined copper PNGs + 8x enclosure-dimensioned 3D PNGs.\n"
+        "  - Holistic Lead EE audit: inspect full-board signal, power, and per-layer PNGs + SI/power/return/thermal reports\n"
+        "    across high-speed signals, low-speed signals, and power/planes (0 CRITICAL findings required).\n"
         "  - Microscopic audit: 20-tile 1200-DPI signal copper inspection must achieve 0 CRITICAL findings.\n"
         "  - Build report: reports/build_metrics.json and reports/build_metrics.md written with verdict PASS.\n";
 }

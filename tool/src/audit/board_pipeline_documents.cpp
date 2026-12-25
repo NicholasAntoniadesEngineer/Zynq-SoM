@@ -93,7 +93,7 @@ void document_stages(Context& c){
         const auto r=render_board_layers(resolved_render_pcb(c),c.renders/"layers",lo);c.gate("render_layers",r.ok(),r.summary());});
     c.attempt("gallery",[&]{auto paths=c.paths;const fs::path default_out=c.paths.output_root.empty()?c.paths.project_root:c.paths.output_root;paths.output_root=c.out;if(c.out!=default_out&&c.out!=c.paths.project_root){paths.root_readme=false;paths.repository_root=c.out.parent_path();}
         const auto input=load_gallery_input(paths,c.circuits,c.pages);const auto changed=write_gallery(input);c.gate("gallery",true,gallery_summary(input,changed));});
-    c.attempt("si",[&]{if(!c.pcb_published)throw ProjectError("PCB emission must precede SI extension");const auto r=run_si_constraints(c.circuits,c.paths.project_root/"research/si_spec.json",c.manufacturing/board_file_name(c.paths.file_stem,BoardFileKind::DesignRules),c.manufacturing/"SI_CONSTRAINTS.md");c.gate("si",r.verdict.ok,r.verdict.summary());});
+    c.attempt("si",[&]{if(!c.pcb_published)throw ProjectError("PCB emission must precede SI extension");const auto r=run_si_constraints(c.circuits,c.paths.project_root/"research/si_spec.json",c.manufacturing/board_file_name(c.paths.file_stem,BoardFileKind::DesignRules),c.manufacturing/"SI_CONSTRAINTS.md");c.report("si.txt",r.verdict.summary());c.gate("si",r.verdict.ok,r.verdict.summary());});
     manifest_stage(c);
     golden_stage(c);
     c.attempt("contract_coverage_lint",[&]{

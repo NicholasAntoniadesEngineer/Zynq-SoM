@@ -1,0 +1,20 @@
+{
+  "schema": "schgen.perf/1",
+  "profile": "apple-m4-max-80pct",
+  "build": {
+    "cpu_arch": "native",
+    "thin_lto": true,
+    "simd": "auto",
+    "build_jobs": 8
+  },
+  "runtime": {
+    "max_core_fraction": 0.80,
+    "performance_cores": 10,
+    "max_threads": 8,
+    "layout_threads": 4,
+    "nested_balance_threads": 2,
+    "power_threads": 8,
+    "route_threads": 4,
+    "short_circuit_seed_power": true
+  }
+}

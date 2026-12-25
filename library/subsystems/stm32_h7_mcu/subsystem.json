@@ -45,6 +45,8 @@
     "ZYNQ_PS_UART0_RX",
     "STM32_USB_D_N",
     "STM32_USB_D_P",
+    "USBC_MCU_DM",
+    "USBC_MCU_DP",
     "CAN_RX",
     "CAN_TX",
     "HSE_OSC_IN",
@@ -94,36 +96,36 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
       "fields": {
-        "LCSC": "C307331"
+        "LCSC": "C76939"
       }
     },
     {
       "ref": "C2",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
       "fields": {
-        "LCSC": "C307331"
+        "LCSC": "C76939"
       }
     },
     {
       "ref": "C3",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
       "fields": {
-        "LCSC": "C307331"
+        "LCSC": "C76939"
       }
     },
     {
       "ref": "C4",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
       "fields": {
-        "LCSC": "C307331"
+        "LCSC": "C76939"
       }
     },
     {
@@ -136,21 +138,57 @@
       }
     },
     {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C9",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
       "ref": "C18",
       "symbol": "Device:C",
       "value": "2.2u",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C23630"
+        "LCSC": "C12530"
       }
     },
     {
       "ref": "C19",
       "symbol": "Device:C",
       "value": "2.2u",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C23630"
+        "LCSC": "C12530"
       }
     }
   ],
@@ -178,7 +216,11 @@
         "C2.1",
         "C3.1",
         "C4.1",
-        "C5.1"
+        "C5.1",
+        "C6.1",
+        "C7.1",
+        "C8.1",
+        "C9.1"
       ]
     },
     {
@@ -199,6 +241,10 @@
         "C3.2",
         "C4.2",
         "C5.2",
+        "C6.2",
+        "C7.2",
+        "C8.2",
+        "C9.2",
         "C18.2",
         "C19.2"
       ]
@@ -502,12 +548,26 @@
     {
       "name": "STM32_USB_D_N",
       "pins": [
-        "U1.103"
+        "U1.75"
       ],
       "class": "port"
     },
     {
       "name": "STM32_USB_D_P",
+      "pins": [
+        "U1.76"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "USBC_MCU_DM",
+      "pins": [
+        "U1.103"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "USBC_MCU_DP",
       "pins": [
         "U1.104"
       ],
@@ -678,8 +738,6 @@
     "U1.45",
     "U1.73",
     "U1.74",
-    "U1.75",
-    "U1.76",
     "U1.79",
     "U1.82",
     "U1.85",
@@ -738,7 +796,14 @@
       "kind": "usb_hs_pair",
       "pair_with": "STM32_USB_D_N",
       "impedance": 90,
-      "expect": "som_j1_connector / stm32_usb_port"
+      "expect": "som_j1_connector (PB15/PB14 OTG_HS internal FS PHY)"
+    },
+    {
+      "net": "USBC_MCU_DP",
+      "kind": "usb_hs_pair",
+      "pair_with": "USBC_MCU_DM",
+      "impedance": 90,
+      "expect": "stm32_usb_port (PA12/PA11 OTG_FS ROM DFU)"
     },
     {
       "net": "STM32_NRST",
@@ -1086,6 +1151,26 @@
       "part": "C5",
       "role": "reservoir",
       "pin": "U1.17"
+    },
+    {
+      "part": "C6",
+      "role": "bypass",
+      "pin": "U1.52"
+    },
+    {
+      "part": "C7",
+      "role": "bypass",
+      "pin": "U1.72"
+    },
+    {
+      "part": "C8",
+      "role": "bypass",
+      "pin": "U1.84"
+    },
+    {
+      "part": "C9",
+      "role": "bypass",
+      "pin": "U1.121"
     },
     {
       "part": "C18",

@@ -1,54 +1,63 @@
 FLOORPLAN COMPOSITION (T1): 6 hard / 8 soft terms; hard RED 0, soft RED 1 (advisory)
-  hard margins (mm): measured 6, unresolved 0, sum 118.09, min 5.81 (informational)
+  hard margins (mm): measured 6, unresolved 0, sum 219.09, min 5.8 (informational)
   hard margins (degrees): measured 0, unresolved 0, sum 0.0, min unavailable (informational)
   hard terms:
-    HARD far_min ethernet->power: 41.04 vs 10.00 (margin +31.04) ok [judgment:10.0 — buck switching node vs Ethernet media/magnetics analog line side]
-    HARD far_min power->ethernet.line_side: 41.04 vs 10.00 (margin +31.04) ok [judgment:10.0 — buck switching node vs Ethernet MDI/magnetics analog line side; datasheet silent on inter-subsystem spacing (SNVSBD5D covers intra-stage only)]
-    HARD far_min power_som->ethernet.line_side: 19.18 vs 10.00 (margin +9.18) ok [judgment:10.0 — same rationale as the power pilot]
-    HARD near_max ethernet->rj45_connector: 2.59 vs 20.00 (margin +17.41) ok [Pulse v7 p.1 <=25mm part-to-part|judgment:20.0 edge-gap proxy (D11)]
-    HARD near_max hdmi_rx_term->som_j2: 4.19 vs 10.00 (margin +5.81) ok [XAPP460 p.23 (term AT the receiver) — island at the SoM mezzanine bank-33 RX escape|judgment:10.0 edge-gap (D11)]
-    HARD near_max uart_bridge->usb_uart_connector: 16.39 vs 40.00 (margin +23.61) ok [judgment:10.0 (D11 edge-gap) — CP2102N's USB DP/DM pair terminates at the UART USB-C; measured 365mm of cross-board airwire (avg 122mm) with the block anchored mid-board and a STALE floorplan near-intent pointing at rj45_connector]
+    HARD far_min ethernet->power: 72.27 vs 10.00 (margin +62.27) ok [judgment:10.0 — buck switching node vs Ethernet media/magnetics analog line side]
+    HARD far_min power->ethernet.line_side: 72.27 vs 10.00 (margin +62.27) ok [judgment:10.0 — buck switching node vs Ethernet MDI/magnetics analog line side; datasheet silent on inter-subsystem spacing (SNVSBD5D covers intra-stage only)]
+    HARD far_min power_som->ethernet.line_side: 43.47 vs 10.00 (margin +33.47) ok [judgment:10.0 — same rationale as the power pilot]
+    HARD near_max ethernet->rj45_connector: 2.27 vs 20.00 (margin +17.73) ok [Pulse v7 p.1 <=25mm part-to-part|judgment:20.0 edge-gap proxy (D11)]
+    HARD near_max hdmi_rx_term->som_j2: 4.19 vs 10.00 (margin +5.80) ok [XAPP460 p.23 (term AT the receiver) — island at the SoM mezzanine bank-33 RX escape|judgment:10.0 edge-gap (D11)]
+    HARD near_max uart_bridge->usb_uart_connector: 2.47 vs 40.00 (margin +37.53) ok [judgment:10.0 (D11 edge-gap) — CP2102N's USB DP/DM pair terminates at the UART USB-C; measured 365mm of cross-board airwire (avg 122mm) with the block anchored mid-board and a STALE floorplan near-intent pointing at rj45_connector]
   soft terms (advisory ledger — repair triggers, never gates):
-    soft facing power->power_som: 81.28 vs 90.00 (margin +8.72) ok [ADVISORY centroid preference: Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.] dot=+32.48
-    soft facing power_som->@som: 96.44 vs 90.00 (margin -6.44) RED [ADVISORY centroid preference: Reviewed 2026-10-18: the all-component centroid angle to the SoM body is a placement preference, not an electrical limit; moving an unrelated test point can reverse it while regulator, output capacitors and load remain fixed. SNVSBD5D Rev. D section 11.1 specifies local loops, feedback, wide/direct power paths and thermal copper, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-power-som-facing-review.json. Local placement checks remain mandatory; routing, parasitics and thermal performance remain unverified.] dot=-97.22
-    soft flow_hop camera->@som: 64.60 vs 113.95 (margin +49.35) ok [ADVISORY board-size-derived flow preference [placement/v2]]
-    soft flow_hop hdmi_tx->@som: 33.29 vs 113.95 (margin +80.66) ok [ADVISORY board-size-derived flow preference [placement/v2]]
-    soft flow_hop pd_input->usb_pd: 9.68 vs 113.95 (margin +104.27) ok [ADVISORY board-size-derived flow preference [placement/v2]]
-    soft flow_hop power->power_som: 29.98 vs 113.95 (margin +83.97) ok [ADVISORY board-size-derived flow preference [placement/v2]]
-    soft flow_hop power_mon->power_som: 10.91 vs 113.95 (margin +103.03) ok [ADVISORY board-size-derived flow preference [placement/v2]]
-    soft flow_hop usb_pd->power: 73.06 vs 113.95 (margin +40.88) ok [ADVISORY board-size-derived flow preference [placement/v2]]
-  T2 escape corridors (D13 never-close): 6 loaded, 20 UNMANAGED part intrusion(s), 1 T2-coexistence-managed
-    UNMANAGED INTRUSION C35001 (som_decoupling) in escape:J1:S
+    soft facing power->power_som: 106.62 vs 90.00 (margin -16.62) RED [ADVISORY centroid preference: Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.] dot=-183.81
+    soft facing power_som->@som: 26.72 vs 90.00 (margin +63.28) ok [ADVISORY centroid preference: Reviewed 2026-10-18: the all-component centroid angle to the SoM body is a placement preference, not an electrical limit; moving an unrelated test point can reverse it while regulator, output capacitors and load remain fixed. SNVSBD5D Rev. D section 11.1 specifies local loops, feedback, wide/direct power paths and thermal copper, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-power-som-facing-review.json. Local placement checks remain mandatory; routing, parasitics and thermal performance remain unverified.] dot=+33.17
+    soft flow_hop camera->@som: 59.70 vs 112.78 (margin +53.07) ok [ADVISORY board-size-derived flow preference [placement/v2]]
+    soft flow_hop hdmi_tx->@som: 48.37 vs 112.78 (margin +64.41) ok [ADVISORY board-size-derived flow preference [placement/v2]]
+    soft flow_hop pd_input->usb_pd: 23.09 vs 112.78 (margin +89.68) ok [ADVISORY board-size-derived flow preference [placement/v2]]
+    soft flow_hop power->power_som: 51.06 vs 112.78 (margin +61.72) ok [ADVISORY board-size-derived flow preference [placement/v2]]
+    soft flow_hop power_mon->power_som: 44.31 vs 112.78 (margin +68.46) ok [ADVISORY board-size-derived flow preference [placement/v2]]
+    soft flow_hop usb_pd->power: 76.65 vs 112.78 (margin +36.13) ok [ADVISORY board-size-derived flow preference [placement/v2]]
+  T2 escape corridors (D13 never-close): 6 loaded, 30 UNMANAGED part intrusion(s), 0 T2-coexistence-managed
+    UNMANAGED INTRUSION C1003 (board_aux) in escape:J1:N
+    UNMANAGED INTRUSION C35002 (som_decoupling) in escape:J1:S
     UNMANAGED INTRUSION C35003 (som_decoupling) in escape:J1:S
-    UNMANAGED INTRUSION C35004 (som_decoupling) in escape:J1:S
+    UNMANAGED INTRUSION C35004 (som_decoupling) in escape:J1:N
     UNMANAGED INTRUSION C35005 (som_decoupling) in escape:J1:N
+    UNMANAGED INTRUSION C35006 (som_decoupling) in escape:J1:S
     UNMANAGED INTRUSION C35007 (som_decoupling) in escape:J2:N
     UNMANAGED INTRUSION C35009 (som_decoupling) in escape:J3:N
     UNMANAGED INTRUSION C35010 (som_decoupling) in escape:J3:N
-    UNMANAGED INTRUSION C35011 (som_decoupling) in escape:J2:N
-    UNMANAGED INTRUSION C35012 (som_decoupling) in escape:J2:S
-    UNMANAGED INTRUSION C35013 (som_decoupling) in escape:J1:S
+    UNMANAGED INTRUSION C35012 (som_decoupling) in escape:J2:N
+    UNMANAGED INTRUSION C35014 (som_decoupling) in escape:J1:S
     UNMANAGED INTRUSION C35015 (som_decoupling) in escape:J1:N
     UNMANAGED INTRUSION C35016 (som_decoupling) in escape:J1:N
     UNMANAGED INTRUSION C35017 (som_decoupling) in escape:J1:N
+    UNMANAGED INTRUSION C7002 (bringup_rails) in escape:J2:S
     UNMANAGED INTRUSION R15007 (lcd) in escape:J3:N
-    UNMANAGED INTRUSION R3002 (board_services) in escape:J2:S
+    UNMANAGED INTRUSION R33007 (user_io) in escape:J2:S
+    UNMANAGED INTRUSION R5010 (bringup_en_modules) in escape:J2:N
+    UNMANAGED INTRUSION R6006 (bringup_modules) in escape:J2:S
+    UNMANAGED INTRUSION R6010 (bringup_modules) in escape:J2:S
+    UNMANAGED INTRUSION R7008 (bringup_rails) in escape:J2:S
     UNMANAGED INTRUSION R7009 (bringup_rails) in escape:J3:N
-    UNMANAGED INTRUSION R8002 (camera) in escape:J3:N
-    UNMANAGED INTRUSION R8003 (camera) in escape:J3:N
-    UNMANAGED INTRUSION TP14003 (hdmi_tx) in escape:J2:S
-    UNMANAGED INTRUSION TP27002 (uart_bridge) in escape:J1:N
-    managed R33006 (user_io) in escape:J2:S [T2 STAY]
+    UNMANAGED INTRUSION R9004 (debug_boot) in escape:J1:N
+    UNMANAGED INTRUSION R9005 (debug_boot) in escape:J1:N
+    UNMANAGED INTRUSION TP14002 (hdmi_tx) in escape:J2:N
+    UNMANAGED INTRUSION TP16002 (microsd) in escape:J1:S
+    UNMANAGED INTRUSION TP28002 (usb_jtag) in escape:J2:N
+    UNMANAGED INTRUSION TP7002 (bringup_rails) in escape:J1:S
+    UNMANAGED INTRUSION TP8001 (camera) in escape:J3:S
+    UNMANAGED INTRUSION U6010 (bringup_modules) in escape:J2:S
   D13 channel hotspots (>= 6 cross-airwires; corridor = 2 + 0.2/net mm):
-    bringup_en_modules | bringup_rails: 27 airwires (398.0 mm) -> corridor >= 7.4 mm
-    bringup_en_modules | bringup_modules: 23 airwires (118.8 mm) -> corridor >= 6.6 mm
-    bringup_modules | hdmi_tx: 11 airwires (40.7 mm) -> corridor >= 4.2 mm
-    board_aux | board_qwiic: 10 airwires (76.0 mm) -> corridor >= 4.0 mm
-    pd_input | usb_pd: 9 airwires (51.3 mm) -> corridor >= 3.8 mm
-    ethernet | rj45_connector: 8 airwires (111.3 mm) -> corridor >= 3.6 mm
-    power | power_mon: 8 airwires (109.8 mm) -> corridor >= 3.6 mm
-    bringup_modules | user_io: 7 airwires (39.1 mm) -> corridor >= 3.4 mm
-    hdmi_rx | hdmi_rx_term: 7 airwires (350.3 mm) -> corridor >= 3.4 mm
-    board_aux | board_services: 6 airwires (70.7 mm) -> corridor >= 3.2 mm
-    bringup_en | power: 6 airwires (100.4 mm) -> corridor >= 3.2 mm
-    microsd | usb_jtag: 6 airwires (10.1 mm) -> corridor >= 3.2 mm
+    bringup_en_modules | bringup_rails: 31 airwires (428.4 mm) -> corridor >= 8.2 mm
+    bringup_en_modules | bringup_modules: 19 airwires (253.8 mm) -> corridor >= 5.8 mm
+    power | power_mon: 10 airwires (83.3 mm) -> corridor >= 4.0 mm
+    board_aux | board_qwiic: 9 airwires (44.8 mm) -> corridor >= 3.8 mm
+    ethernet | rj45_connector: 9 airwires (159.5 mm) -> corridor >= 3.8 mm
+    bringup_modules | hdmi_rx_term: 8 airwires (26.3 mm) -> corridor >= 3.6 mm
+    bringup_modules | user_io: 8 airwires (23.3 mm) -> corridor >= 3.6 mm
+    bringup_en | power: 7 airwires (68.6 mm) -> corridor >= 3.4 mm
+    hdmi_rx | hdmi_rx_term: 7 airwires (128.1 mm) -> corridor >= 3.4 mm
+    bringup_modules | hdmi_rx: 6 airwires (13.1 mm) -> corridor >= 3.2 mm
+    bringup_modules | lcd: 6 airwires (128.6 mm) -> corridor >= 3.2 mm
+    bringup_rails | power_mon: 6 airwires (201.9 mm) -> corridor >= 3.2 mm

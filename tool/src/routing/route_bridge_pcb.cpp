@@ -1,12 +1,14 @@
 #include "schgen/route_bridge.hpp"
 #include "route_bridge_internal.hpp"
 
+#include "schgen/perf_config.hpp"
 #include "schgen/route_check.hpp"
 #include "schgen/route_power.hpp"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <future>
@@ -15,6 +17,8 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <mutex>
+#include <optional>
 #include <regex>
 #include <set>
 #include <sstream>
@@ -168,6 +172,151 @@ std::string without_copper(const std::string& board_text, const std::set<std::st
         from = close + 1;
     }
     return out + board_text.substr(from);
+}
+
+std::mutex& route_log_mutex() {
+    static std::mutex mu;
+    return mu;
+}
+
+void log_route_line(std::optional<std::uint64_t> seed, std::size_t order, double elapsed_s, const std::string& msg) {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(1) << "[route";
+    if (seed) out << " seed=" << *seed;
+    out << " order=" << order << "] +" << elapsed_s << "s: " << msg << "\n";
+    std::lock_guard<std::mutex> lock(route_log_mutex());
+    std::cerr << out.str() << std::flush;
+}
+
+bool is_route_stage_transition(const std::string& line) {
+    if (line.rfind("stage ", 0) == 0) return true;
+    if (line.rfind("pairs coupled ", 0) == 0) return true;
+    if (line.rfind("first pass ", 0) == 0 && line.rfind("first pass open ", 0) != 0) return true;
+    if (line.rfind("round ", 0) == 0 && line.find(" PathFinder pass ") != std::string::npos) return true;
+    if (line.rfind("endgame ", 0) == 0) return true;
+    if (line.rfind("tidy round ", 0) == 0) return true;
+    if (line.rfind("bus match: ", 0) == 0) return true;
+    return false;
+}
+
+void publish_lowest_clean(std::atomic<std::size_t>* lowest_clean, std::size_t order) {
+    if (!lowest_clean) return;
+    for (std::size_t seen = lowest_clean->load(std::memory_order_acquire);
+         order < seen && !lowest_clean->compare_exchange_weak(seen, order, std::memory_order_release, std::memory_order_acquire);) {
+    }
+}
+
+struct MovableCopper {
+    std::vector<Item> laid;
+    std::set<std::string> thermal_uuids;
+    std::set<int> promoted_board_nets;
+};
+
+MovableCopper partition_movable_copper(Board& board, const RunSetup& setup) {
+    MovableCopper out;
+    const std::string thermal_prefix = "thermal_via:";
+    const bool promote_planned = setup.only.empty() && !setup.drops_alone && !setup.senses_alone && !setup.pairs_only;
+    if (!setup.resume && !promote_planned) return out;
+    if (setup.resume) {
+        for (const Item& item : board.fixed)
+            if (item.kind == ItemKind::via && item.owner.rfind(thermal_prefix, 0) == 0)
+                out.thermal_uuids.insert(item.owner.substr(thermal_prefix.size()));
+    }
+    const auto is_plane_carried = [&](int net) {
+        return net != no_net && std::any_of(board.rules.layers.begin(), board.rules.layers.end(),
+            [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(net); });
+    };
+    const auto is_movable_routed = [&](const Item& item) {
+        return setup.resume && (item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net &&
+               item.owner != planned_drop && item.owner != planned_track && item.owner != planned_sense &&
+               item.owner != planned_stitch && item.owner.rfind(thermal_prefix, 0) != 0;
+    };
+    const auto is_promoted_planned = [&](const Item& item) {
+        return promote_planned && (item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net &&
+               item.owner == planned_track && !is_plane_carried(item.net) && board.references.count(item.net) == 0;
+    };
+    const auto moved = std::stable_partition(board.fixed.begin(), board.fixed.end(), [&](const Item& item) {
+        return !(is_movable_routed(item) || is_promoted_planned(item));
+    });
+    out.laid.assign(moved, board.fixed.end());
+    for (const Item& item : out.laid)
+        if (is_promoted_planned(item)) out.promoted_board_nets.insert(item.net);
+    board.fixed.erase(moved, board.fixed.end());
+    return out;
+}
+
+std::set<int> promoted_pcb_net_numbers(const std::string& board_text, const Board& board,
+                                       const std::set<int>& promoted_board_nets) {
+    std::set<int> nums;
+    if (promoted_board_nets.empty()) return nums;
+    std::map<std::string, int> numbers;
+    static const std::regex net_rx(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
+    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net_rx), last; match != last; ++match)
+        numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+    for (const int bnet : promoted_board_nets) {
+        const std::string& name = board.nets.at(static_cast<std::size_t>(bnet)).name;
+        if (const auto it = numbers.find(name); it != numbers.end()) nums.insert(it->second);
+    }
+    return nums;
+}
+
+RoutedBoard route_once_impl(const std::string& board_text, const JsonNode& project, const RunSetup& setup,
+                            std::atomic<std::size_t>* publish_clean, std::optional<std::uint64_t> log_seed) {
+    const auto started = std::chrono::steady_clock::now();
+    const auto elapsed = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
+    ReadNotes notes;
+    Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    const MovableCopper movable = partition_movable_copper(board, setup);
+    RunSetup effective = setup;
+    if (!movable.promoted_board_nets.empty()) effective.negotiable_rails = true;
+    const bool default_log = !effective.progress && log_seed.has_value();
+    if (default_log) {
+        const std::size_t order_id = effective.order;
+        effective.progress = [log_seed, order_id, started](const std::string& line) {
+            if (!is_route_stage_transition(line)) return;
+            const double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+            log_route_line(log_seed, order_id, dt, line);
+        };
+    }
+    World world(board);
+    if (setup.checkpoint_in.empty())
+        for (const Item& item : movable.laid) world.add(item);
+    std::ostringstream out;
+    out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
+        << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
+        << notes.keepouts << " keep-outs\n";
+    for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
+    const RunReport run = route_all(world, effective);
+    if (run.stopped) {
+        if (default_log) log_route_line(log_seed, effective.order, elapsed(), "stopped");
+        RoutedBoard stopped;
+        stopped.order = effective.order;
+        stopped.stopped = true;
+        return stopped;
+    }
+    const CheckReport judged = verify(board, world.routed());
+    const bool complete = run.complete() && judged.ok();
+    if (complete) publish_lowest_clean(publish_clean, effective.order);
+    out << run.summary(board) << run.timing();
+    std::string faults;
+    out << judged_text(judged, faults, false);
+    std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
+    if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
+    const std::set<int> promoted_pcb_net_nums = promoted_pcb_net_numbers(board_text, board, movable.promoted_board_nets);
+    const std::string base_text = (setup.resume || !promoted_pcb_net_nums.empty())
+        ? without_copper(board_text, movable.thermal_uuids, setup.resume, promoted_pcb_net_nums)
+        : board_text;
+    if (default_log) {
+        std::ostringstream done_msg;
+        done_msg << (effective.pairs_only ? "pairs_only done" : "done")
+                 << " (open=" << (run.links - run.joined) << ", faults=" << judged.faults()
+                 << ", complete=" << (complete ? 1 : 0) << ")";
+        log_route_line(log_seed, effective.order, elapsed(), done_msg.str());
+    }
+    return {with_copper(base_text, board, world.routed()), out.str(), left, complete, false, run.links - run.joined, judged.faults(), effective.order, run.length};
 }
 
 }
@@ -334,81 +483,7 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
 }
 
 RoutedBoard route_once(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
-    ReadNotes notes;
-    Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
-    keep_to_layers(board, setup);
-    state_currents(board, setup.pin_current);
-    state_references(board, setup.references);
-    std::vector<Item> laid;
-    std::set<std::string> thermal_uuids;
-    const std::string thermal_prefix = "thermal_via:";
-    const bool promote_planned = setup.only.empty() && !setup.drops_alone && !setup.senses_alone && !setup.pairs_only;
-    const auto is_plane_carried = [&](int net) {
-        return net != no_net && std::any_of(board.rules.layers.begin(), board.rules.layers.end(),
-            [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(net); });
-    };
-    std::set<int> promoted_board_nets;
-    if (setup.resume || promote_planned) {
-        if (setup.resume) {
-            for (const Item& item : board.fixed)
-                if (item.kind == ItemKind::via && item.owner.rfind(thermal_prefix, 0) == 0) thermal_uuids.insert(item.owner.substr(thermal_prefix.size()));
-        }
-        const auto is_movable_routed = [&](const Item& item) {
-            return setup.resume && (item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net &&
-                   item.owner != planned_drop && item.owner != planned_track && item.owner != planned_sense &&
-                   item.owner != planned_stitch && item.owner.rfind(thermal_prefix, 0) != 0;
-        };
-        const auto is_promoted_planned = [&](const Item& item) {
-            return promote_planned && (item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net &&
-                   item.owner == planned_track && !is_plane_carried(item.net) && board.references.count(item.net) == 0;
-        };
-        const auto moved = std::stable_partition(board.fixed.begin(), board.fixed.end(), [&](const Item& item) {
-            return !(is_movable_routed(item) || is_promoted_planned(item));
-        });
-        laid.assign(moved, board.fixed.end());
-        for (const Item& item : laid)
-            if (is_promoted_planned(item)) promoted_board_nets.insert(item.net);
-        board.fixed.erase(moved, board.fixed.end());
-    }
-    RunSetup effective = setup;
-    if (!promoted_board_nets.empty()) effective.negotiable_rails = true;
-    World world(board);
-    if (setup.checkpoint_in.empty())
-        for (const Item& item : laid) world.add(item);
-    std::ostringstream out;
-    out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
-        << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
-        << notes.keepouts << " keep-outs\n";
-    for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
-    const RunReport run = route_all(world, effective);
-    if (run.stopped) {
-        RoutedBoard stopped;
-        stopped.order = effective.order;
-        stopped.stopped = true;
-        return stopped;
-    }
-    out << run.summary(board) << run.timing();
-    const CheckReport judged = verify(board, world.routed());
-    std::string faults;
-    out << judged_text(judged, faults, false);
-    std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
-    if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    std::set<int> promoted_pcb_net_nums;
-    if (!promoted_board_nets.empty()) {
-        std::map<std::string, int> numbers;
-        static const std::regex net_rx(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
-        for (std::sregex_iterator match(board_text.begin(), board_text.end(), net_rx), last; match != last; ++match)
-            numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
-        for (const int bnet : promoted_board_nets) {
-            const std::string& name = board.nets.at(static_cast<std::size_t>(bnet)).name;
-            const auto it = numbers.find(name);
-            if (it != numbers.end()) promoted_pcb_net_nums.insert(it->second);
-        }
-    }
-    const std::string base_text = (setup.resume || !promoted_pcb_net_nums.empty())
-        ? without_copper(board_text, thermal_uuids, setup.resume, promoted_pcb_net_nums)
-        : board_text;
-    return {with_copper(base_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), false, run.links - run.joined, judged.faults(), effective.order, run.length};
+    return route_once_impl(board_text, project, setup, nullptr, std::nullopt);
 }
 
 }
@@ -789,24 +864,38 @@ std::size_t kept_route(const std::vector<RoutedBoard>& routed, std::size_t order
 
 RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
     if (setup.orders == 0) throw RouteError("route: at least one order of the nets must be routed");
-    if (setup.orders == 1) return route_once(board_text, project, setup);
+    const std::optional<std::uint64_t> log_seed = active_route_seed();
+    if (setup.orders == 1) return route_once_impl(board_text, project, setup, nullptr, log_seed);
     std::atomic<std::size_t> lowest_clean{setup.stop_orders ? setup.orders : std::numeric_limits<std::size_t>::max()};
-    std::vector<std::future<RoutedBoard>> running;
-    for (std::size_t order = 0; order < setup.orders; ++order)
-        running.push_back(std::async(std::launch::async, [&board_text, &project, &setup, &lowest_clean, order] {
-            RunSetup varied = setup;
-            varied.order = order;
-            if (order != 0) varied.tidy = false;
-            varied.lowest_clean = setup.stop_orders ? &lowest_clean : nullptr;
-            if (setup.progress && order != 0) varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
-            RoutedBoard routed = route_once(board_text, project, varied);
-            if (routed.complete)
-                for (std::size_t seen = lowest_clean.load(); order < seen && !lowest_clean.compare_exchange_weak(seen, order);) {
+    std::atomic<std::size_t> next_order{0};
+    std::vector<RoutedBoard> routed(setup.orders);
+    const std::size_t order_workers =
+        std::max<std::size_t>(1, std::min(setup.orders, active_perf_config().route_workers_for(setup.orders)));
+    std::vector<std::future<void>> running;
+    running.reserve(order_workers);
+    for (std::size_t worker = 0; worker < order_workers; ++worker) {
+        running.push_back(std::async(std::launch::async, [&board_text, &project, &setup, &lowest_clean, &next_order, &routed, log_seed] {
+            for (;;) {
+                const std::size_t order = next_order.fetch_add(1);
+                if (order >= setup.orders) break;
+                if (setup.stop_orders && lowest_clean.load(std::memory_order_acquire) < order) {
+                    RoutedBoard stopped;
+                    stopped.order = order;
+                    stopped.stopped = true;
+                    routed[order] = std::move(stopped);
+                    continue;
                 }
-            return routed;
+                RunSetup varied = setup;
+                varied.order = order;
+                if (order != 0) varied.tidy = false;
+                varied.lowest_clean = setup.stop_orders ? &lowest_clean : nullptr;
+                if (setup.progress && order != 0)
+                    varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
+                routed[order] = route_once_impl(board_text, project, varied, setup.stop_orders ? &lowest_clean : nullptr, log_seed);
+            }
         }));
-    std::vector<RoutedBoard> routed;
-    for (std::future<RoutedBoard>& run : running) routed.push_back(run.get());
+    }
+    for (std::future<void>& run : running) run.get();
     if (routed.front().complete) return std::move(routed.front());
     const std::size_t kept = kept_route(routed, setup.orders);
     const std::size_t clean = routed[kept].complete ? routed[kept].order : setup.orders;
@@ -826,7 +915,7 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
         again.resume = true;
         again.tidy_resumed = true;
         again.order = best.order;
-        RoutedBoard tidied = route_once(best.board_text, project, again);
+        RoutedBoard tidied = route_once_impl(best.board_text, project, again, nullptr, log_seed);
         if (tidied.complete) best = std::move(tidied);
     }
     best.report = "ROUTE ORDERS: the board was routed in " + std::to_string(setup.orders) +

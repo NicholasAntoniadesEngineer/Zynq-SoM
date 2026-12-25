@@ -154,7 +154,11 @@ Produces schematics, ERC, BOM/CPL, Gerbers, placed & routed PCB, per-layer coppe
    - Every individual copper layer (`layer_01_F_Cu.png` .. `layer_NN_B_Cu.png`)
    - Combined copper views (`all_layers_combined.png`, `all_signal_layers.png`, `all_power_layers.png`)
    - All 8 enclosure-dimensioned 3D views (`3d_top.png`, `3d_bottom.png`, `3d_left.png`, `3d_right.png`, `3d_front.png`, `3d_back.png`, `3d_persp.png`, `3d_persp_rear.png`)
-5. **Mandatory 20-Tile 1200-DPI Lead EE Microscopic Audit:**
+5. **Mandatory High-Level Holistic Lead EE Routing Audit:**
+   - Visually inspect full-board `all_layers_combined.png`, `all_signal_layers.png`, `all_power_layers.png`, and every individual copper layer (`layer_01_F_Cu.png`..`layer_NN_B_Cu.png`), cross-checked against `si.txt`, `return_path.txt`, `return_stitch.txt`, `power_layer.txt`, `decoupling.txt`, `thermal.txt`, `copper_debt.txt`, and `routing.txt`.
+   - Explicitly audit all three domains: (a) **High-Speed Signals** (diff pairs, clocks/crystals, skew/length matching, unbroken reference planes, return-via stitching, isolation moats), (b) **Low-Speed Signals** (I2C/UART/SPI/JTAG/SWD/GPIO routing directness, noisy switching-node/inductor avoidance), and (c) **Power & Planes** (split-plane bottlenecks, GND plane continuity/swiss-cheesing, buck/motor power loops, Kelvin sense pairs, decoupling loop inductance, thermal vias).
+   - Must achieve **`0 CRITICAL`** findings.
+6. **Mandatory 20-Tile 1200-DPI Lead EE Microscopic Audit:**
    - Export signal copper PDF at 1200 DPI, auto-crop to board outline, slice into a `4 × 5` grid (`tile_01.png`..`tile_20.png`).
    - Visually inspect all 20 tiles for: 2 kV isolation moat/barrier cleanliness, acid traps (`< 90°`), dangling stubs, slivers, diff-pair coupling/symmetry, high-current trace widths, crystal quiet zones, and via-in-pad geometry.
    - Must achieve **`0 CRITICAL`** findings.

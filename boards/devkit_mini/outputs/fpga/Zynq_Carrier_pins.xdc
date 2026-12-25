@@ -13,6 +13,12 @@
 ##############################################################################
 
 # ---- bank 13 — VCCO = +3V3 (43 pins) --------------------
+set_property -dict {PACKAGE_PIN Y6   IOSTANDARD LVCMOS33} [get_ports {GPIO_A_0}]  ;# J2.29 IO_L13P_T2_MRCC_13 <- debug_boot
+#   ^ MRCC-capable: # create_clock -name GPIO_A_0 -period <ns> [get_ports {GPIO_A_0}]
+set_property -dict {PACKAGE_PIN Y5   IOSTANDARD LVCMOS33} [get_ports {GPIO_A_1}]  ;# J2.27 IO_L13N_T2_MRCC_13 <- debug_boot
+set_property -dict {PACKAGE_PIN V10  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_4}]  ;# J2.57 IO_L1P_T0_13 <- debug_boot
+set_property -dict {PACKAGE_PIN V9   IOSTANDARD LVCMOS33} [get_ports {GPIO_A_5}]  ;# J2.37 IO_L1N_T0_13 <- debug_boot
+set_property -dict {PACKAGE_PIN V8   IOSTANDARD LVCMOS33} [get_ports {GPIO_A_6}]  ;# J2.20 IO_L2P_T0_13 <- debug_boot
 set_property -dict {PACKAGE_PIN U7   IOSTANDARD LVCMOS33} [get_ports {IO_25_13}]  ;# J2.23 IO_25_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN Y10  IOSTANDARD LVCMOS33} [get_ports {IO_L10_N_13}]  ;# J2.51 IO_L10N_T1_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN Y11  IOSTANDARD LVCMOS33} [get_ports {IO_L10_P_13}]  ;# J2.53 IO_L10P_T1_13 <- unclaimed (wave-3 function map)
@@ -22,9 +28,6 @@ set_property -dict {PACKAGE_PIN AA9  IOSTANDARD LVCMOS33} [get_ports {IO_L11_SRC
 set_property -dict {PACKAGE_PIN Y8   IOSTANDARD LVCMOS33} [get_ports {IO_L12_MRCC_N_13}]  ;# J2.47 IO_L12N_T1_MRCC_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN Y9   IOSTANDARD LVCMOS33} [get_ports {IO_L12_MRCC_P_13}]  ;# J2.49 IO_L12P_T1_MRCC_13 <- unclaimed (wave-3 function map)
 #   ^ MRCC-capable: # create_clock -name IO_L12_MRCC_P_13 -period <ns> [get_ports {IO_L12_MRCC_P_13}]
-set_property -dict {PACKAGE_PIN Y5   IOSTANDARD LVCMOS33} [get_ports {IO_L13_MRCC_N_13}]  ;# J2.27 IO_L13N_T2_MRCC_13 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN Y6   IOSTANDARD LVCMOS33} [get_ports {IO_L13_MRCC_P_13}]  ;# J2.29 IO_L13P_T2_MRCC_13 <- unclaimed (wave-3 function map)
-#   ^ MRCC-capable: # create_clock -name IO_L13_MRCC_P_13 -period <ns> [get_ports {IO_L13_MRCC_P_13}]
 set_property -dict {PACKAGE_PIN AA6  IOSTANDARD LVCMOS33} [get_ports {IO_L14_N_SRCC_13}]  ;# J2.39 IO_L14N_T2_SRCC_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AA7  IOSTANDARD LVCMOS33} [get_ports {IO_L14_P_SRCC_13}]  ;# J2.41 IO_L14P_T2_SRCC_13 <- unclaimed (wave-3 function map)
 #   ^ SRCC-capable: # create_clock -name IO_L14_P_SRCC_13 -period <ns> [get_ports {IO_L14_P_SRCC_13}]
@@ -34,8 +37,6 @@ set_property -dict {PACKAGE_PIN AB5  IOSTANDARD LVCMOS33} [get_ports {IO_L16_P_1
 set_property -dict {PACKAGE_PIN AB6  IOSTANDARD LVCMOS33} [get_ports {IO_L17_N_13}]  ;# J2.32 IO_L17N_T2_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AB7  IOSTANDARD LVCMOS33} [get_ports {IO_L17_P_13}]  ;# J2.34 IO_L17P_T2_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN R6   IOSTANDARD LVCMOS33} [get_ports {IO_L19_P_13}]  ;# J2.12 IO_L19P_T3_13 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V10  IOSTANDARD LVCMOS33} [get_ports {IO_L1P_13}]  ;# J2.57 IO_L1P_T0_13 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V9   IOSTANDARD LVCMOS33} [get_ports {IO_L1_N_13}]  ;# J2.37 IO_L1N_T0_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN V5   IOSTANDARD LVCMOS33} [get_ports {IO_L21_P_13}]  ;# J2.13 IO_L21P_T3_DQS_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN U6   IOSTANDARD LVCMOS33} [get_ports {IO_L22_P_13}]  ;# J2.19 IO_L22P_T3_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN W7   IOSTANDARD LVCMOS33} [get_ports {IO_L23_N_13}]  ;# J2.31 IO_L23N_T3_13 <- unclaimed (wave-3 function map)
@@ -43,7 +44,6 @@ set_property -dict {PACKAGE_PIN V7   IOSTANDARD LVCMOS33} [get_ports {IO_L23_P_1
 set_property -dict {PACKAGE_PIN W5   IOSTANDARD LVCMOS33} [get_ports {IO_L24_N_13}]  ;# J2.7 IO_L24N_T3_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN W6   IOSTANDARD LVCMOS33} [get_ports {IO_L24_P_13}]  ;# J2.10 IO_L24P_T3_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN W8   IOSTANDARD LVCMOS33} [get_ports {IO_L2_N_13}]  ;# J2.14 IO_L2N_T0_13 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V8   IOSTANDARD LVCMOS33} [get_ports {IO_L2_P_13}]  ;# J2.20 IO_L2P_T0_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN W10  IOSTANDARD LVCMOS33} [get_ports {IO_L3_N_13}]  ;# J2.43 IO_L3N_T0_DQS_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN W11  IOSTANDARD LVCMOS33} [get_ports {IO_L3_P_13}]  ;# J2.18 IO_L3P_T0_DQS_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN W12  IOSTANDARD LVCMOS33} [get_ports {IO_L4_N_13}]  ;# J2.63 IO_L4N_T0_13 <- unclaimed (wave-3 function map)
@@ -64,21 +64,28 @@ set_property -dict {PACKAGE_PIN AA4  IOSTANDARD LVCMOS33} [get_ports {ZYNQ_PS_UA
 # ---- bank 33 — VCCO = +3V3 (39 pins) --------------------
 set_property -dict {PACKAGE_PIN V13  IOSTANDARD LVCMOS33} [get_ports {FAN_PWM}]  ;# J2.59 IO_L20P_T3_33 <- fan
 set_property -dict {PACKAGE_PIN W13  IOSTANDARD LVCMOS33} [get_ports {FAN_TACH}]  ;# J2.44 IO_L20N_T3_33 <- fan
-set_property -dict {PACKAGE_PIN U14  IOSTANDARD LVCMOS33} [get_ports {IO_25_33}]  ;# J2.79 IO_25_33 <- unclaimed (wave-3 function map)
+set_property -dict {PACKAGE_PIN W16  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_10}]  ;# J2.81 IO_L14P_T2_SRCC_33 <- debug_boot
+#   ^ SRCC-capable: # create_clock -name GPIO_A_10 -period <ns> [get_ports {GPIO_A_10}]
+set_property -dict {PACKAGE_PIN Y16  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_11}]  ;# J2.83 IO_L14N_T2_SRCC_33 <- debug_boot
+set_property -dict {PACKAGE_PIN Y19  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_12}]  ;# J2.93 IO_L11P_T1_SRCC_33 <- debug_boot
+#   ^ SRCC-capable: # create_clock -name GPIO_A_12 -period <ns> [get_ports {GPIO_A_12}]
+set_property -dict {PACKAGE_PIN AA19 IOSTANDARD LVCMOS33} [get_ports {GPIO_A_13}]  ;# J2.91 IO_L11N_T1_SRCC_33 <- debug_boot
+set_property -dict {PACKAGE_PIN V18  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_14}]  ;# J2.89 IO_L6P_T0_33 <- debug_boot
+set_property -dict {PACKAGE_PIN V17  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_15}]  ;# J2.87 IO_L16N_T2_33 <- debug_boot
+set_property -dict {PACKAGE_PIN W20  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_2}]  ;# J3.98 IO_L4P_T0_33 <- debug_boot
+set_property -dict {PACKAGE_PIN W21  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_3}]  ;# J3.96 IO_L4N_T0_33 <- debug_boot
+set_property -dict {PACKAGE_PIN U14  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_7}]  ;# J2.79 IO_25_33 <- debug_boot
+set_property -dict {PACKAGE_PIN V15  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_8}]  ;# J2.77 IO_L19N_T3_VREF_33 <- debug_boot
+set_property -dict {PACKAGE_PIN U16  IOSTANDARD LVCMOS33} [get_ports {GPIO_A_9}]  ;# J2.54 IO_L15N_T2_DQS_33 <- debug_boot
+set_property -dict {PACKAGE_PIN U20  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_10}]  ;# J3.92 IO_L5P_T0_33 <- debug_boot
+set_property -dict {PACKAGE_PIN V20  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_11}]  ;# J3.94 IO_L5N_T0_33 <- debug_boot
+set_property -dict {PACKAGE_PIN V22  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_8}]  ;# J3.91 IO_L3P_T0_DQS_33 <- debug_boot
+set_property -dict {PACKAGE_PIN W22  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_9}]  ;# J3.93 IO_L3N_T0_DQS_33 <- debug_boot
 set_property -dict {PACKAGE_PIN AB20 IOSTANDARD LVCMOS33} [get_ports {IO_L10_N_33}]  ;# J2.94 IO_L10N_T1_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AB19 IOSTANDARD LVCMOS33} [get_ports {IO_L10_P_33}]  ;# J2.92 IO_L10P_T1_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN AA19 IOSTANDARD LVCMOS33} [get_ports {IO_L11_SRCC_N_33}]  ;# J2.91 IO_L11N_T1_SRCC_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN Y19  IOSTANDARD LVCMOS33} [get_ports {IO_L11_SRCC_P_33}]  ;# J2.93 IO_L11P_T1_SRCC_33 <- unclaimed (wave-3 function map)
-#   ^ SRCC-capable: # create_clock -name IO_L11_SRCC_P_33 -period <ns> [get_ports {IO_L11_SRCC_P_33}]
 set_property -dict {PACKAGE_PIN AA18 IOSTANDARD LVCMOS33} [get_ports {IO_L12_MRCC_N_33}]  ;# J2.88 IO_L12N_T1_MRCC_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN Y18  IOSTANDARD LVCMOS33} [get_ports {IO_L12_MRCC_P_33}]  ;# J2.90 IO_L12P_T1_MRCC_33 <- unclaimed (wave-3 function map)
 #   ^ MRCC-capable: # create_clock -name IO_L12_MRCC_P_33 -period <ns> [get_ports {IO_L12_MRCC_P_33}]
-set_property -dict {PACKAGE_PIN Y16  IOSTANDARD LVCMOS33} [get_ports {IO_L14_SRCC_N_33}]  ;# J2.83 IO_L14N_T2_SRCC_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN W16  IOSTANDARD LVCMOS33} [get_ports {IO_L14_SRCC_P_33}]  ;# J2.81 IO_L14P_T2_SRCC_33 <- unclaimed (wave-3 function map)
-#   ^ SRCC-capable: # create_clock -name IO_L14_SRCC_P_33 -period <ns> [get_ports {IO_L14_SRCC_P_33}]
-set_property -dict {PACKAGE_PIN U16  IOSTANDARD LVCMOS33} [get_ports {IO_L15_N_33}]  ;# J2.54 IO_L15N_T2_DQS_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V15  IOSTANDARD LVCMOS33} [get_ports {IO_L15_P_33}]  ;# J2.77 IO_L19N_T3_VREF_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V17  IOSTANDARD LVCMOS33} [get_ports {IO_L16_N_33}]  ;# J2.87 IO_L16N_T2_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AB17 IOSTANDARD LVCMOS33} [get_ports {IO_L17_N_33}]  ;# J2.84 IO_L17N_T2_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AA17 IOSTANDARD LVCMOS33} [get_ports {IO_L17_P_33}]  ;# J2.82 IO_L17P_T2_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AB16 IOSTANDARD LVCMOS33} [get_ports {IO_L18_N_33}]  ;# J2.80 IO_L18N_T2_33 <- unclaimed (wave-3 function map)
@@ -97,23 +104,19 @@ set_property -dict {PACKAGE_PIN AB15 IOSTANDARD LVCMOS33} [get_ports {IO_L24_N_3
 set_property -dict {PACKAGE_PIN AB14 IOSTANDARD LVCMOS33} [get_ports {IO_L24_P_33}]  ;# J2.72 IO_L24P_T3_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN U22  IOSTANDARD LVCMOS33} [get_ports {IO_L2_N_33}]  ;# J3.87 IO_L2N_T0_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN T22  IOSTANDARD LVCMOS33} [get_ports {IO_L2_P_33}]  ;# J3.85 IO_L2P_T0_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN W22  IOSTANDARD LVCMOS33} [get_ports {IO_L3_DQS_N_33}]  ;# J3.93 IO_L3N_T0_DQS_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V22  IOSTANDARD LVCMOS33} [get_ports {IO_L3_DQS_P_33}]  ;# J3.91 IO_L3P_T0_DQS_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN W21  IOSTANDARD LVCMOS33} [get_ports {IO_L4_N_33}]  ;# J3.96 IO_L4N_T0_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN W20  IOSTANDARD LVCMOS33} [get_ports {IO_L4_P_33}]  ;# J3.98 IO_L4P_T0_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V20  IOSTANDARD LVCMOS33} [get_ports {IO_L5_N_33}]  ;# J3.94 IO_L5N_T0_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN U20  IOSTANDARD LVCMOS33} [get_ports {IO_L5_P_33}]  ;# J3.92 IO_L5P_T0_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V18  IOSTANDARD LVCMOS33} [get_ports {IO_L6_P_33}]  ;# J2.89 IO_L6P_T0_33 <- unclaimed (wave-3 function map)
 
 # ---- bank 34 — VCCO = +3V3 (34 pins) --------------------
+set_property -dict {PACKAGE_PIN L18  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_12}]  ;# J3.46 IO_L12P_T1_MRCC_34 <- debug_boot
+#   ^ MRCC-capable: # create_clock -name GPIO_B_12 -period <ns> [get_ports {GPIO_B_12}]
+set_property -dict {PACKAGE_PIN K16  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_13}]  ;# J3.39 IO_L3P_T0_DQS_PUDC_B_34 <- debug_boot
+set_property -dict {PACKAGE_PIN J18  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_14}]  ;# J3.19 IO_L7P_T1_34 <- debug_boot
+set_property -dict {PACKAGE_PIN K18  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_15}]  ;# J3.40 IO_L7N_T1_34 <- debug_boot
 set_property -dict {PACKAGE_PIN L22  IOSTANDARD LVCMOS33} [get_ports {IO_L10_N_34}]  ;# J3.65 IO_L10N_T1_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN L21  IOSTANDARD LVCMOS33} [get_ports {IO_L10_P_34}]  ;# J3.67 IO_L10P_T1_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN K20  IOSTANDARD LVCMOS33} [get_ports {IO_L11_SRCC_N_34}]  ;# J3.56 IO_L11N_T1_SRCC_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN K19  IOSTANDARD LVCMOS33} [get_ports {IO_L11_SRCC_P_34}]  ;# J3.54 IO_L11P_T1_SRCC_34 <- unclaimed (wave-3 function map)
 #   ^ SRCC-capable: # create_clock -name IO_L11_SRCC_P_34 -period <ns> [get_ports {IO_L11_SRCC_P_34}]
 set_property -dict {PACKAGE_PIN L19  IOSTANDARD LVCMOS33} [get_ports {IO_L12_MRCC_N_34}]  ;# J3.62 IO_L12N_T1_MRCC_34 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN L18  IOSTANDARD LVCMOS33} [get_ports {IO_L12_MRCC_P_34}]  ;# J3.46 IO_L12P_T1_MRCC_34 <- unclaimed (wave-3 function map)
-#   ^ MRCC-capable: # create_clock -name IO_L12_MRCC_P_34 -period <ns> [get_ports {IO_L12_MRCC_P_34}]
 set_property -dict {PACKAGE_PIN M20  IOSTANDARD LVCMOS33} [get_ports {IO_L13_MRCC_N_34}]  ;# J3.64 IO_L13N_T2_MRCC_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN M19  IOSTANDARD LVCMOS33} [get_ports {IO_L13_MRCC_P_34}]  ;# J3.66 IO_L13P_T2_MRCC_34 <- unclaimed (wave-3 function map)
 #   ^ MRCC-capable: # create_clock -name IO_L13_MRCC_P_34 -period <ns> [get_ports {IO_L13_MRCC_P_34}]
@@ -133,22 +136,25 @@ set_property -dict {PACKAGE_PIN T19  IOSTANDARD LVCMOS33} [get_ports {IO_L22_N_3
 set_property -dict {PACKAGE_PIN R18  IOSTANDARD LVCMOS33} [get_ports {IO_L23_P_34}]  ;# J3.88 IO_L23P_T3_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN R16  IOSTANDARD LVCMOS33} [get_ports {IO_L24_N_34}]  ;# J3.21 IO_L24N_T3_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN P16  IOSTANDARD LVCMOS33} [get_ports {IO_L24_P_34}]  ;# J3.82 IO_L24P_T3_34 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN K16  IOSTANDARD LVCMOS33} [get_ports {IO_L3P_PUDC_34}]  ;# J3.39 IO_L3P_T0_DQS_PUDC_B_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN M17  IOSTANDARD LVCMOS33} [get_ports {IO_L4_N_34}]  ;# J3.41 IO_L4N_T0_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN N18  IOSTANDARD LVCMOS33} [get_ports {IO_L5_N_34}]  ;# J3.36 IO_L5N_T0_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN N17  IOSTANDARD LVCMOS33} [get_ports {IO_L5_P_34}]  ;# J3.60 IO_L5P_T0_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN M16  IOSTANDARD LVCMOS33} [get_ports {IO_L6_VREF_N_34}]  ;# J3.78 IO_L6N_T0_VREF_34 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN K18  IOSTANDARD LVCMOS33} [get_ports {IO_L7_N_34}]  ;# J3.40 IO_L7N_T1_34 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN J18  IOSTANDARD LVCMOS33} [get_ports {IO_L7_P_34}]  ;# J3.19 IO_L7P_T1_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN J22  IOSTANDARD LVCMOS33} [get_ports {IO_L8_N_34}]  ;# J3.57 IO_L8N_T1_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN J21  IOSTANDARD LVCMOS33} [get_ports {IO_L8_P_34}]  ;# J3.55 IO_L8P_T1_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN K21  IOSTANDARD LVCMOS33} [get_ports {IO_L9_DQS_N_34}]  ;# J3.61 IO_L9N_T1_DQS_34 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN J20  IOSTANDARD LVCMOS33} [get_ports {IO_L9_DQS_P_34}]  ;# J3.59 IO_L9P_T1_DQS_34 <- unclaimed (wave-3 function map)
 
 # ---- bank 35 — VCCO = +3V3 (40 pins) --------------------
+set_property -dict {PACKAGE_PIN F16  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_0}]  ;# J1.74 IO_L1P_T0_AD0P_35 <- debug_boot
+set_property -dict {PACKAGE_PIN E16  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_1}]  ;# J1.92 IO_L1N_T0_AD0N_35 <- debug_boot
+set_property -dict {PACKAGE_PIN F18  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_2}]  ;# J1.90 IO_L5P_T0_AD9P_35 <- debug_boot
+set_property -dict {PACKAGE_PIN E18  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_3}]  ;# J1.88 IO_L5N_T0_AD9N_35 <- debug_boot
+set_property -dict {PACKAGE_PIN A18  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_4}]  ;# J3.5 IO_L10P_T1_AD11P_35 <- debug_boot
+set_property -dict {PACKAGE_PIN A19  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_5}]  ;# J3.7 IO_L10N_T1_AD11N_35 <- debug_boot
+set_property -dict {PACKAGE_PIN A21  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_6}]  ;# J3.17 IO_L15P_T2_DQS_AD12P_35 <- debug_boot
+set_property -dict {PACKAGE_PIN A22  IOSTANDARD LVCMOS33} [get_ports {GPIO_B_7}]  ;# J3.15 IO_L15N_T2_DQS_AD12N_35 <- debug_boot
 set_property -dict {PACKAGE_PIN H17  IOSTANDARD LVCMOS33} [get_ports {IO_0_35}]  ;# J1.86 IO_0_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN A19  IOSTANDARD LVCMOS33} [get_ports {IO_L10_N_35}]  ;# J3.7 IO_L10N_T1_AD11N_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN A18  IOSTANDARD LVCMOS33} [get_ports {IO_L10_P_35}]  ;# J3.5 IO_L10P_T1_AD11P_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN C18  IOSTANDARD LVCMOS33} [get_ports {IO_L11_SRCC_N_35}]  ;# J3.10 IO_L11N_T1_SRCC_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN C17  IOSTANDARD LVCMOS33} [get_ports {IO_L11_SRCC_P_35}]  ;# J3.8 IO_L11P_T1_SRCC_35 <- unclaimed (wave-3 function map)
 #   ^ SRCC-capable: # create_clock -name IO_L11_SRCC_P_35 -period <ns> [get_ports {IO_L11_SRCC_P_35}]
@@ -161,8 +167,6 @@ set_property -dict {PACKAGE_PIN B19  IOSTANDARD LVCMOS33} [get_ports {IO_L13_MRC
 set_property -dict {PACKAGE_PIN C20  IOSTANDARD LVCMOS33} [get_ports {IO_L14_SRCC_N_35}]  ;# J3.20 IO_L14N_T2_AD4N_SRCC_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN D20  IOSTANDARD LVCMOS33} [get_ports {IO_L14_SRCC_P_35}]  ;# J3.22 IO_L14P_T2_AD4P_SRCC_35 <- unclaimed (wave-3 function map)
 #   ^ SRCC-capable: # create_clock -name IO_L14_SRCC_P_35 -period <ns> [get_ports {IO_L14_SRCC_P_35}]
-set_property -dict {PACKAGE_PIN A22  IOSTANDARD LVCMOS33} [get_ports {IO_L15_DQS_N_35}]  ;# J3.15 IO_L15N_T2_DQS_AD12N_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN A21  IOSTANDARD LVCMOS33} [get_ports {IO_L15_DQS_P_35}]  ;# J3.17 IO_L15P_T2_DQS_AD12P_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN C22  IOSTANDARD LVCMOS33} [get_ports {IO_L16_N_35}]  ;# J3.29 IO_L16N_T2_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN D22  IOSTANDARD LVCMOS33} [get_ports {IO_L16_P_35}]  ;# J3.31 IO_L16P_T2_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN D21  IOSTANDARD LVCMOS33} [get_ports {IO_L17_N_35}]  ;# J3.35 IO_L17N_T2_AD5N_35 <- unclaimed (wave-3 function map)
@@ -171,8 +175,6 @@ set_property -dict {PACKAGE_PIN B22  IOSTANDARD LVCMOS33} [get_ports {IO_L18_N_3
 set_property -dict {PACKAGE_PIN B21  IOSTANDARD LVCMOS33} [get_ports {IO_L18_P_35}]  ;# J3.27 IO_L18P_T2_AD13P_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN H20  IOSTANDARD LVCMOS33} [get_ports {IO_L19_N_VREF_35}]  ;# J3.52 IO_L19N_T3_VREF_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN H19  IOSTANDARD LVCMOS33} [get_ports {IO_L19_P_35}]  ;# J3.50 IO_L19P_T3_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN E16  IOSTANDARD LVCMOS33} [get_ports {IO_L1_N_35}]  ;# J1.92 IO_L1N_T0_AD0N_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN F16  IOSTANDARD LVCMOS33} [get_ports {IO_L1_P_35}]  ;# J1.74 IO_L1P_T0_AD0P_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN F19  IOSTANDARD LVCMOS33} [get_ports {IO_L20_N_35}]  ;# J3.32 IO_L20N_T3_AD6N_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN G19  IOSTANDARD LVCMOS33} [get_ports {IO_L20_P_35}]  ;# J3.34 IO_L20P_T3_AD6P_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN E20  IOSTANDARD LVCMOS33} [get_ports {IO_L21_DQS_N_35}]  ;# J3.26 IO_L21N_T3_DQS_AD14N_35 <- unclaimed (wave-3 function map)
@@ -186,7 +188,5 @@ set_property -dict {PACKAGE_PIN H22  IOSTANDARD LVCMOS33} [get_ports {IO_L24_P_3
 set_property -dict {PACKAGE_PIN D17  IOSTANDARD LVCMOS33} [get_ports {IO_L2_N_35}]  ;# J1.100 IO_L2N_T0_AD8N_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN G16  IOSTANDARD LVCMOS33} [get_ports {IO_L4_N_35}]  ;# J1.84 IO_L4N_T0_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN G15  IOSTANDARD LVCMOS33} [get_ports {IO_L4_P_35}]  ;# J1.80 IO_L4P_T0_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN E18  IOSTANDARD LVCMOS33} [get_ports {IO_L5_N_35}]  ;# J1.88 IO_L5N_T0_AD9N_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN F18  IOSTANDARD LVCMOS33} [get_ports {IO_L5_P_35}]  ;# J1.90 IO_L5P_T0_AD9P_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN G17  IOSTANDARD LVCMOS33} [get_ports {IO_L6_P_35}]  ;# J1.78 IO_L6P_T0_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN F17  IOSTANDARD LVCMOS33} [get_ports {IO_L6_VREF_N_35}]  ;# J1.76 IO_L6N_T0_VREF_35 <- unclaimed (wave-3 function map)

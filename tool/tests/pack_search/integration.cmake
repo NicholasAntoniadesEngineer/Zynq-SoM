@@ -65,7 +65,10 @@ if(SCHGEN_SEARCH9_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     endif()
     foreach(probe helper negative)
         add_executable(schgen_pack_search_san_${probe} tests/pack_search/${probe}_contracts.cpp
-            src/placement/pack.cpp $<TARGET_OBJECTS:schgen_pack_search_san_ops>)
+            src/placement/pack.cpp src/placement/pack_shelf.cpp src/placement/pack_via.cpp src/placement/pack_seat.cpp
+            src/placement/pack_ladder.cpp src/placement/pack_grid.cpp src/placement/pack_geom.cpp src/placement/pack_xform.cpp
+            src/placement/pack_parts.cpp src/placement/pack_cluster.cpp
+            $<TARGET_OBJECTS:schgen_pack_search_san_ops>)
         target_include_directories(schgen_pack_search_san_${probe} PRIVATE tests ${SCHGEN_SRC_INCLUDE_DIRS})
         target_compile_definitions(schgen_pack_search_san_${probe} PRIVATE SEARCH_CANDIDATE)
         target_compile_options(schgen_pack_search_san_${probe} PRIVATE -fsanitize=undefined,float-cast-overflow -fno-sanitize-recover=all)

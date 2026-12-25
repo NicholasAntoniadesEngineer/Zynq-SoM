@@ -1,0 +1,41 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "X201616MOB4SI",
+  "safe_name": "X201616MOB4SI",
+  "lcsc": "C2682778",
+  "description": "X201616MOB4SI (CRYSTAL-SMD_4P-L2.0-W1.6-BL)",
+  "manufacturer": "YXC(扬兴晶振)",
+  "package": "CRYSTAL-SMD_4P-L2.0-W1.6-BL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2682778.pdf",
+  "product_url": "",
+  "lib_id": "X201616MOB4SI:X201616MOB4SI",
+  "footprint": "X201616MOB4SI:X201616MOB4SI",
+  "models_3d": [
+    "X201616MOB4SI.wrl",
+    "X201616MOB4SI.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "1",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "3",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    }
+  ]
+}

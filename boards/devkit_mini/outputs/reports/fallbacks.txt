@@ -3,7 +3,7 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   bottom_variant_contract_reject: 0
   cand_cap_truncated: 7
   contract_group_orientation_retry: 0
-  corridor_evict_moved: 9
+  corridor_evict_moved: 6
   edge_geometry_replan_retry: 0
   edge_run_translation: 0
   facing_replan_retry: 0
@@ -24,7 +24,7 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   interior_reseat_pose_search: 0
   interior_reseat_pose_skip: 0
   interior_reseat_pose_trial: 0
-  interior_reseat_retry: 24
+  interior_reseat_retry: 32
   interior_reseat_shape_retry: 0
   interior_reseat_shape_trial: 0
   interior_shape_choice_budget: 0
@@ -47,5 +47,5 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   screened_incumbent_retained: 0
   seat_node_budget: 0
   thermal_repair_moved: 7
-  thermal_repair_rejected: 526
-  thermal_repair_trial: 533
+  thermal_repair_rejected: 525
+  thermal_repair_trial: 532

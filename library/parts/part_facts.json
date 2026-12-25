@@ -31,6 +31,7 @@
     "0603WAF1502T5E:0603WAF1502T5E": "resistor",
     "0603WAF2702T5E:0603WAF2702T5E": "resistor",
     "1C208000BC0R:1C208000BC0R": "crystal",
+    "X201616MOB4SI:X201616MOB4SI": "crystal",
     "24AA025E48T-I_OT:24AA025E48T-I_OT": "integrated_circuit",
     "4D03WGJ0330T5E:4D03WGJ0330T5E": "resistor",
     "878311420:878311420": "header",
@@ -105,91 +106,760 @@
     "XT60PW-F:XT60PW-F": "connector",
     "XT60PW-M:XT60PW-M": "connector",
     "ZX-SH1.0-4PLT:ZX-SH1.0-4PLT": "connector",
-    "ZX-SH1.0-4PWT:ZX-SH1.0-4PWT": "connector"
+    "ZX-SH1.0-4PWT:ZX-SH1.0-4PWT": "connector",
+    "HDR_2X10_254_SMD:HDR_2X10_254_SMD": "header"
   },
   "connectors": {
-    "AFC07-S40FCA-00": {"handling": "flat_cable", "mating_face": "+Y", "edge_pinned": true, "overmold": false, "pad_row_face_check": false, "description": "FFC 40-pin 0.5mm (LCD)", "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "DS1024-2x6R2": {"handling": "pins", "mating_face": "+Y", "edge_pinned": true, "overmold": false, "pad_row_face_check": false, "description": "PMOD 2x6 socket", "numbered_label": "PMOD", "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "HDMI-019S": {"handling": "grip_sides", "mating_face": "+Y", "edge_pinned": true, "overmold": true, "pad_row_face_check": true, "description": "HDMI receptacle", "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "KH-5224-8P8C-D": {"handling": "latch", "mating_face": "+Z", "face_cite": "Kinghelm drawing KH-5224-8P8C-D, RJ45-524 with LEDs and shield (datasheet.lcsc.com/datasheet/pdf/4620a50761b0deb267385d6d782459a0.pdf, read 2026-11-27): the view of the port opening is 16.0 x 16.7 mm, the same outline as the 15.8 x 16.7 mm base, and the side view is 16.4 mm tall above 3.3 mm pins, so the plug enters from above; the parts list has no transformer", "edge_pinned": false, "overmold": false, "pad_row_face_check": false, "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "SFW15R-1STE1LF": {"handling": "flat_cable", "mating_face": "+Y", "edge_pinned": true, "overmold": false, "pad_row_face_check": false, "description": "FFC 15-pin 1mm (camera)", "access": {"side_mm": 5.0, "front_mm": 1.8, "cite": "side: user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard. front: Amphenol drawing 10172241 sheet 2 (datasheet.lcsc.com/datasheet/pdf/050f9ff8ca084f1c174bf08651ff259d.pdf, read 2026-11-27): slider moving space 1.8 mm in front of the mouth (5.5 mm closed, 7.3 mm open); bottom contact, the cable conductors face the board"}},
-    "TF-01A": {"handling": "card", "mating_face": "+Y", "edge_pinned": true, "overmold": false, "pad_row_face_check": false, "description": "microSD push-pull", "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "TYPE-C-31-M-12": {"handling": "grip_sides", "mating_face": "+Y", "edge_pinned": true, "overmold": false, "pad_row_face_check": true, "description": "USB-C receptacle", "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "XT60PW-F": {"handling": "grip_sides", "mating_face": "-Y", "face_cite": "AMASS XT60PW-F product specification, XT SERIES sheet (datasheet.lcsc.com/datasheet/pdf/20ba05e2e8ffaa4dc0ee081e72884460.pdf, LCSC C428722, read 2026-11-29), Drawing: the section shows each socket contact closed at the rear, where it stands 2.10 mm proud of the housing over the board-mount block, and open toward the far end, a 7.70 mm housing nose with no board-mount block under it, 17.70 mm overall; the footprint has power pads 3 and 4 at y 3.0, 1.8 mm inside its +Y body end at y 4.8, and the body running to y -12.4, so the mouth is the end away from the pins, at -Y; the part's own 3D model agrees (contact barrels from y -4.7 to -11.7, closed toward the pins)", "edge_pinned": true, "overmold": false, "pad_row_face_check": false, "description": "XT60 ESC power outlet (horizontal, female)", "pair_label": "XT60", "mating": {"plug_width_mm": 16.1, "plug_depth_mm": null, "plug_height_mm": null, "cite": "AMASS XT60H Product Specification, version 2021V1 (LCSC C5334533 pdfUrl, read 2026-11-29): XT60H-M plug face 9.20 x 16.10 mm, 23.90 mm long; AMASS XT60 product specification, version 2021V1 (LCSC C98733 pdfUrl, read 2026-11-29): XT60-M plug face 8.10 x 16.00 mm, 20.50 mm long; the width across is the larger, 16.10 mm, as an ESC lead may carry either plug; how far the plug stands beyond the mouth and its height over the board are not given"}, "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "XT60PW-M": {"handling": "grip_sides", "mating_face": "-X", "face_cite": "AMASS XT60PW-M30.G.Y.T Product Specification, version 2025V0 (datasheet.lcsc.com/datasheet/pdf/e258adf1ce44622bb05a5787d35fc0fa.pdf, read 2026-11-27), PCB Layout: the body ends 1.80 mm behind the power pin row at its rounded end and runs 10.35 mm beyond the fixing slots at the other; Mating Dimension shows the rounded ends outermost on a mated pair, so the mouth is the end beyond the slots, which the footprint has at -X", "edge_pinned": true, "overmold": false, "pad_row_face_check": false, "description": "XT60 ESC power inlet (horizontal)", "pair_label": "XT60", "mating": {"plug_width_mm": 15.5, "plug_depth_mm": null, "plug_height_mm": null, "cite": "AMASS XT60PW-M30.G.Y.T Product Specification, version 2025V0, section 2 Mating Dimension: mated pair 27.60 x 15.50 mm (LCSC C98732 pdfUrl); plug depth beyond the mouth and plug height are not given"}, "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "ZX-SH1.0-4PLT": {"handling": "latch", "mating_face": "+Z", "face_cite": "LCSC C7430453 listing read 2026-11-26: Megastar ZX-SH1.0-4PLT, 1.0 mm pitch wire-to-board header, vertical surface-mount; the side-entry part of the same series is ZX-SH1.0-4PWT.", "edge_pinned": false, "overmold": false, "pad_row_face_check": false, "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}},
-    "ZX-SH1.0-4PWT": {"handling": "latch", "mating_face": "+Y", "edge_pinned": true, "overmold": false, "pad_row_face_check": false, "description": "4-pin 1 mm wire-to-board header, side entry", "access": {"side_mm": 5.0, "front_mm": 0.0, "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"}}
+    "AFC07-S40FCA-00": {
+      "handling": "flat_cable",
+      "mating_face": "+Y",
+      "edge_pinned": true,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "description": "FFC 40-pin 0.5mm (LCD)",
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "DS1024-2x6R2": {
+      "handling": "pins",
+      "mating_face": "+Y",
+      "edge_pinned": true,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "description": "PMOD 2x6 socket",
+      "numbered_label": "PMOD",
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "HDMI-019S": {
+      "handling": "grip_sides",
+      "mating_face": "+Y",
+      "edge_pinned": true,
+      "overmold": true,
+      "pad_row_face_check": true,
+      "description": "HDMI receptacle",
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "KH-5224-8P8C-D": {
+      "handling": "latch",
+      "mating_face": "+Z",
+      "face_cite": "Kinghelm drawing KH-5224-8P8C-D, RJ45-524 with LEDs and shield (datasheet.lcsc.com/datasheet/pdf/4620a50761b0deb267385d6d782459a0.pdf, read 2026-11-27): the view of the port opening is 16.0 x 16.7 mm, the same outline as the 15.8 x 16.7 mm base, and the side view is 16.4 mm tall above 3.3 mm pins, so the plug enters from above; the parts list has no transformer",
+      "edge_pinned": false,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "SFW15R-1STE1LF": {
+      "handling": "flat_cable",
+      "mating_face": "+Y",
+      "edge_pinned": true,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "description": "FFC 15-pin 1mm (camera)",
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 1.8,
+        "cite": "side: user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard. front: Amphenol drawing 10172241 sheet 2 (datasheet.lcsc.com/datasheet/pdf/050f9ff8ca084f1c174bf08651ff259d.pdf, read 2026-11-27): slider moving space 1.8 mm in front of the mouth (5.5 mm closed, 7.3 mm open); bottom contact, the cable conductors face the board"
+      }
+    },
+    "TF-01A": {
+      "handling": "card",
+      "mating_face": "+Y",
+      "edge_pinned": true,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "description": "microSD push-pull",
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "TYPE-C-31-M-12": {
+      "handling": "grip_sides",
+      "mating_face": "+Y",
+      "edge_pinned": true,
+      "overmold": false,
+      "pad_row_face_check": true,
+      "description": "USB-C receptacle",
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "XT60PW-F": {
+      "handling": "grip_sides",
+      "mating_face": "-Y",
+      "face_cite": "AMASS XT60PW-F product specification, XT SERIES sheet (datasheet.lcsc.com/datasheet/pdf/20ba05e2e8ffaa4dc0ee081e72884460.pdf, LCSC C428722, read 2026-11-29), Drawing: the section shows each socket contact closed at the rear, where it stands 2.10 mm proud of the housing over the board-mount block, and open toward the far end, a 7.70 mm housing nose with no board-mount block under it, 17.70 mm overall; the footprint has power pads 3 and 4 at y 3.0, 1.8 mm inside its +Y body end at y 4.8, and the body running to y -12.4, so the mouth is the end away from the pins, at -Y; the part's own 3D model agrees (contact barrels from y -4.7 to -11.7, closed toward the pins)",
+      "edge_pinned": true,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "description": "XT60 ESC power outlet (horizontal, female)",
+      "pair_label": "XT60",
+      "mating": {
+        "plug_width_mm": 16.1,
+        "plug_depth_mm": null,
+        "plug_height_mm": null,
+        "cite": "AMASS XT60H Product Specification, version 2021V1 (LCSC C5334533 pdfUrl, read 2026-11-29): XT60H-M plug face 9.20 x 16.10 mm, 23.90 mm long; AMASS XT60 product specification, version 2021V1 (LCSC C98733 pdfUrl, read 2026-11-29): XT60-M plug face 8.10 x 16.00 mm, 20.50 mm long; the width across is the larger, 16.10 mm, as an ESC lead may carry either plug; how far the plug stands beyond the mouth and its height over the board are not given"
+      },
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "XT60PW-M": {
+      "handling": "grip_sides",
+      "mating_face": "-X",
+      "face_cite": "AMASS XT60PW-M30.G.Y.T Product Specification, version 2025V0 (datasheet.lcsc.com/datasheet/pdf/e258adf1ce44622bb05a5787d35fc0fa.pdf, read 2026-11-27), PCB Layout: the body ends 1.80 mm behind the power pin row at its rounded end and runs 10.35 mm beyond the fixing slots at the other; Mating Dimension shows the rounded ends outermost on a mated pair, so the mouth is the end beyond the slots, which the footprint has at -X",
+      "edge_pinned": true,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "description": "XT60 ESC power inlet (horizontal)",
+      "pair_label": "XT60",
+      "mating": {
+        "plug_width_mm": 15.5,
+        "plug_depth_mm": null,
+        "plug_height_mm": null,
+        "cite": "AMASS XT60PW-M30.G.Y.T Product Specification, version 2025V0, section 2 Mating Dimension: mated pair 27.60 x 15.50 mm (LCSC C98732 pdfUrl); plug depth beyond the mouth and plug height are not given"
+      },
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "ZX-SH1.0-4PLT": {
+      "handling": "latch",
+      "mating_face": "+Z",
+      "face_cite": "LCSC C7430453 listing read 2026-11-26: Megastar ZX-SH1.0-4PLT, 1.0 mm pitch wire-to-board header, vertical surface-mount; the side-entry part of the same series is ZX-SH1.0-4PWT.",
+      "edge_pinned": false,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    },
+    "ZX-SH1.0-4PWT": {
+      "handling": "latch",
+      "mating_face": "+Y",
+      "edge_pinned": true,
+      "overmold": false,
+      "pad_row_face_check": false,
+      "description": "4-pin 1 mm wire-to-board header, side entry",
+      "access": {
+        "side_mm": 5.0,
+        "front_mm": 0.0,
+        "cite": "user ruling 2026-11-22 (reasonable clearance and no more); 5 mm chosen by the integrator so that neighbouring plug bodies cannot touch; not taken from a standard"
+      }
+    }
   },
   "plug_paths": {
-    "KH-CR1220-2": {"entry": {"face": "-X", "cite": "measured 2026-11-26 on parts/KH-CR1220-2/KH-CR1220-2.wrl as the footprint's model clause places it: two moulded lugs overhang the cell pocket on the +X side (5.88 mm from the pocket centre, 3.1 to 3.4 mm above the board, 25 to 43 degrees either side of +X) and the contact strip stands across the flat side at X = -6.8 mm, so the cell is tucked under the lugs and pressed down behind the strip and arrives over the -X side; the Kinghelm drawing KH-CR1220-2 (LCSC C5365933) shows the same lugs and flat side and states no insertion direction"}, "depth": {"mm": 12.5, "cite": "not stated by Kinghelm; set by the integrator to one cell diameter so that the whole cell can be presented beside the flat side before it is tilted in; Panasonic CR1220 datasheet (energy.panasonic.com/dam/master/pdf/en/datasheet/lithium/CR1220_Datasheet_EN.pdf, as of February 2026): diameter 12.5 mm maximum, height 2.0 mm maximum"}, "width": {"mm": 12.5, "cite": "the cell diameter; Panasonic CR1220 datasheet (energy.panasonic.com/dam/master/pdf/en/datasheet/lithium/CR1220_Datasheet_EN.pdf, as of February 2026): diameter 12.5 mm maximum, height 2.0 mm maximum"}, "clear_height": {"mm": 4.0, "cite": "Kinghelm drawing KH-CR1220-2 (LCSC C5365933): the holder body is 4 mm high; the cell passes over the top of the flat side, so a part no taller than the holder body lies below its way"}}
+    "KH-CR1220-2": {
+      "entry": {
+        "face": "-X",
+        "cite": "measured 2026-11-26 on parts/KH-CR1220-2/KH-CR1220-2.wrl as the footprint's model clause places it: two moulded lugs overhang the cell pocket on the +X side (5.88 mm from the pocket centre, 3.1 to 3.4 mm above the board, 25 to 43 degrees either side of +X) and the contact strip stands across the flat side at X = -6.8 mm, so the cell is tucked under the lugs and pressed down behind the strip and arrives over the -X side; the Kinghelm drawing KH-CR1220-2 (LCSC C5365933) shows the same lugs and flat side and states no insertion direction"
+      },
+      "depth": {
+        "mm": 12.5,
+        "cite": "not stated by Kinghelm; set by the integrator to one cell diameter so that the whole cell can be presented beside the flat side before it is tilted in; Panasonic CR1220 datasheet (energy.panasonic.com/dam/master/pdf/en/datasheet/lithium/CR1220_Datasheet_EN.pdf, as of February 2026): diameter 12.5 mm maximum, height 2.0 mm maximum"
+      },
+      "width": {
+        "mm": 12.5,
+        "cite": "the cell diameter; Panasonic CR1220 datasheet (energy.panasonic.com/dam/master/pdf/en/datasheet/lithium/CR1220_Datasheet_EN.pdf, as of February 2026): diameter 12.5 mm maximum, height 2.0 mm maximum"
+      },
+      "clear_height": {
+        "mm": 4.0,
+        "cite": "Kinghelm drawing KH-CR1220-2 (LCSC C5365933): the holder body is 4 mm high; the cell passes over the top of the flat side, so a part no taller than the holder body lies below its way"
+      }
+    }
   },
   "thermal": {
-    "AP2112K-1.8TRG1": {"rth_ja": 250.0, "tj_max": 125.0, "rds_on": 0.0, "eff": 0.85, "package": "SOT-23-5", "cite": "Diodes AP2112 DS (SOT-23-5 RthJA ~250 C/W; Tj_max 125 C)"},
-    "AP2112K-3.3TRG1": {"rth_ja": 250.0, "tj_max": 125.0, "rds_on": 0.0, "eff": 0.85, "package": "SOT-23-5", "cite": "Diodes AP2112 DS (SOT-23-5 RthJA ~250 C/W; Tj_max 125 C)"},
-    "LM61460AANRJRR": {"rth_ja": 58.7, "tj_max": 150.0, "rds_on": 0.0, "eff": 0.85, "package": "VQFN-HR-14 (RJR, PGND pads->GND pour)", "cite": "TI SNVSBD5D LM61460 (VQFN-HR RthJA 58.7 C/W JESD51-7 bare; Tj op-max 150 C); eff floor 0.85 (DS plots ~88-91%)", "pour": {"rth_ja": 35.0, "cite": "DS 7.3: bare 58.7 C/W (JESD51-7) vs 25 C/W on a 4-layer PCB (DS note + LM61460-Q1 EVM). Credit gated on EMITTED copper, verified in the .kicad_pcb per build: In1.Cu GND plane + 8-via PGND field + local F.Cu/B.Cu pours (SNVSBD5D 11.1.1). Credited 35 C/W — 10 C/W above the DS 4-layer 25, ~30% of the bare->4L delta held back (0.5-oz inner plane, modest pours vs the EVM, 3-buck mutual heating)", "evidence": "LM61460"}},
-    "SY6280AAC": {"rth_ja": 250.0, "tj_max": 150.0, "rds_on": 0.095, "eff": 0.85, "package": "SOT-23-5", "cite": "Silergy SY6280 DS (SOT-23-5 RthJA ~250 C/W; Rds_on ~95 mohm; Tj_max 150 C)"},
-    "TLV75725PDYDR": {"rth_ja": 231.0, "tj_max": 125.0, "rds_on": 0.0, "eff": 0.85, "package": "SOT-23-5 (DYD, EP+vias->In1 plane)", "cite": "TI TLV757P DS / fmc.md section 3 + PWR-3 (DYD thermal-pad RthJA ~92.5 C/W JESD51-7 WITH JESD51-5 vias; Tj_max 125 C); no-copper fallback = DBV bare 231 C/W", "pour": {"rth_ja": 92.5, "cite": "DS DYD RthJA 92.5 C/W presumes the JESD51-5 stackup (thermal pad soldered + vias into a buried plane). Credit gated on EMITTED copper, verified per build: In1.Cu GND plane + >=2 GND vias beside the pad + local F.Cu pour. Fallback without it: DBV bare 231 C/W (no pad benefit claimable)", "evidence": "TLV75725_DYD"}},
-    "TPS26631PWPR": {"rth_ja": 33.6, "tj_max": 125.0, "rds_on": 0.031, "eff": 0.85, "package": "HTSSOP-20 (PWP)", "cite": "TI SLVSE94 (HTSSOP-20 PowerPAD RthJA ~33.6 C/W 2s2p; FET Rds_on 31 mohm; Tj op-max 125 C)"},
-    "TPS54302DDCR": {"rth_ja": 118.9, "tj_max": 125.0, "rds_on": 0.0, "eff": 0.85, "package": "SOT-23-THIN-6 (DDC, no EP)", "cite": "TI SLVSDG6C 5.4 Thermal Information (RthJA 118.9 C/W JESD51-7; EVM 57.2 C/W) + 5.3 Rec-Op Tj-max 125 C (abs-max 150 C); no EP; eff floor 0.85 (DS plots 88-92%)"}
+    "AP2112K-1.8TRG1": {
+      "rth_ja": 250.0,
+      "tj_max": 125.0,
+      "rds_on": 0.0,
+      "eff": 0.85,
+      "package": "SOT-23-5",
+      "cite": "Diodes AP2112 DS (SOT-23-5 RthJA ~250 C/W; Tj_max 125 C)"
+    },
+    "AP2112K-3.3TRG1": {
+      "rth_ja": 250.0,
+      "tj_max": 125.0,
+      "rds_on": 0.0,
+      "eff": 0.85,
+      "package": "SOT-23-5",
+      "cite": "Diodes AP2112 DS (SOT-23-5 RthJA ~250 C/W; Tj_max 125 C)"
+    },
+    "LM61460AANRJRR": {
+      "rth_ja": 58.7,
+      "tj_max": 150.0,
+      "rds_on": 0.0,
+      "eff": 0.85,
+      "package": "VQFN-HR-14 (RJR, PGND pads->GND pour)",
+      "cite": "TI SNVSBD5D LM61460 (VQFN-HR RthJA 58.7 C/W JESD51-7 bare; Tj op-max 150 C); eff floor 0.85 (DS plots ~88-91%)",
+      "pour": {
+        "rth_ja": 35.0,
+        "cite": "DS 7.3: bare 58.7 C/W (JESD51-7) vs 25 C/W on a 4-layer PCB (DS note + LM61460-Q1 EVM). Credit gated on EMITTED copper, verified in the .kicad_pcb per build: In1.Cu GND plane + 8-via PGND field + local F.Cu/B.Cu pours (SNVSBD5D 11.1.1). Credited 35 C/W \u2014 10 C/W above the DS 4-layer 25, ~30% of the bare->4L delta held back (0.5-oz inner plane, modest pours vs the EVM, 3-buck mutual heating)",
+        "evidence": "LM61460"
+      }
+    },
+    "SY6280AAC": {
+      "rth_ja": 250.0,
+      "tj_max": 150.0,
+      "rds_on": 0.095,
+      "eff": 0.85,
+      "package": "SOT-23-5",
+      "cite": "Silergy SY6280 DS (SOT-23-5 RthJA ~250 C/W; Rds_on ~95 mohm; Tj_max 150 C)"
+    },
+    "TLV75725PDYDR": {
+      "rth_ja": 231.0,
+      "tj_max": 125.0,
+      "rds_on": 0.0,
+      "eff": 0.85,
+      "package": "SOT-23-5 (DYD, EP+vias->In1 plane)",
+      "cite": "TI TLV757P DS / fmc.md section 3 + PWR-3 (DYD thermal-pad RthJA ~92.5 C/W JESD51-7 WITH JESD51-5 vias; Tj_max 125 C); no-copper fallback = DBV bare 231 C/W",
+      "pour": {
+        "rth_ja": 92.5,
+        "cite": "DS DYD RthJA 92.5 C/W presumes the JESD51-5 stackup (thermal pad soldered + vias into a buried plane). Credit gated on EMITTED copper, verified per build: In1.Cu GND plane + >=2 GND vias beside the pad + local F.Cu pour. Fallback without it: DBV bare 231 C/W (no pad benefit claimable)",
+        "evidence": "TLV75725_DYD"
+      }
+    },
+    "TPS26631PWPR": {
+      "rth_ja": 33.6,
+      "tj_max": 125.0,
+      "rds_on": 0.031,
+      "eff": 0.85,
+      "package": "HTSSOP-20 (PWP)",
+      "cite": "TI SLVSE94 (HTSSOP-20 PowerPAD RthJA ~33.6 C/W 2s2p; FET Rds_on 31 mohm; Tj op-max 125 C)"
+    },
+    "TPS54302DDCR": {
+      "rth_ja": 118.9,
+      "tj_max": 125.0,
+      "rds_on": 0.0,
+      "eff": 0.85,
+      "package": "SOT-23-THIN-6 (DDC, no EP)",
+      "cite": "TI SLVSDG6C 5.4 Thermal Information (RthJA 118.9 C/W JESD51-7; EVM 57.2 C/W) + 5.3 Rec-Op Tj-max 125 C (abs-max 150 C); no EP; eff floor 0.85 (DS plots 88-92%)"
+    }
   },
   "thermal_copper": {
     "LM61460AANRJRR": {
-      "need": {"min_vias": 6, "radius_mm": 5.2, "pour_layers": ["F.Cu", "B.Cu"]},
-      "field": {"via_offsets_mm": [[1.55, -2.5], [1.55, 2.5], [2.45, -2.5], [2.45, 2.5], [1.55, -4.35], [1.55, 4.35], [2.45, -4.35], [2.45, 4.35], [1.0, -4.35], [1.0, 4.35], [-1.6, -2.7], [-1.6, 2.7], [0.3, -2.6], [0.3, 2.6], [2.85, -1.45], [2.85, 0.0], [2.85, 1.45]], "max_vias": 8, "pour_box_mm": [-3.0, -4.75, 4.4, 4.75], "pour_layers": ["F.Cu", "B.Cu"], "cite": "TI SNVSBD5D 11.1.1 thermal-via field at PGND1/PGND2"}
+      "need": {
+        "min_vias": 6,
+        "radius_mm": 5.2,
+        "pour_layers": [
+          "F.Cu",
+          "B.Cu"
+        ]
+      },
+      "field": {
+        "via_offsets_mm": [
+          [
+            1.55,
+            -2.5
+          ],
+          [
+            1.55,
+            2.5
+          ],
+          [
+            2.45,
+            -2.5
+          ],
+          [
+            2.45,
+            2.5
+          ],
+          [
+            1.55,
+            -4.35
+          ],
+          [
+            1.55,
+            4.35
+          ],
+          [
+            2.45,
+            -4.35
+          ],
+          [
+            2.45,
+            4.35
+          ],
+          [
+            1.0,
+            -4.35
+          ],
+          [
+            1.0,
+            4.35
+          ],
+          [
+            -1.6,
+            -2.7
+          ],
+          [
+            -1.6,
+            2.7
+          ],
+          [
+            0.3,
+            -2.6
+          ],
+          [
+            0.3,
+            2.6
+          ],
+          [
+            2.85,
+            -1.45
+          ],
+          [
+            2.85,
+            0.0
+          ],
+          [
+            2.85,
+            1.45
+          ]
+        ],
+        "max_vias": 8,
+        "pour_box_mm": [
+          -3.0,
+          -4.75,
+          4.4,
+          4.75
+        ],
+        "pour_layers": [
+          "F.Cu",
+          "B.Cu"
+        ],
+        "cite": "TI SNVSBD5D 11.1.1 thermal-via field at PGND1/PGND2"
+      }
     },
     "TLV75725PDYDR": {
-      "need": {"min_vias": 2, "radius_mm": 3.0, "pour_layers": ["F.Cu"]},
-      "field": {"via_offsets_mm": [[-1.15, 0.0], [1.15, 0.0], [-1.75, 0.0], [1.75, 0.0], [1.85, -1.0], [1.85, 1.0], [2.35, -0.55], [2.35, 0.55], [-1.85, -1.0], [-1.85, 1.0]], "max_vias": 3, "pour_box_mm": [-2.9, -1.6, 2.9, 1.6], "pour_layers": ["F.Cu"], "cite": "TI TLV757P DYD JESD51-5 pad-adjacent thermal vias"}
+      "need": {
+        "min_vias": 2,
+        "radius_mm": 3.0,
+        "pour_layers": [
+          "F.Cu"
+        ]
+      },
+      "field": {
+        "via_offsets_mm": [
+          [
+            -1.15,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -1.75,
+            0.0
+          ],
+          [
+            1.75,
+            0.0
+          ],
+          [
+            1.85,
+            -1.0
+          ],
+          [
+            1.85,
+            1.0
+          ],
+          [
+            2.35,
+            -0.55
+          ],
+          [
+            2.35,
+            0.55
+          ],
+          [
+            -1.85,
+            -1.0
+          ],
+          [
+            -1.85,
+            1.0
+          ]
+        ],
+        "max_vias": 3,
+        "pour_box_mm": [
+          -2.9,
+          -1.6,
+          2.9,
+          1.6
+        ],
+        "pour_layers": [
+          "F.Cu"
+        ],
+        "cite": "TI TLV757P DYD JESD51-5 pad-adjacent thermal vias"
+      }
     }
   },
   "ep_vias": {
-    "TPS26631PWPR": {"min_pads": 4, "radius_mm": 1.5}
+    "TPS26631PWPR": {
+      "min_pads": 4,
+      "radius_mm": 1.5
+    }
   },
   "isolation": {
-    "HX5008NLT": {"margin_mm": 0.6},
-    "KH-5224-8P8C-D": {"margin_mm": 0.6}
+    "HX5008NLT": {
+      "margin_mm": 0.6
+    },
+    "KH-5224-8P8C-D": {
+      "margin_mm": 0.6
+    }
   },
   "regulators": {
-    "AP2112K-1.8TRG1": {"kind": "ldo", "label": "AP2112K", "limit_a": 0.6, "eff": 1.0, "in_pin": "1", "out_pin": "5", "out_v": 1.8, "ilim_num": 6800.0, "note": "600 mA LDO"},
-    "AP2112K-3.3TRG1": {"kind": "ldo", "label": "AP2112K", "limit_a": 0.6, "eff": 1.0, "in_pin": "1", "out_pin": "5", "out_v": 3.3, "ilim_num": 6800.0, "note": "600 mA LDO"},
-    "LM61460AANRJRR": {"kind": "buck", "label": "LM61460", "limit_a": 6.0, "eff": 0.9, "in_pin": "8", "out_pin": "10", "ilim_num": 6800.0, "note": "TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)", "fb_vref": 1.0, "enable": {"direct": {"en_pin": "7", "vin_pins": ["8", "12"], "cite": "SNVSBD5D 8.3.1"}}},
-    "SY6280AAC": {"kind": "load_switch", "label": "SY6280", "eff": 1.0, "in_pin": "IN", "out_pin": "OUT", "iset_pin": "ISET", "ilim_num": 6800.0, "note": "ILIM = 6800/RSET from netlist"},
-    "SY7201ABC": {"kind": "led_boost", "label": "SY7201", "iset_v": 0.2},
-    "TLV75725PDYDR": {"kind": "ldo", "label": "TLV75725", "limit_a": 0.4, "eff": 1.0, "in_pin": "1", "out_pin": "5", "out_v": 2.5, "ilim_num": 6800.0, "note": "1 A LDO held to 0.4 A continuous (PWR-3: DYD thermal-pad, RthJA ~92.5 C/W EP-to-GND, Tj ~80 C at 0.32 W/Ta=50 C — fmc.md section 3)"},
-    "TPS26631PWPR": {"kind": "efuse", "label": "TPS26631", "eff": 1.0, "in_pin": "IN", "out_pin": "OUT", "iset_pin": "ILIM", "ilim_num": 18000.0, "note": "ILIM = 18/R_kohm from netlist (TPS2663 Eq 5)"},
-    "TPS54302DDCR": {"kind": "buck", "label": "TPS54302", "limit_a": 3.0, "eff": 0.9, "in_pin": "3", "out_pin": "2", "ilim_num": 6800.0, "note": "TI 3 A synchronous buck (SW->L->rail); thermal-gate test fixture", "fb_vref": 0.596, "enable": {"network": {"ihys_a": 1.55e-06, "recommended_max_v": 5.5, "threshold_v": 1.5, "cite": "SLVSDG6C"}}}
+    "AP2112K-1.8TRG1": {
+      "kind": "ldo",
+      "label": "AP2112K",
+      "limit_a": 0.6,
+      "eff": 1.0,
+      "in_pin": "1",
+      "out_pin": "5",
+      "out_v": 1.8,
+      "ilim_num": 6800.0,
+      "note": "600 mA LDO"
+    },
+    "AP2112K-3.3TRG1": {
+      "kind": "ldo",
+      "label": "AP2112K",
+      "limit_a": 0.6,
+      "eff": 1.0,
+      "in_pin": "1",
+      "out_pin": "5",
+      "out_v": 3.3,
+      "ilim_num": 6800.0,
+      "note": "600 mA LDO"
+    },
+    "LM61460AANRJRR": {
+      "kind": "buck",
+      "label": "LM61460",
+      "limit_a": 6.0,
+      "eff": 0.9,
+      "in_pin": "8",
+      "out_pin": "10",
+      "ilim_num": 6800.0,
+      "note": "TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)",
+      "fb_vref": 1.0,
+      "enable": {
+        "direct": {
+          "en_pin": "7",
+          "vin_pins": [
+            "8",
+            "12"
+          ],
+          "cite": "SNVSBD5D 8.3.1"
+        }
+      }
+    },
+    "SY6280AAC": {
+      "kind": "load_switch",
+      "label": "SY6280",
+      "eff": 1.0,
+      "in_pin": "IN",
+      "out_pin": "OUT",
+      "iset_pin": "ISET",
+      "ilim_num": 6800.0,
+      "note": "ILIM = 6800/RSET from netlist"
+    },
+    "SY7201ABC": {
+      "kind": "led_boost",
+      "label": "SY7201",
+      "iset_v": 0.2
+    },
+    "TLV75725PDYDR": {
+      "kind": "ldo",
+      "label": "TLV75725",
+      "limit_a": 0.4,
+      "eff": 1.0,
+      "in_pin": "1",
+      "out_pin": "5",
+      "out_v": 2.5,
+      "ilim_num": 6800.0,
+      "note": "1 A LDO held to 0.4 A continuous (PWR-3: DYD thermal-pad, RthJA ~92.5 C/W EP-to-GND, Tj ~80 C at 0.32 W/Ta=50 C \u2014 fmc.md section 3)"
+    },
+    "TPS26631PWPR": {
+      "kind": "efuse",
+      "label": "TPS26631",
+      "eff": 1.0,
+      "in_pin": "IN",
+      "out_pin": "OUT",
+      "iset_pin": "ILIM",
+      "ilim_num": 18000.0,
+      "note": "ILIM = 18/R_kohm from netlist (TPS2663 Eq 5)"
+    },
+    "TPS54302DDCR": {
+      "kind": "buck",
+      "label": "TPS54302",
+      "limit_a": 3.0,
+      "eff": 0.9,
+      "in_pin": "3",
+      "out_pin": "2",
+      "ilim_num": 6800.0,
+      "note": "TI 3 A synchronous buck (SW->L->rail); thermal-gate test fixture",
+      "fb_vref": 0.596,
+      "enable": {
+        "network": {
+          "ihys_a": 1.55e-06,
+          "recommended_max_v": 5.5,
+          "threshold_v": 1.5,
+          "cite": "SLVSDG6C"
+        }
+      }
+    }
   },
   "zeners": {
-    "BZT52C5V1": {"vz_min_v": 4.845, "vz_max_v": 5.355, "izt_a": 0.02, "zzt_ohm": 17.0},
-    "MMSZ5231B": {"vz_min_v": 4.845, "vz_max_v": 5.355, "izt_a": 0.02, "zzt_ohm": 17.0}
+    "BZT52C5V1": {
+      "vz_min_v": 4.845,
+      "vz_max_v": 5.355,
+      "izt_a": 0.02,
+      "zzt_ohm": 17.0
+    },
+    "MMSZ5231B": {
+      "vz_min_v": 4.845,
+      "vz_max_v": 5.355,
+      "izt_a": 0.02,
+      "zzt_ohm": 17.0
+    }
   },
   "reference_pins": {
-    "PCA9306DCUR": {"label": "PCA9306", "vref1_pin": "2", "vref2_pin": "7"}
+    "PCA9306DCUR": {
+      "label": "PCA9306",
+      "vref1_pin": "2",
+      "vref2_pin": "7"
+    }
   },
   "control_grid": {
-    "TS-1187A-B-A-B": {"button_gap_mm": 2.0},
-    "TS-2030-2-C": {"button_gap_mm": 2.0}
+    "TS-1187A-B-A-B": {
+      "button_gap_mm": 2.0
+    },
+    "TS-2030-2-C": {
+      "button_gap_mm": 2.0
+    }
   },
   "model_overrides": {
-    "DF40C-100DP-0.4V_51": {"footprint": "Mylibrary:HRS_DF40C-100DP-0.4V_51_", "path": "${KIPRJMOD}/../parts/DF40C-100DP-0.4V_51/DF40C-100DP-0.4V_51.wrl", "rotation_z_deg": 0},
-    "FUSB302BMPX": {"footprint": "Package_DFN_QFN:WQFN-14-1EP_2.5x2.5mm_P0.5mm_EP1.45x1.45mm", "path": "${KIPRJMOD}/../parts/FUSB302BMPX/FUSB302BMPX.wrl", "rotation_z_deg": 90}
+    "DF40C-100DP-0.4V_51": {
+      "footprint": "Mylibrary:HRS_DF40C-100DP-0.4V_51_",
+      "path": "${KIPRJMOD}/../parts/DF40C-100DP-0.4V_51/DF40C-100DP-0.4V_51.wrl",
+      "rotation_z_deg": 0
+    },
+    "FUSB302BMPX": {
+      "footprint": "Package_DFN_QFN:WQFN-14-1EP_2.5x2.5mm_P0.5mm_EP1.45x1.45mm",
+      "path": "${KIPRJMOD}/../parts/FUSB302BMPX/FUSB302BMPX.wrl",
+      "rotation_z_deg": 90
+    }
   },
   "footprint_aliases": {
-    "Capacitor_SMD:C_1206_3225Metric": {"footprint": "Capacitor_SMD:C_1206_3216Metric"}
+    "Capacitor_SMD:C_1206_3225Metric": {
+      "footprint": "Capacitor_SMD:C_1206_3216Metric"
+    }
   },
   "i2c_devices": {
-    "24AA025E48T-I_OT": {"label": "24AA025E48", "base": 80, "data_pin": "SDA", "clock_pin": "SCL", "straps": [{"pin": "A0", "selects": {"VSS": 0, "VCC": 1}}, {"pin": "A1", "selects": {"VSS": 0, "VCC": 2}}], "cite": "Microchip DS22124D sections 2.3 and 5.0, Figure 5-1: control code 1010 then A2 A1 A0; the 6-pin SOT-23 has no A2 pin and its bit is 0"},
-    "FUSB302BMPX": {"label": "FUSB302B", "base": 34, "data_pin": "SDA", "clock_pin": "SCL", "straps": [], "cite": "onsemi FUSB302B/D Rev. 5 Table 15: FUSB302BMPX slave address 0100010"},
-    "INA237AIDGSR": {"label": "INA237", "base": 64, "data_pin": "SDA", "clock_pin": "SCL", "straps": [{"pin": "A0", "selects": {"GND": 0, "VS": 1, "SDA": 2, "SCL": 3}}, {"pin": "A1", "selects": {"GND": 0, "VS": 4}}], "cite": "TI SBOSA20A Table 7-2: A1, A0 = GND/GND 1000000, GND/VS 1000001, GND/SDA 1000010, GND/SCL 1000011, VS/GND 1000100, VS/VS 1000101, VS/SDA 1000110, VS/SCL 1000111"},
-    "INA3221AIRGVR": {"label": "INA3221", "base": 64, "data_pin": "SDA", "clock_pin": "SCL", "straps": [{"pin": "A0", "selects": {"GND": 0, "VS": 1, "SDA": 2, "SCL": 3}}], "cite": "TI SBOS576C section 7.5.1.1 Table 7-1: A0 to GND, VS, SDA, SCL gives 1000000, 1000001, 1000010, 1000011"},
-    "M24C02-WMN6TP": {"label": "M24C02", "base": 80, "data_pin": "SDA", "clock_pin": "SCL", "straps": [{"pin": "E0", "selects": {"VSS": 0, "VCC": 1}}, {"pin": "E1", "selects": {"VSS": 0, "VCC": 2}}, {"pin": "E2", "selects": {"VSS": 0, "VCC": 4}}], "cite": "ST DocID024020 Rev 3 sections 2.3 and 4.5 Table 2: device select code 1010 E2 E1 E0, chip enable inputs tied to VCC or VSS"},
-    "RV-3028-C7-32.768kHz-1ppm-TA-QC": {"label": "RV-3028", "base": 82, "data_pin": "SDA", "clock_pin": "SCL", "straps": [], "cite": "Micro Crystal RV-3028-C7 Application Manual Rev. 1.4 section 5.6: 7-bit slave address 1010010b"},
-    "STM32H743ZIT6": {"label": "STM32H743", "base": 0, "data_pin": "PB11", "clock_pin": "PB10", "straps": [], "cite": "STMicroelectronics STM32H743xI/G datasheet Table 11 / RM0433: PB10=I2C2_SCL (pin 69), PB11=I2C2_SDA (pin 70); I2C2 bus controller on stm32_bringup_som (controller base 0x00)"},
-    "TCA9535PWR": {"label": "TCA9535", "base": 32, "data_pin": "SDA", "clock_pin": "SCL", "straps": [{"pin": "A0", "selects": {"GND": 0, "VCC": 1}}, {"pin": "A1", "selects": {"GND": 0, "VCC": 2}}, {"pin": "A2", "selects": {"GND": 0, "VCC": 4}}], "cite": "TI SCPS201F section 6.5.2 Figure 6-11 and Table 6-2: target address 0100 A2 A1 A0"}
+    "24AA025E48T-I_OT": {
+      "label": "24AA025E48",
+      "base": 80,
+      "data_pin": "SDA",
+      "clock_pin": "SCL",
+      "straps": [
+        {
+          "pin": "A0",
+          "selects": {
+            "VSS": 0,
+            "VCC": 1
+          }
+        },
+        {
+          "pin": "A1",
+          "selects": {
+            "VSS": 0,
+            "VCC": 2
+          }
+        }
+      ],
+      "cite": "Microchip DS22124D sections 2.3 and 5.0, Figure 5-1: control code 1010 then A2 A1 A0; the 6-pin SOT-23 has no A2 pin and its bit is 0"
+    },
+    "FUSB302BMPX": {
+      "label": "FUSB302B",
+      "base": 34,
+      "data_pin": "SDA",
+      "clock_pin": "SCL",
+      "straps": [],
+      "cite": "onsemi FUSB302B/D Rev. 5 Table 15: FUSB302BMPX slave address 0100010"
+    },
+    "INA237AIDGSR": {
+      "label": "INA237",
+      "base": 64,
+      "data_pin": "SDA",
+      "clock_pin": "SCL",
+      "straps": [
+        {
+          "pin": "A0",
+          "selects": {
+            "GND": 0,
+            "VS": 1,
+            "SDA": 2,
+            "SCL": 3
+          }
+        },
+        {
+          "pin": "A1",
+          "selects": {
+            "GND": 0,
+            "VS": 4
+          }
+        }
+      ],
+      "cite": "TI SBOSA20A Table 7-2: A1, A0 = GND/GND 1000000, GND/VS 1000001, GND/SDA 1000010, GND/SCL 1000011, VS/GND 1000100, VS/VS 1000101, VS/SDA 1000110, VS/SCL 1000111"
+    },
+    "INA3221AIRGVR": {
+      "label": "INA3221",
+      "base": 64,
+      "data_pin": "SDA",
+      "clock_pin": "SCL",
+      "straps": [
+        {
+          "pin": "A0",
+          "selects": {
+            "GND": 0,
+            "VS": 1,
+            "SDA": 2,
+            "SCL": 3
+          }
+        }
+      ],
+      "cite": "TI SBOS576C section 7.5.1.1 Table 7-1: A0 to GND, VS, SDA, SCL gives 1000000, 1000001, 1000010, 1000011"
+    },
+    "M24C02-WMN6TP": {
+      "label": "M24C02",
+      "base": 80,
+      "data_pin": "SDA",
+      "clock_pin": "SCL",
+      "straps": [
+        {
+          "pin": "E0",
+          "selects": {
+            "VSS": 0,
+            "VCC": 1
+          }
+        },
+        {
+          "pin": "E1",
+          "selects": {
+            "VSS": 0,
+            "VCC": 2
+          }
+        },
+        {
+          "pin": "E2",
+          "selects": {
+            "VSS": 0,
+            "VCC": 4
+          }
+        }
+      ],
+      "cite": "ST DocID024020 Rev 3 sections 2.3 and 4.5 Table 2: device select code 1010 E2 E1 E0, chip enable inputs tied to VCC or VSS"
+    },
+    "RV-3028-C7-32.768kHz-1ppm-TA-QC": {
+      "label": "RV-3028",
+      "base": 82,
+      "data_pin": "SDA",
+      "clock_pin": "SCL",
+      "straps": [],
+      "cite": "Micro Crystal RV-3028-C7 Application Manual Rev. 1.4 section 5.6: 7-bit slave address 1010010b"
+    },
+    "STM32H743ZIT6": {
+      "label": "STM32H743",
+      "base": 0,
+      "data_pin": "PB11",
+      "clock_pin": "PB10",
+      "straps": [],
+      "cite": "STMicroelectronics STM32H743xI/G datasheet Table 11 / RM0433: PB10=I2C2_SCL (pin 69), PB11=I2C2_SDA (pin 70); I2C2 bus controller on stm32_bringup_som (controller base 0x00)"
+    },
+    "TCA9535PWR": {
+      "label": "TCA9535",
+      "base": 32,
+      "data_pin": "SDA",
+      "clock_pin": "SCL",
+      "straps": [
+        {
+          "pin": "A0",
+          "selects": {
+            "GND": 0,
+            "VCC": 1
+          }
+        },
+        {
+          "pin": "A1",
+          "selects": {
+            "GND": 0,
+            "VCC": 2
+          }
+        },
+        {
+          "pin": "A2",
+          "selects": {
+            "GND": 0,
+            "VCC": 4
+          }
+        }
+      ],
+      "cite": "TI SCPS201F section 6.5.2 Figure 6-11 and Table 6-2: target address 0100 A2 A1 A0"
+    }
   },
   "i2c_bridges": {
-    "PCA9306DCUR": {"joins": [["SDA1", "SDA2"], ["SCL1", "SCL2"]], "shares_addresses": true, "cite": "TI SCPS113O: when EN is high the translator switch is on and SCL1, SDA1 are connected to SCL2, SDA2; a pass switch, no address translation"},
-    "TPD12S016PWR": {"joins": [["SDA_A", "SDA_B"], ["SCL_A", "SCL_B"]], "shares_addresses": true, "cite": "TI SLLSE96F Pin Functions: SCL_A, SDA_A controller side and SCL_B, SDA_B connector side of the auto-direction I2C level shifter"}
+    "PCA9306DCUR": {
+      "joins": [
+        [
+          "SDA1",
+          "SDA2"
+        ],
+        [
+          "SCL1",
+          "SCL2"
+        ]
+      ],
+      "shares_addresses": true,
+      "cite": "TI SCPS113O: when EN is high the translator switch is on and SCL1, SDA1 are connected to SCL2, SDA2; a pass switch, no address translation"
+    },
+    "TPD12S016PWR": {
+      "joins": [
+        [
+          "SDA_A",
+          "SDA_B"
+        ],
+        [
+          "SCL_A",
+          "SCL_B"
+        ]
+      ],
+      "shares_addresses": true,
+      "cite": "TI SLLSE96F Pin Functions: SCL_A, SDA_A controller side and SCL_B, SDA_B connector side of the auto-direction I2C level shifter"
+    }
   },
   "stated_heights": {
     "Fiducial:Fiducial_1mm_Mask2mm": {
@@ -218,6 +888,49 @@
       "reviewed": "2026-12-20"
     }
   },
-  "lands": {"DF40C-100DP-0.4V_51": {"footprint": "Mylibrary:HRS_DF40C-100DP-0.4V_51_", "pad_gap_mm": 0.17, "tolerance_mm": 0.02, "cite": "Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02"}, "XL-0201SURC": {"footprint": "LED_SMD:LED_0201_0603Metric", "pad_gap_mm": 0.18, "tolerance_mm": 0.02, "cite": "KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf"}},
-  "electrical_spacing": {"source": "IPC-2221B Table 6-1, electrical conductor spacing", "column": "B2", "basis": "B2 is the bare-board external conductor, uncoated, sea level to 3050 m column: every pair in the land-spacing scope has at least one land pad, which is an opening in the solder mask, so the coated column B4 does not apply to it", "rows": [{"max_volts": 15, "spacing_mm": 0.1}, {"max_volts": 30, "spacing_mm": 0.1}, {"max_volts": 50, "spacing_mm": 0.6}]}
+  "lands": {
+    "DF40C-100DP-0.4V_51": {
+      "footprint": "Mylibrary:HRS_DF40C-100DP-0.4V_51_",
+      "pad_gap_mm": 0.17,
+      "tolerance_mm": 0.02,
+      "cite": "Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02"
+    },
+    "XL-0201SURC": {
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "pad_gap_mm": 0.18,
+      "tolerance_mm": 0.02,
+      "cite": "KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf"
+    },
+    "Capacitor_SMD:C_0201_0603Metric": {
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "pad_gap_mm": 0.18,
+      "tolerance_mm": 0.02,
+      "cite": "KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf"
+    },
+    "Resistor_SMD:R_0201_0603Metric": {
+      "footprint": "Resistor_SMD:R_0201_0603Metric",
+      "pad_gap_mm": 0.18,
+      "tolerance_mm": 0.02,
+      "cite": "KiCad 10 footprint Resistor_SMD:R_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf"
+    }
+  },
+  "electrical_spacing": {
+    "source": "IPC-2221B Table 6-1, electrical conductor spacing",
+    "column": "B2",
+    "basis": "B2 is the bare-board external conductor, uncoated, sea level to 3050 m column: every pair in the land-spacing scope has at least one land pad, which is an opening in the solder mask, so the coated column B4 does not apply to it",
+    "rows": [
+      {
+        "max_volts": 15,
+        "spacing_mm": 0.1
+      },
+      {
+        "max_volts": 30,
+        "spacing_mm": 0.1
+      },
+      {
+        "max_volts": 50,
+        "spacing_mm": 0.6
+      }
+    ]
+  }
 }

@@ -61,10 +61,12 @@ PcbDrcResult parse_pcb_drc_report(const std::string& report, const ProcessResult
     return result;
 }
 std::vector<std::string> pcb_drc_arguments(const std::filesystem::path& board,
-        const std::filesystem::path& report, bool include_warnings) {
+        const std::filesystem::path& report, bool include_warnings, bool save_board) {
     std::vector<std::string> args{"kicad-cli", "pcb", "drc", "--format", "json", "--severity-error"};
     if (include_warnings) args.push_back("--severity-warning");
-    args.insert(args.end(), {"--refill-zones", "-o", report.string(), std::filesystem::absolute(board).string()});
+    args.push_back("--refill-zones");
+    if (save_board) args.push_back("--save-board");
+    args.insert(args.end(), {"-o", report.string(), std::filesystem::absolute(board).string()});
     return args;
 }
 PcbDrcResult read_pcb_drc_report(const std::filesystem::path& report, const ProcessResult& process) {
@@ -75,11 +77,11 @@ PcbDrcResult read_pcb_drc_report(const std::filesystem::path& report, const Proc
     if (input.bad()) throw ProcessError("cannot read KiCad DRC report");
     return parse_pcb_drc_report(bytes, process);
 }
-PcbDrcResult run_pcb_drc(const std::filesystem::path& board, std::chrono::milliseconds timeout, bool include_warnings) {
+PcbDrcResult run_pcb_drc(const std::filesystem::path& board, std::chrono::milliseconds timeout, bool include_warnings, bool save_board) {
     if (!std::filesystem::is_regular_file(board)) throw ProcessError("DRC board file does not exist: " + board.string());
     DrcScratch scratch;
     const auto report = scratch.path / "drc.json";
-    const auto process = run_process(pcb_drc_arguments(board, report, include_warnings), timeout);
+    const auto process = run_process(pcb_drc_arguments(board, report, include_warnings, save_board), timeout);
     return read_pcb_drc_report(report, process);
 }
 }

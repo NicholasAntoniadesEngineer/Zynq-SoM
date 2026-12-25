@@ -1,1 +1,2 @@
-NATIVE POLICY AUDIT: PASS — 69 C++ files, 77 constants, 156 registered transforms
+NATIVE POLICY AUDIT: FAIL — 101 C++ files, 78 constants, 156 registered transforms
+  BURIED CONSTANT: tool/src/pcb/pcb_silk_gr_text.cpp:198 tool/src/pcb/pcb_silk_gr_text.cpp::schgen::pcb_emission::silk_detail::SpiralCellSearch::step_nm

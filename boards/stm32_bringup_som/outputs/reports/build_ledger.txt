@@ -1,7 +1,7 @@
 STEP   netlist
   CALC   sheet_census                   = 8             sheets     <- n_sheets=11 n_som_j=3 n_decoupling=0  ::  n_sheets - n_som_j - n_decoupling
 STEP   link
-  CALC   board_net_census               = 300           nets       <- n_sheet_nets=261 n_som_contract_nets=213 n_cross_sheet=78  ::  len(union(sheet nets, som contract nets))
+  CALC   board_net_census               = 303           nets       <- n_sheet_nets=264 n_som_contract_nets=213 n_cross_sheet=80  ::  len(union(sheet nets, som contract nets))
 STEP   floorplan.sizing
   ASSUME edge_margin                    = 10            mm         [policy] tool/src/placement/floorplan_internal.hpp::schgen::floorplan_detail::edge_margin — edge-run keep-in from each board corner
   ASSUME mh_corner_keepout              = 10            mm         [policy] tool/src/placement/floorplan_internal.hpp::schgen::floorplan_detail::mh_corner — M3 corner mounting-hole exclusion square
@@ -83,28 +83,28 @@ STEP   floorplan.sizing
   CALC   est_via_ordinary               = 2.2           mm         <- via_cost=2.2  ::  resolved ordinary estimator cost (caller override when supplied)
   CALC   est_via_impedance              = 7.6           mm         <- via_cost=7.6  ::  compiled impedance estimator cost
   CALC   subsystem_count                = 8             subsystems <- n_sheets=11 n_som_j=3 n_mechanical_only=0  ::  n_sheets - n_som_j - n_mechanical_only
-  CALC   seed_outline                   = 95x85         mm         <- som_w=50 som_h=42 som_halo=7 edge_band=11 component_area=1021.3 pack_efficiency=0.6 perimeter_keepout=3 seed_w=95 seed_h=85  ::  max(som+2*halo+2*band, sqrt(area/fill + keepout_area) * aspect) + 2 * perimeter_keepout, snapped up to outline_snap
-  CALC   d13_tier_population            = 14            parts      <- n_subjects=14 tier_le2_0p20=0 tier_le8_1p50=12 tier_ge9_2p00=2  ::  intelligent_need(pins): pins<=2 -> 0.20, pins<=8 -> 1.50, else 2.00
+  CALC   seed_outline                   = 95x85         mm         <- som_w=50 som_h=42 som_halo=7 edge_band=11 component_area=1020.3 pack_efficiency=0.6 perimeter_keepout=3 seed_w=95 seed_h=85  ::  max(som+2*halo+2*band, sqrt(area/fill + keepout_area) * aspect) + 2 * perimeter_keepout, snapped up to outline_snap
+  CALC   d13_tier_population            = 15            parts      <- n_subjects=15 tier_le2_0p20=0 tier_le8_1p50=13 tier_ge9_2p00=2  ::  intelligent_need(pins): pins<=2 -> 0.20, pins<=8 -> 1.50, else 2.00
   CALC   decoupling_grid                = 0             caps       <- n_caps=0 som_w=50 som_h=42 inset=6 grid_w=38 grid_h=30 cols=1 rows=1  ::  grid = som - 2*inset; cols = max(1, min(n, round(sqrt(n*gw/gh)))); rows = ceil(n / cols)
-  CALC   est_via_class_split            = 2             nets       <- n_cross_nets=78 n_impedance=2 n_ordinary=76 impedance_classes=DP90_USB  ::  n_impedance = count(net whose class carries a DiffGeometry)
-  CALC   plan_choice                    = fixed         plan       <- conservative_area=2100 conservative_est=2010.8 free_area=2100 free_est=2010.8  ::  keep free iff free_area < conservative_area or (equal area and free_est < conservative_est)
+  CALC   est_via_class_split            = 4             nets       <- n_cross_nets=80 n_impedance=4 n_ordinary=76 impedance_classes=DP90_USB  ::  n_impedance = count(net whose class carries a DiffGeometry)
+  CALC   plan_choice                    = fixed         plan       <- conservative_area=2100 conservative_est=1988.9 free_area=2100 free_est=1985  ::  keep free iff free_area < conservative_area or (equal area and free_est < conservative_est)
   CALC   side_fixed[stm32_buttons]      = top           side       <- offered=top shape_idx=1  ::  one face survived place_near, so no estimator judgement was made
-  CALC   side_fixed[stm32_debug_io]     = top           side       <- offered=top shape_idx=7  ::  one face survived place_near, so no estimator judgement was made
-  CALC   side_fixed[stm32_h7_clock]     = top           side       <- offered=top shape_idx=3  ::  one face survived place_near, so no estimator judgement was made
-  CALC   side_choice[stm32_h7_mcu]      = top           side       <- offered=top(incumbent)/top est_incumbent=951.8 est_challenger=1047.4 margin=-95.528  ::  challenger wins iff est_challenger < est_incumbent - 1e-6
-  CALC   side_fixed[stm32_power_load]   = top           side       <- offered=top shape_idx=5  ::  one face survived place_near, so no estimator judgement was made
+  CALC   side_choice[stm32_debug_io]    = top           side       <- offered=top(incumbent)/top est_incumbent=742 est_challenger=660 margin=81.984  ::  challenger wins iff est_challenger < est_incumbent - 1e-6
+  CALC   side_choice[stm32_h7_clock]    = top           side       <- offered=top(incumbent)/top est_incumbent=149.6 est_challenger=141 margin=8.572  ::  challenger wins iff est_challenger < est_incumbent - 1e-6
+  CALC   side_choice[stm32_h7_mcu]      = top           side       <- offered=top(incumbent)/top est_incumbent=1061 est_challenger=886.3 margin=174.644  ::  challenger wins iff est_challenger < est_incumbent - 1e-6
+  CALC   side_choice[stm32_power_load]  = top           side       <- offered=top(incumbent)/top est_incumbent=233.6 est_challenger=234.8 margin=-1.176  ::  challenger wins iff est_challenger < est_incumbent - 1e-6
   CALC   side_fixed[stm32_power_or]     = top           side       <- offered=top shape_idx=37  ::  one face survived place_near, so no estimator judgement was made
-  CALC   side_fixed[stm32_rail_sense]   = top           side       <- offered=top shape_idx=32  ::  one face survived place_near, so no estimator judgement was made
-  CALC   side_census                    = 7             blocks     <- n_blocks=7 n_two_face=1 n_chose_bottom=0 n_single_face=6  ::  n_blocks = n_two_face + n_single_face
-  CALC   sizing_winner                  = 50x42         mm         <- board_w=50 board_h=42 area=2100 est_cross=2010.8 budget=1099.8 headroom=-911 plan=fixed  ::  headroom = budget - est_cross
+  CALC   side_choice[stm32_rail_sense]  = top           side       <- offered=top(incumbent)/top est_incumbent=437 est_challenger=427.4 margin=9.582  ::  challenger wins iff est_challenger < est_incumbent - 1e-6
+  CALC   side_census                    = 7             blocks     <- n_blocks=7 n_two_face=5 n_chose_bottom=0 n_single_face=2  ::  n_blocks = n_two_face + n_single_face
+  CALC   sizing_winner                  = 50x42         mm         <- board_w=50 board_h=42 area=2100 est_cross=1985 budget=1099.8 headroom=-885.2 plan=fixed  ::  headroom = budget - est_cross
 STEP   gates
-  CALC   law5_airwire_measured          = 1429.6        mm         <- cross_mm=1429.6 budget_mm=1099.8 headroom_mm=-329.8 n_cross=142 n_subsystems=8 board_w=50 board_h=42  ::  budget_mm = cross_k * (board_w * board_h) ** 0.5 * n_subsystems
-  CALC   fanout_d13_gate                = 13            subjects   <- n_subjects=13 n_starved=0 baseline=0  ::  starved = clearance < intelligent_need(pins) - touch_eps
+  CALC   law5_airwire_measured          = 1752.1        mm         <- cross_mm=1752.1 budget_mm=1099.8 headroom_mm=-652.3 n_cross=129 n_subsystems=8 board_w=50 board_h=42  ::  budget_mm = cross_k * (board_w * board_h) ** 0.5 * n_subsystems
+  CALC   fanout_d13_gate                = 15            subjects   <- n_subjects=15 n_starved=0 baseline=0  ::  starved = clearance < intelligent_need(pins) - touch_eps
 STEP   census
-  CALC   quantize_engagement[breathe_forward_steps] = 120           calls      <- klass=pre-proof value=int(distance / step) + 1  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[breathe_free_index] = 152           calls      <- klass=pre-proof value=int(quotient)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[breathe_forward_steps] = 130           calls      <- klass=pre-proof value=int(distance / step) + 1  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[breathe_free_index] = 164           calls      <- klass=pre-proof value=int(quotient)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[breathe_grid_extent] = 8             calls      <- klass=pre-proof value=int(extent / cell) + 2  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[breathe_stamp_index] = 2088          calls      <- klass=pre-proof value=int(quotient)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[breathe_stamp_index] = 2512          calls      <- klass=pre-proof value=int(quotient)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[escape_copper_precision4dp] = 82            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[escape_corridor_precision4dp] = 24            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[escape_coverage_precision4dp] = 30            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
@@ -113,43 +113,43 @@ STEP   census
   CALC   quantize_engagement[escape_region_precision4dp] = 4             calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[escape_scan_precision3dp] = 29            calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[escape_width_precision4dp] = 300           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[est_via_cost] = 80            calls      <- klass=pre-proof value={impedance: 2 legs * 2 layers * (0.6 + 2 * 0.25) + 2 legs *   ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[estimate_pad_precision] = 910508        calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[estimate_position_precision] = 934338        calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[est_via_cost] = 82            calls      <- klass=pre-proof value={impedance: 2 legs * 2 layers * (0.6 + 2 * 0.25) + 2 legs *   ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[estimate_pad_precision] = 4079624       calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[estimate_position_precision] = 2178446       calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[floorplan_candidate_area_precision1dp] = 1             calls      <- klass=pre-proof value=round(value, 1)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[floorplan_ledger_dimension_precision4dp] = 2             calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[floorplan_ledger_display_precision4dp] = 142           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[floorplan_ledger_margin_precision3dp] = 1             calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[floorplan_ledger_value_precision1dp] = 8             calls      <- klass=pre-proof value=round(value, 1)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[floorplan_ledger_display_precision4dp] = 150           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[floorplan_ledger_margin_precision3dp] = 5             calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[floorplan_ledger_value_precision1dp] = 16            calls      <- klass=pre-proof value=round(value, 1)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[floorplan_svg_coordinate_precision1dp] = 86            calls      <- klass=pre-proof value=round(origin + value * scale, 1)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[floorplan_svg_extent_trunc] = 2             calls      <- klass=pre-proof value=int(value)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[floorplan_svg_grid_trunc] = 10            calls      <- klass=pre-proof value=int(value)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[gceil]     = 2030          calls      <- klass=pre-proof value=gceil(value, unit)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[gfloor]    = 22            calls      <- klass=pre-proof value=gfloor(value, unit)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[gsnap]     = 340           calls      <- klass=pre-proof value=gsnap(value, unit)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[gceil]     = 857           calls      <- klass=pre-proof value=gceil(value, unit)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[gfloor]    = 24            calls      <- klass=pre-proof value=gfloor(value, unit)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[gsnap]     = 205           calls      <- klass=pre-proof value=gsnap(value, unit)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[mechanical_direction_component] = 2             calls      <- klass=pre-proof value=int(round(value, 0))  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[occupancy_axis_count] = 33368         calls      <- klass=pre-proof value=int(extent / step) + 1  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[occupancy_cell_index] = 87748396      calls      <- klass=pre-proof value=int(floor(coordinate / bucket))  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[occupancy_component_precision4dp] = 49924         calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[occupancy_frontier_key1dp] = 682557        calls      <- klass=pre-proof value=round(distance, 1)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[occupancy_reach_precision4dp] = 12            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[occupancy_shape_key4dp] = 2444          calls      <- klass=pre-proof value=round(distance, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[occupancy_axis_count] = 133288        calls      <- klass=pre-proof value=int(extent / step) + 1  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[occupancy_cell_index] = 161468288     calls      <- klass=pre-proof value=int(floor(coordinate / bucket))  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[occupancy_component_precision4dp] = 550482        calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[occupancy_frontier_key1dp] = 3916565       calls      <- klass=pre-proof value=round(distance, 1)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[occupancy_reach_precision4dp] = 462           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[occupancy_shape_key4dp] = 19022         calls      <- klass=pre-proof value=round(distance, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_band_sort_precision4dp] = 204           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[pack_block_area_precision1dp] = 15092         calls      <- klass=pre-proof value=round(value, 1)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[pack_block_area_precision1dp] = 36616         calls      <- klass=pre-proof value=round(value, 1)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_box_coordinate_precision] = 100           calls      <- klass=pre-proof value=round(value, digits)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_contact_column_precision4dp] = 900           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_control_fit_trunc] = 14            calls      <- klass=pre-proof value=int(target_w / cell)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_control_pose_precision4dp] = 56            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[pack_corridor_bound_precision4dp] = 24            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[pack_edge_component_precision4dp] = 168           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[pack_edge_pose_precision4dp] = 12            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[pack_fanout_reach_precision4dp] = 38800         calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[pack_corridor_bound_precision4dp] = 264           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[pack_edge_component_precision4dp] = 6468          calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[pack_edge_pose_precision4dp] = 462           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[pack_fanout_reach_precision4dp] = 41296         calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_ladder_coordinate_precision4dp] = 85            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_plane_bound_precision3dp] = 4             calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_redundancy_candidate_precision6dp] = 1             calls      <- klass=pre-proof value=round(value, 6)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pack_shelf_extent_precision4dp] = 396           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[pack_shelf_pose_precision4dp] = 2866          calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[pack_zone_component_precision4dp] = 24300         calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[pack_shelf_pose_precision4dp] = 3034          calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[pack_zone_component_precision4dp] = 25676         calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pcb_project_class_precision4dp] = 24            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pcb_project_integer_trunc] = 49            calls      <- klass=pre-proof value=trunc(value)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[pcb_silk_position_precision3dp] = 6             calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
@@ -157,29 +157,28 @@ STEP   census
   CALC   quantize_engagement[placement_behind_pose_precision4dp] = 10            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[placement_connector_pose_precision4dp] = 2             calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[placement_edge_seat_precision4dp] = 2             calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[placement_emission_pose_precision4dp] = 501494        calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[placement_evict_trial_precision4dp] = 21748         calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[placement_emission_pose_precision4dp] = 1447040       calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[placement_evict_trial_precision4dp] = 76744         calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[placement_fiducial_precision4dp] = 6             calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[placement_pack_extent_precision4dp] = 198           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[placement_shape_key_precision4dp] = 196           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[placement_turn_dimension_precision4dp] = 210           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[placement_turn_offset_precision4dp] = 3984          calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[quant_credit] = 966           calls      <- klass=proof-preserving value=v + 0.05  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[placement_turn_dimension_precision4dp] = 222           calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[placement_turn_offset_precision4dp] = 4242          calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[quant_credit] = 1543          calls      <- klass=proof-preserving value=v + 0.05  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[ratsnest_area_precision1dp] = 8             calls      <- klass=pre-proof value=round(value, 1)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[ratsnest_budget_precision1dp] = 1             calls      <- klass=pre-proof value=round(value, 1)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[ratsnest_dispersion_precision2dp] = 8             calls      <- klass=pre-proof value=round(value, 2)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[ratsnest_pad_precision3dp] = 1264          calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[run_overflow_tol] = 12            calls      <- klass=proof-preserving value=0.1  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[ratsnest_pad_precision3dp] = 1298          calls      <- klass=pre-proof value=round(value, 3)  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[run_overflow_tol] = 462           calls      <- klass=proof-preserving value=0.1  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[seat_coordinate_precision6dp] = 612           calls      <- klass=pre-proof value=round(value, 6)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[seat_coverage_precision4dp] = 10            calls      <- klass=pre-proof value=round(value, 4)  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[seat_lower_index] = 10            calls      <- klass=pre-proof value=long(ceil(value))  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[seat_upper_index] = 10            calls      <- klass=pre-proof value=long(floor(value))  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[seat_vertical_extent] = 10            calls      <- klass=pre-proof value=int(value)  ::  count of calls that ran this registered transform
-  CALC   quantize_engagement[silk_cell_floor] = 8760          calls      <- klass=pre-proof value=int(floor(value / cell))  ::  count of calls that ran this registered transform
+  CALC   quantize_engagement[silk_cell_floor] = 14564         calls      <- klass=pre-proof value=int(floor(value / cell))  ::  count of calls that ran this registered transform
   CALC   quantize_engagement[stage_direction_component] = 5             calls      <- klass=pre-proof value=std::round(value)  ::  count of calls that ran this registered transform
-  CALC   fallback_engagement[corridor_evict_moved] = 15            firings    <- stage=corridor_eviction ceiling=observational  ::  count of times this registered degraded path bound
-  CALC   fallback_engagement[interior_reseat_incoming_shape_trial] = 834           firings    <- stage=plan_lattice ceiling=observational  ::  count of times this registered degraded path bound
-  CALC   fallback_engagement[interior_reseat_retry] = 14            firings    <- stage=plan_lattice ceiling=observational  ::  count of times this registered degraded path bound
-  CALC   fallback_engagement[interior_reseat_shape_trial] = 9672          firings    <- stage=plan_lattice ceiling=observational  ::  count of times this registered degraded path bound
-  CALC   fallback_engagement[punch_free_plan_rejected] = 1             firings    <- stage=plan_lattice ceiling=observational  ::  count of times this registered degraded path bound
-  CALC   register_silence               = 127           registrations <- quantize_registered=156 quantize_engaged=76 fallback_registered=52 fallback_fired=5  ::  registered - engaged = declared machinery this build never used
+  CALC   fallback_engagement[corridor_evict_moved] = 20            firings    <- stage=corridor_eviction ceiling=observational  ::  count of times this registered degraded path bound
+  CALC   fallback_engagement[interior_reseat_incoming_shape_trial] = 5784          firings    <- stage=plan_lattice ceiling=observational  ::  count of times this registered degraded path bound
+  CALC   fallback_engagement[interior_reseat_retry] = 180           firings    <- stage=plan_lattice ceiling=observational  ::  count of times this registered degraded path bound
+  CALC   fallback_engagement[interior_reseat_shape_trial] = 18820         firings    <- stage=plan_lattice ceiling=observational  ::  count of times this registered degraded path bound
+  CALC   register_silence               = 128           registrations <- quantize_registered=156 quantize_engaged=76 fallback_registered=52 fallback_fired=4  ::  registered - engaged = declared machinery this build never used

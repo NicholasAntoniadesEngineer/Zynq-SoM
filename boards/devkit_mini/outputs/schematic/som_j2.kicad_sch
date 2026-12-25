@@ -4365,7 +4365,7 @@
 		(uuid "674e9906-8632-5a87-9a90-571f1d659fef")
 	)
 	(hierarchical_label
-		"IO_L13_MRCC_N_13"
+		"GPIO_A_1"
 		(shape bidirectional)
 		(at 133.35 63.5 180)
 		(effects
@@ -4377,7 +4377,7 @@
 		(uuid "daa8788f-3029-57c1-9288-7f15eccf8f36")
 	)
 	(hierarchical_label
-		"IO_L13_MRCC_P_13"
+		"GPIO_A_0"
 		(shape bidirectional)
 		(at 105.41 66.04 180)
 		(effects
@@ -4413,7 +4413,7 @@
 		(uuid "a69dae6d-6c44-566d-be8c-f34d4d776d7f")
 	)
 	(hierarchical_label
-		"IO_L1_N_13"
+		"GPIO_A_5"
 		(shape bidirectional)
 		(at 133.35 76.2 180)
 		(effects
@@ -4509,7 +4509,7 @@
 		(uuid "f81022c4-db64-5e1e-9250-f25c3c55adcb")
 	)
 	(hierarchical_label
-		"IO_L1P_13"
+		"GPIO_A_4"
 		(shape bidirectional)
 		(at 133.35 101.6 180)
 		(effects
@@ -4605,7 +4605,7 @@
 		(uuid "583df89c-a73d-5c38-b56f-e4656864f1ae")
 	)
 	(hierarchical_label
-		"IO_L15_P_33"
+		"GPIO_A_8"
 		(shape bidirectional)
 		(at 133.35 127 180)
 		(effects
@@ -4617,7 +4617,7 @@
 		(uuid "8f41ac75-72aa-5a23-a2e6-073cf49affbf")
 	)
 	(hierarchical_label
-		"IO_25_33"
+		"GPIO_A_7"
 		(shape bidirectional)
 		(at 105.41 129.54 180)
 		(effects
@@ -4629,7 +4629,7 @@
 		(uuid "fe934606-9ac4-5947-bf5c-919fed4ef2d3")
 	)
 	(hierarchical_label
-		"IO_L14_SRCC_P_33"
+		"GPIO_A_10"
 		(shape bidirectional)
 		(at 133.35 132.08 180)
 		(effects
@@ -4641,7 +4641,7 @@
 		(uuid "88b5c62c-3b3a-566e-98ed-9d6429462992")
 	)
 	(hierarchical_label
-		"IO_L14_SRCC_N_33"
+		"GPIO_A_11"
 		(shape bidirectional)
 		(at 105.41 134.62 180)
 		(effects
@@ -4653,7 +4653,7 @@
 		(uuid "d066fcb6-c363-538c-94e6-39f143f6f7d4")
 	)
 	(hierarchical_label
-		"IO_L16_N_33"
+		"GPIO_A_15"
 		(shape bidirectional)
 		(at 133.35 139.7 180)
 		(effects
@@ -4665,7 +4665,7 @@
 		(uuid "2bd36833-5d9a-57a7-a958-c429020bafbc")
 	)
 	(hierarchical_label
-		"IO_L6_P_33"
+		"GPIO_A_14"
 		(shape bidirectional)
 		(at 105.41 142.24 180)
 		(effects
@@ -4677,7 +4677,7 @@
 		(uuid "300bd8ae-2288-5e1a-ae5b-565caccc87c5")
 	)
 	(hierarchical_label
-		"IO_L11_SRCC_N_33"
+		"GPIO_A_13"
 		(shape bidirectional)
 		(at 133.35 144.78 180)
 		(effects
@@ -4689,7 +4689,7 @@
 		(uuid "be2112cb-9528-5c50-b36a-75cd9e9d7944")
 	)
 	(hierarchical_label
-		"IO_L11_SRCC_P_33"
+		"GPIO_A_12"
 		(shape bidirectional)
 		(at 105.41 147.32 180)
 		(effects
@@ -4761,7 +4761,7 @@
 		(uuid "0018754b-979e-53d8-b401-09ce56b117ce")
 	)
 	(hierarchical_label
-		"IO_L2_P_13"
+		"GPIO_A_6"
 		(shape bidirectional)
 		(at 191.77 53.34 0)
 		(effects
@@ -4929,7 +4929,7 @@
 		(uuid "6771b0d1-ee84-59bf-aa5e-ec17f718bf79")
 	)
 	(hierarchical_label
-		"IO_L15_N_33"
+		"GPIO_A_9"
 		(shape bidirectional)
 		(at 191.77 96.52 0)
 		(effects

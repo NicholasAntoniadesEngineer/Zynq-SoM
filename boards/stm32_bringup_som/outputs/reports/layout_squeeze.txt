@@ -1,58 +1,58 @@
-SAME FACE: 21 parts held on the face of the pin they serve or of their heavy-current path (regulator loops, timing parts, heavy-current paths); 0 could not be brought to that face
+SAME FACE: 25 parts held on the face of the pin they serve or of their heavy-current path (regulator loops, timing parts, heavy-current paths); 0 could not be brought to that face
 PROTECTION ORDER: 1 of 1 protection parts are the first part on their net after the connector pin and are held so; 0 were moved nearer to become so, and 0 parts ahead of one were moved back
 TALL PARTS: 0 clusters moved to give parts taller than the module's underside 3 mm from the module
-BOARD PLAN: 32 of 33 clusters seated by plan, 1 left where they stood, 0 without a seat, in 3 passes; taken; airwire 2716.74 to 2214.41 mm, weighted by net kind 3215.19 to 2569.86
-CLUSTERS DRAWN TOGETHER: 7 moves of 52 clusters in 2 passes; airwire 2301.42 to 2280.92 mm, weighted by net kind 2718.73 to 2692.97
-CLUSTER ARRANGEMENT: 0 tied clusters; parts and module span 48.59 x 40.14 mm as placed; squeezes to 0 mm2 without rearranging
+BOARD PLAN: 27 of 30 clusters seated by plan, 0 left where they stood, 1 without a seat, in 3 passes; not taken; airwire 2678.43 to 2161.96 mm, weighted by net kind 3233.17 to 2595.43
+  no seat: stm32_power_or (no place by plan and its own place is taken)
+CLUSTERS DRAWN TOGETHER: 10 moves of 49 clusters in 3 passes; airwire 2750.39 to 2694.13 mm, weighted by net kind 3372.01 to 3250.69
+CLUSTER ARRANGEMENT: 0 tied clusters; parts and module span 48.59 x 40.5097 mm as placed; squeezes to 0 mm2 without rearranging
   span of the taken arrangement is held by: 
   sides that cannot be cleared because a fixed or edge-bound cluster sits there: none
   arranging took 0 s for 0 plans and 0 s to squeeze the finalists
-OWNERSHIP: 56 authored 2 bridge 39 released 1 signal; 0 off-sheet owners not found
-  parts within reach of the pin they serve: 33 to 55 of 61
-    SW8003 is 23.9001 mm from U3001 (reach 3 mm): SW8003 at 65.8351,62.0349 top, U3001 at 60.085,45.835 top; 7138 seats nearer than it is now; 3732 off_board board; 2099 overlap U3001; 267 overlap J7002; 100 overlap TP2006; 90 overlap C3002; 87 overlap Q1001; 86 overlap C3001; 82 dispersion board
-    R1003 is 7.78793 mm from U3001 (reach 1.5 mm): R1003 at 45.1424,47.5599 top, U3001 at 60.085,45.835 top; 580 seats within reach; 576 overlap U3001; 2 exit U3001; 2 spacing TP7001
-    Y4001 is 3.77502 mm from U3001 (reach 1.5 mm): Y4001 at 57.585,30.5349 top, U3001 at 60.085,45.835 top; 546 seats within reach; 327 overlap U3001; 108 overlap C3003; 73 overlap C3001; 38 overlap C4020
-    C4021 is 3.25865 mm from U3001 (reach 1.5 mm): C4021 at 54.63,30.9224 top, U3001 at 60.085,45.835 top; 580 seats within reach; 578 overlap U3001; 2 exit U3001
-    C4020 is 3.03409 mm from U3001 (reach 1.5 mm): C4020 at 60.835,31.5349 top, U3001 at 60.085,45.835 top; 580 seats within reach; 578 overlap U3001; 2 exit U3001
-    Y4001 is 2.02503 mm from U3001 (reach 1.5 mm): Y4001 at 57.585,30.5349 top, U3001 at 60.085,45.835 top; 546 seats within reach; 315 overlap U3001; 179 overlap C3003; 28 overlap C4020; 17 overlap C3001; 7 overlap C3002
-OWNER HOLDS: 58 small parts held to the pin they serve; farthest 30.3896 mm before, 23.9001 mm after
-OWNER ATTRACTION: 48 parts wanted a seat at the pin they serve, 44 seated (0 to the rear, 16 blockers moved aside, 0 seated together with the parts they are tied to, 2 took the nearest room beyond the first search); preferences met 32 to 55 of 61
-  routed airwire 3188.91 to 2778.24 mm
-FACE BALANCE: 21 of 21 movable clusters mirrored to the rear (21 parts); courtyard area top 1148.41 to 1101.92 mm2, rear 376.622 to 423.113 mm2
+OWNERSHIP: 65 authored 2 bridge 39 released 1 signal; 0 off-sheet owners not found
+  parts within reach of the pin they serve: 40 to 63 of 70
+    Q6001 is 26.6811 mm from U6001 (reach 8 mm): Q6001 at 44.75,40 top, U6001 at 72.175,27.495 top; 8484 seats nearer than it is now; 6152 off_board board; 1388 overlap U3001; 108 overlap SW8003; 90 overlap C3002; 88 fanout C3002; 85 overlap C3001; 76 fanout C3001; 70 overlap C6006
+    R1003 is 21.2957 mm from U3001 (reach 1.5 mm): R1003 at 39.6774,60.3499 top, U3001 at 60.085,45.835 top; 5492 seats nearer than it is now; 1982 overlap U3001; 594 off_board board; 260 overlap J5001; 200 dispersion board; 190 overlap J7002; 164 overlap J7001; 114 contract Q1001; 105 fanout U3001
+    SW8003 is 13.9409 mm from U3001 (reach 3 mm): SW8003 at 49.8351,31.0349 top, U3001 at 60.085,45.835 top; 1966 seats within reach; 1845 overlap U3001; 44 fanout U3001; 37 overlap TP6002; 27 overlap C6006; 13 overlap C3001
+    C4020 is 3.48211 mm from U3001 (reach 1.5 mm): C4020 at 59.715,31.0599 top, U3001 at 60.085,45.835 top; 580 seats within reach; 578 overlap U3001; 2 exit U3001
+    Y4001 is 3.1499 mm from U3001 (reach 1.5 mm): Y4001 at 57.585,31.0349 top, U3001 at 60.085,45.835 top; 564 seats within reach; 435 overlap U3001; 96 fanout C3001; 19 overlap C3001; 8 overlap C4020; 4 overlap C4021; 2 fanout C3003
+    C4021 is 2.59465 mm from U3001 (reach 1.5 mm): C4021 at 55.455,31.1098 top, U3001 at 60.085,45.835 top; 580 seats within reach; 578 overlap U3001; 2 exit U3001
+    Y4001 is 2.0501 mm from U3001 (reach 1.5 mm): Y4001 at 57.585,31.0349 top, U3001 at 60.085,45.835 top; 564 seats within reach; 460 overlap U3001; 56 fanout C3001; 32 fanout C3003; 12 overlap C4021; 4 overlap C4020
+OWNER HOLDS: 67 small parts held to the pin they serve; farthest 39.2501 mm before, 26.6811 mm after
+OWNER ATTRACTION: 53 parts wanted a seat at the pin they serve, 43 seated (0 to the rear, 11 blockers moved aside, 4 seated together with the parts they are tied to, 2 took the nearest room beyond the first search); preferences met 36 to 62 of 70
+  routed airwire 3047.56 to 2679.24 mm
+FACE BALANCE: 26 of 26 movable clusters mirrored to the rear (26 parts); courtyard area top 1151.1 to 1106.39 mm2, rear 376.839 to 421.547 mm2
   1 clusters took a rear seat away from their mirrored place, 0 changed faces together with the parts in their way, 0 parts came up to the top in exchange, 0 face-bound parts were released from a copper field that went to the rear
-  tried mirrored in place only: 12 clusters (12 parts down, 0 up), squeezes to 2100 mm2
-  tried with seats away from the mirrored place, exchanges and releases: 21 clusters (21 parts down, 0 up), squeezes to 2100 mm2
-  squeezed area with mirroring 2100 mm2, without 2100 mm2; kept the unmirrored board
-  on the squeezed board, with seats away from the mirrored place, exchanges and releases: 21 of 21 movable clusters mirrored to the rear (21 parts, 1 away from their mirrored place, 0 exchanged, 0 parts up, 0 released); squeezed again 2100 to 2100 mm2; discarded
-  on the squeezed board, mirrored in place only: 12 of 13 movable clusters mirrored to the rear (12 parts, 0 away from their mirrored place, 0 exchanged, 0 parts up, 0 released); squeezed again 2100 to 2100 mm2; discarded
+  tried mirrored in place only: 14 clusters (14 parts down, 0 up), squeezes to 2100 mm2
+  tried with seats away from the mirrored place, exchanges and releases: 26 clusters (26 parts down, 0 up), squeezes to 2100 mm2; KEPT
+  squeezed area with mirroring 2100 mm2, without 2100 mm2; kept the mirrored board
   rear-capable courtyard left on top when last examined, largest clusters:
     5.0972 mm2 C4020 and 2 more: held on top by top-only Y4001; tied through face of owner of C4020 (C4020 to Y4001)
 LAYOUT SQUEEZE: 50 x 42 mm to 50 x 42 mm, area 2100 to 2100 mm2 (0%)
-  routed airwire 2280.92 to 2280.92 mm
-  0 of 0 edge steps kept, 0 relocations, 0 pushes, 0 parts sunk to the rear, 0 jams freed (0 by moving neighbours aside in a chain, 0 by re-seating the cluster elsewhere on the board)
+  routed airwire 2701.38 to 2693.48 mm
+  1 of 1 edge steps kept, 4 relocations, 3 pushes, 0 parts sunk to the rear, 0 jams freed (0 by moving neighbours aside in a chain, 0 by re-seating the cluster elsewhere on the board)
   0 cluster steps taken toward the module before the edges moved
   best of 2 edge orders, areas mm2: 2100 2100
-RESEAT AFTER SQUEEZE: 33 parts had drifted from the pin they serve, 13 reseated (0 to the rear, 1 to the nearest room beyond the first search); preferences met 55 to 55
-TURNED ABOUT: 34 two-pad parts turned half round where they stood, each because that shortened the wiring and broke no rule; airwire shorter by 44.7755 mm
-FACES: top 50 to 79, rear 66 to 37
+RESEAT AFTER SQUEEZE: 31 parts had drifted from the pin they serve, 19 reseated (0 to the rear, 1 to the nearest room beyond the first search); preferences met 62 to 63
+TURNED ABOUT: 39 two-pad parts turned half round where they stood, each because that shortened the wiring and broke no rule; airwire shorter by 29.3302 mm
+FACES: top 51 to 69, rear 71 to 53
 EDGE north: 50 mm long, connector bodies 0 mm (0%):
 EDGE south: 50 mm long, connector bodies 0 mm (0%):
 EDGE west: 42 mm long, connector bodies 10.86 mm (25.8571%): J5001
 EDGE east: 42 mm long, connector bodies 0 mm (0%):
-TOP FACE courtyard area by reason (rear holds 365.602 mm2):
+TOP FACE courtyard area by reason (rear holds 398.644 mm2):
     100.238 mm2 edge connectors
     18.75 mm2 fixed parts
-    32.8248 mm2 parts free to go to the rear
-    29.7828 mm2 parts tied to the face of a top-bound part
+    5.996 mm2 parts free to go to the rear
+    22.0036 mm2 parts tied to the face of a top-bound part
     9.8 mm2 top-only LEDs
     133.127 mm2 top-only connectors and headers
-    719.653 mm2 top-only parts on controlled nets or with through holes
+    724.131 mm2 top-only parts on controlled nets or with through holes
     35.25 mm2 top-only switches
     80 mm2 top-only test points
 PLACEMENT INTEGRITY GATE: PASS
   mechanical/module-mating: checked 300, findings 0 [GATE]
-  mechanical/land-spacing: checked 23166, findings 0 [GATE]
-  mechanical/module-clearance: checked 113, findings 0 [GATE]
+  mechanical/land-spacing: checked 23277, findings 0 [GATE]
+  mechanical/module-clearance: checked 119, findings 0 [GATE]
   mechanical/module-escape-corridor: checked 6, findings 0 [GATE]
   mechanical/tall-part-beside-module: checked 0, findings 0 [MEASURED]
   high_speed/controlled-net-needs-ground: checked 4, findings 0 [GATE]
@@ -62,16 +62,24 @@ PLACEMENT INTEGRITY GATE: PASS
   power/input-capacitor-nearest: checked 0, findings 0 [MEASURED]
   power/nothing-sensitive-under-inductor: checked 0, findings 0 [GATE]
   protection/protect-first-after-connector: checked 1, findings 0 [GATE]
-  decoupling/bypass-on-pin-face-or-under: checked 12, findings 0 [GATE]
+  decoupling/bypass-on-pin-face-or-under: checked 16, findings 0 [GATE]
   sensing/sense-distance-report: checked 0, findings 0 [MEASURED]
   timing/timing-parts-on-crystal-face: checked 3, findings 0 [GATE]
     NOTE module-mating: J10002 mates module J2: worst pad error 2.00972e-14 mm over 100 pins, mate-to-receptacle row inset 0 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE module-mating: J11003 mates module J3: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE module-mating: J9001 mates module J1: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE land-spacing: C3001 (Capacitor_SMD:C_0201_0603Metric): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: C3002 (Capacitor_SMD:C_0201_0603Metric): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: C3003 (Capacitor_SMD:C_0201_0603Metric): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: C3004 (Capacitor_SMD:C_0201_0603Metric): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: C3006 (Capacitor_SMD:C_0201_0603Metric): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: C3007 (Capacitor_SMD:C_0201_0603Metric): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: C3008 (Capacitor_SMD:C_0201_0603Metric): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: C3009 (Capacitor_SMD:C_0201_0603Metric): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint Capacitor_SMD:C_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D1001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D2001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D2002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D2003 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
-    NOTE protect-first-after-connector: U5001 (stm32_usb_port) is 5.87688 mm from J5001.A6 on net /stm32_usb_port/USBC_DP_CONN
-    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 12 capacitors: least 0.403996 mm, median 0.938133 mm, greatest 1.2963 mm; 0 beyond the 2 mm bypass reach; 10 on the pin's face, 2 directly under
+    NOTE protect-first-after-connector: U5001 (stm32_usb_port) is 1.88503 mm from J5001.A6 on net /stm32_usb_port/USBC_DP_CONN
+    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 16 capacitors: least 0 mm, median 0.950002 mm, greatest 1.324 mm; 0 beyond the 2 mm bypass reach; 13 on the pin's face, 3 directly under
 

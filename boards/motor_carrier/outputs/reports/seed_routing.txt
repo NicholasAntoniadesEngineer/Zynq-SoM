@@ -1,5 +1,6 @@
 SEED ROUTING: the layout seeds whose layout passed are routed in the order of the objective; the first whose rail copper is wide enough with one of its power seeds and whose routed board is complete and clean in KiCad is published
 layout seed | power plane | routed | KiCad on the routed board
-0 | power seed 3: wide enough everywhere | complete | 0 errors, 0 unconnected
-PUBLISHED layout seed 0 with power seed 3: the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)
+5 | power seed 1: wide enough everywhere | INCOMPLETE: 5 of 1010 connections open | 0 errors, 5 unconnected
+0 | power seed 5: wide enough everywhere | INCOMPLETE: 17 of 1016 connections open; 7 pins with too little copper for their current | 0 errors, 13 unconnected
+NO layout seed has rail copper wide enough with any of its power seeds and routes complete and clean; layout seed 5, the best by layout, is published as it is and the routing gate fails
 
