@@ -84,6 +84,8 @@ struct BoardPipelineOptions {
     BoardInputOptions pcb;
     SpiceRunOptions spice;
     bool no_render = false, bless = false, timing = false;
+    std::optional<std::uint64_t> only_seed;
+    bool fast_pass = false;
     // Configure the built-in reviewed policy from this invocation's real inputs.
     // Explicit caller declarations remain supported when this is false.
     bool native_policy = false;
@@ -106,6 +108,13 @@ struct BoardPipelineOptions {
 // Gate/individual publication exceptions become ordered failures; bad_alloc
 // and final report publication errors propagate. Missing prerequisites fail.
 BoardPipelineResult run_board_pipeline(const ProjectPaths&, const BoardPipelineOptions& = {});
+
+struct BoardPipelineCliOverrides {
+    std::optional<std::uint64_t> only_seed;
+    bool fast_pass = false;
+};
+void set_board_pipeline_cli_overrides(const BoardPipelineCliOverrides&);
+BoardPipelineCliOverrides board_pipeline_cli_overrides();
 
 struct BoardCcResult {
     std::string sheet;

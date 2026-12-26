@@ -58,7 +58,13 @@ inline constexpr NamedConstant caged_sat_stitch_cap{"caged_sat_stitch_cap", 3, "
     "maximum extra stitch vias dropped to reinforce one saturated pour pin during caged recovery"};
 inline constexpr NamedConstant caged_sat_pocket_spurn{"caged_sat_pocket_spurn", 2000000, "nm", "policy",
     "radius around a caged open terminal within which its rejected pour probes are spurned when placing saturated-pour stitch vias"};
-[[maybe_unused]] inline constexpr std::array route_run_local_registry{caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, plane_rip_max_terms, self_pierce_pre_lean_foreign_cap, caged_self_pour_cap, caged_dir_tries_plain, caged_dir_tries_pour, caged_sat_probe_cap, caged_sat_pin_cap, caged_sat_stitch_cap, caged_sat_pocket_spurn};
+inline constexpr NamedConstant caged_return_relocate_reach{"caged_return_relocate_reach", 4000000, "nm", "policy",
+    "radius around a caged open terminal within which blocking diff-pair return vias are eligible for relocation during caged recovery"};
+inline constexpr NamedConstant caged_return_relocate_cap{"caged_return_relocate_cap", 3, "records", "policy",
+    "maximum diff-pair return-via records relocated together around one caged open net during late-round caged recovery"};
+inline constexpr NamedConstant planned_rail_nudge_max_pins{"planned_rail_nudge_max_pins", 20, "pins", "policy",
+    "maximum terminal count of an off-plane planned power rail eligible for width-relaxed nudging during late negotiation rounds while verifying zero lost connections and full ampacity"};
+[[maybe_unused]] inline constexpr std::array route_run_local_registry{caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, plane_rip_max_terms, self_pierce_pre_lean_foreign_cap, caged_self_pour_cap, caged_dir_tries_plain, caged_dir_tries_pour, caged_sat_probe_cap, caged_sat_pin_cap, caged_sat_stitch_cap, caged_sat_pocket_spurn, caged_return_relocate_reach, caged_return_relocate_cap, planned_rail_nudge_max_pins};
 
 struct Spent {
     double seconds = 0;
@@ -152,6 +158,7 @@ struct DriverContext {
     std::map<std::string, Spent> spent;
     std::map<std::string, std::size_t> lifts;
     std::map<int, std::size_t> index_of;
+    std::vector<PairReturnRecord> pair_returns;
 };
 
 struct DriverSnapshot {

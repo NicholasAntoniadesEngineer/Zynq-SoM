@@ -1,0 +1,14 @@
+{
+  "id": "carrier_s3_pair_usb_uart_conn",
+  "kind": "pairs",
+  "tier": "cropped",
+  "board": "",
+  "target_nets": ["/usb_uart_connector/USB_UART_DP_CONN", "/usb_uart_connector/USB_UART_DM_CONN"],
+  "target_pins": [],
+  "only_nets": ["/usb_uart_connector/USB_UART_DP_CONN", "/usb_uart_connector/USB_UART_DM_CONN"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "expect_pass": false
+}

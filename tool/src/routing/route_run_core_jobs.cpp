@@ -127,22 +127,22 @@ std::vector<std::pair<std::size_t, std::size_t>> match_pair_terms(const std::vec
         if (a.same_part != b.same_part) return a.same_part;
         return a.apart < b.apart;
     });
-    const auto match_with_cap = [&](double max_apart) {
-        std::vector<char> used_one(one_active.size(), 0), used_two(two_active.size(), 0);
-        std::vector<std::pair<std::size_t, std::size_t>> out;
+    std::vector<char> used_one(one_active.size(), 0), used_two(two_active.size(), 0);
+    std::vector<std::pair<std::size_t, std::size_t>> matched;
+    const auto match_into = [&](double max_apart) {
         for (const Match& cand : candidates) {
             if (used_one[cand.first] || used_two[cand.second]) continue;
             if (!cand.same_part && cand.apart > max_apart) continue;
             used_one[cand.first] = used_two[cand.second] = 1;
-            out.emplace_back(cand.first, cand.second);
+            matched.emplace_back(cand.first, cand.second);
         }
-        return out;
     };
     const double strict_apart =
         (one_active.size() > 2 && two_active.size() > 2) ? 2.0 * constants::pair_reach.value : 2.0 * constants::breakout_reach.value;
-    std::vector<std::pair<std::size_t, std::size_t>> matched = match_with_cap(strict_apart);
-    if (matched.size() < 2 && strict_apart < 2.0 * constants::breakout_reach.value)
-        matched = match_with_cap(2.0 * constants::breakout_reach.value);
+    match_into(strict_apart);
+    const std::size_t max_pairs = std::min(one_active.size(), two_active.size());
+    if (matched.size() < max_pairs && strict_apart < 2.0 * constants::breakout_reach.value)
+        match_into(2.0 * constants::breakout_reach.value);
     return matched;
 }
 
@@ -322,22 +322,72 @@ std::vector<PairSpan> pair_spans(const Board& board, const Job& one, const Job& 
     std::vector<Point> mids;
     for (const auto& [i, j] : matched)
         mids.push_back({(one_active[i].centre.x + two_active[j].centre.x) / 2, (one_active[i].centre.y + two_active[j].centre.y) / 2});
-    const std::vector<std::size_t> chain = order_matched_chain(mids);
+    const auto is_passive_ref = [](const std::string& ref) {
+        return ref.size() >= 2 && (ref[0] == 'R' || ref[0] == 'C') && ref[1] >= '0' && ref[1] <= '9';
+    };
+    const auto node_is_passive = [&](std::size_t idx) {
+        const auto [i, j] = matched[idx];
+        return is_passive_ref(one_active[i].part) || is_passive_ref(two_active[j].part);
+    };
+    std::vector<std::size_t> active_nodes, passive_nodes;
+    for (std::size_t idx = 0; idx < matched.size(); ++idx) {
+        if (matched.size() >= 3 && node_is_passive(idx)) passive_nodes.push_back(idx);
+        else active_nodes.push_back(idx);
+    }
     struct SpanEntry {
         PairSpan span;
+        bool leaf_passive = false;
         bool same_part = false;
     };
     std::vector<SpanEntry> entries;
-    for (std::size_t k = 0; k + 1 < chain.size(); ++k) {
-        const auto [a1, a2] = matched[chain[k]];
-        const auto [b1, b2] = matched[chain[k + 1]];
-        const bool same_part = !one_active[a1].part.empty() && one_active[a1].part == one_active[b1].part;
-        entries.push_back({{one_active[a1].rep, two_active[a2].rep, one_active[b1].rep, two_active[b2].rep,
-                            length_of(mids[chain[k]], mids[chain[k + 1]])},
-                           same_part});
+    if (active_nodes.size() >= 2 && !passive_nodes.empty()) {
+        std::vector<Point> active_mids;
+        active_mids.reserve(active_nodes.size());
+        for (const std::size_t idx : active_nodes) active_mids.push_back(mids[idx]);
+        const std::vector<std::size_t> active_chain = order_matched_chain(active_mids);
+        for (std::size_t k = 0; k + 1 < active_chain.size(); ++k) {
+            const std::size_t ma = active_nodes[active_chain[k]];
+            const std::size_t mb = active_nodes[active_chain[k + 1]];
+            const auto [a1, a2] = matched[ma];
+            const auto [b1, b2] = matched[mb];
+            const double dist = length_of(mids[ma], mids[mb]);
+            const bool same_part = !one_active[a1].part.empty() && one_active[a1].part == one_active[b1].part;
+            entries.push_back({{one_active[a1].rep, two_active[a2].rep, one_active[b1].rep, two_active[b2].rep, dist},
+                               false, same_part});
+        }
+        for (const std::size_t mp : passive_nodes) {
+            std::size_t best_act = active_nodes.front();
+            double best_d = length_of(mids[mp], mids[best_act]);
+            for (const std::size_t ma : active_nodes) {
+                const double d = length_of(mids[mp], mids[ma]);
+                if (d < best_d) {
+                    best_d = d;
+                    best_act = ma;
+                }
+            }
+            const auto [a1, a2] = matched[best_act];
+            const auto [b1, b2] = matched[mp];
+            const bool same_part = !one_active[a1].part.empty() && one_active[a1].part == one_active[b1].part;
+            entries.push_back({{one_active[a1].rep, two_active[a2].rep, one_active[b1].rep, two_active[b2].rep, best_d},
+                               true, same_part});
+        }
+    } else {
+        const std::vector<std::size_t> chain = order_matched_chain(mids);
+        for (std::size_t k = 0; k + 1 < chain.size(); ++k) {
+            const auto [a1, a2] = matched[chain[k]];
+            const auto [b1, b2] = matched[chain[k + 1]];
+            const double dist = length_of(mids[chain[k]], mids[chain[k + 1]]);
+            const bool same_part = !one_active[a1].part.empty() && one_active[a1].part == one_active[b1].part;
+            const bool left_leaf_passive = k == 0 && node_is_passive(chain[k]);
+            const bool right_leaf_passive = k + 2 == chain.size() && node_is_passive(chain[k + 1]);
+            const bool leaf_passive = chain.size() >= 3 && dist <= constants::pair_tap_span.value && (left_leaf_passive || right_leaf_passive);
+            entries.push_back({{one_active[a1].rep, two_active[a2].rep, one_active[b1].rep, two_active[b2].rep, dist},
+                               leaf_passive, same_part});
+        }
     }
     std::stable_sort(entries.begin(), entries.end(), [](const SpanEntry& a, const SpanEntry& b) {
         if (a.same_part != b.same_part) return !a.same_part;
+        if (a.leaf_passive != b.leaf_passive) return !a.leaf_passive;
         return a.span.span < b.span.span;
     });
     std::vector<PairSpan> spans;

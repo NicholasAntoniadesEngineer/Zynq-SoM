@@ -108,7 +108,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         std::vector<double>(board.nets.size(), 1),
         CongestionMap(board, static_cast<Nm>(constants::congestion_cell.value)),
         std::nullopt, std::nullopt, {}, {}, {}, {}, {}, true,
-        start_now, start_now, 0, 0, CheckReport{}, std::nullopt, {}, {}, {}
+        start_now, start_now, 0, 0, CheckReport{}, std::nullopt, {}, {}, {}, {}
     };
     ctx.state_lane_indices.resize(ctx.states.size());
     for (const ShutExit& shut : shut_exits(world))

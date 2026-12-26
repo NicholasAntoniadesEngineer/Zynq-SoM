@@ -200,8 +200,8 @@ static void run_heal_acute_bends_for_net(CleanupSession& session) {
     session.init_owned_set();
     for (std::size_t pass = 0; pass < max_passes; ++pass) {
         bool pass_changed = false;
-        if (heal_acute_prune_pass(session)) pass_changed = true;
         if (heal_acute_vertex_pass(session)) pass_changed = true;
+        if (heal_acute_prune_pass(session)) pass_changed = true;
         if (heal_acute_notch_pass(session)) pass_changed = true;
         if (!pass_changed) break;
     }

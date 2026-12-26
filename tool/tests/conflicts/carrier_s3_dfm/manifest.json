@@ -1,0 +1,13 @@
+{
+  "id": "carrier_s3_dfm",
+  "kind": "dfm",
+  "tier": "full",
+  "board": "",
+  "target_nets": [],
+  "target_pins": [],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "expect_pass": true
+}

@@ -256,7 +256,7 @@ static bool try_prune_single_acute_edge(CleanupSession& session, std::size_t id)
         if ((has_near_parallel_wider || has_near_parallel_narrower) && local_conn) redundant_overlap = true;
         if (has_near_acute && local_conn) near_acute_loop = true;
     }
-    const bool basic_ok = (!via_deg_one || heals_acute || closes_loop) && (heals_acute || closes_loop);
+    const bool basic_ok = !via_center_protected && (!via_deg_one || heals_acute || closes_loop) && (heals_acute || closes_loop);
     if ((basic_ok || redundant_overlap || near_acute_loop) &&
         session.pour_ok_for_layer(item.first) && session.audit.net_sound_for({id})) {
         session.record_gone(id);

@@ -153,8 +153,9 @@ static void select_non_plane_crossing(AttemptCtx& ac, const State& open, const R
     std::size_t wanted = open.crossing > 0 ? open.crossing : base_rip;
     if (!carry.items.empty() || blockers_span_multiple_terminals(ac.ctx.world, open, in_way))
         wanted = std::max(wanted, dual_cap);
+    const std::size_t wall_reserve = open.walls.empty() ? 0 : 1;
     for (const std::size_t id : carry.items) {
-        if (crossing.size() >= wanted) break;
+        if (crossing.size() + wall_reserve >= wanted) break;
         if (ac.ctx.world.present(id) && ac.ctx.world.item(id).net != open.job.net)
             take_crossing_net(ac.ctx, ac.failed, in_way, held.search.firm, ac.ctx.world.item(id).net, crossing);
     }
@@ -163,13 +164,18 @@ static void select_non_plane_crossing(AttemptCtx& ac, const State& open, const R
         if (ac.ctx.world.present(id) && ac.ctx.world.item(id).net != open.job.net) in_way_nets.insert(ac.ctx.world.item(id).net);
     for (std::size_t slot = 0; slot < open.walls.size() && crossing.size() < wanted; ++slot)
         if (in_way_nets.count(open.walls[slot]) != 0) take_crossing_net(ac.ctx, ac.failed, in_way, held.search.firm, open.walls[slot], crossing);
+    for (std::size_t slot = 0; slot < open.walls.size() && crossing.size() < wanted; ++slot)
+        take_crossing_net(ac.ctx, ac.failed, in_way, held.search.firm, open.walls[slot], crossing);
+    for (const std::size_t id : carry.items) {
+        if (crossing.size() >= wanted) break;
+        if (ac.ctx.world.present(id) && ac.ctx.world.item(id).net != open.job.net)
+            take_crossing_net(ac.ctx, ac.failed, in_way, held.search.firm, ac.ctx.world.item(id).net, crossing);
+    }
     for (const std::size_t id : in_way) {
         if (crossing.size() >= wanted) break;
         if (ac.ctx.world.present(id) && ac.ctx.world.item(id).net != open.job.net)
             take_crossing_net(ac.ctx, ac.failed, in_way, held.search.firm, ac.ctx.world.item(id).net, crossing);
     }
-    for (std::size_t slot = 0; slot < open.walls.size() && crossing.size() < wanted; ++slot)
-        take_crossing_net(ac.ctx, ac.failed, in_way, held.search.firm, open.walls[slot], crossing);
 }
 
 static void lift_crossing_and_self_pierce(AttemptCtx& ac, State& open, const RunSetup& held, std::size_t pin,
@@ -220,9 +226,13 @@ static bool verify_crossing_pours(AttemptCtx& ac, const std::vector<std::size_t>
     for (std::size_t slot = 0; slot < crossing.size(); ++slot) {
         const std::size_t other = crossing[slot];
         route_with_lanes(ac.ctx, ac.talks, ac.ctx.states[other], false);
-        if (!other_pour_held[slot]) continue;
         const State& prev = moved_before[slot];
         const State& ost = ac.ctx.states[other];
+        if (prev.planned_rail) {
+            if (ost.outcome.joined < prev.outcome.joined) return false;
+            if (!load_of(ac.ctx.world, ost.items, BranchCluster::finished).sound) return false;
+        }
+        if (!other_pour_held[slot]) continue;
         for (std::size_t t = 0; t < ost.amps.size() && t < prev.done.size() && t < ost.done.size(); ++t)
             if (ost.amps[t] > 0.0 && prev.done[t] && !ost.done[t]) return false;
         if (!ac.ctx.world.pour_holds(ost.job.net)) return false;

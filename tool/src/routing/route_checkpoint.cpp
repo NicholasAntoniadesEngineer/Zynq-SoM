@@ -4,10 +4,13 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cerrno>
 #include <cstring>
 #include <fstream>
 #include <limits>
+#include <mutex>
+#include <unordered_map>
 
 namespace schgen::route {
 namespace {
@@ -704,11 +707,73 @@ void read_congestion(Reader& r, std::vector<double>& tolls, CongestionMap& conge
     for (std::size_t i = 0; i < via_count; ++i) congestion.via.push_back(r.read_f32());
 }
 
+struct MemoryCheckpointEntry {
+    RouteCheckpoint ckpt;
+    bool has_board_tag = false;
+    std::size_t board_size = 0;
+    std::size_t board_hash = 0;
+};
+
+struct MemoryCheckpointStore {
+    std::mutex mutex;
+    std::unordered_map<std::string, MemoryCheckpointEntry> entries;
+    std::atomic<std::uint64_t> next_id{0};
+};
+
+MemoryCheckpointStore& memory_checkpoint_store() {
+    static auto* store = new MemoryCheckpointStore();
+    return *store;
+}
+
+}
+
+bool is_memory_route_checkpoint(const std::string& path) {
+    return path.size() >= memory_checkpoint_prefix.size() &&
+           path.compare(0, memory_checkpoint_prefix.size(), memory_checkpoint_prefix) == 0;
+}
+
+std::string allocate_memory_route_checkpoint_key() {
+    const std::uint64_t id = memory_checkpoint_store().next_id.fetch_add(1, std::memory_order_relaxed) + 1;
+    return std::string(memory_checkpoint_prefix) + "pairs_" + std::to_string(id);
+}
+
+void release_memory_route_checkpoint(const std::string& key) {
+    if (!is_memory_route_checkpoint(key)) return;
+    MemoryCheckpointStore& store = memory_checkpoint_store();
+    std::lock_guard<std::mutex> lock(store.mutex);
+    store.entries.erase(key);
+}
+
+void tag_memory_route_checkpoint_board(const std::string& key, std::size_t board_size, std::size_t board_hash) {
+    if (!is_memory_route_checkpoint(key)) return;
+    MemoryCheckpointStore& store = memory_checkpoint_store();
+    std::lock_guard<std::mutex> lock(store.mutex);
+    const auto it = store.entries.find(key);
+    if (it == store.entries.end()) return;
+    it->second.has_board_tag = true;
+    it->second.board_size = board_size;
+    it->second.board_hash = board_hash;
+}
+
+bool memory_route_checkpoint_matches_board(const std::string& key, std::size_t board_size, std::size_t board_hash) {
+    if (!is_memory_route_checkpoint(key)) return false;
+    MemoryCheckpointStore& store = memory_checkpoint_store();
+    std::lock_guard<std::mutex> lock(store.mutex);
+    const auto it = store.entries.find(key);
+    if (it == store.entries.end()) return false;
+    return it->second.has_board_tag && it->second.board_size == board_size && it->second.board_hash == board_hash;
 }
 
 void save_route_checkpoint(const std::string& path, const RouteCheckpoint& ckpt) {
     if (ckpt.stage > RouteStage::complete) {
         throw RouteError("route checkpoint: invalid stage for save");
+    }
+    if (is_memory_route_checkpoint(path)) {
+        MemoryCheckpointStore& store = memory_checkpoint_store();
+        std::lock_guard<std::mutex> lock(store.mutex);
+        MemoryCheckpointEntry& entry = store.entries[path];
+        entry.ckpt = ckpt;
+        return;
     }
     try {
         Writer w;
@@ -752,6 +817,13 @@ void save_route_checkpoint(const std::string& path, const RouteCheckpoint& ckpt)
 }
 
 std::pair<RouteStage, std::uint64_t> peek_route_checkpoint_header(const std::string& path) {
+    if (is_memory_route_checkpoint(path)) {
+        MemoryCheckpointStore& store = memory_checkpoint_store();
+        std::lock_guard<std::mutex> lock(store.mutex);
+        const auto it = store.entries.find(path);
+        if (it == store.entries.end()) throw RouteError("route checkpoint: memory checkpoint not found: " + path);
+        return {it->second.ckpt.stage, it->second.ckpt.order};
+    }
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         throw RouteError("route checkpoint: cannot open " + path + ": " + std::strerror(errno));
@@ -768,6 +840,13 @@ std::pair<RouteStage, std::uint64_t> peek_route_checkpoint_header(const std::str
 }
 
 RouteCheckpoint load_route_checkpoint(const std::string& path) {
+    if (is_memory_route_checkpoint(path)) {
+        MemoryCheckpointStore& store = memory_checkpoint_store();
+        std::lock_guard<std::mutex> lock(store.mutex);
+        const auto it = store.entries.find(path);
+        if (it == store.entries.end()) throw RouteError("route checkpoint: memory checkpoint not found: " + path);
+        return it->second.ckpt;
+    }
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) {
         throw RouteError("route checkpoint: cannot open " + path + ": " + std::strerror(errno));

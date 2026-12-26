@@ -207,6 +207,40 @@ static bool try_clamped_micro_bevel(CleanupSession& session, std::size_t layer, 
     return false;
 }
 
+static bool try_diag_to_axis_perp_heal(CleanupSession& session, std::size_t layer, Point v,
+                                       std::size_t e_diag, const Item& it_diag,
+                                       Point pt_diag, Point pt_axis, std::set<std::size_t>& touched) {
+    if (pt_diag.x == v.x || pt_diag.y == v.y) return false;
+    const bool horiz = pt_axis.y == v.y && pt_axis.x != v.x;
+    const bool vert = pt_axis.x == v.x && pt_axis.y != v.y;
+    if (!horiz && !vert) return false;
+    const World& world = session.world;
+    const std::size_t cut_steps = static_cast<std::size_t>(constants::acute_cutback_steps.value);
+    for (std::size_t k = cut_steps; k >= 1; --k) {
+        const double frac = static_cast<double>(k) / static_cast<double>(cut_steps);
+        const Point q = k == cut_steps
+                            ? pt_diag
+                            : Point{v.x + static_cast<Nm>(std::llround(static_cast<double>(pt_diag.x - v.x) * frac)),
+                                    v.y + static_cast<Nm>(std::llround(static_cast<double>(pt_diag.y - v.y) * frac))};
+        if (q == v) continue;
+        const Point knee = horiz ? Point{v.x, q.y} : Point{q.x, v.y};
+        if (knee == v || knee == q) continue;
+        if (!no_acute_at(world, session.net, v, knee, layer, it_diag, e_diag, invalid_cleanup_id, false)) continue;
+        if (q == pt_diag &&
+            !no_acute_at(world, session.net, pt_diag, knee, layer, it_diag, e_diag, invalid_cleanup_id, false))
+            continue;
+        std::vector<Item> pieces;
+        if (q != pt_diag) pieces.push_back(make_track_seg(it_diag, pt_diag, q, it_diag.shape.radius));
+        pieces.push_back(make_track_seg(it_diag, q, knee, it_diag.shape.radius));
+        pieces.push_back(make_track_seg(it_diag, knee, v, it_diag.shape.radius));
+        if (commit_replace_acute(session, {e_diag}, pieces, true)) {
+            touched.insert(e_diag);
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool try_anchored_pair_heal(CleanupSession& session, std::size_t layer, Point v,
                                    std::size_t e1, std::size_t e2, const Item& it1, const Item& it2,
                                    Point a, Point b, std::set<std::size_t>& touched) {
@@ -338,6 +372,11 @@ static bool try_heal_against_fixed_inc(CleanupSession& session, std::size_t laye
         const Point pt_long = it_long.shape.core[0] == v ? it_long.shape.core[1] : it_long.shape.core[0];
         if (pt_long == v || dot128(v, pt_short, v, pt_long) <= 0) continue;
         if (try_delete_acute_edge(session, e_short, touched, healed_v, pass_changed)) continue;
+        if (try_diag_to_axis_perp_heal(session, layer, v, e_short, it_short, pt_short, pt_long, touched)) {
+            healed_v = true;
+            pass_changed = true;
+            return true;
+        }
         if (try_fixed_prev_rewire(session, layer, v, e_short, it_short, pt_short, pt_long, touched)) {
             healed_v = true;
             pass_changed = true;
@@ -515,6 +554,12 @@ static bool heal_single_vertex(CleanupSession& session, std::size_t layer, Point
             const Point a = it1.shape.core[0] == v ? it1.shape.core[1] : it1.shape.core[0];
             const Point b = it2.shape.core[0] == v ? it2.shape.core[1] : it2.shape.core[0];
             if (a == v || b == v || dot128(v, a, v, b) <= 0) continue;
+            if (try_diag_to_axis_perp_heal(session, layer, v, e1, it1, a, b, touched) ||
+                try_diag_to_axis_perp_heal(session, layer, v, e2, it2, b, a, touched)) {
+                healed_v = true;
+                pass_changed = true;
+                continue;
+            }
             const std::size_t first_del = length_of(v, a) <= length_of(v, b) ? e1 : e2;
             const std::size_t second_del = first_del == e1 ? e2 : e1;
             if (try_delete_acute_edge(session, first_del, touched, healed_v, pass_changed) ||

@@ -370,7 +370,6 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
     std::vector<std::pair<bool, Nm>> tiers;
     if (large_pad && large_inset_nm > vip_inset_nm) tiers.emplace_back(true, large_inset_nm);
     tiers.emplace_back(true, vip_inset_nm);
-    tiers.emplace_back(true, 0);
     for (const auto& [require_dam, vip_inset] : tiers) {
         if (require_dam)
             if (auto grouped = state.try_ep_vip_array(vip_inset, ep_min, ep_sep, via_rad, vk)) return *grouped;

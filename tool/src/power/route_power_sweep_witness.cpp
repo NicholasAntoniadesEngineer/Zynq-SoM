@@ -184,12 +184,47 @@ bool same_witness_items(const std::vector<Item>& a, const std::vector<Item>& b) 
 }
 
 struct WitnessGroup {
+    std::string net;
+    std::string pin;
     std::vector<Item> items;
     std::vector<Item> full_items;
     std::vector<Box> anchors;
     bool apart = false;
     bool sense_only = false;
 };
+
+bool any_shut_still_blocked_after_stubs(const std::string& board_text, const JsonNode& project,
+                                        const RunSetup& setup, const RunSetup& stub_setup,
+                                        const std::vector<ShutPad>& shut) {
+    if (shut.empty()) return false;
+    const Board retry_board = loaded_board(board_text, project, setup);
+    World retry_world(retry_board);
+    route_all(retry_world, stub_setup);
+    for (const ShutPad& pad : shut) {
+        if (shut_corridor_witness(retry_board, retry_world, setup, pad).empty()) return true;
+    }
+    return false;
+}
+
+bool escalate_witness_group(WitnessGroup& group, bool direct_to_full) {
+    if (group.full_items.empty()) return false;
+    if (!direct_to_full) {
+        std::vector<Item> corridor = local_corridor(group.full_items, group.anchors);
+        if (!corridor.empty() && !same_witness_items(corridor, group.items) && !same_witness_items(corridor, group.full_items)) {
+            group.items = std::move(corridor);
+            return true;
+        }
+    }
+    group.items = std::move(group.full_items);
+    group.full_items.clear();
+    return true;
+}
+
+bool is_group_shut(const WitnessGroup& group, const std::vector<ShutPad>& shut) {
+    return std::any_of(shut.begin(), shut.end(), [&](const ShutPad& pad) {
+        return pad.net == group.net && pad.pin == group.pin;
+    });
+}
 
 std::vector<Item> trim_witness_group(const WitnessGroup& group, Nm non_apart_reach) {
     const Nm via_reach = static_cast<Nm>(constants::witness_exit_via_reach.value);
@@ -277,7 +312,7 @@ std::size_t collect_round_witnesses(SweepContext& ctx, std::size_t sweep_index, 
         std::vector<Item>& dst = sense_only ? ws.held_sense_corridors : ws.held_rail_corridors;
         dst.insert(dst.end(), witness.begin(), witness.end());
         std::vector<Item> backup_full = covers_full ? std::vector<Item>{} : full_witness;
-        ws.witness_groups.push_back({std::move(witness), std::move(backup_full), anchors, shut.apart, sense_only});
+        ws.witness_groups.push_back({shut.net, shut.pin, std::move(witness), std::move(backup_full), anchors, shut.apart, sense_only});
         ++added_count;
     }
     std::ostringstream line;
@@ -310,7 +345,7 @@ bool trim_witnesses_for_refused(const Board& base_board, int refused_net, Witnes
             changed = true;
             std::vector<Item> kept = trim_witness_group(group, tight_reach);
             if (!kept.empty() && !overlaps_refused(kept))
-                trimmed_groups.push_back({std::move(kept), {}, group.anchors, group.apart, group.sense_only});
+                trimmed_groups.push_back({group.net, group.pin, std::move(kept), {}, group.anchors, group.apart, group.sense_only});
         } else {
             trimmed_groups.push_back(group);
         }
@@ -354,7 +389,7 @@ bool fallback_trim_on_refusal(SweepContext& ctx, std::size_t sweep_index, std::u
              << " rail_items=" << ws.held_rail_corridors.size() << " sense_items=" << ws.held_sense_corridors.size();
         sweep_log(ctx, line.str());
     }
-    retry = lay_tracks(base_planned, ctx.project, ctx.setup, off, ws.held_rail_corridors, ws.held_sense_corridors);
+    retry = lay_tracks(base_planned, ctx.project, ctx.setup, off, ws.held_rail_corridors, ws.held_sense_corridors, retry.leading_used, retry.deferred_senses);
     retry.tried = true;
     if (retry.refused != no_net) {
         std::ostringstream line;
@@ -366,33 +401,61 @@ bool fallback_trim_on_refusal(SweepContext& ctx, std::size_t sweep_index, std::u
     return true;
 }
 
+std::size_t promote_still_shut_groups(const std::vector<ShutPad>& shut, WitnessState& ws, bool direct_to_full) {
+    std::size_t promoted = 0;
+    for (WitnessGroup& group : ws.witness_groups) {
+        if (!is_group_shut(group, shut)) continue;
+        if (escalate_witness_group(group, direct_to_full)) ++promoted;
+    }
+    return promoted;
+}
+
+bool has_unheld_shut(const std::vector<ShutPad>& shut, const WitnessState& ws) {
+    return std::any_of(shut.begin(), shut.end(), [&](const ShutPad& pad) {
+        return ws.held_pins.count({pad.net, pad.pin}) == 0;
+    });
+}
+
+bool try_promoted_lay(SweepContext& ctx, const std::map<int, TrackedRail>& off, const std::string& base_planned,
+                      const std::vector<ShutPad>& shut, WitnessState& ws, TrackLaying& retry, std::string& retry_planned) {
+    ws.rebuild_held();
+    TrackLaying full_retry = lay_tracks(base_planned, ctx.project, ctx.setup, off, ws.held_rail_corridors, ws.held_sense_corridors, retry.leading_used, retry.deferred_senses);
+    full_retry.tried = true;
+    if (full_retry.refused != no_net) return false;
+    std::string full_planned = with_laid(base_planned, ctx.board, full_retry);
+    if (!own_fault(ctx.bare_check, full_planned, ctx.project, ctx.setup).empty()) return false;
+    if (any_shut_still_blocked(full_planned, ctx.project, ctx.setup, shut)) return false;
+    if (any_shut_still_blocked_after_stubs(full_planned, ctx.project, ctx.setup, ws.stub_setup, shut)) return false;
+    retry = std::move(full_retry);
+    retry_planned = std::move(full_planned);
+    return true;
+}
+
 bool promote_full_witnesses_if_blocked(SweepContext& ctx, std::size_t sweep_index, std::uint64_t seed, std::size_t round,
                                        const std::map<int, TrackedRail>& off, const std::string& base_planned,
                                        const std::vector<ShutPad>& shut, WitnessState& ws, TrackLaying& retry,
                                        std::string& retry_planned) {
-    if (!any_shut_still_blocked(retry_planned, ctx.project, ctx.setup, shut)) return true;
-    bool promoted = false;
-    for (WitnessGroup& group : ws.witness_groups) {
-        if (!group.full_items.empty()) {
-            group.items = std::move(group.full_items);
-            group.full_items.clear();
-            promoted = true;
+    const bool bare_blocked = any_shut_still_blocked(retry_planned, ctx.project, ctx.setup, shut);
+    const bool stub_blocked = !bare_blocked && any_shut_still_blocked_after_stubs(retry_planned, ctx.project, ctx.setup, ws.stub_setup, shut);
+    if (!bare_blocked && !stub_blocked) return true;
+    const std::vector<WitnessGroup> saved_groups = ws.witness_groups;
+    for (const bool direct_to_full : {false, true}) {
+        ws.witness_groups = saved_groups;
+        bool promoted = false;
+        for (WitnessGroup& group : ws.witness_groups)
+            if (escalate_witness_group(group, direct_to_full)) promoted = true;
+        if (promoted && try_promoted_lay(ctx, off, base_planned, shut, ws, retry, retry_planned)) {
+            std::ostringstream line;
+            line << "[pour_rails] sweep " << sweep_index << " seed " << seed << " retry round " << (round + 1)
+                 << ": escalated blocked witness (" << (direct_to_full ? "full" : "local_corridor")
+                 << ", rail_items=" << ws.held_rail_corridors.size() << " sense_items=" << ws.held_sense_corridors.size() << ")";
+            sweep_log(ctx, line.str());
+            return true;
         }
     }
-    if (promoted) {
-        ws.rebuild_held();
-        TrackLaying full_retry = lay_tracks(base_planned, ctx.project, ctx.setup, off, ws.held_rail_corridors, ws.held_sense_corridors);
-        full_retry.tried = true;
-        if (full_retry.refused == no_net) {
-            std::string full_planned = with_laid(base_planned, ctx.board, full_retry);
-            if (own_fault(ctx.bare_check, full_planned, ctx.project, ctx.setup).empty() &&
-                !any_shut_still_blocked(full_planned, ctx.project, ctx.setup, shut)) {
-                retry = std::move(full_retry);
-                retry_planned = std::move(full_planned);
-                return true;
-            }
-        }
-    }
+    ws.witness_groups = saved_groups;
+    ws.rebuild_held();
+    if (!bare_blocked) return true;
     std::ostringstream line;
     line << "[pour_rails] sweep " << sweep_index << " seed " << seed << " retry round " << (round + 1)
          << ": shut pins still blocked, aborting retry";
@@ -404,7 +467,10 @@ Readiness run_route_ready_retry(SweepContext& ctx, std::size_t sweep_index, std:
                                 const std::string& suffix, const std::string& phase_label,
                                 const std::string& planned_board, std::size_t ready_workers, double& judging_acc) {
     const auto started_at = std::chrono::steady_clock::now();
-    const Readiness report = route_ready(planned_board, ctx.project, ctx.setup, ready_workers);
+    ReadyOptions ready_options;
+    ready_options.threads = ready_workers;
+    ready_options.capture_pairs_checkpoint = true;
+    const Readiness report = route_ready(planned_board, ctx.project, ctx.setup, ready_options);
     const double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - started_at).count();
     judging_acc += dt;
     log_route_ready_result(ctx, sweep_index, seed, round_num, suffix, report, dt);
@@ -425,12 +491,15 @@ bool accept_retry_if_better(const Readiness& candidate_ready, TrackLaying&& cand
 
 bool run_bare_regression_fallback(SweepContext& ctx, std::size_t sweep_index, std::uint64_t seed, std::size_t round,
                                   const std::map<int, TrackedRail>& off, const std::string& base_planned,
-                                  std::size_t ready_workers, WitnessState& ws, Readiness& cur_ready, SeedRun& run) {
+                                  std::size_t ready_workers, const std::vector<ShutPad>& last_shut, WitnessState& ws,
+                                  Readiness& cur_ready, SeedRun& run, std::optional<Readiness>& fb_out) {
     const Nm tight_reach = static_cast<Nm>(constants::witness_exit_tight_reach.value);
     ws.tried_bare_fallback = true;
     ws.base_held.clear();
     for (WitnessGroup& group : ws.witness_groups) {
-        if (!group.apart) {
+        if (is_group_shut(group, last_shut)) {
+            escalate_witness_group(group, false);
+        } else if (!group.apart) {
             std::vector<Item> trimmed = trim_witness_group(group, tight_reach);
             if (!trimmed.empty()) group.items = std::move(trimmed);
         }
@@ -443,7 +512,7 @@ bool run_bare_regression_fallback(SweepContext& ctx, std::size_t sweep_index, st
              << " sense_items=" << ws.held_sense_corridors.size();
         sweep_log(ctx, line.str());
     }
-    TrackLaying fb_tracks = lay_tracks(base_planned, ctx.project, ctx.setup, off, ws.held_rail_corridors, ws.held_sense_corridors);
+    TrackLaying fb_tracks = lay_tracks(base_planned, ctx.project, ctx.setup, off, ws.held_rail_corridors, ws.held_sense_corridors, run.tracks.leading_used, run.tracks.deferred_senses);
     fb_tracks.tried = true;
     if (fb_tracks.refused != no_net) return false;
     std::string fb_planned = with_laid(base_planned, ctx.board, fb_tracks);
@@ -451,7 +520,43 @@ bool run_bare_regression_fallback(SweepContext& ctx, std::size_t sweep_index, st
     if (any_shut_still_blocked(fb_planned, ctx.project, ctx.setup, cur_ready.shut)) return false;
     const Readiness fb_ready = run_route_ready_retry(ctx, sweep_index, seed, round + 1, " bare-fallback", "bare-fallback",
                                                      fb_planned, ready_workers, run.judging);
+    fb_out = fb_ready;
     return accept_retry_if_better(fb_ready, std::move(fb_tracks), std::move(fb_planned), cur_ready, run);
+}
+
+bool handle_retry_non_improvement(SweepContext& ctx, std::size_t sweep_index, std::uint64_t seed, std::size_t round,
+                                  const std::map<int, TrackedRail>& off, const std::string& base_planned,
+                                  std::size_t ready_workers, const Readiness& retry_ready, WitnessState& ws,
+                                  Readiness& cur_ready, SeedRun& run, bool& escalated_prev) {
+    const bool regressed = retry_ready.findings() > run.ready->findings();
+    const Readiness* next_ready = &retry_ready;
+    std::optional<Readiness> fb_ready;
+    if (regressed && !ws.tried_bare_fallback && !ws.base_held.empty()) {
+        if (run_bare_regression_fallback(ctx, sweep_index, seed, round, off, base_planned, ready_workers,
+                                         retry_ready.shut, ws, cur_ready, run, fb_ready))
+            return true;
+        if (fb_ready) next_ready = &*fb_ready;
+    }
+    const std::size_t promoted = promote_still_shut_groups(next_ready->shut, ws, false);
+    if (promoted > 0) {
+        ws.rebuild_held();
+        escalated_prev = true;
+        cur_ready = *next_ready;
+        std::ostringstream line;
+        line << "[pour_rails] sweep " << sweep_index << " seed " << seed << " retry round " << (round + 1)
+             << ": escalated " << promoted << " still-shut witness group(s) (rail_items="
+             << ws.held_rail_corridors.size() << " sense_items=" << ws.held_sense_corridors.size() << ")";
+        sweep_log(ctx, line.str());
+        return true;
+    }
+    if (next_ready->findings() <= run.ready->findings() && has_unheld_shut(next_ready->shut, ws)) {
+        cur_ready = *next_ready;
+        return true;
+    }
+    const bool has_held = !ws.base_held.empty() || !ws.held_rail_corridors.empty() || !ws.held_sense_corridors.empty();
+    if (ws.tried_bare_fallback || !has_held) return false;
+    return run_bare_regression_fallback(ctx, sweep_index, seed, round, off, base_planned, ready_workers,
+                                        retry_ready.shut, ws, cur_ready, run, fb_ready);
 }
 
 }
@@ -498,9 +603,12 @@ void run_drop_hold_retries(SweepContext& ctx, std::size_t sweep_index, const std
     ws.reset_world(ws.base_held, {});
     Readiness cur_ready = *run.ready;
     const std::size_t limit = static_cast<std::size_t>(constants::drop_hold_rounds.value);
+    bool escalated_prev = false;
     for (std::size_t round = 0; round < limit; ++round) {
-        if (collect_round_witnesses(ctx, sweep_index, round, cur_ready, run, ws) == 0) break;
-        TrackLaying retry = lay_tracks(base_planned, ctx.project, ctx.setup, off, ws.held_rail_corridors, ws.held_sense_corridors);
+        const std::size_t added = collect_round_witnesses(ctx, sweep_index, round, cur_ready, run, ws);
+        if (added == 0 && !escalated_prev) break;
+        escalated_prev = false;
+        TrackLaying retry = lay_tracks(base_planned, ctx.project, ctx.setup, off, ws.held_rail_corridors, ws.held_sense_corridors, run.tracks.leading_used, run.tracks.deferred_senses);
         retry.tried = true;
         if (retry.refused != no_net && !fallback_trim_on_refusal(ctx, sweep_index, seed, round, off, base_planned, ws, retry))
             break;
@@ -522,11 +630,10 @@ void run_drop_hold_retries(SweepContext& ctx, std::size_t sweep_index, const std
         }
         const Readiness retry_ready = run_route_ready_retry(ctx, sweep_index, seed, round + 1, "", "retry",
                                                             retry_planned, ready_workers, run.judging);
-        if (!accept_retry_if_better(retry_ready, std::move(retry), std::move(retry_planned), cur_ready, run)) {
-            const bool has_held = !ws.base_held.empty() || !ws.held_rail_corridors.empty() || !ws.held_sense_corridors.empty();
-            if (ws.tried_bare_fallback || !has_held) break;
-            if (!run_bare_regression_fallback(ctx, sweep_index, seed, round, off, base_planned, ready_workers, ws, cur_ready, run)) break;
-        }
+        if (!accept_retry_if_better(retry_ready, std::move(retry), std::move(retry_planned), cur_ready, run) &&
+            !handle_retry_non_improvement(ctx, sweep_index, seed, round, off, base_planned, ready_workers,
+                                          retry_ready, ws, cur_ready, run, escalated_prev))
+            break;
         if (run.ready->ready()) break;
     }
 }

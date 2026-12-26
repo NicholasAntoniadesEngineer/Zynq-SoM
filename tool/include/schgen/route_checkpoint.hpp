@@ -23,6 +23,7 @@ inline constexpr std::array route_checkpoint_registry{checkpoint_format_version}
 }
 
 inline constexpr std::string_view checkpoint_magic{"SGRC"};
+inline constexpr std::string_view memory_checkpoint_prefix{"memory:"};
 
 struct CheckpointKeep {
     std::size_t state_idx = 0;
@@ -96,5 +97,10 @@ struct RouteCheckpoint {
 void save_route_checkpoint(const std::string& path, const RouteCheckpoint& ckpt);
 RouteCheckpoint load_route_checkpoint(const std::string& path);
 std::pair<RouteStage, std::uint64_t> peek_route_checkpoint_header(const std::string& path);
+bool is_memory_route_checkpoint(const std::string& path);
+std::string allocate_memory_route_checkpoint_key();
+void release_memory_route_checkpoint(const std::string& key);
+void tag_memory_route_checkpoint_board(const std::string& key, std::size_t board_size, std::size_t board_hash);
+bool memory_route_checkpoint_matches_board(const std::string& key, std::size_t board_size, std::size_t board_hash);
 
 }

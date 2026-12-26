@@ -1,12 +1,17 @@
 #include "route_run_core_internal.hpp"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <set>
 
 namespace schgen::route::run_detail {
 
 namespace {
+
+constexpr NamedConstant keep_witness_reach{"keep_witness_reach", 8000000, "nm", "policy",
+    "radius around a monitored pin within which its Keeper escape witness path is retained so return vias or tracks sealing a deep connector tunnel mouth trigger rollback"};
+[[maybe_unused]] constexpr std::array route_run_core_keeper_local_registry{keep_witness_reach};
 
 bool pick_keeper_anchors(const Board& board, const Job& job, std::size_t& root_term, std::size_t& far_term) {
     if (job.plane || job.terminals.size() < 3) return false;
@@ -147,7 +152,7 @@ bool Keeper::live(const Keep& keep) const {
 }
 
 std::vector<Item> Keeper::near_of(const Keep& keep, const std::vector<Item>& path) {
-    const Box close = layout::grown(keep.box, static_cast<Nm>(constants::keep_reach.value));
+    const Box close = layout::grown(keep.box, static_cast<Nm>(keep_witness_reach.value));
     std::vector<Item> kept;
     for (const Item& item : path)
         if (layout::overlaps(item.shape.bound(), close)) kept.push_back(item);

@@ -944,7 +944,10 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
     if (planned) ready.report = "ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again\n" + ready.report;
     if (!ready.ready())
         return {board_text, ready.report, route::setup_text(setup), "not route ready, " + std::to_string(ready.findings()) + " findings (reports/route_ready.txt)", false, false, ready.report, true, {}};
-    route::RoutedBoard routed = route::route_board(board_text, project, setup);
+    route::RunSetup route_setup = setup;
+    if (!ready.pairs_checkpoint_path.empty() && route_setup.checkpoint_in.empty())
+        route_setup.checkpoint_in = ready.pairs_checkpoint_path;
+    route::RoutedBoard routed = route::route_board(board_text, project, route_setup);
     bool dfm_ok = true;
     std::string dfm_report;
     if (!routed.board_text.empty()) {

@@ -1,0 +1,14 @@
+{
+  "id": "carrier_s3_pair_cam_clk",
+  "kind": "pairs",
+  "tier": "cropped",
+  "board": "",
+  "target_nets": ["CAM_CLK_P", "CAM_CLK_N"],
+  "target_pins": [],
+  "only_nets": ["CAM_CLK_P", "CAM_CLK_N"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "expect_pass": false
+}

@@ -1,0 +1,14 @@
+{
+  "id": "carrier_s3_open_sd_cmd",
+  "kind": "negotiate",
+  "tier": "cropped",
+  "board": "",
+  "target_nets": ["/microsd/SD_CARD_CMD"],
+  "target_pins": [],
+  "only_nets": ["/microsd/SD_CARD_CMD"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "expect_pass": false
+}

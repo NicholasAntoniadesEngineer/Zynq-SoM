@@ -21,6 +21,9 @@
 #include "schgen/perf_config.hpp"
 #include "schgen/layout_json.hpp"
 #include "schgen/seed_draw.hpp"
+#include "schgen/conflict_suite.hpp"
+#include "schgen/json_text.hpp"
+#include "schgen/route_bridge.hpp"
 #include <chrono>
 #include <cmath>
 #include <climits>
@@ -31,6 +34,21 @@
 #include <mutex>
 #include <sstream>
 #include <unistd.h>
+
+namespace schgen {
+namespace {
+std::mutex board_cli_overrides_mutex;
+BoardPipelineCliOverrides board_cli_overrides_state;
+}
+void set_board_pipeline_cli_overrides(const BoardPipelineCliOverrides& overrides) {
+    std::lock_guard<std::mutex> lock(board_cli_overrides_mutex);
+    board_cli_overrides_state = overrides;
+}
+BoardPipelineCliOverrides board_pipeline_cli_overrides() {
+    std::lock_guard<std::mutex> lock(board_cli_overrides_mutex);
+    return board_cli_overrides_state;
+}
+}
 
 namespace schgen::board_pipeline_detail {
 namespace {
@@ -64,6 +82,113 @@ std::string plane_text(const PlaneChoice& plane){
     if(plane.ample)text<<"power seed "<<plane.power_seed<<": wide enough everywhere";
     else text<<"TOO NARROW with every power seed ("<<plane.tried<<" tried); power seed "<<plane.power_seed<<" kept, "<<plane.missing_mm<<" mm missing in all";
     return text.str();
+}
+bool conflict_capture_enabled(){
+    const char* flag=std::getenv("SCHGEN_NO_CONFLICT_CAPTURE");
+    return !flag||flag[0]=='\0'||std::string(flag)=="0";
+}
+std::vector<std::string> stackup_power_layer_names(){
+    std::vector<std::string> out;
+    for(const CopperLayer& layer:board_stackup().copper)if(layer.role==CopperRole::power)out.push_back(layer.name);
+    return out;
+}
+void capture_layout_failure(const Context& c,std::uint64_t seed,const std::string& layout_doc,
+                            const std::string& finding,const std::string& detail,
+                            bool construct,bool plan,bool arrange){
+    if(!conflict_capture_enabled()||layout_doc.empty())return;
+    try{
+        const std::string slug=repo_board_name(c.paths.project_root);
+        const std::string meta=json_text::pretty(json_text::object({
+            {"kind",json_text::text_value(conflict_kind_name(ConflictKind::layout))},
+            {"board",json_text::text_value(slug)},
+            {"layout_seed",json_text::integer(static_cast<long long>(seed))},
+            {"construct",json_text::boolean(construct)},
+            {"plan",json_text::boolean(plan)},
+            {"arrange",json_text::boolean(arrange)},
+            {"finding",json_text::text_value(finding)},
+        }));
+        std::map<std::string,std::string> files{{"layout.json",layout_doc}};
+        if(!detail.empty())files.emplace("finding.txt",detail);
+        capture_conflict_bundle(c.paths.repository_root/".conflict_captures",slug,
+                                "layout_seed_"+std::to_string(seed),files,meta);
+    }catch(...){}
+}
+void capture_power_failure(const Context& c,const BoardPcbStage& trial,const fs::path& folder,
+                           std::uint64_t seed,const PlaneChoice& plane,const std::string& ready_report){
+    if(!conflict_capture_enabled())return;
+    try{
+        const std::string slug=repo_board_name(c.paths.project_root);
+        const auto& stem=trial.inputs.floorplan.project.file_stem;
+        const auto policy=pcb_emit_policy(trial.inputs.floorplan.project);
+        std::map<std::string,std::string> files;
+        const fs::path pcb_file=folder/board_file_name(stem,BoardFileKind::Pcb);
+        const fs::path pro_file=folder/board_file_name(stem,BoardFileKind::Project);
+        const fs::path power_rep=folder/"reports"/"power_layer.txt";
+        if(fs::is_regular_file(pcb_file))files.emplace("board.kicad_pcb",read(pcb_file));
+        if(fs::is_regular_file(pro_file))files.emplace("board.kicad_pro",read(pro_file));
+        files.emplace("route_setup.json",board_route_setup(trial));
+        if(fs::is_regular_file(power_rep))files.emplace("power_layer.txt",read(power_rep));
+        if(!ready_report.empty())files.emplace("route_ready.txt",ready_report);
+        const std::string meta=json_text::pretty(json_text::object({
+            {"kind",json_text::text_value(conflict_kind_name(ConflictKind::power))},
+            {"board",json_text::text_value(slug)},
+            {"layout_seed",json_text::integer(static_cast<long long>(seed))},
+            {"power_seed",json_text::integer(static_cast<long long>(plane.power_seed))},
+            {"power_layers",json_text::names(stackup_power_layer_names())},
+            {"power_class",json_text::text_value(policy.power_class)},
+            {"ample",json_text::boolean(plane.ample)},
+            {"missing_mm",json_text::number(plane.missing_mm)},
+            {"outcome",json_text::text_value(plane.outcome)},
+        }));
+        capture_conflict_bundle(c.paths.repository_root/".conflict_captures",slug,
+                                "power_seed_"+std::to_string(seed),files,meta);
+    }catch(...){}
+}
+void capture_routed_failures(const Context& c,const BoardPcbStage& trial,const fs::path& folder,
+                             std::uint64_t seed,const Context::RoutedTrial& judged,
+                             const std::optional<PlaneChoice>& plane){
+    if(!conflict_capture_enabled())return;
+    try{
+        const std::string slug=repo_board_name(c.paths.project_root);
+        const fs::path root=c.paths.repository_root/".conflict_captures";
+        if(!judged.routed.ready){
+            const PlaneChoice info=plane?*plane:PlaneChoice{};
+            capture_power_failure(c,trial,folder,seed,info,judged.routed.ready_report);
+            return;
+        }
+        if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0){
+            std::map<std::string,std::string> files{
+                {"planned.kicad_pcb",judged.board},
+                {"routed.kicad_pcb",judged.routed.board_text},
+                {"board.kicad_pro",judged.project},
+                {"route_setup.json",judged.routed.setup_text},
+                {"routing.txt",judged.routed.report},
+            };
+            const std::string meta=json_text::pretty(json_text::object({
+                {"kind",json_text::text_value(conflict_kind_name(ConflictKind::negotiate))},
+                {"board",json_text::text_value(slug)},
+                {"layout_seed",json_text::integer(static_cast<long long>(seed))},
+                {"complete",json_text::boolean(judged.routed.complete)},
+                {"drc_errors",json_text::integer(static_cast<long long>(judged.errors))},
+                {"drc_unconnected",json_text::integer(static_cast<long long>(judged.unconnected))},
+                {"left",json_text::text_value(judged.routed.left)},
+            }));
+            capture_conflict_bundle(root,slug,"route_seed_"+std::to_string(seed),files,meta);
+        }
+        if(!judged.routed.dfm_ok&&!judged.routed.board_text.empty()){
+            std::map<std::string,std::string> files{
+                {"routed.kicad_pcb",judged.routed.board_text},
+                {"board.kicad_pro",judged.project},
+                {"dfm_audit.txt",judged.routed.dfm_report},
+            };
+            const std::string meta=json_text::pretty(json_text::object({
+                {"kind",json_text::text_value(conflict_kind_name(ConflictKind::dfm))},
+                {"board",json_text::text_value(slug)},
+                {"layout_seed",json_text::integer(static_cast<long long>(seed))},
+            }));
+            capture_conflict_bundle(root,slug,"dfm_seed_"+std::to_string(seed),files,meta);
+        }
+    }catch(...){}
 }
 // Import only observations produced by this invocation, even if rendering or
 // checking throws. This helper never evaluates a registered operation itself.
@@ -157,6 +282,53 @@ void log_route_stderr(const std::string& line){
     static std::mutex route_stderr_mu;
     std::lock_guard<std::mutex> lock(route_stderr_mu);
     std::cerr<<line<<"\n"<<std::flush;
+}
+void publish_seed_route_setup(const fs::path& folder,const std::string& setup_text){
+    if(setup_text.empty())return;
+    publish_text(folder/"reports"/"route_setup.json",setup_text);
+}
+void save_seed_route_checkpoint(const Context::RoutedTrial& judged,const fs::path& folder,std::uint64_t seed,const std::string& pairs_ckpt={}){
+    if((judged.routed.complete&&judged.errors==0&&judged.unconnected==0)||!judged.routed.ready||judged.routed.setup_text.empty()||judged.board.empty()||judged.project.empty())return;
+    try{
+        const fs::path ckpt_dir=folder/"routed";
+        const fs::path ckpt_path=ckpt_dir/"post_first_pass.bin";
+        if(fs::is_regular_file(ckpt_path))return;
+        route::RunSetup setup=route::read_setup(parse_json_text(judged.routed.setup_text));
+        if(setup.pairs_only)return;
+        fs::create_directories(ckpt_dir);
+        setup.orders=1;
+        setup.order=0;
+        if(!pairs_ckpt.empty())setup.checkpoint_in=pairs_ckpt;
+        setup.stop_after=route::RouteStage::first_pass;
+        setup.checkpoint_out=ckpt_path.string();
+        ScopedRouteSeed seed_scope(seed);
+        (void)route::route_board(judged.board,parse_json_text(judged.project),setup);
+        log_route_stderr("[route seed="+std::to_string(seed)+"] saved checkpoint "+ckpt_path.string());
+    }catch(...){}
+}
+std::vector<SearchAttempt> build_search_attempts(const FloorplanInput& floorplan,bool use_layout,bool arrange,std::size_t layout_seeds,std::optional<std::uint64_t> only_seed){
+    std::vector<SearchAttempt> attempts;
+    if(only_seed){
+        SearchAttempt a;
+        a.seed=*only_seed;
+        a.order=0;
+        a.choice=edge_choice_of(floorplan,a.seed);
+        std::tie(a.tuning,a.permutation)=layout::search_choice_of(a.seed);
+        if(!use_layout||!arrange)a.tuning.plan_skip=0;
+        attempts.push_back(std::move(a));
+        return attempts;
+    }
+    const std::size_t seeds=use_layout?layout_seeds:1;
+    for(std::size_t k=0;k<seeds;++k){
+        SearchAttempt a;a.seed=k;a.order=k;a.choice=edge_choice_of(floorplan,a.seed);
+        std::tie(a.tuning,a.permutation)=layout::search_choice_of(a.seed);
+        if(!use_layout||!arrange)a.tuning.plan_skip=0;
+        for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&!attempts[j].placed_by){a.placed_by=j;break;}
+        for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&attempts[j].tuning.order==a.tuning.order&&
+                                       attempts[j].tuning.plan_skip==a.tuning.plan_skip&&!attempts[j].same_as){a.same_as=j;break;}
+        attempts.push_back(std::move(a));
+    }
+    return attempts;
 }
 const Context::RoutedTrial& route_judged(Context& c,const BoardPcbStage& stage,const fs::path& from,const fs::path& folder,std::uint64_t seed=0){
     const auto& stem=stage.inputs.floorplan.project.file_stem;
@@ -266,17 +438,10 @@ void pcb_stages(Context& c){
         };
         const auto started=std::chrono::steady_clock::now();
         const auto out_of_time=[&]{return search.max_minutes&&std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()>*search.max_minutes*seconds_per_minute;};
-        std::vector<SearchAttempt> attempts;
-        const std::size_t seeds=c.options.layout?search.layout_seeds:1;
-        for(std::size_t k=0;k<seeds;++k){
-            SearchAttempt a;a.seed=k;a.order=k;a.choice=edge_choice_of(stage.inputs.floorplan,a.seed);
-            std::tie(a.tuning,a.permutation)=layout::search_choice_of(a.seed);
-            if(!c.options.layout||!stage.inputs.floorplan.project.arrange)a.tuning.plan_skip=0;
-            for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&!attempts[j].placed_by){a.placed_by=j;break;}
-            for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&attempts[j].tuning.order==a.tuning.order&&
-                                           attempts[j].tuning.plan_skip==a.tuning.plan_skip&&!attempts[j].same_as){a.same_as=j;break;}
-            attempts.push_back(std::move(a));
-        }
+        const auto cli_overrides=board_pipeline_cli_overrides();
+        const std::optional<std::uint64_t> only_seed=c.options.only_seed?c.options.only_seed:cli_overrides.only_seed;
+        const bool fast_pass=c.options.fast_pass||cli_overrides.fast_pass;
+        std::vector<SearchAttempt> attempts=build_search_attempts(stage.inputs.floorplan,c.options.layout.has_value(),stage.inputs.floorplan.project.arrange,search.layout_seeds,only_seed);
         const auto batch=[&](const std::vector<std::size_t>& work,auto&& job){
             for(std::size_t at=0;at<work.size();at+=layout_threads){
                 std::vector<std::future<void>> running;
@@ -297,9 +462,15 @@ void pcb_stages(Context& c){
             return true;});
         std::vector<std::size_t> screened;
         for(const std::size_t k:unique)if(attempts[k].placement)screened.push_back(k);
-        std::stable_sort(screened.begin(),screened.end(),[&](std::size_t a,std::size_t b){return attempts[a].screen_area<attempts[b].screen_area;});
+        std::stable_sort(screened.begin(),screened.end(),[&](std::size_t a,std::size_t b){
+            return fast_pass?attempts[a].screen_area>attempts[b].screen_area:attempts[a].screen_area<attempts[b].screen_area;
+        });
         std::optional<std::size_t> chosen;
         const auto better=[&](const SearchAttempt& a,const SearchAttempt& b){
+            if(fast_pass){
+                if(a.area!=b.area)return a.area>b.area;
+                return a.order<b.order;
+            }
             for(const auto& key:search.objective){
                 const double x=key=="area"?a.area:key=="long_side"?a.long_side:key=="airwire"?a.airwire:static_cast<double>(a.rear);
                 const double y=key=="area"?b.area:key=="long_side"?b.long_side:key=="airwire"?b.airwire:static_cast<double>(b.rear);
@@ -363,7 +534,7 @@ void pcb_stages(Context& c){
             std::size_t ran=0,passed=0;std::vector<double> areas;
             for(const auto& a:attempts)if(a.promoted){++ran;if(a.correct){++passed;areas.push_back(a.area);}}
             std::sort(areas.begin(),areas.end());
-            text<<"SEARCH "<<repo_board_name(c.paths.project_root)<<": "<<(incomplete?"INCOMPLETE":chosen?"PASS":"FAIL")<<"; mode "<<search.mode<<"; seeds";
+            text<<"SEARCH "<<repo_board_name(c.paths.project_root)<<": "<<(incomplete?"INCOMPLETE":chosen?"PASS":"FAIL")<<"; mode "<<search.mode<<(fast_pass?"; fast-pass (largest-area-first)":"")<<"; seeds";
             for(const auto& a:attempts)text<<" "<<a.seed;
             text<<"; screened "<<unique.size()<<" distinct ("<<screened.size()<<" passed S1-S2); laid out "<<ran<<"; correct "<<passed<<"; threads "<<search.threads<<"\n";
             text<<"axes searched: A1 edge assignment of derived edge sheets, A7 arrangement finalists skipped, A8 base squeeze edge order; seed 0 takes every first candidate; a seed whose edge assignment repeats an earlier one reuses that placement\n";
@@ -386,8 +557,13 @@ void pcb_stages(Context& c){
                 const std::string name="failed_seed_"+std::to_string(a.seed)+".layout.json";
                 c.report(name,a.handed);
                 const auto& project=stage.inputs.floorplan.project;
+                capture_layout_failure(c,a.seed,a.handed,a.first_finding,a.detail,project.construct,project.plan,project.arrange);
                 text<<"REPLAY seed "<<a.seed<<": schgen layout-stage reports/"<<name<<" --seed "<<a.seed<<(project.construct?" --construct":"")
                     <<(project.plan?" --plan":"")<<(project.arrange?" --arrange":"")<<"\n";
+            }
+            for(const auto& a:attempts)if(!a.same_as&&a.promoted&&!a.correct&&a.handed.empty()&&a.layout){
+                const auto& project=stage.inputs.floorplan.project;
+                capture_layout_failure(c,a.seed,a.layout->document,a.first_finding,a.detail,project.construct,project.plan,project.arrange);
             }
             if(chosen)text<<"CHOSEN seed "<<attempts[*chosen].seed<<" by "<<(search.mode=="quick"?"objective among the first batch laid out":"objective")<<"\n";
             if(!areas.empty()&&ran){
@@ -474,6 +650,8 @@ void pcb_stages(Context& c){
                 const BoardPcbStage trial=trial_of(a);
                 fs::create_directories(folder_of(a));
                 a.plane=publish_board_pcb(trial,folder_of(a),pours).plane;
+                publish_seed_route_setup(folder_of(a),board_route_setup(trial));
+                if(!a.plane->ample)capture_power_failure(c,trial,folder_of(a),a.seed,*a.plane,{});
                 return *a.plane;
             });
             chosen=picked.chosen;
@@ -499,6 +677,8 @@ void pcb_stages(Context& c){
                     trials[k]=trial_of(a);
                     fs::create_directories(folder_of(a));
                     a.plane=publish_board_pcb(*trials[k],folder_of(a),pours).plane;
+                    publish_seed_route_setup(folder_of(a),board_route_setup(*trials[k]));
+                    if(!a.plane->ample)capture_power_failure(c,*trials[k],folder_of(a),a.seed,*a.plane,{});
                     log_live("[power seed_layout="+std::to_string(a.seed)+"] done ("+plane_text(*a.plane)+")");
                 }catch(const std::exception& error){
                     a.plane_failure=first_line(error.what());
@@ -530,16 +710,23 @@ void pcb_stages(Context& c){
                     }
                     try{
                         const auto& judged=route_judged(c,*trials[k],folder,folder/"routed",a.seed);
+                        const std::string setup_doc=judged.routed.setup_text.empty()?board_route_setup(*trials[k]):judged.routed.setup_text;
+                        publish_seed_route_setup(folder,setup_doc);
                         publish_text(folder/"reports"/"route_ready.txt",judged.routed.ready_report);
                         publish_text(folder/"reports"/"routing.txt",judged.routed.report);
                         if(!judged.routed.dfm_report.empty())publish_text(folder/"reports"/"dfm_audit.txt",judged.routed.dfm_report);
+                        capture_routed_failures(c,*trials[k],folder,a.seed,judged,a.plane);
                         text<<a.seed<<" | "<<plane_text(*a.plane)<<" | "<<routed_cells(judged)<<"\n";
-                        if(!judged.routed.ready||!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
+                        if(!judged.routed.ready||!judged.routed.complete||judged.errors!=0||judged.unconnected!=0){
+                            save_seed_route_checkpoint(judged,folder,a.seed);
+                            continue;
+                        }
+                        clean=k;fs::remove_all(folder);
+                        publish_seed_route_setup(folder,setup_doc);
                     }catch(const std::exception& error){
                         text<<a.seed<<" | "<<plane_text(*a.plane)<<" | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
                         continue;
                     }
-                    clean=k;fs::remove_all(folder);
                 }
                 at=next;
             }
@@ -597,6 +784,7 @@ void pcb_stages(Context& c){
                 kept.stage.emission=render_pcb(kept.stage.placement.model,emit_policy,nullptr,own?&*own:nullptr);
                 fs::create_directories(kept.folder);
                 kept.plane=publish_board_pcb(kept.stage,kept.folder,pours).plane;
+                publish_seed_route_setup(kept.folder,board_route_setup(kept.stage));
                 c.seed_boards.push_back(std::move(kept));
             }
         }
@@ -626,6 +814,7 @@ void pcb_stages(Context& c){
             row<<kept.seed<<" | "<<(kept.published?std::string(". (the published board)"):"seeds/seed_"+std::to_string(kept.seed))<<" | "<<model.board_w<<" x "<<model.board_h<<" | "<<plane_text(kept.plane);
             if(asked&&!kept.published){
                 const auto& judged=route_judged(c,kept.stage,kept.folder,kept.folder/"routed",kept.seed);
+                publish_seed_route_setup(kept.folder,judged.routed.setup_text.empty()?board_route_setup(kept.stage):judged.routed.setup_text);
                 publish_text(kept.folder/"reports"/"route_ready.txt",judged.routed.ready_report);
                 publish_text(kept.folder/"reports"/"routing.txt",judged.routed.report);
                 if(!judged.routed.dfm_report.empty())publish_text(kept.folder/"reports"/"dfm_audit.txt",judged.routed.dfm_report);
@@ -645,8 +834,14 @@ void pcb_stages(Context& c){
         std::uint64_t published_seed=0;
         for(const auto& kept:c.seed_boards)if(kept.published){published_seed=kept.seed;break;}
         const Context::RoutedTrial* judged=c.measure("pcb_routing",[&]{return &route_judged(c,*c.pcb,c.out,c.out/"routed",published_seed);});
+        const fs::path published_seed_folder=c.out/"seeds"/("seed_"+std::to_string(published_seed));
+        publish_seed_route_setup(published_seed_folder,judged->routed.setup_text.empty()?board_route_setup(*c.pcb):judged->routed.setup_text);
+        save_seed_route_checkpoint(*judged,published_seed_folder,published_seed);
         const RoutedBoardFiles& routed=judged->routed;
         const std::size_t errors=judged->errors;
+        std::optional<PlaneChoice> published_plane;
+        for(const auto& kept:c.seed_boards)if(kept.published){published_plane=kept.plane;break;}
+        capture_routed_failures(c,*c.pcb,c.out,published_seed,*judged,published_plane);
         c.report("route_ready.txt",routed.ready_report);c.gate("route_ready",routed.ready,routed.ready_report);
         seeds_table(" | "+routed_cells(*judged));
         if(!routed.ready){

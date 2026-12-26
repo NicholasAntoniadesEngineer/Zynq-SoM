@@ -8,7 +8,9 @@ namespace schgen::route::run_detail {
 
 constexpr NamedConstant relax_width_pass{"relax_width_pass", 2, "round", "policy",
     "zero-based PathFinder negotiation round at which firm_by_rule width-locking relaxes for non-resumed tracks so narrow open nets can negotiate past wider tracks before endgame"};
-[[maybe_unused]] constexpr std::array route_run_driver_negotiate_passes_local_registry{relax_width_pass};
+constexpr NamedConstant endgame_max_open_links{"endgame_max_open_links", 32, "links", "policy",
+    "maximum remaining open connections eligible for per-net endgame rip-up passes so orders with a broken high-fanout net do not stall"};
+[[maybe_unused]] constexpr std::array route_run_driver_negotiate_passes_local_registry{relax_width_pass, endgame_max_open_links};
 
 void init_negotiation_talks(DriverContext& ctx, RunSetup& talks) {
     talks = ctx.setup;
@@ -138,7 +140,7 @@ static bool has_relaxable_wide_copper(const DriverContext& ctx) {
     const Nm base = ctx.board.rules.classes.empty() ? ctx.board.rules.least_track : ctx.board.rules.classes.front().track;
     for (const State& st : ctx.states) {
         if (st.coupled) continue;
-        if (st.planned_rail) return true;
+        if (st.planned_rail && st.job.terminals.size() <= static_cast<std::size_t>(planned_rail_nudge_max_pins.value)) return true;
         if (st.resumed || st.job.plane) continue;
         for (const State::Laid& laid : st.paths) {
             if (laid.coupled) continue;
@@ -192,7 +194,10 @@ static bool run_endgame_passes(DriverContext& ctx, NegotiationState& neg, const 
     const std::size_t end_rounds = static_cast<std::size_t>(constants::endgame_passes.value);
     const std::size_t end_cap = static_cast<std::size_t>(constants::endgame_rip_most.value);
     const std::size_t end_requeue = static_cast<std::size_t>(constants::endgame_requeues.value);
+    const std::size_t max_end_links = static_cast<std::size_t>(endgame_max_open_links.value);
     for (std::size_t end_round = 0; ctx.setup.passes > 0 && end_round < end_rounds && joined_now(ctx) < links_now(ctx); ++end_round) {
+        const std::size_t open_links = links_now(ctx) - joined_now(ctx);
+        if (open_links > max_end_links) break;
         std::vector<std::size_t> open_now;
         for (std::size_t index = 0; index < ctx.states.size(); ++index)
             if (open_state(ctx.states[index]) && !doomed_fixed_only(ctx.states[index])) open_now.push_back(index);
@@ -229,6 +234,7 @@ static bool run_relaxed_dam_endgame(DriverContext& ctx, NegotiationState& neg, R
     const std::size_t end_rounds = static_cast<std::size_t>(constants::endgame_passes.value);
     const std::size_t end_cap = static_cast<std::size_t>(constants::endgame_rip_most.value);
     const std::size_t end_requeue = static_cast<std::size_t>(constants::endgame_requeues.value);
+    const std::size_t max_end_links = static_cast<std::size_t>(endgame_max_open_links.value);
     const bool prev_strict = talks.search.strict_dam;
     talks.search.strict_dam = false;
     const std::size_t total_links = links_now(ctx);
@@ -240,7 +246,8 @@ static bool run_relaxed_dam_endgame(DriverContext& ctx, NegotiationState& neg, R
         if (!open_state(ctx.states[failed])) continue;
         const DriverSnapshot snap = DriverSnapshot::capture(ctx, false);
         std::size_t local_ripped = 0;
-        if (ctx.setup.passes > 0 && open_now.size() <= end_cap) {
+        const std::size_t open_links = total_links - joined_now(ctx);
+        if (ctx.setup.passes > 0 && open_now.size() <= end_cap && open_links <= max_end_links) {
             std::deque<std::size_t> queue{failed};
             std::vector<char> queued(ctx.states.size(), 0);
             queued[failed] = 1;

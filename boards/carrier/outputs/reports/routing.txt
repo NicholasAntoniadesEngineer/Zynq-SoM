@@ -1,5 +1,8 @@
 ROUTING: COMPLETE; KiCad on the routed board with its pours filled: 0 errors, 0 unconnected
-route: 10 copper layers (4 planes), 448 nets in 7 classes, 574 footprints, 2356 pads, 1565 tracks and 152 vias already on the board, 8 keep-outs
+ROUTE ORDERS: the board was routed in 2 orders of its nets at the same time, and the first order left it open or faulty; kept order 1, the lowest order complete and clean, or when none is, the one with the fewest connections open, then the fewest faults, then the least track; an order above one that is complete and clean cannot be kept, so it stops as soon as that order is found
+  order 0: 3 connections open, 26 faults found by the check, 16195.9 mm of track
+  order 1: 0 connections open, 0 faults found by the check, 16488.5 mm of track, complete and clean
+route: 10 copper layers (4 planes), 448 nets in 7 classes, 574 footprints, 2356 pads, 15609 tracks and 2151 vias already on the board, 8 keep-outs
   approximated: J17001.A1B12 (custom pad inscribed rectangle with non-polygon primitives guarded)
   approximated: J17001.B1A12 (custom pad inscribed rectangle with non-polygon primitives guarded)
   approximated: J17001.B4A9 (custom pad inscribed rectangle with non-polygon primitives guarded)
@@ -16,100 +19,51 @@ route: 10 copper layers (4 planes), 448 nets in 7 classes, 574 footprints, 2356 
   approximated: J32002.B1A12 (custom pad inscribed rectangle with non-polygon primitives guarded)
   approximated: J32002.B4A9 (custom pad inscribed rectangle with non-polygon primitives guarded)
   approximated: J32002.A4B9 (custom pad inscribed rectangle with non-polygon primitives guarded)
-ROUTE: 521 exit stubs laid at crowded pins first, 125 of them turned inward to a via under the part, 57 given a via at their outer end
-  crowded pins whose straight way out is shut by a fixed item: 4
+ROUTE: 119 exit stubs laid at crowded pins first, 23 of them turned inward to a via under the part, 31 given a via at their outer end
+  crowded pins whose straight way out is shut by a fixed item: 8
+    SW1001.3 (keepout ethernet_isolation_outer_J23001_F.Cu)
+    SW1001.1 (keepout ethernet_isolation_outer_J23001_F.Cu)
     U17001.1 (pad C17001.2)
     U17001.2 (pad C17001.2)
+    U17001.6 (pad R17003.2)
     U21001.1 (track U21001.2)
-    U21002.11 (track U21002.12)
-RESUMED: 2970 items of copper already on the board kept as the routed copper of 80 nets; the copper of 0 nets lifted and laid again:
-1519 of 1519 connections made (1459 before any net was pulled out, 320 nets pulled out and routed again over 6 rounds); 18743 mm of track, 1713 vias; 923405813 lattice points opened
-  open nets at the start of each round: 43 17 12 10 8 6
-  pins between the two pads of a pair given their via before the pair was laid: 7
-  pins whose last way out an exit stub, a pair, its return vias or the via of a pin between its pads would have shut, that way held open while the copper was laid again elsewhere: 1 (367953946 lattice points opened looking for the ways out, not counted above)
-    J26003.74 on LCD_B7, against copper of LCD_HSYNC
-  layer changes of coupled pairs given a return via on each side: 43
-  layer changes of single-ended bound signals stitched with return vias: 40
-  layer changes of general signals stitched with return vias: 195
-    WITHOUT return vias: ETH_LINE_MDI_1_P at 109.200000, 62.800000: no room for a return via within 5.080000 mm
-    WITHOUT return vias: CAM_CLK_N at 133.400000, 89.400000: no room for a return via within 5.080000 mm
-    WITHOUT return vias: CAM_D1_N at 135.200000, 89.700000: no room for a return via within 5.080000 mm
-    WITHOUT return vias: CAM_D1_N at 135.200000, 88.100000: no room for a return via within 5.080000 mm
-GLOBAL PLAN: 363 nets (1178 connections) planned on a grid of 115 x 103 cells of 1.2 mm over 6 signal layers, each cell side measured for the tracks it still carries and each cell for the vias it still takes; 35 rounds of negotiation, round 27 kept
-  overuse after each round, in track widths and via sites (a pin's way out of its own cell is not counted against the cell): 8070.2 2736.2 2036.9 1617.1 1452.1 1329.2 1159.2 1024.2 1056.1 1030.9 1001.4 876.2 1035.4 946.8 862.8 1018.6 833.5 971.0 878.9 876.8 854.5 847.0 909.4 815.8 896.5 925.4 768.9 788.8 895.4 800.9 838.2 854.1 888.8 833.2 788.6
-  planned 16362.2 mm of track and 862 vias
-  STILL OVERUSED in 557 cells; the most crowded: B.Cu at 148.2, 118.6 (10.5 over), F.Cu at 119.4, 147.4 (8.1 over), B.Cu at 145.8, 118.6 (8.0 over), B.Cu at 144.6, 117.4 (7.5 over), B.Cu at 147.0, 118.6 (7.5 over), B.Cu at 156.6, 135.4 (7.5 over), B.Cu at 144.6, 116.2 (7.0 over), B.Cu at 57.0, 122.2 (6.8 over), F.Cu at 51.0, 87.4 (5.8 over), F.Cu at 105.0, 125.8 (5.8 over), B.Cu at 102.6, 105.4 (5.0 over), B.Cu at 155.4, 136.6 (5.0 over)
-  differential pairs: 25 of 41 routed as coupled pairs, 867 mm coupled and 311 mm of breakout, laid in 3 orders
-    routed as two single tracks: /usb_uart_connector/USB_UART_DP_CONN: search budget spent on the coupled run
-    routed as two single tracks: USB_UART_DM: no way from U27001.4 (walled in) to 57.463175,120.036825 on B.Cu, its end of the coupled run
-    routed as two single tracks: FMC_LA07_P: search budget spent on the coupled run
-    routed as two single tracks: ETH_LINE_MDI_1_N: search budget spent on the coupled run
-    routed as two single tracks: ETH_LINE_MDI_0_P: search budget spent on the coupled run
-    routed as two single tracks: HDMI_RX_D1_N: no way from R13003.1 (walled in) to 110.976610,127.876610 on F.Cu, its end of the coupled run
-    routed as two single tracks: HDMI_RX_D2_N: no room for the coupled run
-    routed as two single tracks: HDMI_RX_CLK_N: 1 of 3 spans coupled; no way from R13007.1 (walled in) to 114.700000,133.125500 on F.Cu, its end of the coupled run; no way from R13008.1 (search budget spent) to 112.825500,128.900000 on F.Cu, its end of the coupled run
-    routed as two single tracks: STM32_USB_D_N: search budget spent on the coupled run
-    routed as two single tracks: CAM_CLK_P: 1 of 3 spans coupled; search budget spent on the coupled run; no way from U8002.2 (search budget spent) to 146.376610,43.323390 on F.Cu, its end of the coupled run
-    routed as two single tracks: CAM_D1_P: 2 of 3 spans coupled; no room for the coupled run
-    routed as two single tracks: CAM_D0_P: 1 of 3 spans coupled; search budget spent on the coupled run; no way from U8001.1 (walled in) to 154.976610,43.476610 on F.Cu, its end of the coupled run
-    routed as two single tracks: ZYNQ_HDMI_TX_TMDS_CLK_N: 1 of 2 spans coupled; no way from J25002.73 (walled in) to 108.323390,120.323390 on F.Cu, its end of the coupled run
-    routed as two single tracks: ZYNQ_HDMI_TX_TMDS_0_N: 1 of 2 spans coupled; no room for the coupled run
-    routed as two single tracks: ZYNQ_HDMI_TX_TMDS_2_N: 1 of 2 spans coupled; no room for the coupled run
-    routed as two single tracks: HDMI_RX_D0_N: 2 of 2 spans coupled
-  track lengths of each coupled pair, the least equal first (exit stubs counted, vias not):
-    FMC_LA08_P 29.44 mm, FMC_LA08_N 21.79 mm, apart by 7.65 mm after 5 bumps on the shorter track (was 9.67 mm); OVER the 0.13 mm it is allowed, no room for more bumps
-    FMC_LA02_P 30.30 mm, FMC_LA02_N 23.29 mm, apart by 7.00 mm after 5 bumps on the shorter track (was 9.36 mm); OVER the 0.13 mm it is allowed, no room for more bumps
-    HDMI_RX_D0_N 46.44 mm, HDMI_RX_D0_P 41.32 mm, apart by 5.12 mm after 6 bumps on the shorter track (was 6.89 mm)
-    FMC_LA09_P 54.98 mm, FMC_LA09_N 50.48 mm, apart by 4.50 mm after 16 bumps on the shorter track (was 9.89 mm); OVER the 0.13 mm it is allowed, no room for more bumps
-    ETH_LINE_MDI_2_N 29.58 mm, ETH_LINE_MDI_2_P 25.61 mm, apart by 3.97 mm after 5 bumps on the shorter track (was 5.83 mm); OVER the 1.27 mm it is allowed, no room for more bumps
-    /usbc_otg/USBC_DM_CONN 12.90 mm, /usbc_otg/USBC_DP_CONN 10.50 mm, apart by 2.40 mm
-    CAM_D1_P 72.98 mm, CAM_D1_N 71.00 mm, apart by 1.98 mm after 28 bumps on the shorter track (was 6.98 mm)
-    /pd_input/PD_USB_DN_CONN 8.69 mm, /pd_input/PD_USB_DP_CONN 9.87 mm, apart by 1.18 mm
-    ZYNQ_HDMI_TX_TMDS_0_N 5.83 mm, ZYNQ_HDMI_TX_TMDS_0_P 4.88 mm, apart by 0.95 mm
-    DBG_USB_DP 14.77 mm, DBG_USB_DM 15.68 mm, apart by 0.92 mm after 3 bumps on the shorter track (was 1.93 mm)
-    ZYNQ_HDMI_TX_TMDS_2_N 4.98 mm, ZYNQ_HDMI_TX_TMDS_2_P 4.41 mm, apart by 0.57 mm
-    HDMI_RX_CLK_N 11.81 mm, HDMI_RX_CLK_P 12.31 mm, apart by 0.50 mm
-    /usb_jtag_connector/DBG_USB_DM_CONN 15.73 mm, /usb_jtag_connector/DBG_USB_DP_CONN 15.39 mm, apart by 0.34 mm after 2 bumps on the shorter track (was 0.85 mm)
-    ETH_PHY_MDI0_N 58.94 mm, ETH_PHY_MDI0_P 59.19 mm, apart by 0.25 mm after 14 bumps on the shorter track (was 2.51 mm)
-    ETH_PHY_MDI2_N 43.42 mm, ETH_PHY_MDI2_P 43.67 mm, apart by 0.25 mm after 2 bumps on the shorter track (was 0.53 mm)
-    ETH_PHY_MDI3_N 35.91 mm, ETH_PHY_MDI3_P 36.11 mm, apart by 0.20 mm
-    ZYNQ_HDMI_TX_TMDS_1_N 108.26 mm, ZYNQ_HDMI_TX_TMDS_1_P 108.42 mm, apart by 0.15 mm after 7 bumps on the shorter track (was 1.45 mm)
-    FMC_LA06_P 11.64 mm, FMC_LA06_N 11.51 mm, apart by 0.12 mm
-    USB_D+ 59.52 mm, USB_D- 59.63 mm, apart by 0.11 mm
-    CAM_D0_P 50.93 mm, CAM_D0_N 50.84 mm, apart by 0.08 mm after 8 bumps on the shorter track (was 1.25 mm)
-    CAM_CLK_P 52.12 mm, CAM_CLK_N 52.04 mm, apart by 0.08 mm after 11 bumps on the shorter track (was 1.34 mm)
-    ZYNQ_HDMI_TX_TMDS_CLK_N 4.31 mm, ZYNQ_HDMI_TX_TMDS_CLK_P 4.39 mm, apart by 0.08 mm
-    FMC_LA00_CC_P 29.86 mm, FMC_LA00_CC_N 29.80 mm, apart by 0.06 mm after 9 bumps on the shorter track (was 0.86 mm)
-    FMC_CLK0_M2C_P 30.05 mm, FMC_CLK0_M2C_N 30.11 mm, apart by 0.06 mm after 5 bumps on the shorter track (was 0.84 mm)
-    FMC_CLK1_M2C_P 24.11 mm, FMC_CLK1_M2C_N 24.18 mm, apart by 0.06 mm after 5 bumps on the shorter track (was 0.66 mm)
-    FMC_LA01_CC_P 29.52 mm, FMC_LA01_CC_N 29.59 mm, apart by 0.06 mm after 4 bumps on the shorter track (was 0.80 mm)
-    FMC_LA04_P 21.91 mm, FMC_LA04_N 21.97 mm, apart by 0.06 mm after 6 bumps on the shorter track (was 0.92 mm)
-    FMC_LA03_P 21.11 mm, FMC_LA03_N 21.18 mm, apart by 0.06 mm after 6 bumps on the shorter track (was 1.91 mm)
-    FMC_LA11_P 48.15 mm, FMC_LA11_N 48.21 mm, apart by 0.06 mm after 7 bumps on the shorter track (was 0.96 mm)
-    FMC_LA05_P 14.14 mm, FMC_LA05_N 14.21 mm, apart by 0.06 mm after 1 bumps on the shorter track (was 0.15 mm)
-    FMC_LA10_P 48.89 mm, FMC_LA10_N 48.95 mm, apart by 0.06 mm after 12 bumps on the shorter track (was 0.17 mm)
-    ETH_PHY_MDI1_N 46.53 mm, ETH_PHY_MDI1_P 46.59 mm, apart by 0.06 mm
-    ETH_LINE_MDI_3_P 15.54 mm, ETH_LINE_MDI_3_N 15.57 mm, apart by 0.03 mm
-  bus length matching: 1 of 7 groups within tolerance, 67 meander waves adding 73.24 mm
-    PAIR_BUS:Gigabit Ethernet (MDI, line-side) (4 members): skew 45.82 mm (limit 1.27 mm); OVER tolerance
-    PAIR_BUS:FMC LPC (VITA 57.1) (14 members): skew 41.15 mm (limit 0.13 mm) after 8 meander waves (was 41.15 mm); OVER tolerance
-    PAIR_BUS:Gigabit Ethernet (MDI, PHY-side) (4 members): skew 21.19 mm (limit 1.27 mm) after 6 meander waves (was 23.05 mm); OVER tolerance
-    PAIR_BUS:HDMI RX (TMDS, sink) (4 members): skew 7.53 mm (limit 3.00 mm); OVER tolerance
-    PAIR_BUS:MIPI CSI-2 D-PHY (camera) (3 members): skew 5.48 mm (limit 0.51 mm) after 2 meander waves (was 6.45 mm); OVER tolerance
-    PAIR_BUS:HDMI TX (TMDS, source) (4 members): skew 5.44 mm (limit 3.00 mm); OVER tolerance
-    BUS:SDIO (6 members): skew 1.00 mm (limit 2.50 mm) after 51 meander waves (was 15.28 mm)
-  nets made shorter or given fewer vias when routed again alone: 246, saving the equal of 604 mm
-  nets with a neck narrower than their class width: 16
-SETUP PART exit stubs: 245.681443 s, 0 lattice points
-SETUP PART pairs: 344.805995 s, 96828396 lattice points
-SETUP PART global plan: 97.374518 s, 0 lattice points
-SETUP PART sense tracks: 0.002331 s, 0 lattice points
-STAGE setup, stubs, pairs, global plan and sense tracks: 687.864287 s, 123 connections joined in it, 123 joined after it
-STAGE first pass: 128.993204 s, 1336 connections joined in it, 1459 joined after it
-STAGE negotiation rounds: 1292.340684 s, 60 connections joined in it, 1519 joined after it
-STAGE tidy: 244.817175 s, 0 connections joined in it, 1519 joined after it
-STAGE bus match: 28.987527 s, 0 connections joined in it, 1519 joined after it
-ROUTE CHECK: PASS (18925 copper items, 448 nets joined)
+    U21001.16 (track U21001.15)
+    U21002.9 (track U21002.11)
+RESUMED: 16213 items of copper already on the board kept as the routed copper of 423 nets; the copper of 1 nets lifted and laid again:
+    GND: a via at 154.075000,58.587900 leaves a pour too narrow for its current
+1543 of 1543 connections made (1542 before any net was pulled out, 1 nets pulled out and routed again over 1 rounds); 15672 mm of track, 1579 vias; 66797046 lattice points opened
+  open nets at the start of each round: 1
+  pins between the two pads of a pair given their via before the pair was laid: 0
+  pins whose last way out an exit stub, a pair, its return vias or the via of a pin between its pads would have shut, that way held open while the copper was laid again elsewhere: 0 (0 lattice points opened looking for the ways out, not counted above)
+  layer changes of coupled pairs given a return via on each side: 25
+  layer changes of single-ended bound signals stitched with return vias: 18
+  layer changes of general signals stitched with return vias: 133
+GLOBAL PLAN: 1 nets (468 connections) planned on a grid of 112 x 82 cells of 1.2 mm over 6 signal layers, each cell side measured for the tracks it still carries and each cell for the vias it still takes; 32 rounds of negotiation, round 24 kept
+  overuse after each round, in track widths and via sites (a pin's way out of its own cell is not counted against the cell): 1567.5 1036.2 889.0 751.2 695.8 653.8 674.0 644.2 628.0 585.8 554.2 574.5 590.8 543.0 575.0 551.5 550.5 548.2 549.2 592.0 541.8 571.2 550.2 483.0 552.0 535.0 545.8 526.0 561.5 593.2 523.0 567.5
+  planned 1428.7 mm of track and 199 vias
+  STILL OVERUSED in 292 cells; the most crowded: F.Cu at 97.2, 125.9 (4.5 over), F.Cu at 120.0, 131.9 (4.5 over), B.Cu at 124.8, 117.5 (4.5 over), F.Cu at 133.2, 52.7 (4.2 over), F.Cu at 132.0, 57.5 (4.2 over), F.Cu at 130.8, 58.7 (4.2 over), F.Cu at 121.2, 137.9 (3.8 over), B.Cu at 121.2, 135.5 (3.8 over), F.Cu at 55.2, 75.5 (3.2 over), F.Cu at 159.6, 92.3 (3.2 over), F.Cu at 134.4, 61.1 (3.0 over), F.Cu at 99.6, 73.1 (3.0 over)
+  differential pairs: 0 of 41 routed as coupled pairs, 0 mm coupled and 0 mm of breakout, laid in 1 orders
+    pairs whose two nets were joined whole on the board and are kept as they were laid: 41
+  bus length matching: 2 of 7 groups within tolerance, 56 meander waves adding 93.47 mm
+    PAIR_BUS:FMC LPC (VITA 57.1) (14 members): skew 40.79 mm (limit 0.13 mm); OVER tolerance
+    PAIR_BUS:HDMI RX (TMDS, sink) (4 members): skew 22.88 mm (limit 3.00 mm); OVER tolerance
+    PAIR_BUS:Gigabit Ethernet (MDI, PHY-side) (4 members): skew 17.70 mm (limit 1.27 mm); OVER tolerance
+    PAIR_BUS:Gigabit Ethernet (MDI, line-side) (4 members): skew 11.49 mm (limit 1.27 mm); OVER tolerance
+    PAIR_BUS:MIPI CSI-2 D-PHY (camera) (3 members): skew 11.25 mm (limit 0.51 mm); OVER tolerance
+    PAIR_BUS:HDMI TX (TMDS, source) (4 members): skew 1.19 mm (limit 3.00 mm)
+    BUS:SDIO (6 members): skew 0.00 mm (limit 2.50 mm) after 56 meander waves (was 21.34 mm)
+  nets made shorter or given fewer vias when routed again alone: 344, saving the equal of 1741 mm
+  nets with a neck narrower than their class width: 19
+SETUP PART exit stubs: 23.910365 s, 0 lattice points
+SETUP PART pairs: 0.000551 s, 0 lattice points
+SETUP PART global plan: 0.407893 s, 0 lattice points
+SETUP PART sense tracks: 0.009635 s, 0 lattice points
+STAGE setup, stubs, pairs, global plan and sense tracks: 24.328445 s, 449 connections joined in it, 449 joined after it
+STAGE first pass: 18.471049 s, 1093 connections joined in it, 1542 joined after it
+STAGE negotiation rounds: 4.233836 s, 1 connections joined in it, 1543 joined after it
+STAGE tidy: 114.089046 s, 0 connections joined in it, 1543 joined after it
+STAGE bus match: 10.061570 s, 0 connections joined in it, 1543 joined after it
+ROUTE CHECK: PASS (16080 copper items, 448 nets joined)
   shorts: 0
   clearance: 0
   holes: 0
@@ -121,511 +75,421 @@ ROUTE CHECK: PASS (18925 copper items, 448 nets joined)
   pins whose copper is too little for their current: 0
   sense pins not taken to the pad they sense at: 0
   pours too narrow for the current they carry, or not measured: 0
-  vias standing in a pad of their own net, which the fabricator fills and caps: 258
-    via at 95.373793,51.756900 on GND in U16001.25
-    via at 97.073500,53.456107 on GND in U16001.25
-    via at 134.631103,135.433600 on GND in U21001.17
-    via at 136.136900,119.491903 on GND in U21002.17
-    via at 136.192003,118.386800 on GND in U21002.17
-    via at 84.737500,79.517500 on GND in U30001.15
-    via planned track at 140.800000,135.200000 on +3V3_REG in RS21003.1
-    via planned track at 146.625000,117.000000 on +VIN_SYS in C20025.1
-    via planned track at 129.500000,133.125000 on +VIN_SYS in RS21001.2
-    via planned track at 129.500000,133.875000 on +VIN_SYS in RS21001.2
-    via planned track at 102.600000,113.800000 on +VIN_SYS in C22015.1
-    via planned track at 113.200000,104.200000 on +3V3 in C6005.1
-    via at 48.098200,86.284000 on +VBUS_IN in D17001.1
-    via at 47.500000,85.800000 on +VBUS_IN in D17001.1
-    via at 77.686300,104.830000 on GND in C3003.2
-    via at 78.900000,131.800000 on EN_LCD_BL in TP5009.1
-    via at 142.700000,104.200000 on Net-(Q20001-G) in Q20001.1
-    via at 42.248300,92.183950 on +VBUS_IN in J17001.B4A9
-    via at 42.248150,87.383850 on +VBUS_IN in J17001.A4B9
-    via at 55.250000,77.000000 on +VBUS_IN in TP17001.1
-    via at 157.750000,141.380100 on +5V in C20007.1
-    via at 157.340000,143.170100 on +5V in C20008.1
-    via at 157.340000,130.850000 on +5V in C20030.1
-    via at 84.192400,127.750000 on +5V in C6017.1
-    via at 89.112600,125.325000 on +5V in C6019.1
-    via at 155.000000,144.250000 on +5V in TP20001.1
-    via at 60.855001,117.204902 on GND in BT3001.2
-    via at 62.004999,117.204902 on GND in BT3001.2
-    via at 60.855001,119.454898 on GND in BT3001.2
-    via at 62.004999,119.454898 on GND in BT3001.2
-    via at 113.225000,54.320000 on GND in C10005.2
-    via at 114.440000,86.421300 on GND in C1001.2
-    via at 126.500000,83.000000 on GND in C11001.2
-    via at 127.005000,75.130000 on GND in C11002.2
-    via at 115.630000,93.060000 on GND in C11003.2
-    via at 123.505000,93.585000 on GND in C11004.2
-    via at 96.500000,133.365000 on GND in C13002.2
-    via at 64.294000,47.397500 on GND in C14001.2
-    via at 74.293900,50.942700 on GND in C14002.2
-    via at 72.943600,45.397500 on GND in C14003.2
-    via at 75.968600,46.877500 on GND in C14004.2
-    via at 61.519000,47.877500 on GND in C14005.2
-    via at 143.350000,99.136200 on GND in C15001.2
-    via at 146.800000,83.986200 on GND in C15002.2
-    via at 129.716300,40.935600 on GND in C15003.2
-    via at 128.921300,42.185600 on GND in C15004.2
-    via at 147.125000,99.686200 on GND in C15005.2
-    via at 115.693800,48.846900 on GND in C15006.2
-    via at 92.303800,54.735500 on GND in C16001.2
-    via at 92.138900,50.652200 on GND in C16003.2
-    via at 90.218800,52.062200 on GND in C16004.2
-    via at 72.554000,82.555200 on GND in C17001.2
-    via at 61.807600,78.555200 on GND in C17002.2
-    via at 75.579000,78.080000 on GND in C17003.2
-    via at 167.671000,80.277600 on GND in C18001.2
-    via at 165.166000,80.147600 on GND in C18002.2
-    via at 167.671000,102.127600 on GND in C18003.2
-    via at 166.941000,99.772600 on GND in C18004.2
-    via at 158.391000,104.192600 on GND in C19001.2
-    via at 157.346000,102.942600 on GND in C19002.2
-    via at 158.391000,109.750000 on GND in C19003.2
-    via at 167.671000,123.950000 on GND in C19004.2
-    via at 165.166000,123.820000 on GND in C19005.2
-    via at 153.540400,118.435000 on GND in C20001.2
-    via at 156.110400,120.615000 on GND in C20002.2
-    via at 144.700000,117.900000 on GND in C20003.2
-    via at 145.560300,131.470000 on GND in C20005.2
-    via at 151.110300,131.470000 on GND in C20006.2
-    via at 157.340000,145.070100 on GND in C20008.2
-    via at 144.030000,137.150000 on GND in C20010.2
-    via at 143.080000,140.100000 on GND in C20011.2
-    via at 140.172500,109.325000 on GND in C20012.2
-    via at 141.922500,111.600000 on GND in C20013.2
-    via at 151.660300,112.840000 on GND in C20024.2
-    via at 148.500000,118.300000 on GND in U20001.11
-    via at 154.060300,132.420000 on GND in C20026.2
-    via at 148.485200,113.090000 on GND in C20028.2
-    via at 157.210000,134.920000 on GND in C20029.2
-    via at 157.340000,132.750000 on GND in C20030.2
-    via at 162.660000,136.100000 on GND in C20031.2
-    via at 161.800000,132.900000 on GND in C20032.2
-    via at 138.819600,135.103600 on GND in C21001.2
-    via at 136.816900,123.430400 on GND in C21002.2
-    via at 136.100000,129.600000 on GND in C21003.2
-    via at 100.127500,111.105000 on GND in C22014.2
-    via at 99.447500,113.410600 on GND in C22015.2
-    via at 100.800000,99.100000 on GND in C22016.2
-    via at 87.342500,106.710500 on GND in C22018.2
-    via at 87.092500,108.710500 on GND in C22019.2
-    via at 105.722500,105.660500 on GND in C22022.2
-    via at 106.497500,104.010400 on GND in C22023.2
-    via at 100.100000,104.200000 on GND in C22025.2
-    via at 59.712502,124.450000 on GND in C27001.2
-    via at 53.457502,126.200000 on GND in C27002.2
-    via at 59.232602,120.220100 on GND in C27004.2
-    via at 150.530300,68.922000 on GND in C28001.2
-    via at 150.530300,71.022000 on GND in C28002.2
-    via at 153.805300,72.042000 on GND in C28003.2
-    via at 148.389000,79.254600 on GND in C28004.2
-    via at 147.357503,78.700897 on GND in C28005.2
-    via at 150.002502,74.278002 on GND in C28006.2
-    via at 144.972000,81.954600 on GND in C28007.2
-    via at 163.751800,62.017400 on GND in C29001.2
-    via at 83.987500,76.295000 on GND in C30001.2
-    via at 81.750000,75.650000 on GND in C30002.2
-    via at 86.800000,76.300000 on GND in C30003.2
-    via at 83.950000,82.650000 on GND in C30004.2
-    via at 89.500000,78.925000 on GND in C30005.2
-    via at 86.391150,96.968850 on GND in C3002.2
-    via at 45.748200,116.864000 on GND in C31001.2
-    via at 83.726200,103.760000 on GND in C32001.2
-    via at 44.498200,100.233700 on GND in C32002.2
-    via at 51.168100,111.734100 on GND in C32003.2
-    via at 90.400000,91.200000 on GND in C35001.2
-    via at 95.100000,92.500000 on GND in C35002.2
-    via at 93.150000,86.020000 on GND in C35004.2
-    via at 103.500000,120.500000 on GND in C35007.2
-    via at 98.950000,117.500000 on GND in C35008.2
-    via at 94.730000,120.000000 on GND in C35011.2
-    via at 95.230000,121.000000 on GND in C35012.2
-    via at 98.850000,94.645000 on GND in C35013.2
-    via at 99.850000,92.395000 on GND in C35014.2
-    via at 100.130000,85.895000 on GND in C35015.2
-    via at 97.170000,85.895000 on GND in C35016.2
-    via at 101.150000,84.915000 on GND in C35017.2
-    via at 98.670000,84.895000 on GND in C35018.2
-    via at 121.960000,123.717500 on GND in C4001.2
-    via at 134.732500,104.760000 on GND in C4003.2
-    via at 75.722500,125.610000 on GND in C5001.2
-    via at 91.277500,116.535000 on GND in C5003.2
-    via at 79.735000,120.300000 on GND in C5005.2
-    via at 74.066250,131.623750 on GND in C5006.2
-    via at 79.457500,134.500000 on GND in C5009.2
-    via at 83.594450,116.503150 on GND in C6001.2
-    via at 86.126850,118.983150 on GND in C6002.2
-    via at 105.315000,150.773700 on GND in C6003.2
-    via at 116.860000,118.006300 on GND in C6008.2
-    via at 96.750000,148.402400 on GND in C6011.2
-    via at 124.050000,126.486300 on GND in C6014.2
-    via at 91.110000,137.775000 on GND in C6016.2
-    via at 82.642400,127.750000 on GND in C6017.2
-    via at 82.860000,126.275000 on GND in C6018.2
-    via at 89.112600,123.775000 on GND in C6019.2
-    via at 93.420000,128.530000 on GND in C6020.2
-    via at 145.603800,40.600100 on GND in C8001.2
-    via at 141.848800,40.850100 on GND in C8002.2
-    via at 51.773200,85.709000 on GND in D17001.2
-    via at 53.023200,85.709000 on GND in D17001.2
-    via at 51.773200,86.859000 on GND in D17001.2
-    via at 53.023200,86.859000 on GND in D17001.2
-    via at 52.398200,86.284000 on GND in D17001.2
-    via at 95.338800,45.952200 on GND in J16001.6
-    via at 99.838800,45.101800 on GND in J16001.10
-    via at 85.158800,45.101800 on GND in J16001.13
-    via at 84.318800,35.400000 on GND in J16001.12
-    via at 99.838800,35.400000 on GND in J16001.11
-    via at 97.834100,78.350000 on GND in J2001.6
-    via at 97.834100,73.149800 on GND in J2001.5
-    via at 105.159900,140.455000 on GND in J36001.6
-    via at 110.360100,140.455000 on GND in J36001.5
-    via at 159.123700,38.600100 on GND in J8001.1
-    via at 156.123700,38.600100 on GND in J8001.4
-    via at 153.123800,38.600100 on GND in J8001.7
-    via at 150.123800,38.600100 on GND in J8001.10
-    via at 160.123700,36.500000 on GND in J8001.16
-    via at 144.123500,36.500000 on GND in J8001.17
-    via at 139.600000,93.600000 on GND in J9002.9
-    via at 140.600000,96.100000 on GND in J9002.5
-    via at 139.400000,97.400000 on GND in J9002.3
-    via at 142.772500,102.300000 on GND in Q20001.2
-    via at 113.620500,138.842400 on GND in R12004.2
-    via at 148.500000,89.161200 on GND in R15001.2
-    via at 72.497374,76.754249 on GND in R17004.2
-    via at 60.982600,76.330000 on GND in R17005.2
-    via at 155.721000,107.175000 on GND in R19001.2
-    via at 156.335200,112.814900 on GND in R20010.2
-    via at 161.685100,144.824900 on GND in R20014.2
-    via at 107.410000,107.010497 on GND in R22015.2
-    via at 105.747600,112.135400 on GND in R22018.2
-    via at 57.150099,127.737500 on GND in R27003.2
-    via at 60.900000,118.100000 on GND in BT3001.2
-    via at 165.251800,61.967500 on GND in R29001.2
-    via at 161.751800,62.717500 on GND in R29002.2
-    via at 44.248200,116.813900 on GND in R31001.2
-    via at 45.748200,126.713900 on GND in R31002.2
-    via at 119.383700,140.105000 on GND in R36001.2
-    via at 79.690000,116.391300 on GND in R6001.2
-    via at 109.765000,145.216300 on GND in R6003.2
-    via at 113.516850,129.398150 on GND in R6009.2
-    via at 129.200000,127.141300 on GND in R6013.2
-    via at 82.958700,122.850000 on GND in R6017.2
-    via at 153.515000,100.240000 on GND in SW28001.8
-    via at 94.505100,130.800000 on GND in SW33001.2
-    via at 92.450000,133.454900 on GND in SW33002.2
-    via at 100.600000,136.744900 on GND in SW33003.2
-    via at 82.500000,130.500000 on GND in SW33004.2
-    via at 103.300000,134.494900 on GND in SW7003.2
-    via at 105.900000,135.244900 on GND in SW7004.2
-    via at 105.005000,72.830000 on GND in SW9001.6
-    via at 103.735000,72.830000 on GND in SW9001.7
-    via at 106.275000,72.830000 on GND in SW9001.5
-    via at 141.239900,106.050000 on GND in SW9002.2
-    via at 117.800000,92.400000 on GND in U11001.2
-    via at 118.930000,92.385000 on GND in U11001.6
-    via at 105.940800,144.012400 on GND in U12001.4
-    via at 105.940800,147.822400 on GND in U12001.1
-    via at 146.300000,94.986200 on GND in U15001.2
-    via at 96.954299,51.876201 on GND in U16001.25
-    via at 95.704301,53.126199 on GND in U16001.25
-    via at 163.271000,88.382600 on GND in U18001.2
-    via at 160.536000,92.957600 on GND in U18002.2
-    via at 162.671000,112.832600 on GND in U18003.2
-    via at 163.736000,106.557600 on GND in U18004.2
-    via at 172.061000,140.380000 on GND in U19003.2
-    via at 151.610400,118.240000 on GND in U20001.9
-    via at 157.260000,136.699900 on GND in U20002.11
-    via at 157.260000,139.600100 on GND in U20002.9
-    via at 135.400000,135.700000 on GND in U21001.17
-    via at 135.272002,118.171902 on GND in U21002.17
-    via at 135.272002,119.251898 on GND in U21002.17
-    via at 100.322500,109.160600 on GND in U22004.9
-    via at 54.807803,121.537501 on GND in U27001.25
-    via at 56.157801,121.537501 on GND in U27001.25
-    via at 54.807803,122.887499 on GND in U27001.25
-    via at 56.157801,122.887499 on GND in U27001.25
-    via at 138.000000,73.100000 on GND in U28002.7
-    via at 154.754500,67.922000 on GND in U28004.2
-    via at 83.276200,107.880200 on GND in U32001.2
-    via at 77.017500,128.760000 on GND in U5001.3
-    via at 89.300000,133.200000 on GND in U5002.3
-    via at 94.427500,115.740000 on GND in U5003.3
-    via at 101.100000,140.600000 on GND in U5011.3
-    via at 80.030000,124.200000 on GND in U5005.3
-    via at 74.611250,134.773750 on GND in U5006.3
-    via at 89.000000,115.700000 on GND in U5007.3
-    via at 77.662500,131.350000 on GND in U5009.3
-    via at 84.587500,135.132500 on GND in U5010.3
-    via at 146.615000,74.679600 on GND in Y28001.2
-    via at 148.365000,76.879400 on GND in Y28001.4
-    via at 137.600000,111.800000 on +1V8_REG in RS21004.1
-    via at 113.500000,133.700000 on HDMI_RX_D0_N in R13006.1
-    via at 108.600000,130.200000 on HDMI_RX_D0_P in R13005.1
-    via at 103.800000,140.600000 on EN_LCD_5V in U5011.4
-    via at 86.800000,133.900000 on EN_HDMI_RX in TP5002.1
-    via at 142.800000,122.900000 on EN_5V0 in TP4001.1
-    via at 146.300000,86.500000 on /lcd/LCD_VLED_P in D15001.1
-    via at 164.000000,105.600000 on IO_L9_DQS_N_13 in U18004.3
-    via at 135.200000,88.100000 on CAM_D1_N in R8002.2
-    via at 166.800000,98.200000 on +3V3_PMOD in C18004.1
-    via at 109.900000,65.500000 on /ethernet/MCT3 in C10003.1
-    via at 109.300000,69.100000 on /ethernet/MCT4 in R10004.1
-    via at 82.200000,134.400000 on EN_HDMI_TX_5V in TP5010.1
-    via at 112.900000,66.300000 on /ethernet/BS_COMMON in C10003.2
-    via at 72.000000,134.100000 on EN_USB in TP5006.1
-    via at 160.300000,92.000000 on IO_L4_P_13 in U18002.1
-    via at 148.100000,38.700000 on CAM_LED in J8001.12
-    via at 116.100000,113.000000 on CAM_SCL in TP8001.1
-    via at 163.200000,93.900000 on IO_L5_N_13 in U18002.4
-  pair via asymmetry: 30
-    CAM_CLK_N (2 vias) and CAM_CLK_P (4 vias) have mismatched transition via counts
-    CAM_D0_N (5 vias) and CAM_D0_P (6 vias) have mismatched transition via counts
-    CAM_D1_N (8 vias) and CAM_D1_P (6 vias) have mismatched transition via counts
-    ETH_LINE_MDI_0_N (2 vias) and ETH_LINE_MDI_0_P (1 vias) have mismatched transition via counts
-    ETH_LINE_MDI_1_N via at (111.60, 72.40) mm has no ETH_LINE_MDI_1_P partner via within 2.50 mm (nearest 9.90 mm)
-    ETH_LINE_MDI_1_P via at (109.20, 62.80) mm has no ETH_LINE_MDI_1_N partner via within 2.50 mm (nearest 9.90 mm)
-    FMC_LA07_N via at (120.00, 108.70) mm has no FMC_LA07_P partner via within 2.50 mm (nearest 5.10 mm)
-    FMC_LA07_P via at (114.90, 108.90) mm has no FMC_LA07_N partner via within 2.50 mm (nearest 5.10 mm)
-    HDMI_RX_CLK_N (5 vias) and HDMI_RX_CLK_P (4 vias) have mismatched transition via counts
-    HDMI_RX_D0_N via at (113.50, 133.70) mm has no HDMI_RX_D0_P partner via within 2.50 mm (nearest 6.02 mm)
-    HDMI_RX_D0_P via at (108.60, 130.20) mm has no HDMI_RX_D0_N partner via within 2.50 mm (nearest 2.79 mm)
-    HDMI_RX_D1_N (3 vias) and HDMI_RX_D1_P (5 vias) have mismatched transition via counts
-    HDMI_RX_D2_N via at (109.80, 134.20) mm has no HDMI_RX_D2_P partner via within 2.50 mm (nearest 6.68 mm)
-    HDMI_RX_D2_N via at (122.20, 149.60) mm has no HDMI_RX_D2_P partner via within 2.50 mm (nearest 3.35 mm)
-    HDMI_RX_D2_P via at (104.60, 130.00) mm has no HDMI_RX_D2_N partner via within 2.50 mm (nearest 5.04 mm)
-    HDMI_RX_D2_P via at (123.70, 146.60) mm has no HDMI_RX_D2_N partner via within 2.50 mm (nearest 2.80 mm)
-    STM32_USB_D_N (2 vias) and STM32_USB_D_P (4 vias) have mismatched transition via counts
-    USB_UART_DM (2 vias) and USB_UART_DP (1 vias) have mismatched transition via counts
-    ZYNQ_HDMI_TX_TMDS_0_N via at (104.40, 119.60) mm has no ZYNQ_HDMI_TX_TMDS_0_P partner via within 2.50 mm (nearest 3.42 mm)
-    ZYNQ_HDMI_TX_TMDS_0_N via at (107.80, 116.90) mm has no ZYNQ_HDMI_TX_TMDS_0_P partner via within 2.50 mm (nearest 7.18 mm)
-    ZYNQ_HDMI_TX_TMDS_0_N via at (80.30, 67.50) mm has no ZYNQ_HDMI_TX_TMDS_0_P partner via within 2.50 mm (nearest 14.32 mm)
-    ZYNQ_HDMI_TX_TMDS_0_P via at (101.00, 119.20) mm has no ZYNQ_HDMI_TX_TMDS_0_N partner via within 2.50 mm (nearest 3.42 mm)
-    ZYNQ_HDMI_TX_TMDS_0_P via at (67.80, 60.00) mm has no ZYNQ_HDMI_TX_TMDS_0_N partner via within 2.50 mm (nearest 13.53 mm)
-    ZYNQ_HDMI_TX_TMDS_0_P via at (68.70, 59.10) mm has no ZYNQ_HDMI_TX_TMDS_0_N partner via within 2.50 mm (nearest 12.50 mm)
-    ZYNQ_HDMI_TX_TMDS_2_N via at (87.80, 89.50) mm has no ZYNQ_HDMI_TX_TMDS_2_P partner via within 2.50 mm (nearest 3.92 mm)
-    ZYNQ_HDMI_TX_TMDS_2_N via at (87.50, 88.70) mm has no ZYNQ_HDMI_TX_TMDS_2_P partner via within 2.50 mm (nearest 3.18 mm)
-    ZYNQ_HDMI_TX_TMDS_2_N via at (67.10, 49.50) mm has no ZYNQ_HDMI_TX_TMDS_2_P partner via within 2.50 mm (nearest 4.26 mm)
-    ZYNQ_HDMI_TX_TMDS_2_P via at (88.20, 85.60) mm has no ZYNQ_HDMI_TX_TMDS_2_N partner via within 2.50 mm (nearest 3.18 mm)
-    ZYNQ_HDMI_TX_TMDS_2_P via at (63.80, 46.80) mm has no ZYNQ_HDMI_TX_TMDS_2_N partner via within 2.50 mm (nearest 4.26 mm)
-    ZYNQ_HDMI_TX_TMDS_CLK_N (6 vias) and ZYNQ_HDMI_TX_TMDS_CLK_P (7 vias) have mismatched transition via counts
+  vias standing in a pad of their own net, which the fabricator fills and caps: 300
+    via at 51.006900,82.442707 on GND in U16001.25
+    via at 52.606107,80.743000 on GND in U16001.25
+    via at 133.026400,66.836103 on GND in U21001.17
+    via at 115.413097,65.926900 on GND in U21002.17
+    via at 141.712500,87.302500 on GND in C30004.2
+    via at 142.212500,85.237500 on GND in U30001.15
+    via via at 162.751800,83.896100 on +VBUS_IN in D17001.1
+    via via at 163.200000,84.500000 on +VBUS_IN in D17001.1
+    via via at 160.751700,74.495950 on +VBUS_IN in J17001.B4A9
+    via via at 160.751850,79.296050 on +VBUS_IN in J17001.A4B9
+    via via at 89.155000,109.255000 on +3V3_AUX in C3001.1
+    via via at 85.488850,108.378850 on +3V3_AUX in C3002.1
+    via via at 90.825000,110.555000 on +3V3_AUX in U3001.6
+    via via at 91.775000,110.555000 on +3V3_AUX in U3001.5
+    via via at 93.236150,98.533750 on +5V_SOM in C22018.1
+    via via at 93.236150,103.933750 on +5V_SOM in C22019.1
+    via via at 95.100000,87.100000 on +5V_SOM in C35001.1
+    via via at 95.350000,82.500000 on +5V_SOM in C35002.1
+    via via at 109.416150,105.083750 on +5V_SOM in R22014.1
+    via via at 127.300000,65.600000 on +VIN_SYS in C20003.1
+    via via at 106.871150,103.863850 on +VIN_SYS in C22014.1
+    via via at 107.591150,106.183850 on +VIN_SYS in C22015.1
+    via via at 107.571150,93.623650 on +VIN_SYS in C22016.1
+    via via at 106.871150,97.088750 on +VIN_SYS in C22025.1
+    via via at 133.400000,57.300000 on +VIN_SYS in RS21001.2
+    via via at 151.200000,65.508000 on +5V in C20008.1
+    via via at 152.030000,55.357500 on +5V in C20029.1
+    via via at 151.200000,53.187600 on +5V in C20030.1
+    via via at 153.800000,62.600000 on +5V in TP20001.1
+    via via at 147.830000,103.165000 on +3V3_SC in SW7001.7
+    via via at 147.830000,105.705000 on +3V3_SC in SW7001.5
+    via via at 155.345000,116.840000 on +3V3_SC in SW7006.3
+    via via at 157.885000,116.840000 on +3V3_SC in SW7006.1
+    via via at 85.737501,99.960100 on +3V3_SC in C1004.1
+    via via at 132.606400,70.924600 on +3V3_SC in C21001.1
+    via via at 103.350000,88.395000 on +3V3_SC in C35013.1
+    via via at 103.400000,90.800000 on +3V3_SC in C35014.1
+    via via at 103.400000,81.165000 on +3V3_SC in C35016.1
+    via via at 117.547500,82.930000 on +3V3_SC in C4001.1
+    via via at 115.217500,109.572500 on +3V3_SC in C5006.1
+    via via at 109.990000,136.782500 on +3V3_SC in C5007.1
+    via via at 102.436250,111.063750 on +3V3_SC in C5008.1
+    via via at 110.130000,139.727500 on +3V3_SC in C5010.1
+    via via at 84.000000,99.750000 on +3V3_SC in TP7001.1
+    via via at 105.542500,66.890000 on +3V3_SC in U4002.5
+    via via at 111.987500,79.350000 on +3V3_SC in U4003.5
+    via via at 112.797500,111.885000 on +3V3_SC in U5005.5
+    via via at 103.700000,111.300000 on +3V3_SC in U5008.5
+    via via at 111.380000,139.497500 on +3V3_SC in U5010.5
+    via via at 113.317500,110.635000 on +3V3_SC in C5005.1
+    via via at 96.560000,132.717500 on +3V3_SC in C5001.1
+    via via at 104.217500,135.297500 on +3V3_SC in C5009.1
+    via via at 104.420000,81.895000 on +3V3_SC in C35017.1
+    via via at 106.700000,79.900000 on +3V3_SC in R9003.1
+    via via at 107.772500,65.640000 on +3V3_SC in C4002.1
+    via via at 61.995000,108.930000 on +3V3 in SW1001.7
+    via via at 63.265000,101.310000 on +3V3 in SW1001.1
+    via via at 59.455000,108.930000 on +3V3 in SW1001.5
+    via via at 63.800000,112.985000 on +3V3 in SW19001.3
+    via via at 56.180000,114.255000 on +3V3 in SW19001.7
+    via via at 63.800000,115.525000 on +3V3 in SW19001.1
+    via via at 56.180000,111.715000 on +3V3 in SW19001.5
+    via via at 73.575000,105.227400 on +3V3 in C1001.1
+    via via at 130.550000,80.860000 on +3V3 in C11001.1
+    via via at 131.005000,79.090000 on +3V3 in C11002.1
+    via via at 124.610000,89.480000 on +3V3 in C11003.1
+    via via at 59.400000,128.100000 on +3V3 in C19002.1
+    via via at 109.995000,61.387600 on +3V3 in C20012.1
+    via via at 126.625000,112.350000 on +3V3 in C35010.1
+    via via at 98.770000,117.000000 on +3V3 in C35011.1
+    via via at 113.980000,117.000000 on +3V3 in C35012.1
+    via via at 90.850000,114.811300 on +3V3 in C6001.1
+    via via at 127.650000,137.887600 on +3V3 in C6003.1
+    via via at 148.095000,127.396300 on +3V3 in C6005.1
+    via via at 119.900000,135.400000 on +3V3 in C6007.1
+    via via at 91.070000,131.121300 on +3V3 in C6013.1
+    via via at 131.700000,138.112400 on +3V3 in C6015.1
+    via via at 68.800000,111.300000 on +3V3 in TP20002.1
+    via via at 119.685000,87.980000 on +3V3 in U11001.3
+    via via at 121.585000,87.980000 on +3V3 in U11001.1
+    via via at 107.307500,61.137600 on +3V3 in U20003.1
+    via via at 73.300000,54.900000 on +3V3 in C27004.1
+    via via at 105.100000,132.700000 on EN_LCD_BL in TP5009.1
+    via via at 116.100000,81.700000 on BU_DIP_5V0 in U4001.1
+    via via at 131.800000,54.200000 on Net-(U20001-FB) in R20001.2
+    via via at 85.100000,74.700000 on /ethernet/MCT4 in C10004.1
+    via at 159.339400,113.933600 on GND in C15004.2
+    via at 91.336150,103.933750 on GND in C22019.2
+    via at 88.195000,109.255000 on GND in C3001.2
+    via at 97.580000,115.126300 on GND in C3003.2
+    via at 107.947900,73.510000 on GND in C32001.2
+    via at 93.450000,82.500000 on GND in C35002.2
+    via at 107.170000,132.538700 on GND in C6017.2
+    via at 92.950000,67.540000 on GND in C10005.2
+    via at 72.025000,105.227400 on GND in C1001.2
+    via at 76.280000,102.920000 on GND in C1002.2
+    via at 73.550000,103.695000 on GND in C1003.2
+    via at 85.737501,100.920100 on GND in C1004.2
+    via at 85.487501,102.115100 on GND in C1005.2
+    via at 129.000000,80.860000 on GND in C11001.2
+    via at 123.060000,89.480000 on GND in C11003.2
+    via at 121.310000,83.380000 on GND in C11004.2
+    via at 138.295000,82.340000 on GND in C11005.2
+    via at 107.150000,126.330000 on GND in C13002.2
+    via at 45.397500,107.872400 on GND in C14001.2
+    via at 51.422700,97.392500 on GND in C14002.2
+    via at 46.877500,96.197800 on GND in C14004.2
+    via at 45.877500,110.647400 on GND in C14005.2
+    via at 155.771100,107.980000 on GND in C15001.2
+    via at 150.771100,106.180000 on GND in C15002.2
+    via at 159.334400,111.433600 on GND in C15003.2
+    via at 152.500000,107.600000 on GND in C15005.2
+    via at 154.185300,90.683700 on GND in C15006.2
+    via at 47.966500,80.223100 on GND in C16002.2
+    via at 48.502200,77.177600 on GND in C16003.2
+    via at 51.481100,71.627700 on GND in C16004.2
+    via at 155.832700,74.646000 on GND in C17004.2
+    via at 63.798600,143.686000 on GND in C18002.2
+    via at 109.673600,144.461000 on GND in C18004.2
+    via at 61.507400,128.230000 on GND in C19001.2
+    via at 57.752400,128.230000 on GND in C19002.2
+    via at 55.970000,125.750000 on GND in C19003.2
+    via at 38.829000,128.970000 on GND in C19004.2
+    via at 34.514000,133.200000 on GND in C19005.2
+    via at 126.925000,53.643000 on GND in C20001.2
+    via at 125.600000,51.000000 on GND in C20002.2
+    via at 127.450000,62.673000 on GND in C20003.2
+    via at 112.940000,57.787900 on GND in C20006.2
+    via at 151.130000,61.337700 on GND in C20007.2
+    via at 151.200000,63.608000 on GND in C20008.2
+    via at 136.940000,56.637900 on GND in C20010.2
+    via at 137.890000,59.587900 on GND in C20011.2
+    via at 103.007500,59.637600 on GND in C20013.2
+    via at 132.520000,55.537900 on GND in C20024.2
+    via at 126.925000,60.418000 on GND in C20025.2
+    via at 114.390000,52.687900 on GND in C20026.2
+    via at 151.070000,55.357500 on GND in C20029.2
+    via at 151.200000,51.287600 on GND in C20030.2
+    via at 155.020000,53.612800 on GND in C20032.2
+    via at 131.646400,70.924600 on GND in C21001.2
+    via at 111.174600,66.106900 on GND in C21002.2
+    via at 137.503900,68.108600 on GND in C21003.2
+    via at 105.321150,103.863850 on GND in C22014.2
+    via at 104.641150,106.183850 on GND in C22015.2
+    via at 104.621150,93.623650 on GND in C22016.2
+    via at 91.336150,98.533750 on GND in C22018.2
+    via at 110.916150,98.433750 on GND in C22022.2
+    via at 105.321150,97.088750 on GND in C22025.2
+    via at 68.083752,59.416248 on GND in C27001.2
+    via at 97.469900,55.865000 on GND in C28001.2
+    via at 96.694900,57.440000 on GND in C28002.2
+    via at 99.969900,59.420000 on GND in C28003.2
+    via at 98.072000,59.910000 on GND in C28004.2
+    via at 97.393997,64.283752 on GND in C28005.2
+    via at 96.268997,67.936647 on GND in C28006.2
+    via at 90.185500,68.865500 on GND in C28007.2
+    via at 87.586700,51.723200 on GND in C29001.2
+    via at 141.462500,81.615000 on GND in C30001.2
+    via at 141.500000,79.995000 on GND in C30002.2
+    via at 144.237500,81.595000 on GND in C30003.2
+    via at 146.975000,84.245000 on GND in C30005.2
+    via at 86.448850,108.378850 on GND in C3002.2
+    via at 68.500000,57.200000 on GND in U27001.25
+    via at 112.022100,56.998200 on GND in C32002.2
+    via at 94.601900,54.748100 on GND in C32003.2
+    via at 94.900000,89.200000 on GND in C35001.2
+    via at 96.650000,82.020000 on GND in C35004.2
+    via at 98.650000,82.020000 on GND in C35005.2
+    via at 96.400000,87.980000 on GND in C35006.2
+    via at 101.000000,111.400000 on GND in C35007.2
+    via at 109.400000,116.200000 on GND in C35008.2
+    via at 99.730000,117.000000 on GND in C35011.2
+    via at 113.020000,117.000000 on GND in C35012.2
+    via at 101.450000,88.395000 on GND in C35013.2
+    via at 101.500000,90.700000 on GND in C35014.2
+    via at 105.380000,81.895000 on GND in C35017.2
+    via at 116.587500,82.930000 on GND in C4001.2
+    via at 106.812500,65.640000 on GND in C4002.2
+    via at 127.507500,119.222500 on GND in C5003.2
+    via at 114.277500,110.635000 on GND in C5005.2
+    via at 114.257500,109.572500 on GND in C5006.2
+    via at 109.990000,137.742500 on GND in C5007.2
+    via at 102.436250,110.103750 on GND in C5008.2
+    via at 103.257500,135.297500 on GND in C5009.2
+    via at 110.130000,138.767500 on GND in C5010.2
+    via at 149.645000,127.396300 on GND in C6005.2
+    via at 93.400000,122.000000 on GND in C6009.2
+    via at 141.187600,126.750000 on GND in C6011.2
+    via at 143.220000,127.475000 on GND in C6012.2
+    via at 91.070000,132.671300 on GND in C6013.2
+    via at 131.700000,136.562400 on GND in C6015.2
+    via at 133.475000,134.030000 on GND in C6016.2
+    via at 109.500000,130.000000 on GND in C6018.2
+    via at 94.625000,125.000100 on GND in C7003.2
+    via at 130.618600,138.919900 on GND in C8001.2
+    via at 85.574902,135.644999 on GND in BT3001.2
+    via at 87.824898,135.644999 on GND in BT3001.2
+    via at 162.176800,87.571100 on GND in D17001.2
+    via at 163.326800,87.571100 on GND in D17001.2
+    via at 162.176800,88.821100 on GND in D17001.2
+    via at 163.326800,88.821100 on GND in D17001.2
+    via at 162.751800,88.196100 on GND in D17001.2
+    via at 44.952200,76.227700 on GND in J16001.6
+    via at 44.101800,71.727700 on GND in J16001.10
+    via at 44.101800,86.407700 on GND in J16001.13
+    via at 34.400000,87.247700 on GND in J16001.12
+    via at 34.400000,71.727700 on GND in J16001.11
+    via at 66.900000,109.834100 on GND in J2001.6
+    via at 72.100200,109.834100 on GND in J2001.5
+    via at 114.000000,134.000000 on GND in J36001.6
+    via at 115.900000,142.500000 on GND in J8001.16
+    via at 119.868700,142.149900 on GND in J8001.4
+    via at 122.868600,142.149900 on GND in J8001.7
+    via at 115.868700,144.250000 on GND in J8001.16
+    via at 131.868900,144.250000 on GND in J8001.17
+    via at 148.370000,94.915100 on GND in J9002.9
+    via at 145.830000,94.915100 on GND in J9002.5
+    via at 144.560000,94.915100 on GND in J9002.3
+    via at 80.950000,98.588700 on GND in R1001.2
+    via at 159.496100,103.480000 on GND in R15001.2
+    via at 55.145000,123.330000 on GND in R19001.2
+    via at 131.795100,50.863000 on GND in R20010.2
+    via at 153.295100,63.512800 on GND in R20014.2
+    via at 112.500000,99.800000 on GND in R22015.2
+    via at 110.941250,104.908650 on GND in R22018.2
+    via at 74.000000,53.900000 on GND in R29001.2
+    via at 79.500000,59.800000 on GND in R29002.2
+    via at 56.316700,56.748200 on GND in R31002.2
+    via at 118.265000,122.726300 on GND in R36001.2
+    via at 124.000000,132.900000 on GND in U5011.3
+    via at 99.700000,131.600000 on GND in U5001.3
+    via at 105.600000,126.700000 on GND in SW33003.2
+    via at 92.400000,118.100000 on GND in R6001.2
+    via at 122.750000,138.145000 on GND in R6003.2
+    via at 115.800000,139.365000 on GND in R6007.2
+    via at 88.500000,123.700000 on GND in R6009.2
+    via at 141.300000,131.800000 on GND in R6011.2
+    via at 86.170000,131.128700 on GND in R6013.2
+    via at 105.300000,129.700000 on GND in SW7003.2
+    via at 102.429600,69.158000 on GND in SW28001.8
+    via at 97.600000,129.500000 on GND in SW33001.2
+    via at 100.200000,129.454900 on GND in SW33002.2
+    via at 94.855000,129.649900 on GND in SW33004.2
+    via at 92.200000,129.400000 on GND in SW7004.2
+    via at 98.820000,73.225000 on GND in SW9001.6
+    via at 98.820000,74.495000 on GND in SW9001.7
+    via at 98.820000,71.955000 on GND in SW9001.5
+    via at 140.040100,98.800000 on GND in SW9002.2
+    via at 120.635000,87.980000 on GND in U11001.2
+    via at 120.635000,86.680000 on GND in U11001.6
+    via at 153.830900,129.012400 on GND in U12001.4
+    via at 153.830900,130.282400 on GND in U12001.3
+    via at 153.830900,131.552400 on GND in U12001.2
+    via at 153.830900,132.822400 on GND in U12001.1
+    via at 155.221100,102.480000 on GND in U15001.2
+    via at 51.126201,80.862201 on GND in U16001.25
+    via at 52.376199,82.112199 on GND in U16001.25
+    via at 57.888600,134.996000 on GND in U18001.2
+    via at 63.463600,137.311000 on GND in U18002.2
+    via at 94.738600,136.696000 on GND in U18003.2
+    via at 101.088600,136.386000 on GND in U18004.2
+    via at 43.059000,122.250000 on GND in U19002.2
+    via at 40.439000,117.540000 on GND in U19003.2
+    via at 127.120000,58.488000 on GND in U20001.11
+    via at 127.120000,55.587800 on GND in U20001.9
+    via at 151.120000,57.137800 on GND in U20002.11
+    via at 151.120000,60.038000 on GND in U20002.9
+    via at 107.307500,62.087600 on GND in U20003.2
+    via at 133.700000,67.200000 on GND in U21001.17
+    via at 105.516150,99.033650 on GND in U22004.11
+    via at 105.516150,101.933850 on GND in U22004.9
+    via at 68.889053,55.503749 on GND in U27001.25
+    via at 70.239051,55.503749 on GND in U27001.25
+    via at 142.000000,84.500000 on GND in U30001.15
+    via at 91.775000,107.855000 on GND in U3001.2
+    via at 92.725000,110.555000 on GND in U3001.4
+    via at 112.548100,73.480000 on GND in U32001.2
+    via at 116.292500,79.780000 on GND in U4001.3
+    via at 107.817500,68.790000 on GND in U4002.3
+    via at 121.537500,115.310000 on GND in U5004.3
+    via at 115.072500,113.785000 on GND in U5005.3
+    via at 113.280000,137.222500 on GND in U5010.3
+    via at 101.000000,66.900000 on GND in Y28001.2
+    via at 98.967000,64.385300 on GND in Y28001.4
+    via at 128.430000,125.961300 on +5V in C6019.1
+    via at 77.800000,54.500000 on +5V_DBG in J29001.B4A9
+    via at 116.400000,129.300000 on +5V_FAN in TP36001.1
+    via at 121.200000,117.900000 on EN_CAM in TP5004.1
+    via at 121.600000,85.500000 on +2V5_VADJ in U11001.5
+    via at 83.200000,105.600000 on AUX_I2C_SCL in TP1002.1
+    via at 101.900000,116.900000 on LCD_CTP_SCL in TP15003.1
+    via at 42.100000,122.000000 on PMODX_IO2 in U19002.3
+    via at 42.100000,124.800000 on PMODX_IO4 in U19002.4
+    via at 123.600000,127.900000 on +3V3_USER_LED in D33004.2
+    via at 99.000000,133.000000 on EN_HDMI_TX in TP5001.1
+    via at 130.900000,116.300000 on EN_LCD in TP5003.1
+    via at 157.800000,124.900000 on BU_DIP_HDMI_TX_5V in SW7006.8
+    via at 129.400000,139.700000 on +3V3_CAM in C8002.1
+    via at 106.300000,62.800000 on EN_1V8 in TP4003.1
+    via at 141.700000,117.600000 on BU_DIP_HDMI_TX in SW7002.9
+  pair via asymmetry: 14
+    /usb_uart_connector/USB_UART_DM_CONN (2 vias) and /usb_uart_connector/USB_UART_DP_CONN (0 vias) have mismatched transition via counts
+    CAM_CLK_N via at (126.60, 94.80) mm has no CAM_CLK_P partner via within 2.50 mm (nearest 2.69 mm)
+    CAM_CLK_P via at (124.70, 92.90) mm has no CAM_CLK_N partner via within 2.50 mm (nearest 2.69 mm)
+    CAM_D1_N (5 vias) and CAM_D1_P (6 vias) have mismatched transition via counts
+    ETH_LINE_MDI_1_N (2 vias) and ETH_LINE_MDI_1_P (3 vias) have mismatched transition via counts
+    FMC_LA00_CC_N via at (123.90, 93.80) mm has no FMC_LA00_CC_P partner via within 2.50 mm (nearest 3.52 mm)
+    FMC_LA00_CC_P via at (121.90, 96.70) mm has no FMC_LA00_CC_N partner via within 2.50 mm (nearest 3.52 mm)
+    HDMI_RX_CLK_N (7 vias) and HDMI_RX_CLK_P (6 vias) have mismatched transition via counts
+    HDMI_RX_D0_N (5 vias) and HDMI_RX_D0_P (6 vias) have mismatched transition via counts
+    HDMI_RX_D1_N (6 vias) and HDMI_RX_D1_P (5 vias) have mismatched transition via counts
+    USB_UART_DM via at (62.60, 59.30) mm has no USB_UART_DP partner via within 2.50 mm (nearest 2.56 mm)
+    USB_UART_DP via at (63.50, 56.90) mm has no USB_UART_DM partner via within 2.50 mm (nearest 2.56 mm)
+    ZYNQ_HDMI_TX_TMDS_1_N via at (45.20, 104.20) mm has no ZYNQ_HDMI_TX_TMDS_1_P partner via within 2.50 mm (nearest 2.60 mm)
+    ZYNQ_HDMI_TX_TMDS_1_P via at (47.60, 105.20) mm has no ZYNQ_HDMI_TX_TMDS_1_N partner via within 2.50 mm (nearest 2.60 mm)
 
-MICROSCOPIC DFM AUDIT: FAIL
-  inspected: vias=2172 pads=2356 segments=14503
-  mask_dam_slivers=0 clean_vip=259 shallow_vip=0 pad_straddles=0
-  acute_angles=1 zero_len_segments=0 micro_stubs=0
+MICROSCOPIC DFM AUDIT: PASS
+  inspected: vias=1809 pads=2356 segments=12026
+  mask_dam_slivers=0 clean_vip=300 shallow_vip=0 pad_straddles=0
+  acute_angles=0 zero_len_segments=0 micro_stubs=0
   silk_over_via=0 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
-  hs_return_via_far=206 cap_gnd_via_far=0
+  hs_return_via_far=91 cap_gnd_via_far=1
   annular_ring_fails=0 hole_to_hole_fails=0
-  ERRORS (1):
-    ERROR: acute copper angle (88.0 deg) on F.Cu net=STM32_USB_CC2 @86.888,78.787
-  WARNINGS (206):
-    WARN: signal layer-transition via(LCD_CTP_SCL) @97.400,126.235 nearest GND return=2.637mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SCL) @132.750,119.037 nearest GND return=2.531mm > 2.000mm
-    WARN: signal layer-transition via(Net-(U14001-CT_HPD)) @72.694,52.753 nearest GND return=2.416mm > 2.000mm
-    WARN: signal layer-transition via(BU_OVR_CAM) @90.435,147.035 nearest GND return=2.466mm > 2.000mm
-    WARN: signal layer-transition via(/hdmi_tx/HDMI_TX_CON_HPD) @71.394,52.753 nearest GND return=2.600mm > 2.000mm
-    WARN: signal layer-transition via(PL_BTN1) @109.400,121.765 nearest GND return=2.010mm > 2.000mm
-    WARN: signal layer-transition via(BU_OVR_SD) @90.035,147.685 nearest GND return=2.135mm > 2.000mm
-    WARN: signal layer-transition via(BU_OVR_PMOD) @90.435,148.985 nearest GND return=2.003mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B5) @122.235,110.700 nearest GND return=2.231mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO2) @97.400,121.765 nearest GND return=2.301mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO8) @101.400,121.765 nearest GND return=2.244mm > 2.000mm
-    WARN: signal layer-transition via(IO_L3_N_13) @100.600,121.765 nearest GND return=2.314mm > 2.000mm
-    WARN: signal layer-transition via(IO_L5_N_13) @96.600,126.235 nearest GND return=2.028mm > 2.000mm
-    WARN: signal layer-transition via(USB_UART_VBUS) @48.278,122.139 nearest GND return=2.298mm > 2.000mm
-    WARN: signal layer-transition via(USB_VBUS) @49.028,104.834 nearest GND return=2.230mm > 2.000mm
-    WARN: signal layer-transition via(ETH_PHY_MDI3_N) @87.234,69.266 nearest GND return=2.587mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_TMDS_1_P) @104.700,128.376 nearest GND return=2.355mm > 2.000mm
-    WARN: signal layer-transition via(SDIO_D1) @95.100,79.900 nearest GND return=2.022mm > 2.000mm
-    WARN: signal layer-transition via(CAM_CLK_N) @133.400,89.400 nearest GND return=4.810mm > 2.000mm
-    WARN: signal layer-transition via(CAM_D1_P) @133.400,88.100 nearest GND return=3.966mm > 2.000mm
-    WARN: signal layer-transition via(CAM_D0_P) @135.200,85.400 nearest GND return=3.228mm > 2.000mm
-    WARN: signal layer-transition via(CAM_D0_N) @136.800,85.550 nearest GND return=3.325mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_SCL) @99.000,121.900 nearest GND return=2.110mm > 2.000mm
-    WARN: signal layer-transition via(Net-(J29001-CC1)) @164.700,64.700 nearest GND return=2.238mm > 2.000mm
-    WARN: signal layer-transition via(/lcd/CTP_SCL_FFC) @113.900,39.900 nearest GND return=2.178mm > 2.000mm
-    WARN: signal layer-transition via(/hdmi_tx/HDMI_TX_CON_CEC) @69.600,49.100 nearest GND return=2.530mm > 2.000mm
-    WARN: signal layer-transition via(IO_L22_P_13) @85.000,129.800 nearest GND return=2.062mm > 2.000mm
-    WARN: signal layer-transition via(IO_L24_N_13) @89.200,130.000 nearest GND return=3.002mm > 2.000mm
-    WARN: signal layer-transition via(BU_OVR_HDMI_TX) @87.600,134.300 nearest GND return=2.025mm > 2.000mm
-    WARN: signal layer-transition via(EN_HDMI_RX) @86.800,133.900 nearest GND return=2.533mm > 2.000mm
-    WARN: signal layer-transition via(BU_DIP_USER_LED) @117.900,138.000 nearest GND return=2.502mm > 2.000mm
-    WARN: signal layer-transition via(USBOTG_FLT_N) @84.500,132.400 nearest GND return=2.734mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_CC2) @70.200,85.500 nearest GND return=3.770mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_CC2) @71.300,85.000 nearest GND return=2.748mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_CC2) @86.900,79.500 nearest GND return=2.163mm > 2.000mm
-    WARN: signal layer-transition via(CAM_D1_N) @124.800,99.200 nearest GND return=2.453mm > 2.000mm
-    WARN: signal layer-transition via(CAM_D1_N) @130.800,90.200 nearest GND return=4.010mm > 2.000mm
-    WARN: signal layer-transition via(CAM_D1_N) @135.200,89.700 nearest GND return=5.239mm > 2.000mm
-    WARN: signal layer-transition via(CAM_D1_N) @135.200,88.100 nearest GND return=5.508mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_TMDS_0_P) @101.000,119.200 nearest GND return=2.663mm > 2.000mm
-    WARN: signal layer-transition via(Net-(D6008-K)) @95.500,137.900 nearest GND return=2.802mm > 2.000mm
-    WARN: signal layer-transition via(EN_HDMI_RX) @99.200,143.700 nearest GND return=2.102mm > 2.000mm
-    WARN: signal layer-transition via(STM32_RAIL_EN_3V3) @130.400,107.200 nearest GND return=3.118mm > 2.000mm
-    WARN: signal layer-transition via(EN_3V3) @145.900,123.300 nearest GND return=2.727mm > 2.000mm
-    WARN: signal layer-transition via(IO_L9_DQS_N_13) @113.400,122.800 nearest GND return=2.165mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_TMDS_CLK_P) @106.000,119.600 nearest GND return=2.657mm > 2.000mm
-    WARN: signal layer-transition via(LCD_DISP) @124.400,95.400 nearest GND return=2.024mm > 2.000mm
-    WARN: signal layer-transition via(LCD_DISP) @135.500,52.500 nearest GND return=4.241mm > 2.000mm
-    WARN: signal layer-transition via(IO_L6_P_13) @97.600,119.400 nearest GND return=2.331mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G3) @129.900,107.800 nearest GND return=2.749mm > 2.000mm
-    WARN: signal layer-transition via(Net-(J15001-Pad30)) @132.100,108.300 nearest GND return=2.879mm > 2.000mm
-    WARN: signal layer-transition via(ETH_LINE_MDI_1_P) @109.200,62.800 nearest GND return=8.055mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO5) @101.000,120.100 nearest GND return=2.532mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_TMDS_2_N) @85.100,86.700 nearest GND return=2.163mm > 2.000mm
-    WARN: signal layer-transition via(SDIO_CLK) @94.900,80.800 nearest GND return=2.119mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_TMDS_CLK_N) @107.100,119.600 nearest GND return=3.711mm > 2.000mm
-    WARN: signal layer-transition via(Net-(U6006-ISET)) @99.400,144.900 nearest GND return=2.100mm > 2.000mm
-    WARN: signal layer-transition via(SDIO_D0) @94.100,79.800 nearest GND return=2.081mm > 2.000mm
-    WARN: signal layer-transition via(HDMI_RX_D2_P) @104.600,130.000 nearest GND return=2.864mm > 2.000mm
-    WARN: signal layer-transition via(USB_VBUS) @47.000,102.000 nearest GND return=2.847mm > 2.000mm
-    WARN: signal layer-transition via(USB_VBUS) @45.600,110.600 nearest GND return=2.830mm > 2.000mm
-    WARN: signal layer-transition via(LCD_CTP_SDA) @97.400,127.000 nearest GND return=2.377mm > 2.000mm
-    WARN: signal layer-transition via(LCD_CTP_SDA) @87.600,56.300 nearest GND return=2.010mm > 2.000mm
-    WARN: signal layer-transition via(/ethernet/MCT3) @109.300,64.100 nearest GND return=8.473mm > 2.000mm
-    WARN: signal layer-transition via(/ethernet/MCT3) @109.900,65.500 nearest GND return=7.741mm > 2.000mm
-    WARN: signal layer-transition via(Net-(U14001-LS_OE)) @66.100,55.600 nearest GND return=3.920mm > 2.000mm
-    WARN: signal layer-transition via(Net-(U14001-LS_OE)) @65.100,55.200 nearest GND return=4.117mm > 2.000mm
-    WARN: signal layer-transition via(/ethernet/MCT4) @109.300,67.700 nearest GND return=5.955mm > 2.000mm
-    WARN: signal layer-transition via(/ethernet/MCT4) @109.300,69.100 nearest GND return=4.701mm > 2.000mm
-    WARN: signal layer-transition via(Net-(U14001-CT_HPD)) @71.700,55.900 nearest GND return=3.187mm > 2.000mm
-    WARN: signal layer-transition via(/usb_jtag/DBG_FT_TMS) @144.700,78.200 nearest GND return=2.704mm > 2.000mm
-    WARN: signal layer-transition via(/usb_jtag/DBG_FT_TMS) @153.600,78.400 nearest GND return=2.651mm > 2.000mm
-    WARN: signal layer-transition via(PL_BTN1) @106.200,131.200 nearest GND return=2.600mm > 2.000mm
-    WARN: signal layer-transition via(/microsd/SD_CARD_D0) @89.000,47.600 nearest GND return=2.449mm > 2.000mm
-    WARN: signal layer-transition via(/microsd/SD_CARD_D0) @90.600,47.600 nearest GND return=2.702mm > 2.000mm
-    WARN: signal layer-transition via(/microsd/SD_CARD_D3) @91.800,47.200 nearest GND return=2.828mm > 2.000mm
-    WARN: signal layer-transition via(BU_DIP_5V0) @117.600,129.500 nearest GND return=2.371mm > 2.000mm
-    WARN: signal layer-transition via(BU_DIP_HDMI_TX_5V) @83.500,133.000 nearest GND return=2.394mm > 2.000mm
-    WARN: signal layer-transition via(FAN_TACH) @99.800,121.900 nearest GND return=2.326mm > 2.000mm
-    WARN: signal layer-transition via(/ethernet/BS_COMMON) @111.800,69.000 nearest GND return=4.205mm > 2.000mm
-    WARN: signal layer-transition via(/ethernet/BS_COMMON) @112.900,66.300 nearest GND return=4.792mm > 2.000mm
-    WARN: signal layer-transition via(IO_25_13) @100.000,119.300 nearest GND return=2.084mm > 2.000mm
-    WARN: signal layer-transition via(BU_DIP_CAM) @88.500,135.900 nearest GND return=2.263mm > 2.000mm
-    WARN: signal layer-transition via(/usb_jtag/DBG_JTAG_OE_N) @141.000,77.600 nearest GND return=2.657mm > 2.000mm
-    WARN: signal layer-transition via(VBUS_OUT_EN) @96.500,82.200 nearest GND return=2.138mm > 2.000mm
-    WARN: signal layer-transition via(BU_DIP_3V3) @136.000,111.600 nearest GND return=2.612mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_TCK) @139.800,78.100 nearest GND return=2.900mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_TCK) @135.600,78.000 nearest GND return=3.041mm > 2.000mm
-    WARN: signal layer-transition via(STM32_NRST) @125.200,91.100 nearest GND return=2.202mm > 2.000mm
-    WARN: signal layer-transition via(STM32_NRST) @133.200,92.600 nearest GND return=2.261mm > 2.000mm
-    WARN: signal layer-transition via(USB_ID) @89.900,88.500 nearest GND return=2.025mm > 2.000mm
-    WARN: signal layer-transition via(EN_PMOD) @114.000,121.500 nearest GND return=2.404mm > 2.000mm
-    WARN: signal layer-transition via(EN_PMOD) @95.900,117.900 nearest GND return=2.404mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B2) @127.600,106.500 nearest GND return=2.610mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B3) @130.100,98.600 nearest GND return=3.413mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B3) @133.100,50.100 nearest GND return=2.408mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B6) @132.800,107.900 nearest GND return=2.088mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B6) @137.500,58.700 nearest GND return=3.059mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B6) @136.500,53.500 nearest GND return=3.306mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B5) @129.800,111.000 nearest GND return=2.442mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G0) @124.100,96.300 nearest GND return=2.154mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G0) @136.400,84.700 nearest GND return=2.419mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G0) @138.700,60.500 nearest GND return=2.746mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G0) @126.500,39.900 nearest GND return=2.585mm > 2.000mm
-    WARN: signal layer-transition via(LCD_HSYNC) @133.700,100.100 nearest GND return=2.220mm > 2.000mm
-    WARN: signal layer-transition via(LCD_HSYNC) @132.500,90.400 nearest GND return=3.860mm > 2.000mm
-    WARN: signal layer-transition via(LCD_HSYNC) @131.000,77.500 nearest GND return=3.256mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G7) @133.300,77.600 nearest GND return=2.302mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G7) @136.300,76.900 nearest GND return=4.105mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G7) @139.600,69.200 nearest GND return=3.289mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G7) @138.300,58.500 nearest GND return=2.365mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G7) @137.400,52.900 nearest GND return=2.530mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G7) @134.200,50.000 nearest GND return=2.746mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G4) @133.700,51.900 nearest GND return=2.408mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G1) @138.000,69.400 nearest GND return=3.700mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G1) @137.500,59.500 nearest GND return=3.646mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO3) @99.500,121.200 nearest GND return=2.886mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO3) @107.000,121.900 nearest GND return=2.110mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO4) @108.000,121.900 nearest GND return=2.247mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO4) @121.800,128.600 nearest GND return=3.087mm > 2.000mm
-    WARN: signal layer-transition via(IO_L7_P_13) @120.600,128.500 nearest GND return=3.752mm > 2.000mm
-    WARN: signal layer-transition via(IO_L7_P_13) @139.200,125.600 nearest GND return=2.275mm > 2.000mm
-    WARN: signal layer-transition via(IO_L10_N_13) @108.600,121.400 nearest GND return=2.857mm > 2.000mm
-    WARN: signal layer-transition via(PMON_ALERT_N) @133.500,116.700 nearest GND return=2.304mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO1) @98.900,119.800 nearest GND return=2.301mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO1) @114.400,122.800 nearest GND return=3.087mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO8) @103.500,118.000 nearest GND return=2.500mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO8) @121.700,121.600 nearest GND return=2.133mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO8) @127.100,122.400 nearest GND return=2.402mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO8) @127.200,123.700 nearest GND return=2.026mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO7) @101.300,120.800 nearest GND return=2.220mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO7) @105.000,118.000 nearest GND return=2.209mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO6) @113.900,124.200 nearest GND return=2.280mm > 2.000mm
-    WARN: signal layer-transition via(IO_L4_P_13) @109.300,120.500 nearest GND return=2.563mm > 2.000mm
-    WARN: signal layer-transition via(IO_L4_N_13) @143.900,108.900 nearest GND return=2.377mm > 2.000mm
-    WARN: signal layer-transition via(CAM_LED) @130.200,112.200 nearest GND return=2.556mm > 2.000mm
-    WARN: signal layer-transition via(IO_L3_P_13) @99.200,120.500 nearest GND return=3.010mm > 2.000mm
-    WARN: signal layer-transition via(IO_L3_P_13) @122.800,115.200 nearest GND return=2.138mm > 2.000mm
-    WARN: signal layer-transition via(AUX_I2C_SCL) @102.900,82.900 nearest GND return=2.617mm > 2.000mm
-    WARN: signal layer-transition via(AUX_I2C_SCL) @101.700,82.400 nearest GND return=2.574mm > 2.000mm
-    WARN: signal layer-transition via(AUX_I2C_SCL) @101.500,81.200 nearest GND return=2.508mm > 2.000mm
-    WARN: signal layer-transition via(SDIO_D2) @95.200,73.200 nearest GND return=2.263mm > 2.000mm
-    WARN: signal layer-transition via(LCD_CTP_SCL) @101.500,118.000 nearest GND return=2.599mm > 2.000mm
-    WARN: signal layer-transition via(LCD_CTP_SCL) @102.600,111.900 nearest GND return=2.008mm > 2.000mm
-    WARN: signal layer-transition via(CAM_SCL) @116.100,113.000 nearest GND return=3.106mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_SDA) @102.300,118.000 nearest GND return=2.773mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SDA) @133.300,137.000 nearest GND return=2.056mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SDA) @132.900,118.300 nearest GND return=2.375mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SDA) @133.100,120.400 nearest GND return=2.354mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SDA) @111.500,102.000 nearest GND return=2.683mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SDA) @95.700,81.100 nearest GND return=2.059mm > 2.000mm
-    WARN: signal layer-transition via(Net-(D6005-K)) @91.800,131.200 nearest GND return=2.347mm > 2.000mm
-    WARN: signal layer-transition via(/microsd/SD_CARD_D1) @97.200,44.300 nearest GND return=2.489mm > 2.000mm
-    WARN: signal layer-transition via(/microsd/SD_CARD_D1) @97.800,44.900 nearest GND return=2.049mm > 2.000mm
-    WARN: signal layer-transition via(EN_LCD) @102.600,111.100 nearest GND return=2.191mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_TMS) @140.700,76.800 nearest GND return=2.081mm > 2.000mm
-    WARN: signal layer-transition via(STM32_RAIL_EN_1V8) @136.300,110.700 nearest GND return=2.002mm > 2.000mm
-    WARN: signal layer-transition via(STM32_RAIL_EN_1V8) @133.400,101.100 nearest GND return=2.059mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_CC1) @43.300,88.600 nearest GND return=2.017mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R1) @138.400,89.500 nearest GND return=4.272mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R1) @139.900,81.800 nearest GND return=2.625mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R0) @120.600,100.600 nearest GND return=2.121mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R0) @138.400,65.000 nearest GND return=3.970mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R0) @139.600,65.000 nearest GND return=3.311mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B0) @130.800,100.700 nearest GND return=3.362mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B0) @134.300,97.000 nearest GND return=2.220mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B0) @137.300,92.800 nearest GND return=2.435mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B0) @137.400,90.500 nearest GND return=3.801mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G5) @137.400,57.900 nearest GND return=2.676mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R5) @138.700,90.200 nearest GND return=3.517mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B7) @130.000,80.700 nearest GND return=2.843mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G2) @130.200,90.700 nearest GND return=3.642mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G2) @135.500,50.900 nearest GND return=2.816mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B4) @116.000,111.000 nearest GND return=3.004mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B4) @137.600,70.400 nearest GND return=2.729mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B1) @115.300,111.400 nearest GND return=2.693mm > 2.000mm
-    WARN: signal layer-transition via(LCD_B1) @137.300,60.600 nearest GND return=3.956mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R2) @133.500,91.700 nearest GND return=3.127mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G6) @130.300,77.900 nearest GND return=3.523mm > 2.000mm
-    WARN: signal layer-transition via(LCD_G6) @137.300,64.900 nearest GND return=3.922mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R4) @125.200,98.000 nearest GND return=2.332mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R4) @136.200,86.700 nearest GND return=4.401mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R4) @139.500,65.800 nearest GND return=3.366mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R4) @138.400,64.200 nearest GND return=3.406mm > 2.000mm
-    WARN: signal layer-transition via(LCD_R6) @127.700,78.100 nearest GND return=2.550mm > 2.000mm
-    WARN: signal layer-transition via(LCD_DE) @134.800,50.500 nearest GND return=2.746mm > 2.000mm
-    WARN: signal layer-transition via(LCD_DE) @134.200,54.300 nearest GND return=3.895mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_PS_UART0_TXD) @55.100,118.000 nearest GND return=2.642mm > 2.000mm
-    WARN: signal layer-transition via(LCD_VSYNC) @134.600,98.000 nearest GND return=2.729mm > 2.000mm
-    WARN: signal layer-transition via(LCD_VSYNC) @137.400,87.300 nearest GND return=4.550mm > 2.000mm
-    WARN: signal layer-transition via(LCD_VSYNC) @138.600,82.100 nearest GND return=2.508mm > 2.000mm
-    WARN: signal layer-transition via(LCD_VSYNC) @139.600,68.400 nearest GND return=3.297mm > 2.000mm
-    WARN: signal layer-transition via(LCD_VSYNC) @136.000,51.700 nearest GND return=3.301mm > 2.000mm
-    WARN: signal layer-transition via(PMODX_IO2) @165.300,133.600 nearest GND return=2.594mm > 2.000mm
-    WARN: signal layer-transition via(IO_L10_P_13) @124.000,120.600 nearest GND return=2.081mm > 2.000mm
-    WARN: signal layer-transition via(LCD_CTP_RST) @113.500,42.300 nearest GND return=2.460mm > 2.000mm
-    WARN: signal layer-transition via(LCD_CTP_RST) @83.200,68.400 nearest GND return=2.126mm > 2.000mm
-    WARN: signal layer-transition via(IO_L3_N_13) @127.800,99.100 nearest GND return=2.377mm > 2.000mm
-    WARN: signal layer-transition via(DBG_UART_TXD) @109.400,119.500 nearest GND return=3.178mm > 2.000mm
-    WARN: signal layer-transition via(DBG_UART_RXD) @107.600,118.000 nearest GND return=2.648mm > 2.000mm
-    WARN: signal layer-transition via(DBG_UART_RXD) @138.600,91.500 nearest GND return=2.326mm > 2.000mm
-    WARN: signal layer-transition via(DBG_UART_RXD) @136.400,91.600 nearest GND return=3.774mm > 2.000mm
-    WARN: signal layer-transition via(IO_L5P_13) @100.200,120.300 nearest GND return=3.066mm > 2.000mm
-    WARN: signal layer-transition via(IO_L5_N_13) @101.500,116.900 nearest GND return=2.620mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_CEC) @108.700,119.200 nearest GND return=3.847mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_HDMI_TX_CEC) @65.600,56.300 nearest GND return=4.404mm > 2.000mm
+  WARNINGS (92):
+    WARN: signal layer-transition via(ZYNQ_HDMI_TX_TMDS_2_P) @110.800,122.600 nearest GND return=2.751mm > 2.000mm
+    WARN: signal layer-transition via(CAM_D1_P) @119.100,135.400 nearest GND return=2.326mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_HDMI_TX_TMDS_1_N) @110.600,124.500 nearest GND return=2.687mm > 2.000mm
+    WARN: signal layer-transition via(CAM_D0_N) @120.224,129.800 nearest GND return=2.819mm > 2.000mm
+    WARN: signal layer-transition via(CAM_D0_N) @129.634,93.766 nearest GND return=2.678mm > 2.000mm
+    WARN: signal layer-transition via(CAM_D0_N) @130.976,92.400 nearest GND return=2.600mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_CLK_P) @114.200,123.300 nearest GND return=2.608mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_N) @102.366,77.866 nearest GND return=2.948mm > 2.000mm
+    WARN: signal layer-transition via(FMC_LA00_CC_N) @123.900,93.800 nearest GND return=2.138mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D1_P) @133.300,130.976 nearest GND return=2.336mm > 2.000mm
+    WARN: signal layer-transition via(FMC_LA09_P) @112.724,91.000 nearest GND return=2.209mm > 2.000mm
+    WARN: signal layer-transition via(ETH_LINE_MDI_3_N) @87.524,72.300 nearest GND return=3.280mm > 2.000mm
+    WARN: signal layer-transition via(FMC_LA04_P) @119.266,100.766 nearest GND return=2.100mm > 2.000mm
+    WARN: signal layer-transition via(CAM_CLK_P) @124.700,92.900 nearest GND return=2.400mm > 2.000mm
+    WARN: signal layer-transition via(CAM_CLK_P) @131.334,93.434 nearest GND return=3.652mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_P) @101.834,77.334 nearest GND return=3.253mm > 2.000mm
+    WARN: signal layer-transition via(ETH_LINE_MDI_3_P) @88.276,72.300 nearest GND return=3.874mm > 2.000mm
+    WARN: signal layer-transition via(FMC_LA11_P) @112.076,90.500 nearest GND return=2.383mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_CLK_N) @113.900,122.400 nearest GND return=2.474mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D0_P) @115.600,122.500 nearest GND return=2.675mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D1_N) @133.300,130.224 nearest GND return=2.612mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D1_N) @125.400,130.824 nearest GND return=2.177mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D1_N) @113.200,122.100 nearest GND return=2.470mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D2_N) @111.600,123.500 nearest GND return=3.501mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D2_N) @111.700,127.400 nearest GND return=2.608mm > 2.000mm
+    WARN: signal layer-transition via(CAM_D0_P) @120.976,129.800 nearest GND return=2.887mm > 2.000mm
+    WARN: signal layer-transition via(CAM_D0_P) @130.166,93.234 nearest GND return=3.084mm > 2.000mm
+    WARN: signal layer-transition via(CAM_D0_P) @130.224,92.400 nearest GND return=2.700mm > 2.000mm
+    WARN: signal layer-transition via(CAM_CLK_N) @131.866,93.966 nearest GND return=3.572mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_HDMI_TX_TMDS_1_P) @110.500,123.400 nearest GND return=3.499mm > 2.000mm
+    WARN: signal layer-transition via(CAM_D1_N) @125.100,95.400 nearest GND return=2.800mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D2_P) @111.700,122.200 nearest GND return=2.200mm > 2.000mm
+    WARN: signal layer-transition via(HDMI_RX_D2_P) @111.100,125.700 nearest GND return=2.500mm > 2.000mm
+    WARN: signal layer-transition via(Net-(D6005-K)) @116.500,130.200 nearest GND return=2.371mm > 2.000mm
+    WARN: signal layer-transition via(/usb_jtag/DBG_JTAG_OE_N) @93.200,76.000 nearest GND return=2.346mm > 2.000mm
+    WARN: signal layer-transition via(BU_OVR_USB) @141.600,102.500 nearest GND return=2.502mm > 2.000mm
+    WARN: signal layer-transition via(STM32_BOOT0) @111.100,75.600 nearest GND return=2.354mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_CLK) @109.900,84.320 nearest GND return=2.701mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_CLK) @107.700,89.200 nearest GND return=2.263mm > 2.000mm
+    WARN: signal layer-transition via(EN_SD) @107.400,113.500 nearest GND return=2.780mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/MCT4) @86.100,71.000 nearest GND return=2.860mm > 2.000mm
+    WARN: signal layer-transition via(FAN_PWM) @106.600,116.200 nearest GND return=2.555mm > 2.000mm
+    WARN: signal layer-transition via(SC_INT_N) @137.100,102.800 nearest GND return=3.044mm > 2.000mm
+    WARN: signal layer-transition via(FAN_TACH) @104.300,117.800 nearest GND return=2.354mm > 2.000mm
+    WARN: signal layer-transition via(LCD_G6) @131.900,99.000 nearest GND return=2.457mm > 2.000mm
+    WARN: signal layer-transition via(Net-(D6002-K)) @126.100,123.300 nearest GND return=2.285mm > 2.000mm
+    WARN: signal layer-transition via(LCD_B5) @161.100,100.600 nearest GND return=2.900mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_D2) @111.000,82.500 nearest GND return=2.484mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_HDMI_RX) @132.200,120.900 nearest GND return=3.253mm > 2.000mm
+    WARN: signal layer-transition via(STM32_GPIO7) @110.600,79.900 nearest GND return=2.907mm > 2.000mm
+    WARN: signal layer-transition via(STM32_GPIO7) @102.700,76.000 nearest GND return=3.081mm > 2.000mm
+    WARN: signal layer-transition via(LCD_PCLK) @132.000,104.100 nearest GND return=3.421mm > 2.000mm
+    WARN: signal layer-transition via(/fan/FAN_PWM_OD) @112.100,128.700 nearest GND return=2.907mm > 2.000mm
+    WARN: signal layer-transition via(PUDC_34) @134.900,101.300 nearest GND return=4.080mm > 2.000mm
+    WARN: signal layer-transition via(PMODX_IO8) @105.900,117.800 nearest GND return=2.209mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/BS_COMMON) @87.800,71.300 nearest GND return=2.814mm > 2.000mm
+    WARN: signal layer-transition via(IO_L9_DQS_N_13) @105.900,122.200 nearest GND return=2.209mm > 2.000mm
+    WARN: signal layer-transition via(BU_OVR_PMOD) @132.100,129.800 nearest GND return=2.594mm > 2.000mm
+    WARN: signal layer-transition via(LCD_VSYNC) @134.500,110.600 nearest GND return=2.236mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_TCK) @106.500,88.000 nearest GND return=2.385mm > 2.000mm
+    WARN: signal layer-transition via(IO_L3_N_13) @105.100,117.700 nearest GND return=2.377mm > 2.000mm
+    WARN: signal layer-transition via(LCD_R0) @130.800,95.100 nearest GND return=3.000mm > 2.000mm
+    WARN: signal layer-transition via(LCD_CTP_SDA) @103.500,117.700 nearest GND return=2.309mm > 2.000mm
+    WARN: signal layer-transition via(LCD_B1) @135.000,103.400 nearest GND return=4.038mm > 2.000mm
+    WARN: signal layer-transition via(IO_L24_P_13) @98.500,122.100 nearest GND return=2.106mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_CTS_N) @86.300,70.200 nearest GND return=2.095mm > 2.000mm
+    WARN: signal layer-transition via(LCD_G7) @132.000,104.900 nearest GND return=2.833mm > 2.000mm
+    WARN: signal layer-transition via(LCD_R1) @142.900,102.500 nearest GND return=2.354mm > 2.000mm
+    WARN: signal layer-transition via(LCD_CTP_RST) @132.200,95.600 nearest GND return=2.019mm > 2.000mm
+    WARN: signal layer-transition via(IO_L8_N_13) @108.200,122.100 nearest GND return=2.195mm > 2.000mm
+    WARN: signal layer-transition via(IO_L8_N_13) @101.600,125.800 nearest GND return=2.832mm > 2.000mm
+    WARN: signal layer-transition via(PMON_ALERT_N) @144.200,97.000 nearest GND return=2.116mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_CMD) @109.400,84.900 nearest GND return=2.642mm > 2.000mm
+    WARN: signal layer-transition via(IO_L9_DQS_P_13) @100.600,125.300 nearest GND return=2.182mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_HDMI_TX_HPD) @106.700,122.100 nearest GND return=2.229mm > 2.000mm
+    WARN: signal layer-transition via(CAM_LED) @127.400,121.800 nearest GND return=2.580mm > 2.000mm
+    WARN: signal layer-transition via(CAM_LED) @127.800,133.400 nearest GND return=2.377mm > 2.000mm
+    WARN: signal layer-transition via(LCD_G1) @146.000,104.000 nearest GND return=2.154mm > 2.000mm
+    WARN: signal layer-transition via(BU_OVR_LCD_BL) @132.200,119.000 nearest GND return=2.019mm > 2.000mm
+    WARN: signal layer-transition via(LCD_R5) @132.300,102.500 nearest GND return=3.667mm > 2.000mm
+    WARN: signal layer-transition via(BU_OVR_HDMI_TX_5V) @129.900,134.200 nearest GND return=2.012mm > 2.000mm
+    WARN: signal layer-transition via(Net-(J15001-Pad30)) @132.400,101.700 nearest GND return=3.992mm > 2.000mm
+    WARN: signal layer-transition via(LCD_CTP_INT) @131.500,97.200 nearest GND return=2.006mm > 2.000mm
+    WARN: signal layer-transition via(EN_LCD_5V) @127.300,123.100 nearest GND return=2.500mm > 2.000mm
+    WARN: signal layer-transition via(/lcd/LCD_VLED_P) @157.500,106.800 nearest GND return=2.093mm > 2.000mm
+    WARN: signal layer-transition via(LCD_G2) @134.700,109.500 nearest GND return=2.504mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_1V8) @100.900,77.200 nearest GND return=2.778mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_1V8) @146.600,103.500 nearest GND return=2.052mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_HDMI_TX) @128.300,122.200 nearest GND return=2.600mm > 2.000mm
+    WARN: signal layer-transition via(Net-(D33002-K)) @107.700,114.900 nearest GND return=2.140mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_PMOD) @110.100,133.300 nearest GND return=2.377mm > 2.000mm
+    WARN: decoupling cap C4003 (+3V3_SC) GND pad nearest GND return=2.759mm > 2.500mm
 

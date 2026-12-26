@@ -119,6 +119,14 @@ bool commit_breakout_path(World& world, const Path& path, std::vector<std::size_
     return true;
 }
 
+void reverse_path_items(Path& path) {
+    std::reverse(path.items.begin(), path.items.end());
+    for (Item& item : path.items) {
+        if (item.kind == ItemKind::track && item.shape.count >= 2)
+            std::swap(item.shape.core[0], item.shape.core[1]);
+    }
+}
+
 bool retry_trunk_fold_breakout(World& world, const SearchSetup& leg_setup, const SearchSetup& retry_setup,
                                int net, const std::vector<std::size_t>& pads, Point anchor, Point trunk_next,
                                std::size_t on, Nm tail_half, double breakout_cap, double max_detour_cap,
@@ -146,24 +154,48 @@ bool retry_trunk_fold_breakout(World& world, const SearchSetup& leg_setup, const
             const Item tail{ItemKind::track, net, on, on, capsule(lead_pt, anchor, tail_half), 0, {}, 0};
             if (!within(tail.shape, board.outline, board.rules.edge_clearance) || crosses_split(board, tail) || !world.clear_of(tail))
                 continue;
+            const auto try_commit = [&](Path cand) -> bool {
+                cand.items.push_back(tail);
+                cand.length += length_of(lead_pt, anchor);
+                std::string retry_why;
+                if (validate_breakout_path(world, pads, anchor, trunk_next, on, breakout_cap, max_detour_cap, cand, retry_why, false, state) == BreakoutFail::none)
+                    return commit_breakout_path(world, cand, items, result, state);
+                return false;
+            };
             SearchResult retry = find_path_to(world, retry_setup, net, pads, lead_pt, on);
             state.total_opened += retry.opened;
             result.opened = state.total_opened;
-            if (!retry.path || retry.path->items.empty()) continue;
-            const Item& last_it = retry.path->items.back();
-            bool end_ok = false;
-            if (last_it.kind == ItemKind::track) {
-                end_ok = last_it.shape.count >= 2 && last_it.shape.core[1] == lead_pt &&
-                         last_it.shape.core[0] != last_it.shape.core[1] && dot128(lead_pt, last_it.shape.core[0], anchor) <= 0;
-            } else if (last_it.kind == ItemKind::via) {
-                end_ok = last_it.shape.core[0] == lead_pt;
+            if (retry.path && !retry.path->items.empty()) {
+                const Item& last_it = retry.path->items.back();
+                bool end_ok = false;
+                if (last_it.kind == ItemKind::track) {
+                    end_ok = last_it.shape.count >= 2 && last_it.shape.core[1] == lead_pt &&
+                             last_it.shape.core[0] != last_it.shape.core[1] && dot128(lead_pt, last_it.shape.core[0], anchor) <= 0;
+                } else if (last_it.kind == ItemKind::via) {
+                    end_ok = last_it.shape.core[0] == lead_pt;
+                }
+                if (end_ok && try_commit(std::move(*retry.path))) return true;
             }
-            if (!end_ok) continue;
-            retry.path->items.push_back(tail);
-            retry.path->length += length_of(lead_pt, anchor);
-            std::string retry_why;
-            if (validate_breakout_path(world, pads, anchor, trunk_next, on, breakout_cap, max_detour_cap, *retry.path, retry_why, false, state) == BreakoutFail::none)
-                return commit_breakout_path(world, *retry.path, items, result, state);
+            if (retry_setup.surface) {
+                const std::size_t rev_mark = world.mark();
+                const std::size_t tail_id = world.add(Item{ItemKind::track, net, on, on, capsule(anchor, lead_pt, tail_half), 0, {}, 0});
+                SearchResult rev = find_path(world, retry_setup, net, {tail_id}, pads);
+                world.rollback(rev_mark);
+                state.total_opened += rev.opened;
+                result.opened = state.total_opened;
+                if (rev.path && !rev.path->items.empty()) {
+                    reverse_path_items(*rev.path);
+                    const Item& last_it = rev.path->items.back();
+                    bool end_ok = false;
+                    if (last_it.kind == ItemKind::track) {
+                        end_ok = last_it.shape.count >= 2 && last_it.shape.core[1] == lead_pt &&
+                                 last_it.shape.core[0] != last_it.shape.core[1] && dot128(lead_pt, last_it.shape.core[0], anchor) <= 0;
+                    } else if (last_it.kind == ItemKind::via) {
+                        end_ok = last_it.shape.core[0] == lead_pt;
+                    }
+                    if (end_ok && try_commit(std::move(*rev.path))) return true;
+                }
+            }
         }
     }
     return false;
@@ -238,7 +270,13 @@ bool retry_exit_fold_breakout(World& world, const SearchSetup& leg_setup, const 
     if (!find_exit_fold_stub(world, pads, on, found_path, s0, s_layer, stub_other, stub_half)) return false;
     const std::size_t dir_count = compass_x.size();
     const std::size_t out_h = snap_compass(static_cast<double>(s0.x - stub_other->x), static_cast<double>(s0.y - stub_other->y));
-    const std::array<std::size_t, 3> dirs{out_h, (out_h + 1) % dir_count, (out_h + dir_count - 1) % dir_count};
+    std::array<std::size_t, 5> dirs{out_h, (out_h + 1) % dir_count, (out_h + dir_count - 1) % dir_count,
+                                    (out_h + 2) % dir_count, (out_h + dir_count - 2) % dir_count};
+    std::sort(dirs.begin(), dirs.end(), [&](std::size_t lhs, std::size_t rhs) {
+        const Point pl{s0.x + compass_x[lhs] * leg_setup.pitch, s0.y + compass_y[lhs] * leg_setup.pitch};
+        const Point pr{s0.x + compass_x[rhs] * leg_setup.pitch, s0.y + compass_y[rhs] * leg_setup.pitch};
+        return length_of(anchor, pl) < length_of(anchor, pr);
+    });
     const Nm head_half = stub_half > 0 ? stub_half : tail_half;
     const std::size_t lead_attempts = static_cast<std::size_t>(pair_breakout_lead_attempts.value);
     const std::size_t lead_step = static_cast<std::size_t>(pair_breakout_lead_step.value);
@@ -346,7 +384,8 @@ bool join_single_breakout(World& world, const SearchSetup& own, int net, const s
     if (primary_fail == BreakoutFail::none) return commit_breakout_path(world, *found.path, items, result, state);
     const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
     const NetClass& net_cls = board.rules.classes[net_entry.net_class];
-    const Nm tail_half = (std::max({board.rules.least_track, net_cls.track, net_entry.min_track, used_setup.min_track}) + 1) / 2;
+    const Nm base_w = net_cls.pair_width > 0 ? net_cls.pair_width : net_cls.track;
+    const Nm tail_half = (std::max({board.rules.least_track, base_w, net_entry.min_track, used_setup.min_track}) + 1) / 2;
     SearchSetup retry_setup = used_setup;
     retry_setup.budget = std::min(used_setup.budget, static_cast<std::size_t>(pair_breakout_retry_budget.value));
     retry_setup.greed = std::max(retry_setup.greed, unguided_spine_greed.value);

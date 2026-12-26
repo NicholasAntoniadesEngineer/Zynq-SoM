@@ -18,9 +18,9 @@ struct PairRetryState {
     std::size_t total_opened = 0;
 };
 
-void prepare_spine_attempt(const SearchSetup& setup, std::size_t max_tries, std::size_t attempt, PairRetryState& rs) {
-    const bool extra_detour_try = attempt >= max_tries;
-    const bool final_try = attempt + 1 == max_tries;
+void prepare_spine_attempt(const SearchSetup& setup, std::size_t max_tries, std::size_t endpoint_try,
+                           bool extra_detour_try, PairRetryState& rs) {
+    const bool final_try = !extra_detour_try && (endpoint_try + 1 >= max_tries);
     rs.spine_setup.spurned = rs.hard_spurned;
     if (!extra_detour_try) {
         if (!final_try) rs.spine_setup.spurned.insert(rs.spine_setup.spurned.end(), rs.soft_spurned.begin(), rs.soft_spurned.end());
@@ -38,39 +38,44 @@ void prepare_spine_attempt(const SearchSetup& setup, std::size_t max_tries, std:
         rs.spine_setup.budget = setup.budget;
 }
 
-bool handle_empty_spine(const SearchResult& spine, std::size_t max_tries, std::size_t& attempt,
+bool handle_empty_spine(const SearchResult& spine, bool extra_detour_try, bool& relaxed_only, bool& jump_extra_detour,
                         PairRetryState& rs, PairResult& result) {
-    const bool extra_detour_try = attempt >= max_tries;
-    const bool final_try = attempt + 1 == max_tries;
-    if (rs.spine_setup.guide != nullptr && !final_try && !extra_detour_try) {
+    relaxed_only = false;
+    jump_extra_detour = false;
+    if (rs.spine_setup.guide != nullptr && !extra_detour_try) {
         rs.spine_setup.guide = nullptr;
         if (spine.exhausted) {
             rs.unguided_after_exhaust = true;
             rs.spine_setup.greed = std::max(rs.spine_setup.greed, unguided_spine_greed.value);
         }
+        relaxed_only = true;
         return true;
     }
-    if (spine.exhausted && !rs.high_greed_retried && rs.spine_setup.greed < unguided_spine_greed.value && !final_try && !extra_detour_try) {
+    if (spine.exhausted && !rs.high_greed_retried && rs.spine_setup.greed < unguided_spine_greed.value && !extra_detour_try) {
         rs.high_greed_retried = true;
         rs.unguided_after_exhaust = true;
         rs.spine_setup.greed = unguided_spine_greed.value;
+        relaxed_only = true;
         return true;
     }
-    if ((rs.near_gate.held || rs.far_gate.held) && !final_try && !extra_detour_try) {
+    if ((rs.near_gate.held || rs.far_gate.held) && !extra_detour_try) {
         if (!spine.exhausted && rs.near_gate.held && spine.note.find("first") != std::string::npos) rs.near_gate.held = false;
         else if (!spine.exhausted && rs.far_gate.held && spine.note.find("far") != std::string::npos) rs.far_gate.held = false;
         else {
             rs.near_gate.held = false;
             rs.far_gate.held = false;
         }
+        relaxed_only = true;
         return true;
     }
-    if (!rs.soft_spurned.empty() && !final_try && !extra_detour_try) {
+    if (!rs.soft_spurned.empty() && !extra_detour_try) {
         rs.soft_spurned.clear();
-        attempt = max_tries - 2;
         return true;
     }
-    if (rs.saw_detour_exceeded && !extra_detour_try) return true;
+    if (rs.saw_detour_exceeded && !extra_detour_try) {
+        jump_extra_detour = true;
+        return true;
+    }
     result.why = rs.last_why.empty()
                      ? (spine.exhausted ? "search budget spent on the coupled run" : "no room for the coupled run" + (spine.note.empty() ? std::string() : " (" + spine.note + ")"))
                      : rs.last_why;
@@ -152,19 +157,21 @@ AttemptStatus attempt_breakouts(World& world, const SearchSetup& setup, int firs
 AttemptStatus try_route_pair_attempt(World& world, const SearchSetup& setup, int first, int second,
                                      const NetClass& entry, const PairEnds& ends, const PairShape& shape,
                                      const std::vector<std::size_t>& near_layers, const std::vector<std::size_t>& far_layers,
-                                     const PairTips& tips, Nm reach, std::size_t max_tries, std::size_t& attempt,
+                                     const PairTips& tips, Nm reach, std::size_t max_tries, std::size_t endpoint_try,
+                                     bool extra_detour_try, bool& relaxed_only, bool& jump_extra_detour,
                                      PairRetryState& rs, PairResult& result) {
-    const bool extra_detour_try = attempt >= max_tries;
-    const bool final_try = attempt + 1 == max_tries;
+    relaxed_only = false;
+    jump_extra_detour = false;
+    const bool final_try = !extra_detour_try && (endpoint_try + 1 >= max_tries);
     const double max_detour_cap = 2.0 * constants::breakout_reach.value * pair_breakout_detour_headroom.value;
     const double breakout_cap = extra_detour_try ? max_detour_cap : (final_try ? 2.0 * constants::breakout_reach.value : constants::breakout_reach.value);
-    prepare_spine_attempt(setup, max_tries, attempt, rs);
+    prepare_spine_attempt(setup, max_tries, endpoint_try, extra_detour_try, rs);
     result = {};
     const SearchResult spine = find_spine(world, rs.spine_setup, first, shape, near_layers, far_layers, tips, rs.near_gate, rs.far_gate, reach);
     rs.total_opened += spine.opened;
     result.opened = rs.total_opened;
     if (!spine.path || spine.path->items.empty())
-        return handle_empty_spine(spine, max_tries, attempt, rs, result) ? AttemptStatus::retry : AttemptStatus::failed;
+        return handle_empty_spine(spine, extra_detour_try, relaxed_only, jump_extra_detour, rs, result) ? AttemptStatus::retry : AttemptStatus::failed;
     std::vector<PairLeg> legs;
     if (!extract_pair_legs(*spine.path, true, legs)) {
         result.why = "a stretch of the coupled run between two layer changes is too short to lay";
@@ -200,6 +207,37 @@ AttemptStatus try_route_pair_attempt(World& world, const SearchSetup& setup, int
                              breakout_cap, max_detour_cap, final_try, extra_detour_try, rs, result);
 }
 
+PairResult route_pair_on_layers(World& world, const SearchSetup& setup, int first, int second, const NetClass& entry,
+                                const PairEnds& ends, const PairShape& shape, const PairTips& tips,
+                                const std::vector<std::size_t>& near_layers, const std::vector<std::size_t>& far_layers,
+                                const PairGate& near_gate, const PairGate& far_gate, Nm reach) {
+    PairResult result;
+    PairRetryState rs{setup, near_gate, far_gate, setup.spurned, {}, {}, false, false, false, {}, 0};
+    const std::size_t max_tries = static_cast<std::size_t>(constants::spine_retries.value);
+    const std::size_t max_relax = max_tries + max_tries;
+    std::size_t endpoint_try = 0;
+    std::size_t relax_try = 0;
+    while (endpoint_try < max_tries + (rs.saw_detour_exceeded ? std::size_t{1} : std::size_t{0})) {
+        const bool extra_detour_try = endpoint_try >= max_tries;
+        bool relaxed_only = false;
+        bool jump_extra_detour = false;
+        const AttemptStatus status = try_route_pair_attempt(world, setup, first, second, entry, ends, shape, near_layers, far_layers, tips,
+                                                            reach, max_tries, endpoint_try, extra_detour_try, relaxed_only, jump_extra_detour, rs, result);
+        if (status == AttemptStatus::done || status == AttemptStatus::failed) return result;
+        if (jump_extra_detour) {
+            endpoint_try = max_tries;
+        } else if (relaxed_only && relax_try < max_relax) {
+            ++relax_try;
+        } else {
+            ++endpoint_try;
+        }
+    }
+    result = {};
+    result.opened = rs.total_opened;
+    result.why = rs.last_why;
+    return result;
+}
+
 }
 
 PairResult route_pair(World& world, const SearchSetup& setup, int first, int second, const PairEnds& ends) {
@@ -228,18 +266,27 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     const Point near_mid = mid_of(ends.near_first, ends.near_second), far_mid = mid_of(ends.far_first, ends.far_second);
     const PairShape shape = build_pair_shape(board, second, entry);
     const Nm reach = static_cast<Nm>(constants::pair_reach.value);
-    PairRetryState rs{setup, compute_pair_gate(world, setup, first, second, ends.near_first, ends.near_second, far_mid),
-                      compute_pair_gate(world, setup, first, second, ends.far_first, ends.far_second, near_mid),
-                      setup.spurned, {}, {}, false, false, false, {}, 0};
-    const std::size_t max_tries = static_cast<std::size_t>(constants::spine_retries.value);
-    for (std::size_t attempt = 0; attempt < max_tries + (rs.saw_detour_exceeded ? std::size_t{1} : std::size_t{0}); ++attempt) {
-        const AttemptStatus status = try_route_pair_attempt(world, setup, first, second, entry, ends, shape, near_layers, far_layers, tips, reach, max_tries, attempt, rs, result);
-        if (status == AttemptStatus::done || status == AttemptStatus::failed) return result;
+    const PairGate near_gate = compute_pair_gate(world, setup, first, second, ends.near_first, ends.near_second, far_mid);
+    const PairGate far_gate = compute_pair_gate(world, setup, first, second, ends.far_first, ends.far_second, near_mid);
+    result = route_pair_on_layers(world, setup, first, second, entry, ends, shape, tips, near_layers, far_layers, near_gate, far_gate, reach);
+    if (result.coupled || setup.surface) return result;
+    std::vector<std::size_t> all_sig;
+    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+        if (board.rules.layers[layer].kind == LayerKind::signal && board.routable(first, layer) && board.routable(second, layer))
+            all_sig.push_back(layer);
     }
-    result = {};
-    result.opened = rs.total_opened;
-    result.why = rs.last_why;
-    return result;
+    const bool expands_ends = all_sig.size() > near_layers.size() || all_sig.size() > far_layers.size();
+    if (!expands_ends) return result;
+    const std::size_t prior_opened = result.opened;
+    const std::string prior_why = result.why;
+    SearchSetup inner_setup = setup;
+    inner_setup.guide = nullptr;
+    inner_setup.greed = std::max(inner_setup.greed, unguided_spine_greed.value);
+    PairResult inner_res = route_pair_on_layers(world, inner_setup, first, second, entry, ends, shape, tips, all_sig, all_sig, PairGate{}, PairGate{}, reach);
+    inner_res.opened += prior_opened;
+    if (inner_res.coupled) return inner_res;
+    if (inner_res.why.empty()) inner_res.why = prior_why;
+    return inner_res;
 }
 
 PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, int second, const KelvinEnds& ends) {

@@ -3,6 +3,7 @@
 
 #include "schgen/perf_config.hpp"
 #include "schgen/route_check.hpp"
+#include "schgen/route_checkpoint.hpp"
 #include "schgen/route_power.hpp"
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
+#include <functional>
 #include <future>
 #include <iomanip>
 #include <iostream>
@@ -23,6 +25,8 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace schgen::route {
@@ -49,11 +53,25 @@ std::string copper_text(const Board& board, const std::vector<Item>& copper, con
         text << copper_identity << family << "-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
         return text.str();
     };
+    std::map<std::tuple<int, Nm, Nm>, std::vector<const Item*>> seen_vias;
+    for (const Item& fixed : board.fixed)
+        if (fixed.kind == ItemKind::via && fixed.net != no_net)
+            seen_vias[{fixed.net, fixed.shape.core[0].x, fixed.shape.core[0].y}].push_back(&fixed);
+    const auto via_already_covered = [&](const Item& item) {
+        const auto it = seen_vias.find({item.net, item.shape.core[0].x, item.shape.core[0].y});
+        if (it == seen_vias.end()) return false;
+        return std::any_of(it->second.begin(), it->second.end(), [&](const Item* prev) {
+            return prev->first <= item.first && prev->last >= item.last &&
+                   prev->drill >= item.drill && prev->shape.radius >= item.shape.radius;
+        });
+    };
     for (const Item& item : copper) {
         const std::string& name = board.nets.at(static_cast<std::size_t>(item.net)).name;
         const auto number = numbers.find(name);
         if (number == numbers.end()) throw RouteError("route: the board file has no net named " + name);
         if (item.kind == ItemKind::via) {
+            if (via_already_covered(item)) continue;
+            seen_vias[{item.net, item.shape.core[0].x, item.shape.core[0].y}].push_back(&item);
             out << "\t(via\n\t\t(at " << mm(item.shape.core[0].x) << " " << mm(item.shape.core[0].y) << ")\n\t\t(size " << mm(2 * item.shape.radius) << ")\n\t\t(drill "
                 << mm(item.drill) << ")\n\t\t(layers \"" << board.rules.layers[item.first].name << "\" \"" << board.rules.layers[item.last].name << "\")\n\t\t(net "
                 << number->second << ")\n\t\t(uuid \"" << identity() << "\")\n\t)\n";
@@ -281,8 +299,19 @@ RoutedBoard route_once_impl(const std::string& board_text, const JsonNode& proje
             log_route_line(log_seed, order_id, dt, line);
         };
     }
+    if (!effective.checkpoint_in.empty() && is_memory_route_checkpoint(effective.checkpoint_in)) {
+        const bool eligible = effective.order == 0 && !effective.resume && !effective.pairs_only &&
+                              !effective.drops_alone && !effective.senses_alone &&
+                              effective.only.empty() && !effective.cleanup_only;
+        const std::size_t board_hash = std::hash<std::string_view>{}(board_text);
+        if (!eligible || !memory_route_checkpoint_matches_board(effective.checkpoint_in, board_text.size(), board_hash)) {
+            effective.checkpoint_in.clear();
+        } else if (default_log) {
+            log_route_line(log_seed, effective.order, elapsed(), "reusing route_ready pairs checkpoint");
+        }
+    }
     World world(board);
-    if (setup.checkpoint_in.empty())
+    if (effective.checkpoint_in.empty())
         for (const Item& item : movable.laid) world.add(item);
     std::ostringstream out;
     out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
@@ -887,7 +916,10 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
                 }
                 RunSetup varied = setup;
                 varied.order = order;
-                if (order != 0) varied.tidy = false;
+                if (order != 0) {
+                    varied.tidy = false;
+                    varied.checkpoint_in.clear();
+                }
                 varied.lowest_clean = setup.stop_orders ? &lowest_clean : nullptr;
                 if (setup.progress && order != 0)
                     varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
@@ -915,6 +947,7 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
         again.resume = true;
         again.tidy_resumed = true;
         again.order = best.order;
+        again.checkpoint_in.clear();
         RoutedBoard tidied = route_once_impl(best.board_text, project, again, nullptr, log_seed);
         if (tidied.complete) best = std::move(tidied);
     }

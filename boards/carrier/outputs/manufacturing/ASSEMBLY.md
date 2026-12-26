@@ -1,6 +1,6 @@
 # Assembly order — carrier
 
-Board 137.5 x 123 mm. 569 placed parts (221 top / 348 bottom); 5 fiducials are bare-copper marks, excluded from every phase and step.
+Board 134 x 98.25 mm. 569 placed parts (233 top / 336 bottom); 5 fiducials are bare-copper marks, excluded from every phase and step.
 Section A is the staged hand-assembly + bring-up order; section B is the PCBA process order. Every part appears in exactly one phase and exactly one step.
 
 ## A. Incremental bring-up order
@@ -113,7 +113,7 @@ CHECKPOINT: verify +VIN at TP17002
 
 ![phase 3](../renders/assembly/phase_03_power.png)
 
-50 parts (4 top / 46 bottom)
+50 parts (24 top / 26 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -207,7 +207,7 @@ CHECKPOINT: verify +5V_SOM at TP22001
 
 ![phase 5](../renders/assembly/phase_05_fmc.png)
 
-8 parts (2 top / 6 bottom)
+8 parts (3 top / 5 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -264,7 +264,7 @@ CHECKPOINT: boot/debug via debug_boot: J9001 (JTAG), J9002 (SWD), SW9001 (BOOT: 
 
 ![phase 8](../renders/assembly/phase_08_board_aux.png)
 
-18 parts (3 top / 15 bottom)
+18 parts (2 top / 16 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -293,7 +293,7 @@ CHECKPOINT: verify +3V3_AUX at TP1001
 
 ![phase 9](../renders/assembly/phase_09_bringup_en.png)
 
-15 parts (6 top / 9 bottom)
+15 parts (3 top / 12 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -317,7 +317,7 @@ CHECKPOINT: verify +3V3_AUX at TP1001
 
 ![phase 10](../renders/assembly/phase_10_bringup_en_modules.png)
 
-54 parts (12 top / 42 bottom)
+54 parts (8 top / 46 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -380,7 +380,7 @@ CHECKPOINT: verify +3V3_AUX at TP1001
 
 ![phase 11](../renders/assembly/phase_11_bringup_modules.png)
 
-71 parts (15 top / 56 bottom)
+71 parts (13 top / 58 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -471,7 +471,7 @@ CHECKPOINT: verify +3V3_USER_LED at TP6008
 
 ![phase 12](../renders/assembly/phase_12_bringup_rails.png)
 
-21 parts (8 top / 13 bottom)
+21 parts (9 top / 12 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -501,7 +501,7 @@ CHECKPOINT: verify +3V3_USER_LED at TP6008
 
 ![phase 13](../renders/assembly/phase_13_debug_boot.png)
 
-10 parts (5 top / 5 bottom)
+10 parts (6 top / 4 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -540,7 +540,7 @@ CHECKPOINT: verify +3V3_USER_LED at TP6008
 
 ![phase 15](../renders/assembly/phase_15_fan.png)
 
-12 parts (2 top / 10 bottom)
+12 parts (3 top / 9 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -608,7 +608,7 @@ CHECKPOINT: verify +3V3_PMODX at TP19001
 
 ![phase 18](../renders/assembly/phase_18_rj45_connector.png)
 
-3 parts (3 top / 0 bottom)
+3 parts (2 top / 1 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -685,7 +685,7 @@ CHECKPOINT: verify +5V_DBG at TP29001
 
 ![phase 23](../renders/assembly/phase_23_camera.png)
 
-13 parts (10 top / 3 bottom)
+13 parts (7 top / 6 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -747,7 +747,7 @@ CHECKPOINT: verify +5V_DBG at TP29001
 
 ![phase 26](../renders/assembly/phase_26_lcd.png)
 
-21 parts (9 top / 12 bottom)
+21 parts (10 top / 11 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -777,7 +777,7 @@ CHECKPOINT: verify +5V_DBG at TP29001
 
 ![phase 27](../renders/assembly/phase_27_microsd.png)
 
-17 parts (14 top / 3 bottom)
+17 parts (13 top / 4 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -803,7 +803,7 @@ CHECKPOINT: verify +5V_DBG at TP29001
 
 ![phase 28](../renders/assembly/phase_28_pmod.png)
 
-26 parts (13 top / 13 bottom)
+26 parts (14 top / 12 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -838,7 +838,7 @@ CHECKPOINT: verify +5V_DBG at TP29001
 
 ![phase 29](../renders/assembly/phase_29_uart_bridge.png)
 
-16 parts (3 top / 13 bottom)
+16 parts (5 top / 11 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -893,7 +893,7 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 
 ![phase 31](../renders/assembly/phase_31_user_io.png)
 
-17 parts (10 top / 7 bottom)
+17 parts (9 top / 8 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -934,7 +934,7 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 
 ![step 1](../renders/assembly/step_1_bottom_smd.png)
 
-348 parts (0 top / 348 bottom)
+336 parts (0 top / 336 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -947,6 +947,7 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | C3002 | 100n | C_0402_1005Metric | board_services |
 | C3003 | 100n | C_0402_1005Metric | board_services |
 | C4001 | 100n | C_0402_1005Metric | bringup_en |
+| C4002 | 100n | C_0402_1005Metric | bringup_en |
 | C4003 | 100n | C_0402_1005Metric | bringup_en |
 | C5001 | 100n | C_0402_1005Metric | bringup_en_modules |
 | C5002 | 100n | C_0402_1005Metric | bringup_en_modules |
@@ -981,28 +982,20 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | C6020 | 100n | C_0402_1005Metric | bringup_modules |
 | C7001 | 100n | C_0402_1005Metric | bringup_rails |
 | C7002 | 100n | C_0402_1005Metric | bringup_rails |
+| C7003 | 100n | C_0402_1005Metric | bringup_rails |
 | C10006 | 100n | C_0402_1005Metric | ethernet |
 | C11001 | 10u | C_0603_1608Metric | fmc |
-| C11002 | 100n | C_0402_1005Metric | fmc |
 | C11003 | 1u | C_0603_1608Metric | fmc |
 | C11004 | 10u | C_0603_1608Metric | fmc |
 | C15001 | 10u | C_0805_2012Metric | lcd |
 | C15002 | 2.2u | C_0805_2012Metric | lcd |
 | C15005 | 1u | C_0603_1608Metric | lcd |
 | C16003 | 22u | C_0805_2012Metric | microsd |
-| C17004 | 100n | C_0402_1005Metric | pd_input |
 | C18002 | 10u | C_0603_1608Metric | pmod |
 | C18004 | 10u | C_0603_1608Metric | pmod |
 | C19001 | 100n | C_0402_1005Metric | pmod_expansion |
 | C19002 | 10u | C_0603_1608Metric | pmod_expansion |
 | C19003 | 100n | C_0402_1005Metric | pmod_expansion |
-| C19005 | 10u | C_0603_1608Metric | pmod_expansion |
-| C20001 | 100n | C_0603_1608Metric | power |
-| C20002 | 10u | C_1206_3216Metric | power |
-| C20003 | 10u | C_1206_3216Metric | power |
-| C20004 | 100n | C_0603_1608Metric | power |
-| C20005 | 22u | C_0805_2012Metric | power |
-| C20006 | 22u | C_0805_2012Metric | power |
 | C20007 | 100n | C_0402_1005Metric | power |
 | C20008 | 22u | C_0805_2012Metric | power |
 | C20009 | 100n | C_0603_1608Metric | power |
@@ -1011,11 +1004,6 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | C20012 | 1u | C_0603_1608Metric | power |
 | C20013 | 1u | C_0603_1608Metric | power |
 | C20023 | 22p | C_0603_1608Metric | power |
-| C20024 | 1u | C_0603_1608Metric | power |
-| C20025 | 100n | C_0603_1608Metric | power |
-| C20026 | 22u | C_0805_2012Metric | power |
-| C20027 | 22p | C_0603_1608Metric | power |
-| C20028 | 1u | C_0603_1608Metric | power |
 | C20029 | 100n | C_0402_1005Metric | power |
 | C20030 | 22u | C_0805_2012Metric | power |
 | C20031 | 1u | C_0603_1608Metric | power |
@@ -1045,6 +1033,7 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | C28006 | 16p | C_0402_1005Metric | usb_jtag |
 | C28007 | 100n | C_0402_1005Metric | usb_jtag |
 | C32001 | 100n | C_0402_1005Metric | usbc_otg |
+| C32002 | 22u | C_0805_2012Metric | usbc_otg |
 | C33001 | 100n | C_0402_1005Metric | user_io |
 | C35001 | 22u | C_0805_2012Metric | som_decoupling |
 | C35002 | 22u | C_0805_2012Metric | som_decoupling |
@@ -1068,13 +1057,13 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | C36002 | 10u | C_0603_1608Metric | fan |
 | D15001 | SS34 | D_SMA | lcd |
 | L15001 | 10uH | SWPA4030S100MT | lcd |
-| L20001 | 10uH | SWPA8040S100MT | power |
 | L20002 | 10uH | SWPA8040S100MT | power |
 | L22003 | 10uH | SWPA8040S100MT | power_som |
 | Q20001 | AO3400A | SOT-23 | power |
 | Q36001 | AO3400A | SOT-23 | fan |
 | R1001 | 13k | R_0603_1608Metric | board_aux |
 | R1002 | 100k | R_0402_1005Metric | board_aux |
+| R1003 | 330R | R_0402_1005Metric | board_aux |
 | R1004 | 100k | R_0402_1005Metric | board_aux |
 | R1005 | 4k7 | R_0402_1005Metric | board_aux |
 | R1006 | 4k7 | R_0402_1005Metric | board_aux |
@@ -1084,21 +1073,25 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | R4001 | 100k | R_0402_1005Metric | bringup_en |
 | R4002 | 100k | R_0402_1005Metric | bringup_en |
 | R4003 | 100k | R_0402_1005Metric | bringup_en |
-| R4004 | 100k | R_0402_1005Metric | bringup_en |
-| R5001 | 100k | R_0402_1005Metric | bringup_en_modules |
+| R4005 | 100k | R_0402_1005Metric | bringup_en |
+| R4006 | 100k | R_0402_1005Metric | bringup_en |
 | R5002 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5003 | 100k | R_0402_1005Metric | bringup_en_modules |
+| R5004 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5005 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5006 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5007 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5008 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5009 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5010 | 100k | R_0402_1005Metric | bringup_en_modules |
+| R5011 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5012 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5013 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5014 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5015 | 100k | R_0402_1005Metric | bringup_en_modules |
-| R5019 | 100k | R_0402_1005Metric | bringup_en_modules |
+| R5016 | 100k | R_0402_1005Metric | bringup_en_modules |
+| R5018 | 100k | R_0402_1005Metric | bringup_en_modules |
+| R5020 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5021 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R6001 | 13k | R_0603_1608Metric | bringup_modules |
 | R6002 | 330R | R_0402_1005Metric | bringup_modules |
@@ -1107,31 +1100,35 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | R6005 | 6.8k | R_0603_1608Metric | bringup_modules |
 | R6006 | 330R | R_0402_1005Metric | bringup_modules |
 | R6007 | 13k | R_0603_1608Metric | bringup_modules |
+| R6008 | 330R | R_0402_1005Metric | bringup_modules |
 | R6009 | 6.8k | R_0603_1608Metric | bringup_modules |
 | R6010 | 330R | R_0402_1005Metric | bringup_modules |
+| R6011 | 6.8k | R_0603_1608Metric | bringup_modules |
 | R6012 | 1k | R_0402_1005Metric | bringup_modules |
 | R6013 | 13k | R_0603_1608Metric | bringup_modules |
-| R6014 | 330R | R_0402_1005Metric | bringup_modules |
+| R6015 | 13k | R_0603_1608Metric | bringup_modules |
 | R6016 | 330R | R_0402_1005Metric | bringup_modules |
 | R6017 | 13k | R_0603_1608Metric | bringup_modules |
+| R6018 | 1k | R_0402_1005Metric | bringup_modules |
 | R6019 | 6.8k | R_0603_1608Metric | bringup_modules |
-| R6020 | 1k | R_0402_1005Metric | bringup_modules |
-| R6021 | 10k | R_0402_1005Metric | bringup_modules |
 | R7001 | 100k | R_0402_1005Metric | bringup_rails |
-| R7003 | 100k | R_0402_1005Metric | bringup_rails |
+| R7004 | 4k7 | R_0402_1005Metric | bringup_rails |
 | R7005 | 4k7 | R_0402_1005Metric | bringup_rails |
 | R7006 | 10k | R_0402_1005Metric | bringup_rails |
 | R7007 | 10k | R_0402_1005Metric | bringup_rails |
 | R7008 | 10k | R_0402_1005Metric | bringup_rails |
 | R7009 | 10k | R_0402_1005Metric | bringup_rails |
+| R8001 | 100R | R_0603_1608Metric | camera |
+| R8002 | 100R | R_0603_1608Metric | camera |
+| R8003 | 100R | R_0603_1608Metric | camera |
 | R9001 | 4k7 | R_0402_1005Metric | debug_boot |
 | R9003 | 100R | R_0603_1608Metric | debug_boot |
 | R9004 | 10k | R_0402_1005Metric | debug_boot |
 | R9005 | 10k | R_0402_1005Metric | debug_boot |
-| R9006 | 10k | R_0402_1005Metric | debug_boot |
 | R15001 | 1.5R | R_0603_1608Metric | lcd |
 | R15004 | 100k | R_0402_1005Metric | lcd |
 | R15007 | 22R | R_0603_1608Metric | lcd |
+| R16007 | 330R | R_0402_1005Metric | microsd |
 | R17007 | 10k | R_0402_1005Metric | pd_input |
 | R18001 | 200R | R_0603_1608Metric | pmod |
 | R18003 | 200R | R_0603_1608Metric | pmod |
@@ -1140,24 +1137,17 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | R18008 | 200R | R_0603_1608Metric | pmod |
 | R18009 | 200R | R_0603_1608Metric | pmod |
 | R18011 | 200R | R_0603_1608Metric | pmod |
-| R18012 | 200R | R_0603_1608Metric | pmod |
 | R18013 | 200R | R_0603_1608Metric | pmod |
 | R18015 | 200R | R_0603_1608Metric | pmod |
 | R18016 | 200R | R_0603_1608Metric | pmod |
 | R19001 | 13k | R_0603_1608Metric | pmod_expansion |
 | R19002 | 100k | R_0402_1005Metric | pmod_expansion |
 | R19003 | 330R | R_0402_1005Metric | pmod_expansion |
-| R20001 | 40.2k | R_0603_1608Metric | power |
-| R20002 | 10k | R_0402_1005Metric | power |
-| R20003 | 1k | R_0402_1005Metric | power |
 | R20004 | 23.2k | R_0603_1608Metric | power |
 | R20005 | 10k | R_0402_1005Metric | power |
 | R20006 | 330R | R_0402_1005Metric | power |
 | R20007 | 1k | R_0402_1005Metric | power |
-| R20009 | 330R | R_0402_1005Metric | power |
-| R20010 | 22k | R_0603_1608Metric | power |
-| R20011 | 10R | R_0603_1608Metric | power |
-| R20012 | 1k | R_0402_1005Metric | power |
+| R20008 | 100k | R_0402_1005Metric | power |
 | R20013 | 10R | R_0603_1608Metric | power |
 | R20014 | 22k | R_0603_1608Metric | power |
 | R20015 | 1k | R_0402_1005Metric | power |
@@ -1169,20 +1159,20 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | R22017 | 10R | R_0603_1608Metric | power_som |
 | R22018 | 22k | R_0603_1608Metric | power_som |
 | R22019 | 1k | R_0402_1005Metric | power_som |
+| R23001 | 330R | R_0402_1005Metric | rj45_connector |
 | R27001 | 1k | R_0402_1005Metric | uart_bridge |
 | R27002 | 22k1 | R_0603_1608Metric | uart_bridge |
 | R27003 | 47k5 | R_0603_1608Metric | uart_bridge |
 | R27004 | 1k | R_0402_1005Metric | uart_bridge |
-| R27005 | 330R | R_0402_1005Metric | uart_bridge |
-| R27006 | 1k | R_0402_1005Metric | uart_bridge |
 | R28001 | 10k | R_0402_1005Metric | usb_jtag |
 | R28002 | 10k | R_0402_1005Metric | usb_jtag |
 | R28003 | 10k | R_0402_1005Metric | usb_jtag |
 | R28004 | 100k | R_0402_1005Metric | usb_jtag |
 | R32003 | 100k | R_0402_1005Metric | usbc_otg |
 | R32005 | 100k | R_0402_1005Metric | usbc_otg |
+| R33001 | 1k | R_0402_1005Metric | user_io |
 | R33002 | 200R | R_0603_1608Metric | user_io |
-| R33003 | 200R | R_0603_1608Metric | user_io |
+| R33004 | 200R | R_0603_1608Metric | user_io |
 | R33005 | 10k | R_0402_1005Metric | user_io |
 | R33006 | 10k | R_0402_1005Metric | user_io |
 | R33007 | 10k | R_0402_1005Metric | user_io |
@@ -1191,7 +1181,6 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | R36002 | 100k | R_0402_1005Metric | fan |
 | R36003 | 10k | R_0402_1005Metric | fan |
 | R36004 | 1k | R_0402_1005Metric | fan |
-| R36005 | 1k | R_0402_1005Metric | fan |
 | RS21001 | 10mR | RLM12FTCMR010 | power_mon |
 | RS21002 | 10mR | RLM12FTCMR010 | power_mon |
 | RS21003 | 10mR | RLM12FTCMR010 | power_mon |
@@ -1200,12 +1189,12 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | TP1002 | AUX_I2C_SCL | TestPoint_Pad_D1.5mm | board_aux |
 | TP1003 | AUX_I2C_SDA | TestPoint_Pad_D1.5mm | board_aux |
 | TP4001 | EN_5V0 | TestPoint_Pad_D1.5mm | bringup_en |
-| TP5001 | EN_HDMI_TX | TestPoint_Pad_D1.5mm | bringup_en_modules |
+| TP5002 | EN_HDMI_RX | TestPoint_Pad_D1.5mm | bringup_en_modules |
 | TP5003 | EN_LCD | TestPoint_Pad_D1.5mm | bringup_en_modules |
 | TP5004 | EN_CAM | TestPoint_Pad_D1.5mm | bringup_en_modules |
 | TP5005 | EN_SD | TestPoint_Pad_D1.5mm | bringup_en_modules |
-| TP5007 | EN_PMOD | TestPoint_Pad_D1.5mm | bringup_en_modules |
-| TP5011 | EN_LCD_5V | TestPoint_Pad_D1.5mm | bringup_en_modules |
+| TP5006 | EN_USB | TestPoint_Pad_D1.5mm | bringup_en_modules |
+| TP5008 | EN_USER_LED | TestPoint_Pad_D1.5mm | bringup_en_modules |
 | TP6001 | +3V3_HDMI_TX | TestPoint_Pad_D1.5mm | bringup_modules |
 | TP6002 | +3V3_HDMI_RX | TestPoint_Pad_D1.5mm | bringup_modules |
 | TP6003 | +3V3_LCD | TestPoint_Pad_D1.5mm | bringup_modules |
@@ -1213,11 +1202,10 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | TP6005 | +3V3_SD | TestPoint_Pad_D1.5mm | bringup_modules |
 | TP6006 | +5V_USB | TestPoint_Pad_D1.5mm | bringup_modules |
 | TP6007 | +3V3_PMOD | TestPoint_Pad_D1.5mm | bringup_modules |
+| TP6008 | +3V3_USER_LED | TestPoint_Pad_D1.5mm | bringup_modules |
 | TP6009 | +5V_HDMI_TX | TestPoint_Pad_D1.5mm | bringup_modules |
 | TP6010 | +5V_LCD | TestPoint_Pad_D1.5mm | bringup_modules |
 | TP7001 | +3V3_SC | TestPoint_Pad_D1.5mm | bringup_rails |
-| TP7002 | STM32_I2C2_SDA | TestPoint_Pad_D1.5mm | bringup_rails |
-| TP7003 | STM32_I2C2_SCL | TestPoint_Pad_D1.5mm | bringup_rails |
 | TP8001 | CAM_SCL | TestPoint_Pad_D1.5mm | camera |
 | TP8002 | CAM_SDA | TestPoint_Pad_D1.5mm | camera |
 | TP8003 | CAM_EN | TestPoint_Pad_D1.5mm | camera |
@@ -1225,14 +1213,12 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | TP14001 | +5V_HDMI_TX | TestPoint_Pad_D1.5mm | hdmi_tx |
 | TP14002 | ZYNQ_HDMI_TX_SCL | TestPoint_Pad_D1.5mm | hdmi_tx |
 | TP14003 | ZYNQ_HDMI_TX_SDA | TestPoint_Pad_D1.5mm | hdmi_tx |
-| TP15001 | +5V_LCD | TestPoint_Pad_D1.5mm | lcd |
 | TP15002 | LCD_CTP_SDA | TestPoint_Pad_D1.5mm | lcd |
 | TP15003 | LCD_CTP_SCL | TestPoint_Pad_D1.5mm | lcd |
 | TP16001 | SDIO_CMD | TestPoint_Pad_D1.5mm | microsd |
 | TP16002 | SDIO_CLK | TestPoint_Pad_D1.5mm | microsd |
-| TP17001 | +VBUS_IN | TestPoint_Pad_D1.5mm | pd_input |
 | TP17002 | +VIN | TestPoint_Pad_D1.5mm | pd_input |
-| TP20001 | +5V | TestPoint_Pad_D1.5mm | power |
+| TP19001 | +3V3_PMODX | TestPoint_Pad_D1.5mm | pmod_expansion |
 | TP20002 | +3V3 | TestPoint_Pad_D1.5mm | power |
 | TP20003 | +1V8 | TestPoint_Pad_D1.5mm | power |
 | TP22001 | +5V_SOM | TestPoint_Pad_D1.5mm | power_som |
@@ -1241,6 +1227,7 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | TP28002 | DBG_UART_TXD | TestPoint_Pad_D1.5mm | usb_jtag |
 | TP28003 | DBG_UART_RXD | TestPoint_Pad_D1.5mm | usb_jtag |
 | TP29001 | +5V_DBG | TestPoint_Pad_D1.5mm | usb_jtag_connector |
+| TP32001 | VBUS_OUT_EN | TestPoint_Pad_D1.5mm | usbc_otg |
 | TP36001 | +5V_FAN | TestPoint_Pad_D1.5mm | fan |
 | U1001 | SY6280AAC | SY6280AAC | board_aux |
 | U1002 | PCA9306DCUR | PCA9306DCUR | board_aux |
@@ -1248,10 +1235,12 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | U3002 | RV-3028-C7-32.768kHz-1ppm-TA-QC | RV-3028-C7-32.768kHz-1ppm-TA-QC | board_services |
 | U3003 | TPS3823-33DBVR | TPS3823-33DBVR | board_services |
 | U4001 | SN74LVC1G08 | SOT-23-5 | bringup_en |
+| U4002 | SN74LVC1G08 | SOT-23-5 | bringup_en |
 | U4003 | SN74LVC1G08 | SOT-23-5 | bringup_en |
 | U5001 | SN74LVC1G08 | SOT-23-5 | bringup_en_modules |
 | U5002 | SN74LVC1G08 | SOT-23-5 | bringup_en_modules |
 | U5003 | SN74LVC1G08 | SOT-23-5 | bringup_en_modules |
+| U5004 | SN74LVC1G08 | SOT-23-5 | bringup_en_modules |
 | U5005 | SN74LVC1G08 | SOT-23-5 | bringup_en_modules |
 | U5006 | SN74LVC1G08 | SOT-23-5 | bringup_en_modules |
 | U5007 | SN74LVC1G08 | SOT-23-5 | bringup_en_modules |
@@ -1273,7 +1262,6 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | U11001 | TLV75725PDYDR | TLV75725PDYDR | fmc |
 | U15001 | SY7201ABC | SY7201ABC | lcd |
 | U19001 | SY6280AAC | SY6280AAC | pmod_expansion |
-| U20001 | LM61460AANRJRR | LM61460AANRJRR | power |
 | U20002 | LM61460AANRJRR | LM61460AANRJRR | power |
 | U20003 | AP2112K-1.8 | SOT-23-5 | power |
 | U21001 | INA3221AIRGVR | INA3221AIRGVR | power_mon |
@@ -1288,20 +1276,18 @@ CHECKPOINT: verify +3V3_DBG at TP28001
 | Y28001 | 8MHz | 1C208000BC0R | usb_jtag |
 
 NOTES: diode polarity (D15001): cathode per silkscreen
-NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
+NOTES: pin-1 orientation (46 parts, U/Q refs): dot per silkscreen
 
 ### Step 2 — Top-side SMD (paste + reflow)
 
 ![step 2](../renders/assembly/step_2_top_smd.png)
 
-195 parts (195 top / 0 bottom)
+207 parts (207 top / 0 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
 | BT3001 | KH-CR1220-2 | KH-CR1220-2 | board_services |
 | C2001 | 100n | C_0402_1005Metric | board_qwiic |
-| C4002 | 100n | C_0402_1005Metric | bringup_en |
-| C7003 | 100n | C_0402_1005Metric | bringup_rails |
 | C8001 | 100n | C_0402_1005Metric | camera |
 | C8002 | 10u | C_0603_1608Metric | camera |
 | C10001 | 1n | C_1206_3225Metric | ethernet |
@@ -1309,6 +1295,7 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | C10003 | 1n | C_1206_3225Metric | ethernet |
 | C10004 | 1n | C_1206_3225Metric | ethernet |
 | C10005 | 1n | C_1206_3225Metric | ethernet |
+| C11002 | 100n | C_0402_1005Metric | fmc |
 | C11005 | 100n | C_0402_1005Metric | fmc |
 | C12001 | 100n | C_0402_1005Metric | hdmi_rx |
 | C13001 | 100n | C_0402_1005Metric | hdmi_rx_term |
@@ -1327,9 +1314,22 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | C17001 | 100n | C_0603_1608Metric | pd_input |
 | C17002 | 10u | C_1210_3225Metric | pd_input |
 | C17003 | 47n | C_0603_1608Metric | pd_input |
+| C17004 | 100n | C_0402_1005Metric | pd_input |
 | C18001 | 100n | C_0402_1005Metric | pmod |
 | C18003 | 100n | C_0402_1005Metric | pmod |
 | C19004 | 100n | C_0402_1005Metric | pmod_expansion |
+| C19005 | 10u | C_0603_1608Metric | pmod_expansion |
+| C20001 | 100n | C_0603_1608Metric | power |
+| C20002 | 10u | C_1206_3216Metric | power |
+| C20003 | 10u | C_1206_3216Metric | power |
+| C20004 | 100n | C_0603_1608Metric | power |
+| C20005 | 22u | C_0805_2012Metric | power |
+| C20006 | 22u | C_0805_2012Metric | power |
+| C20024 | 1u | C_0603_1608Metric | power |
+| C20025 | 100n | C_0603_1608Metric | power |
+| C20026 | 22u | C_0805_2012Metric | power |
+| C20027 | 22p | C_0603_1608Metric | power |
+| C20028 | 1u | C_0603_1608Metric | power |
 | C29001 | 10u | C_0603_1608Metric | usb_jtag_connector |
 | C30001 | 100n | C_0402_1005Metric | usb_pd |
 | C30002 | 10u | C_0603_1608Metric | usb_pd |
@@ -1337,7 +1337,6 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | C30004 | 200p | C_0603_1608Metric | usb_pd |
 | C30005 | 200p | C_0603_1608Metric | usb_pd |
 | C31001 | 10u | C_0603_1608Metric | usb_uart_connector |
-| C32002 | 22u | C_0805_2012Metric | usbc_otg |
 | C32003 | 100u | RVT1C101M0605_100UF_16V | usbc_otg |
 | D1001 | red | LED_0201_0603Metric | board_aux |
 | D3001 | green | LED_0201_0603Metric | board_services |
@@ -1369,28 +1368,21 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | D33003 | blue | LED_0603_1608Metric | user_io |
 | D33004 | white | LED_0603_1608Metric | user_io |
 | D36001 | green | LED_0201_0603Metric | fan |
-| R1003 | 330R | R_0402_1005Metric | board_aux |
+| L20001 | 10uH | SWPA8040S100MT | power |
 | R3003 | 10k | R_0402_1005Metric | board_services |
-| R4005 | 100k | R_0402_1005Metric | bringup_en |
-| R4006 | 100k | R_0402_1005Metric | bringup_en |
-| R5004 | 100k | R_0402_1005Metric | bringup_en_modules |
-| R5011 | 100k | R_0402_1005Metric | bringup_en_modules |
-| R5016 | 100k | R_0402_1005Metric | bringup_en_modules |
+| R4004 | 100k | R_0402_1005Metric | bringup_en |
+| R5001 | 100k | R_0402_1005Metric | bringup_en_modules |
 | R5017 | 100k | R_0402_1005Metric | bringup_en_modules |
-| R5018 | 100k | R_0402_1005Metric | bringup_en_modules |
-| R5020 | 100k | R_0402_1005Metric | bringup_en_modules |
-| R6008 | 330R | R_0402_1005Metric | bringup_modules |
-| R6011 | 6.8k | R_0603_1608Metric | bringup_modules |
-| R6015 | 13k | R_0603_1608Metric | bringup_modules |
-| R6018 | 1k | R_0402_1005Metric | bringup_modules |
+| R5019 | 100k | R_0402_1005Metric | bringup_en_modules |
+| R6014 | 330R | R_0402_1005Metric | bringup_modules |
+| R6020 | 1k | R_0402_1005Metric | bringup_modules |
+| R6021 | 10k | R_0402_1005Metric | bringup_modules |
 | R7002 | 100k | R_0402_1005Metric | bringup_rails |
-| R7004 | 4k7 | R_0402_1005Metric | bringup_rails |
-| R8001 | 100R | R_0603_1608Metric | camera |
-| R8002 | 100R | R_0603_1608Metric | camera |
-| R8003 | 100R | R_0603_1608Metric | camera |
+| R7003 | 100k | R_0402_1005Metric | bringup_rails |
 | R8004 | 4k7 | R_0402_1005Metric | camera |
 | R8005 | 4k7 | R_0402_1005Metric | camera |
 | R9002 | 4k7 | R_0402_1005Metric | debug_boot |
+| R9006 | 10k | R_0402_1005Metric | debug_boot |
 | R10001 | 75R | R_0603_1608Metric | ethernet |
 | R10002 | 75R | R_0603_1608Metric | ethernet |
 | R10003 | 75R | R_0603_1608Metric | ethernet |
@@ -1419,7 +1411,6 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | R16004 | 100k | R_0402_1005Metric | microsd |
 | R16005 | 100k | R_0402_1005Metric | microsd |
 | R16006 | 10k | R_0402_1005Metric | microsd |
-| R16007 | 330R | R_0402_1005Metric | microsd |
 | R17003 | 100k | R_0402_1005Metric | pd_input |
 | R17004 | 5.49k | R_0603_1608Metric | pd_input |
 | R17005 | 5.1k | R_0603_1608Metric | pd_input |
@@ -1428,10 +1419,18 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | R18006 | 200R | R_0603_1608Metric | pmod |
 | R18007 | 200R | R_0603_1608Metric | pmod |
 | R18010 | 200R | R_0603_1608Metric | pmod |
+| R18012 | 200R | R_0603_1608Metric | pmod |
 | R18014 | 200R | R_0603_1608Metric | pmod |
-| R20008 | 100k | R_0402_1005Metric | power |
-| R23001 | 330R | R_0402_1005Metric | rj45_connector |
+| R20001 | 40.2k | R_0603_1608Metric | power |
+| R20002 | 10k | R_0402_1005Metric | power |
+| R20003 | 1k | R_0402_1005Metric | power |
+| R20009 | 330R | R_0402_1005Metric | power |
+| R20010 | 22k | R_0603_1608Metric | power |
+| R20011 | 10R | R_0603_1608Metric | power |
+| R20012 | 1k | R_0402_1005Metric | power |
 | R23002 | 330R | R_0402_1005Metric | rj45_connector |
+| R27005 | 330R | R_0402_1005Metric | uart_bridge |
+| R27006 | 1k | R_0402_1005Metric | uart_bridge |
 | R29001 | 5.1k | R_0603_1608Metric | usb_jtag_connector |
 | R29002 | 5.1k | R_0603_1608Metric | usb_jtag_connector |
 | R31001 | 5.1k | R_0603_1608Metric | usb_uart_connector |
@@ -1440,8 +1439,8 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | R32002 | 56k | R_0603_1608Metric | usbc_otg |
 | R32004 | 1k | R_0402_1005Metric | usbc_otg |
 | R32006 | 1k | R_0402_1005Metric | usbc_otg |
-| R33001 | 1k | R_0402_1005Metric | user_io |
-| R33004 | 200R | R_0603_1608Metric | user_io |
+| R33003 | 200R | R_0603_1608Metric | user_io |
+| R36005 | 1k | R_0402_1005Metric | fan |
 | SW1001 | DSHP04TSGER | DSHP04TSGER | board_aux |
 | SW7001 | DSHP04TSGER | DSHP04TSGER | bringup_rails |
 | SW7002 | DSHP08TSGER | DSHP08TSGER | bringup_rails |
@@ -1459,18 +1458,18 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | T10001 | HX5008NLT | HX5008NLT | ethernet |
 | TP4002 | EN_3V3 | TestPoint_Pad_D1.5mm | bringup_en |
 | TP4003 | EN_1V8 | TestPoint_Pad_D1.5mm | bringup_en |
-| TP5002 | EN_HDMI_RX | TestPoint_Pad_D1.5mm | bringup_en_modules |
-| TP5006 | EN_USB | TestPoint_Pad_D1.5mm | bringup_en_modules |
-| TP5008 | EN_USER_LED | TestPoint_Pad_D1.5mm | bringup_en_modules |
+| TP5001 | EN_HDMI_TX | TestPoint_Pad_D1.5mm | bringup_en_modules |
+| TP5007 | EN_PMOD | TestPoint_Pad_D1.5mm | bringup_en_modules |
 | TP5009 | EN_LCD_BL | TestPoint_Pad_D1.5mm | bringup_en_modules |
 | TP5010 | EN_HDMI_TX_5V | TestPoint_Pad_D1.5mm | bringup_en_modules |
-| TP6008 | +3V3_USER_LED | TestPoint_Pad_D1.5mm | bringup_modules |
-| TP19001 | +3V3_PMODX | TestPoint_Pad_D1.5mm | pmod_expansion |
+| TP5011 | EN_LCD_5V | TestPoint_Pad_D1.5mm | bringup_en_modules |
+| TP7002 | STM32_I2C2_SDA | TestPoint_Pad_D1.5mm | bringup_rails |
+| TP7003 | STM32_I2C2_SCL | TestPoint_Pad_D1.5mm | bringup_rails |
+| TP15001 | +5V_LCD | TestPoint_Pad_D1.5mm | lcd |
+| TP17001 | +VBUS_IN | TestPoint_Pad_D1.5mm | pd_input |
+| TP20001 | +5V | TestPoint_Pad_D1.5mm | power |
 | TP28001 | +3V3_DBG | TestPoint_Pad_D1.5mm | usb_jtag |
-| TP32001 | VBUS_OUT_EN | TestPoint_Pad_D1.5mm | usbc_otg |
 | U2001 | USBLC6-2SC6 | USBLC6-2SC6 | board_qwiic |
-| U4002 | SN74LVC1G08 | SOT-23-5 | bringup_en |
-| U5004 | SN74LVC1G08 | SOT-23-5 | bringup_en_modules |
 | U8001 | TPD4E02B04DQAR | TPD4E02B04DQAR | camera |
 | U8002 | TPD4E02B04DQAR | TPD4E02B04DQAR | camera |
 | U12001 | M24C02-WMN6TP | M24C02-WMN6TP | hdmi_rx |
@@ -1489,13 +1488,14 @@ NOTES: pin-1 orientation (45 parts, U/Q refs): dot per silkscreen
 | U18004 | TPD4E1U06 | TPD4E1U06DBVR | pmod |
 | U19002 | TPD4E1U06 | TPD4E1U06DBVR | pmod_expansion |
 | U19003 | TPD4E1U06 | TPD4E1U06DBVR | pmod_expansion |
+| U20001 | LM61460AANRJRR | LM61460AANRJRR | power |
 | U29001 | USBLC6-2SC6 | USBLC6-2SC6 | usb_jtag_connector |
 | U30001 | FUSB302BMPX | WQFN-14-1EP_2.5x2.5mm_P0.5mm_EP1.45x1.45mm | usb_pd |
 | U31001 | USBLC6-2SC6 | USBLC6-2SC6 | usb_uart_connector |
 | U32002 | USBLC6-2SC6 | USBLC6-2SC6 | usbc_otg |
 
 NOTES: diode polarity (30 parts, D refs): cathode per silkscreen
-NOTES: pin-1 orientation (25 parts, U/Q refs): dot per silkscreen
+NOTES: pin-1 orientation (24 parts, U/Q refs): dot per silkscreen
 
 ### Step 3 — Through-hole (short-to-tall)
 
@@ -1539,19 +1539,19 @@ No parts in this step on this board.
 | J36001 | ZX-SH1.0-4PLT | ZX-SH1.0-4PLT | fan | SMD |
 
 NOTES: J2001 ZX-SH1.0-4PLT (QWIIC): mates from above
-NOTES: J8001 SFW15R-1STE1LF (CAM): mating face toward the N board edge
+NOTES: J8001 SFW15R-1STE1LF (CAM): mating face toward the S board edge
 NOTES: J12001 HDMI-019S (HDMI RX): mating face toward the S board edge
-NOTES: J14001 HDMI-019S (HDMI TX): mating face toward the N board edge
-NOTES: J15001 AFC07-S40FCA-00 (LCD): mating face toward the N board edge
-NOTES: J16001 TF-01A (microSD): mating face toward the N board edge
-NOTES: J17001 TYPE-C-31-M-12 (PWR): mating face toward the W board edge
-NOTES: J18001 DS1024-2x6R2 (PMOD): mating face toward the E board edge
-NOTES: J18002 DS1024-2x6R2 (PMOD): mating face toward the E board edge
-NOTES: J19001 DS1024-2x6R2 (PMOD): mating face toward the E board edge
+NOTES: J14001 HDMI-019S (HDMI TX): mating face toward the W board edge
+NOTES: J15001 AFC07-S40FCA-00 (LCD): mating face toward the E board edge
+NOTES: J16001 TF-01A (microSD): mating face toward the W board edge
+NOTES: J17001 TYPE-C-31-M-12 (PWR): mating face toward the E board edge
+NOTES: J18001 DS1024-2x6R2 (PMOD): mating face toward the S board edge
+NOTES: J18002 DS1024-2x6R2 (PMOD): mating face toward the S board edge
+NOTES: J19001 DS1024-2x6R2 (PMOD): mating face toward the W board edge
 NOTES: J23001 KH-5224-8P8C-D (ETH): mates from above
-NOTES: J29001 TYPE-C-31-M-12 (JTAG): mating face toward the E board edge
-NOTES: J31001 TYPE-C-31-M-12 (UART): mating face toward the W board edge
-NOTES: J32002 TYPE-C-31-M-12 (USB OTG): mating face toward the W board edge
+NOTES: J29001 TYPE-C-31-M-12 (JTAG): mating face toward the N board edge
+NOTES: J31001 TYPE-C-31-M-12 (UART): mating face toward the N board edge
+NOTES: J32002 TYPE-C-31-M-12 (USB OTG): mating face toward the N board edge
 NOTES: J36001 ZX-SH1.0-4PLT (ESC PWM): mates from above
 NOTES: J24001, J25002, J26003: DF40C SoM receptacles — the SoM module mates onto them (bring-up section, mate phase)
 

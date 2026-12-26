@@ -246,20 +246,29 @@ static bool try_close_butt_with_target(CleanupSession& session, LayerUnion& lu, 
     return false;
 }
 
-static void process_layer_butt_joints(CleanupSession& session, LayerUnion& lu) {
+static void process_layer_butt_joints(CleanupSession& session, LayerUnion& lu, bool close_same_comp) {
     const World& world = session.world;
     if (lu.tracks.size() < 2) return;
     const std::vector<OverlapPair> overlaps = gather_layer_overlaps(world, lu);
     if (overlaps.empty()) return;
     for (const OverlapPair& ov : overlaps) {
         const std::size_t i = ov.i, j = ov.j;
-        if (lu.find_root(i) == lu.find_root(j)) continue;
+        if (!close_same_comp && lu.find_root(i) == lu.find_root(j)) continue;
         if (!world.present(lu.tracks[i]) || !world.present(lu.tracks[j])) continue;
         const Item ta = world.item(lu.tracks[i]), tb = world.item(lu.tracks[j]);
         if (!NetAudit::compatible(ta, tb) || !touching(ta.shape, tb.shape)) continue;
         if (centerline_contact(ta.shape.core[0], ta.shape.core[1], tb.shape.core[0], tb.shape.core[1])) {
             lu.unite(i, j);
             continue;
+        }
+        if (close_same_comp) {
+            const auto has_open_tip = [&](std::size_t id, const Item& tr) {
+                return track_degree_at(world, session.net, tr.shape.core[0], lu.layer, tr, id) == 0 ||
+                       track_degree_at(world, session.net, tr.shape.core[1], lu.layer, tr, id) == 0;
+            };
+            if (lu.find_root(i) == lu.find_root(j) &&
+                !has_open_tip(lu.tracks[i], ta) && !has_open_tip(lu.tracks[j], tb))
+                continue;
         }
         for (const ButtCand& c : build_butt_cands(session, lu, i, j)) {
             if (c.ep == c.target) {
@@ -269,6 +278,9 @@ static void process_layer_butt_joints(CleanupSession& session, LayerUnion& lu) {
             const Item guest = world.item(lu.tracks[c.g_slot]);
             const Item host = world.item(lu.tracks[c.h_slot]);
             const Nm bridge_rad = std::min(guest.shape.radius, host.shape.radius);
+            const Nm class_min_rad =
+                std::max(session.board.rules.least_track,
+                         session.board.nets[static_cast<std::size_t>(session.net)].min_track) / 2;
             const Point h0 = host.shape.core[0], h1 = host.shape.core[1];
             std::vector<Point> targets{c.target};
             const std::array<Point, 2> host_ends =
@@ -278,7 +290,9 @@ static void process_layer_butt_joints(CleanupSession& session, LayerUnion& lu) {
             }
             bool closed = false;
             for (const Point& tgt : targets) {
-                if (try_close_butt_with_target(session, lu, c, i, j, guest, h0, h1, bridge_rad, tgt)) {
+                if (try_close_butt_with_target(session, lu, c, i, j, guest, h0, h1, bridge_rad, tgt) ||
+                    (close_same_comp && class_min_rad > 0 && class_min_rad < bridge_rad &&
+                     try_close_butt_with_target(session, lu, c, i, j, guest, h0, h1, class_min_rad, tgt))) {
                     closed = true;
                     break;
                 }
@@ -288,7 +302,7 @@ static void process_layer_butt_joints(CleanupSession& session, LayerUnion& lu) {
     }
 }
 
-static void run_snap_butt_joints_for_net(CleanupSession& session) {
+static void run_snap_butt_joints_mode(CleanupSession& session, bool close_same_comp) {
     const World& world = session.world;
     session.init_owned_slot();
     std::map<std::size_t, std::vector<std::size_t>> layer_tracks;
@@ -307,13 +321,26 @@ static void run_snap_butt_joints_for_net(CleanupSession& session) {
         LayerUnion lu;
         lu.layer = layer;
         lu.tracks = std::move(tracks);
-        process_layer_butt_joints(session, lu);
+        process_layer_butt_joints(session, lu, close_same_comp);
     }
+}
+
+static void run_snap_butt_joints_for_net(CleanupSession& session) {
+    run_snap_butt_joints_mode(session, false);
+}
+
+static void run_snap_open_tip_butt_joints_for_net(CleanupSession& session) {
+    run_snap_butt_joints_mode(session, true);
 }
 
 std::size_t snap_butt_joints(World& world, std::vector<State>& states,
                              const std::vector<char>* filter, std::vector<char>* changed) {
     return run_cleanup_states(world, states, filter, changed, run_snap_butt_joints_for_net);
+}
+
+std::size_t snap_open_tip_butt_joints(World& world, std::vector<State>& states,
+                                      const std::vector<char>* filter, std::vector<char>* changed) {
+    return run_cleanup_states(world, states, filter, changed, run_snap_open_tip_butt_joints_for_net);
 }
 
 }

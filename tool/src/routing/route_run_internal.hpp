@@ -283,14 +283,31 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
 std::size_t prune_dangling(World& world, std::vector<State>& states, const std::vector<char>* filter = nullptr, std::vector<char>* changed = nullptr);
 
 std::size_t snap_butt_joints(World& world, std::vector<State>& states, const std::vector<char>* filter = nullptr, std::vector<char>* changed = nullptr);
+std::size_t snap_open_tip_butt_joints(World& world, std::vector<State>& states, const std::vector<char>* filter = nullptr, std::vector<char>* changed = nullptr);
 std::size_t split_t_junctions(World& world, std::vector<State>& states, const std::vector<char>* filter = nullptr, std::vector<char>* changed = nullptr);
 std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std::vector<char>* filter = nullptr, std::vector<char>* changed = nullptr);
 std::size_t final_dedup_and_merge(World& world, std::vector<State>& states, const std::vector<char>* filter = nullptr, std::vector<char>* changed = nullptr);
 std::size_t contract_sub_micron(World& world, std::vector<State>& states, const std::vector<char>* filter = nullptr, std::vector<char>* changed = nullptr);
 
+struct PairReturnRecord {
+    std::vector<std::size_t> via_ids;
+    Point one{};
+    Point two{};
+    int plane = no_net;
+    std::size_t low_ref = 0;
+    std::size_t high_ref = 0;
+    std::vector<std::size_t> ref_layers;
+    Nm start_away = 0;
+    double across_x = 0.0;
+    double across_y = 0.0;
+};
+
 void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_items, const std::vector<std::size_t>& second_items,
-                         const std::string& name, RunReport& report, Keeper* keeper, bool record_bare);
-void stitch_returns(World& world, const PairResult& laid, const std::string& name, RunReport& report, Keeper& keeper);
+                         const std::string& name, RunReport& report, Keeper* keeper, bool record_bare,
+                         std::vector<PairReturnRecord>* recorded = nullptr);
+void stitch_returns(World& world, const PairResult& laid, const std::string& name, RunReport& report, Keeper& keeper,
+                    std::vector<PairReturnRecord>* recorded = nullptr);
+bool restitch_pair_return(World& world, PairReturnRecord& rec, const std::vector<Point>& spurned);
 void stitch_bound_returns(World& world, const std::vector<State>& states, RunReport& report);
 void stitch_signal_returns(World& world, const std::vector<State>& states, RunReport& report);
 

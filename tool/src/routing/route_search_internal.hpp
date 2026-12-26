@@ -73,6 +73,7 @@ inline constexpr std::uint8_t flag_closed = 2;
 inline constexpr std::uint8_t flag_jumped = static_cast<std::uint8_t>(std::uint8_t{1} << 2);
 inline constexpr std::uint8_t flag_drilled = static_cast<std::uint8_t>(std::uint8_t{1} << (2 + 1));
 inline constexpr std::uint8_t flag_flipped = static_cast<std::uint8_t>(std::uint8_t{1} << (2 + 2));
+inline constexpr std::uint8_t flag_bent = static_cast<std::uint8_t>(flag_flipped << 1);
 
 inline constexpr std::uint8_t val_free = 1;
 inline constexpr std::uint8_t val_soft = 2;

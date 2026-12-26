@@ -44,7 +44,7 @@ RunSetup laying_setup(const Board& board, const RunSetup& setup, const std::set<
 }
 
 TrackLaying laid_on(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::set<int>& first = {},
-                    const PreSensed* pre_sensed = nullptr, const std::vector<Item>& extra_held_senses = {}) {
+                    const PreSensed* pre_sensed = nullptr, const std::vector<Item>& extra_held_senses = {}, bool prefer_defer = false) {
     if (!extra_held_senses.empty()) pre_sensed = nullptr;
     TrackLaying out;
     std::optional<Board> loaded;
@@ -145,6 +145,50 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             << ", refused=" << (dst.refused == no_net ? "none" : target_board.nets[static_cast<std::size_t>(dst.refused)].name) << ")";
         log_track_step(oss.str());
     };
+    const auto try_deferred_senses = [&](TrackLaying& dst) -> bool {
+        lay_rails(board, true, dst);
+        if (dst.refused == no_net) {
+            const std::string rails_text = dst.copper.empty() ? planned : copper_into(planned, board, dst.copper, planned_family);
+            const Board with_rails = loaded_board(rails_text, project, setup);
+            lay_senses(rails_text, with_rails, dst);
+        }
+        if (dst.refused == no_net) {
+            dst.deferred_senses = true;
+            return true;
+        }
+        if (dst.sensed.count(dst.refused) != 0) {
+            std::set<int> priority_senses;
+            for (const NetOutcome& net : dst.nets)
+                if (sensing.count(net.net) != 0 && !net.failure.empty()) priority_senses.insert(net.net);
+            if (!priority_senses.empty() && priority_senses.size() < sensing.size()) {
+                std::set<int> remaining_senses;
+                for (const int net : sensing)
+                    if (priority_senses.count(net) == 0) remaining_senses.insert(net);
+                TrackLaying staged;
+                lay_senses_subset(planned, board, priority_senses, staged);
+                if (staged.refused == no_net) {
+                    const std::string prio_text = staged.sense.empty() ? planned : copper_into(planned, board, staged.sense, sensed_family);
+                    const Board with_prio = loaded_board(prio_text, project, setup);
+                    lay_rails(with_prio, true, staged);
+                    if (staged.refused == no_net && !remaining_senses.empty()) {
+                        const std::string rails_text = staged.copper.empty() ? prio_text : copper_into(prio_text, with_prio, staged.copper, planned_family);
+                        const Board with_rails = loaded_board(rails_text, project, setup);
+                        lay_senses_subset(rails_text, with_rails, remaining_senses, staged);
+                    }
+                    if (staged.refused == no_net) {
+                        staged.deferred_senses = true;
+                        dst = std::move(staged);
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    };
+    if (prefer_defer && !sensing.empty() && !rails.empty()) {
+        TrackLaying deferred;
+        if (try_deferred_senses(deferred)) return deferred;
+    }
     if (!sensing.empty()) {
         if (pre_sensed != nullptr) {
             for (const NetOutcome& net : pre_sensed->run_nets) {
@@ -185,39 +229,10 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
         }
         return false;
     };
-    if (out.refused != no_net && rails.count(out.refused) != 0 && !sensing.empty() && !rails.empty() && !out.sense.empty() &&
+    if (!prefer_defer && out.refused != no_net && rails.count(out.refused) != 0 && !sensing.empty() && !rails.empty() && !out.sense.empty() &&
         refused_involves_sense()) {
         TrackLaying retry;
-        lay_rails(board, true, retry);
-        if (retry.refused == no_net) {
-            const std::string rails_text = retry.copper.empty() ? planned : copper_into(planned, board, retry.copper, planned_family);
-            const Board with_rails = loaded_board(rails_text, project, setup);
-            lay_senses(rails_text, with_rails, retry);
-        }
-        if (retry.refused == no_net) return retry;
-        if (retry.sensed.count(retry.refused) != 0) {
-            std::set<int> priority_senses;
-            for (const NetOutcome& net : retry.nets)
-                if (sensing.count(net.net) != 0 && !net.failure.empty()) priority_senses.insert(net.net);
-            if (!priority_senses.empty() && priority_senses.size() < sensing.size()) {
-                std::set<int> remaining_senses;
-                for (const int net : sensing)
-                    if (priority_senses.count(net) == 0) remaining_senses.insert(net);
-                TrackLaying staged;
-                lay_senses_subset(planned, board, priority_senses, staged);
-                if (staged.refused == no_net) {
-                    const std::string prio_text = staged.sense.empty() ? planned : copper_into(planned, board, staged.sense, sensed_family);
-                    const Board with_prio = loaded_board(prio_text, project, setup);
-                    lay_rails(with_prio, true, staged);
-                    if (staged.refused == no_net && !remaining_senses.empty()) {
-                        const std::string rails_text = staged.copper.empty() ? prio_text : copper_into(prio_text, with_prio, staged.copper, planned_family);
-                        const Board with_rails = loaded_board(rails_text, project, setup);
-                        lay_senses_subset(rails_text, with_rails, remaining_senses, staged);
-                    }
-                    if (staged.refused == no_net) return staged;
-                }
-            }
-        }
+        if (try_deferred_senses(retry)) return retry;
         if (retry.refused != out.refused && retry.sensed.count(retry.refused) == 0 && rails.count(retry.refused) != 0) {
             const auto joined_rails = [&](const TrackLaying& laying) {
                 std::size_t count = 0;
@@ -427,10 +442,22 @@ std::string with_laid(const std::string& planned, const Board& board, const Trac
 }
 
 TrackLaying laid_in_order(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, std::set<int>& leading,
-                          const PreSensed* pre_sensed, const std::vector<Item>& extra_held_senses) {
+                          const PreSensed* pre_sensed, const std::vector<Item>& extra_held_senses, bool prefer_defer) {
     std::set<int> rails;
     for (const auto& entry : off) rails.insert(entry.first);
-    TrackLaying out = laid_on(planned, project, setup, off, {}, pre_sensed, extra_held_senses);
+    std::set<int> valid_leading;
+    for (const int net : leading)
+        if (rails.count(net) != 0) valid_leading.insert(net);
+    if (!valid_leading.empty()) {
+        TrackLaying hinted = laid_on(planned, project, setup, off, valid_leading, pre_sensed, extra_held_senses, prefer_defer);
+        if (hinted.refused == no_net) {
+            leading = valid_leading;
+            hinted.leading_used = leading;
+            return hinted;
+        }
+    }
+    leading.clear();
+    TrackLaying out = laid_on(planned, project, setup, off, {}, pre_sensed, extra_held_senses, prefer_defer);
     if (out.refused != no_net && rails.count(out.refused) != 0) {
         const std::string clause = " shut in by the copper of ";
         std::string blocker;
@@ -443,7 +470,7 @@ TrackLaying laid_in_order(const std::string& planned, const Board& board, const 
         }
         if (!blocker.empty()) {
             const std::string behind = board.nets[static_cast<std::size_t>(out.refused)].name;
-            TrackLaying again = laid_on(planned, project, setup, off, {out.refused}, pre_sensed, extra_held_senses);
+            TrackLaying again = laid_on(planned, project, setup, off, {out.refused}, pre_sensed, extra_held_senses, prefer_defer || out.deferred_senses);
             if (again.refused == no_net) {
                 leading = {out.refused};
                 out = std::move(again);
@@ -452,16 +479,17 @@ TrackLaying laid_in_order(const std::string& planned, const Board& board, const 
                 out.why += "; an order question between " + behind + " and " + blocker + ": with " + behind + " laid first, " + board.nets[static_cast<std::size_t>(again.refused)].name + " fails: " + again.why;
         }
     }
+    out.leading_used = leading;
     return out;
 }
 
 TrackLaying lay_tracks_with(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held,
-                            const std::vector<Item>& extra_held_senses) {
+                            const std::vector<Item>& extra_held_senses, const std::set<int>& seed_leading, bool seed_defer) {
     std::set<int> rails;
     for (const auto& entry : off) rails.insert(entry.first);
-    std::set<int> leading;
+    std::set<int> leading = seed_leading;
     const std::string route_base = extra_held.empty() ? planned : copper_into(planned, board, extra_held, planned_family);
-    TrackLaying out = laid_in_order(route_base, board, project, setup, off, leading, nullptr, extra_held_senses);
+    TrackLaying out = laid_in_order(route_base, board, project, setup, off, leading, nullptr, extra_held_senses, seed_defer);
     if (out.refused == no_net && (!out.copper.empty() || !out.sense.empty())) {
         const DropRoom before = drop_room(planned, project, setup);
         const auto lost = [&](const TrackLaying& laying) {
@@ -509,7 +537,8 @@ TrackLaying lay_tracks_with(const std::string& planned, const Board& board, cons
                 std::vector<Item> held = extra_held;
                 for (const std::size_t pad : held_pads) held.insert(held.end(), before.copper.at(pad).begin(), before.copper.at(pad).end());
                 std::cerr << "[route-rails] drop_hold round " << round << ": held_pads=" << held_pads.size() << " held_items=" << held.size() << "\n" << std::flush;
-                TrackLaying again = laid_on(copper_into(planned, board, held, planned_family), project, setup, off, leading, nullptr, extra_held_senses);
+                TrackLaying again = laid_on(copper_into(planned, board, held, planned_family), project, setup, off, leading, nullptr, extra_held_senses, out.deferred_senses);
+                again.leading_used = leading;
                 if (again.refused != no_net) {
                     out = std::move(again);
                     break;
@@ -582,7 +611,7 @@ TrackLaying lay_tracks_with(const std::string& planned, const Board& board, cons
 }
 
 TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held,
-                       const std::vector<Item>& extra_held_senses) {
+                       const std::vector<Item>& extra_held_senses, const std::set<int>& seed_leading, bool seed_defer) {
     const auto started = std::chrono::steady_clock::now();
     if (off.empty() && setup.taps.empty()) return {};
     const Board board = loaded_board(planned, project, setup);
@@ -591,7 +620,7 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
     if (extra_held.empty() && extra_held_senses.empty() && !off.empty()) {
         const std::vector<Item> proactive = proactive_single_layer_witnesses(board, setup, off);
         if (!proactive.empty()) {
-            TrackLaying with_pro = lay_tracks_with(planned, board, project, setup, off, proactive);
+            TrackLaying with_pro = lay_tracks_with(planned, board, project, setup, off, proactive, {}, seed_leading, seed_defer);
             if (with_pro.refused == no_net) {
                 with_pro.held = proactive;
                 out = std::move(with_pro);
@@ -620,7 +649,7 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
         }
     }
     if (!laid) {
-        out = lay_tracks_with(planned, board, project, setup, off, extra_held, extra_held_senses);
+        out = lay_tracks_with(planned, board, project, setup, off, extra_held, extra_held_senses, seed_leading, seed_defer);
         if (out.refused == no_net && !extra_held.empty()) out.held = extra_held;
     }
     out.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();

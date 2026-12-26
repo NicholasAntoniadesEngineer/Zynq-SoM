@@ -67,10 +67,12 @@ std::string read_string(const JsonNode& obj, const std::string& key, const std::
 }
 
 void parse_build_section(const JsonNode& build, PerfConfig& out) {
-    reject_unknown_keys(build, {"cpu_arch", "thin_lto", "simd", "build_jobs"}, "perf config 'build'");
+    reject_unknown_keys(build, {"cpu_arch", "thin_lto", "simd", "pgo", "allocator", "build_jobs"}, "perf config 'build'");
     out.build.cpu_arch = read_string(build, "cpu_arch", out.build.cpu_arch);
     out.build.thin_lto = read_bool(build, "thin_lto", out.build.thin_lto);
     out.build.simd = read_string(build, "simd", out.build.simd);
+    out.build.pgo = read_string(build, "pgo", out.build.pgo);
+    out.build.allocator = read_string(build, "allocator", out.build.allocator);
     const std::size_t jobs = read_count(build, "build_jobs", out.build.build_jobs);
     if (jobs > 0) out.build.build_jobs = jobs;
 }

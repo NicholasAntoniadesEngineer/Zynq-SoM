@@ -1,12 +1,21 @@
 #include "route_run_driver_internal.hpp"
 
 #include <algorithm>
+#include <array>
 #include <iomanip>
+#include <map>
 #include <set>
 #include <sstream>
 #include <unordered_map>
 
 namespace schgen::route::run_detail {
+namespace {
+
+constexpr NamedConstant pair_span_solo_fail_cap{"pair_span_solo_fail_cap", 2, "failures", "policy",
+    "repeated failures of the same differential pair span across rounds before capping later attempts to speculative budget and skipping yield retries"};
+[[maybe_unused]] constexpr std::array route_run_driver_pairs_apply_registry{pair_span_solo_fail_cap};
+
+}
 
 struct BestPairSnapshot {
     std::vector<std::size_t> removed_pre;
@@ -27,12 +36,31 @@ static std::vector<CoupleMade> lay_pairs_round(DriverContext& ctx, const std::ve
                                                const std::vector<std::vector<PairSpan>>& couple_spans,
                                                const std::optional<GlobalPlan>& pair_global, std::size_t spec_budget,
                                                const std::vector<std::size_t>& order, bool first_round,
-                                               std::vector<char>& solo_failed, std::set<std::pair<std::size_t, std::size_t>>& solo_span_failed) {
+                                               std::size_t promoted_prefix, std::vector<char>& solo_failed,
+                                               std::set<std::pair<std::size_t, std::size_t>>& solo_span_failed,
+                                               std::map<std::pair<std::size_t, std::size_t>, std::size_t>& span_fail_count) {
+    const std::size_t fail_cap = static_cast<std::size_t>(pair_span_solo_fail_cap.value);
     std::vector<CoupleMade> made(ctx.couples.size());
+    std::size_t prior_coupled = 0;
     for (std::size_t order_index = 0; order_index < order.size(); ++order_index) {
         const std::size_t couple = order[order_index];
         made[couple] = lay_single_couple_spans(ctx, bridges, couple_spans, pair_global, spec_budget,
                                                couple, order_index, first_round, solo_failed, solo_span_failed);
+        const CoupleMade& entry = made[couple];
+        const bool in_promoted = !first_round && order_index < promoted_prefix;
+        bool all_spans_solo_failed = !entry.spans.empty();
+        for (std::size_t slot = 0; slot < entry.spans.size(); ++slot) {
+            if (entry.spans[slot].coupled) {
+                all_spans_solo_failed = false;
+                continue;
+            }
+            const std::size_t fails = ++span_fail_count[{couple, slot}];
+            if (in_promoted || fails >= fail_cap) solo_span_failed.insert({couple, slot});
+            if (solo_span_failed.count({couple, slot}) == 0) all_spans_solo_failed = false;
+        }
+        if (!entry.spans.empty() && entry.coupled_spans == 0 && ((in_promoted && prior_coupled == 0) || all_spans_solo_failed))
+            solo_failed[couple] = 1;
+        prior_coupled += entry.coupled_spans;
     }
     return made;
 }
@@ -129,15 +157,49 @@ struct CoupleAccum {
     std::string missed;
 };
 
+static void dedup_coincident_vias(World& world, std::vector<std::size_t>& ids) {
+    std::vector<std::size_t> kept;
+    kept.reserve(ids.size());
+    for (const std::size_t id : ids) {
+        if (!world.present(id)) continue;
+        const Item& item = world.item(id);
+        if (item.kind != ItemKind::via) {
+            kept.push_back(id);
+            continue;
+        }
+        bool covered = false;
+        world.each_meeting(item, [&](std::size_t other_id) {
+            if (covered || other_id == id || !world.present(other_id)) return;
+            const Item& other = world.item(other_id);
+            if (other.kind != ItemKind::via || other.net != item.net) return;
+            if (other.shape.core[0] != item.shape.core[0]) return;
+            if (other.first > item.first || other.last < item.last) return;
+            if (other.drill < item.drill || other.shape.radius < item.shape.radius) return;
+            const bool strictly_better = other.first < item.first || other.last > item.last ||
+                                         other.drill > item.drill || other.shape.radius > item.shape.radius;
+            if (strictly_better || other_id < id) covered = true;
+        });
+        if (covered) {
+            world.remove(id);
+        } else {
+            kept.push_back(id);
+        }
+    }
+    ids = std::move(kept);
+}
+
 static CoupleAccum record_coupled_spans_for_couple(DriverContext& ctx, std::size_t one_idx, State& one, State& two,
                                                    const CoupleMade& entry) {
     CoupleAccum acc;
-    for (const PairResult& laid : entry.spans) {
-        if (!laid.coupled) {
-            remove_pair_result_items(ctx.world, laid);
-            acc.missed += (acc.missed.empty() ? "" : "; ") + laid.why;
+    for (const PairResult& raw_laid : entry.spans) {
+        if (!raw_laid.coupled) {
+            remove_pair_result_items(ctx.world, raw_laid);
+            acc.missed += (acc.missed.empty() ? "" : "; ") + raw_laid.why;
             continue;
         }
+        PairResult laid = raw_laid;
+        dedup_coincident_vias(ctx.world, laid.first_items);
+        dedup_coincident_vias(ctx.world, laid.second_items);
         ctx.report.coupled_length += laid.coupled_length;
         ctx.report.breakout_length += laid.loose_length;
         acc.total_coupled += laid.coupled_length;
@@ -151,7 +213,7 @@ static CoupleAccum record_coupled_spans_for_couple(DriverContext& ctx, std::size
         one.items.insert(one.items.end(), laid.first_items.begin(), laid.first_items.end());
         two.paths.push_back({laid.second_items, laid.second_length, laid.vias, true, laid.second_trunk});
         two.items.insert(two.items.end(), laid.second_items.begin(), laid.second_items.end());
-        stitch_returns(ctx.world, laid, net_name(ctx, one_idx), ctx.report, *ctx.keeper_holder);
+        stitch_returns(ctx.world, laid, net_name(ctx, one_idx), ctx.report, *ctx.keeper_holder, &ctx.pair_returns);
     }
     return acc;
 }
@@ -310,7 +372,7 @@ std::optional<RunReport> finalize_pairs_and_rehome(DriverContext& ctx, const std
     for (const std::size_t couple : best_order)
         finalize_single_couple(ctx, couple, couple_bridges[couple], couple_spans[couple], made[couple]);
     record_part(ctx, "pairs");
-    plan_full_global(ctx);
+    if (!ctx.setup.pairs_only) plan_full_global(ctx);
     tell(ctx, "pairs coupled " + std::to_string(ctx.report.coupled_pairs) + " of " + std::to_string(ctx.couples.size()) +
               ", lattice points " + std::to_string(ctx.report.opened));
     ctx.report.held = ctx.keeper_holder->held;
@@ -340,21 +402,26 @@ static std::vector<CoupleMade> run_pair_rounds(DriverContext& ctx, const std::ve
         ctx.states = saved_pair_states;
         ctx.setup.search.lanes = saved_lanes;
     };
+    std::map<std::pair<std::size_t, std::size_t>, std::size_t> span_fail_count;
     std::vector<std::size_t> order = best_order;
     tell(ctx, "pair_round 0 start (" + std::to_string(order.size()) + " pairs)");
-    std::vector<CoupleMade> made = lay_pairs_round(ctx, couple_bridges, couple_spans, pair_global, spec_budget, order, true, solo_failed, solo_span_failed);
+    std::vector<CoupleMade> made = lay_pairs_round(ctx, couple_bridges, couple_spans, pair_global, spec_budget, order, true,
+                                                   0, solo_failed, solo_span_failed, span_fail_count);
     std::size_t best = coupled_in(made), best_round = 0, last_round = 0;
     std::optional<BestPairSnapshot> best_snap;
     tell(ctx, "pair_round 0 done (" + std::to_string(best) + "/" + std::to_string(laying) + " spans)");
     std::vector<std::vector<std::size_t>> tried{order};
     for (std::size_t round = 1; round < static_cast<std::size_t>(constants::pair_rounds.value) && coupled_in(made) < laying; ++round) {
-        std::stable_partition(order.begin(), order.end(), [&](std::size_t couple) { return !made[couple].all_coupled; });
+        const auto split_it = std::stable_partition(order.begin(), order.end(), [&](std::size_t couple) { return !made[couple].all_coupled; });
+        const std::size_t promoted_prefix = static_cast<std::size_t>(std::distance(order.begin(), split_it));
+        const std::set<std::size_t> prev_uncoupled(order.begin(), split_it);
         if (std::find(tried.begin(), tried.end(), order) != tried.end()) break;
         tried.push_back(order);
         if (!best_snap) best_snap = capture_pair_snapshot(ctx, before_items, pre_present, 0, made);
         restore_before_pairs();
         tell(ctx, "pair_round " + std::to_string(round) + " start");
-        made = lay_pairs_round(ctx, couple_bridges, couple_spans, pair_global, spec_budget, order, false, solo_failed, solo_span_failed);
+        made = lay_pairs_round(ctx, couple_bridges, couple_spans, pair_global, spec_budget, order, false,
+                               promoted_prefix, solo_failed, solo_span_failed, span_fail_count);
         last_round = round;
         ++ctx.report.pair_rounds;
         const std::size_t cur_coupled = coupled_in(made);
@@ -364,6 +431,11 @@ static std::vector<CoupleMade> run_pair_rounds(DriverContext& ctx, const std::ve
             best_order = order;
             best_round = round;
             if (best < laying) best_snap = capture_pair_snapshot(ctx, before_items, pre_present, round, made);
+        } else {
+            std::set<std::size_t> cur_uncoupled;
+            for (const std::size_t couple : order)
+                if (!made[couple].all_coupled) cur_uncoupled.insert(couple);
+            if (cur_uncoupled == prev_uncoupled) break;
         }
     }
     if (last_round != best_round && best_snap) {

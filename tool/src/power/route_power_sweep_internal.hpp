@@ -125,6 +125,12 @@ std::optional<std::pair<int, MovedRail>> moved_to_tracks(const Board& board, con
 std::optional<std::pair<int, MovedRail>> move_sensed_pour_to_tracks(const Board& board, const std::string& rail_class,
                                                                    const std::vector<PowerPlan>& plans, std::size_t sweep,
                                                                    int culprit);
+std::optional<std::pair<int, MovedRail>> move_poured_rail_to_tracks(const Board& board, const std::string& rail_class,
+                                                                    const std::vector<PowerPlan>& plans, std::size_t sweep,
+                                                                    int culprit, const std::string& reason_suffix,
+                                                                    bool allow_wider_track);
+int find_unreachable_plane_net(const std::string& planned_text, const JsonNode& project, const RunSetup& setup,
+                               const std::vector<PowerPlan>& plans, const std::map<int, TrackedRail>& off);
 std::map<int, TrackedRail> left_to_tracks(const Board& board, const std::string& rail_class,
                                           const std::vector<std::size_t>& layers);
 std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class, const std::map<int, TrackedRail>& tracked);

@@ -1,6 +1,6 @@
 CONTRACT COVERAGE: 21 wired(gated) / 0 inert-met / 0 inert-VIOLATED  (authored SI/PI intent not yet placer-enforced)
   board_qwiic            WIRED-gated      2 chk  0 viol  
-  camera                 WIRED-gated      7 chk  0 viol  
+  camera                 WIRED-gated      6 chk  0 viol  
   ethernet               WIRED-gated      6 chk  0 viol  
   fmc                    WIRED-gated      4 chk  0 viol  
   hdmi_rx                WIRED-gated      9 chk  0 viol  

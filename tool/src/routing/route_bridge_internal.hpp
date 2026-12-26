@@ -26,6 +26,8 @@ struct TrackLaying {
     std::vector<Item> held;
     std::vector<NetOutcome> nets;
     std::set<int> sensed;
+    std::set<int> leading_used;
+    bool deferred_senses = false;
     int refused = no_net;
     std::string why;
     double seconds = 0;
@@ -51,11 +53,11 @@ PreSensed build_pre_sensed(const std::string& planned, const JsonNode& project, 
 std::string own_fault(const CheckReport& bare, const std::string& handed, const JsonNode& project, const RunSetup& setup);
 std::string with_laid(const std::string& planned, const Board& board, const TrackLaying& laying);
 TrackLaying laid_in_order(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, std::set<int>& leading,
-                          const PreSensed* pre_sensed = nullptr, const std::vector<Item>& extra_held_senses = {});
+                          const PreSensed* pre_sensed = nullptr, const std::vector<Item>& extra_held_senses = {}, bool prefer_defer = false);
 TrackLaying lay_tracks_with(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held,
-                            const std::vector<Item>& extra_held_senses = {});
+                            const std::vector<Item>& extra_held_senses = {}, const std::set<int>& seed_leading = {}, bool seed_defer = false);
 TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held = {},
-                       const std::vector<Item>& extra_held_senses = {});
+                       const std::vector<Item>& extra_held_senses = {}, const std::set<int>& seed_leading = {}, bool seed_defer = false);
 std::vector<Item> shut_corridor_witness(const Board& base_board, const World& base_world, const RunSetup& setup, const ShutPad& shut,
                                         const std::vector<Item>* prefer_avoid = nullptr);
 bool any_shut_still_blocked(const std::string& board_text, const JsonNode& project, const RunSetup& setup, const std::vector<ShutPad>& shut);

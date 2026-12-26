@@ -263,6 +263,46 @@ SeedRun plan_seed_run(SweepContext& ctx, const PowerSite& site, const std::map<i
     return run;
 }
 
+bool is_unreachable_plane_refusal(const TrackLaying& laying) {
+    return laying.refused != no_net && laying.why.find("plane pour unreachable") != std::string::npos;
+}
+
+bool check_dead_plane_puddle(SweepContext& ctx, std::size_t sweep_index, const std::map<int, TrackedRail>& off, SeedRun& run) {
+    const int dead_net = find_unreachable_plane_net(run.planned, ctx.project, ctx.setup, run.laid.plans, off);
+    if (dead_net == no_net) return false;
+    run.tracks.refused = dead_net;
+    run.tracks.why = "plane pour unreachable by any pin via after rail tracks";
+    run.trial.held = false;
+    std::ostringstream line;
+    line << "[pour_rails] sweep " << sweep_index << " seed " << run.trial.seed
+         << ": dead plane puddle " << net_name(ctx.board, dead_net) << " (0 accessible vias)";
+    sweep_log(ctx, line.str());
+    return true;
+}
+
+bool try_move_refused_poured_rail(SweepContext& ctx, const std::vector<Sweep>& sweeps, std::size_t sweep_index,
+                                  const TrackLaying& laying, int culprit, std::map<int, MovedRail>& moved,
+                                  const std::map<int, std::string>& poured) {
+    if (ctx.tracked.count(culprit) != 0 || moved.count(culprit) != 0 || poured.count(culprit) != 0) return false;
+    const Sweep& sweep = sweeps.back();
+    const bool dead_puddle = is_unreachable_plane_refusal(laying);
+    if (!dead_puddle && laying.sensed.count(culprit) == 0) return false;
+    const std::optional<std::pair<int, MovedRail>> moved_rail = dead_puddle
+        ? move_poured_rail_to_tracks(ctx.board, ctx.rail_class, sweep.laid[sweep.choice.kept].plans, sweeps.size() - 1,
+                                     culprit, " (moved because its plane pour was unreachable by any pin via)", true)
+        : move_sensed_pour_to_tracks(ctx.board, ctx.rail_class, sweep.laid[sweep.choice.kept].plans, sweeps.size() - 1, culprit);
+    if (!moved_rail) return false;
+    std::ostringstream line;
+    line << std::fixed << std::setprecision(3) << "[pour_rails] sweep " << sweep_index
+         << (dead_puddle ? ": moved dead-puddle rail " : ": moved poured rail ") << net_name(ctx.board, culprit)
+         << (dead_puddle ? " to outer copper" : " to outer copper after planned sense-track refusal")
+         << " (pour=" << layout::to_mm(moved_rail->second.rail.pour)
+         << " mm, track=" << layout::to_mm(moved_rail->second.rail.track) << " mm)";
+    sweep_log(ctx, line.str());
+    moved.insert(*moved_rail);
+    return true;
+}
+
 void judge_seed_run(SweepContext& ctx, std::size_t sweep_index, const std::map<int, TrackedRail>& off,
                     const std::function<std::size_t()>& reserve_ready_workers, SeedRun& run) {
     if (!run.trial.ample || !run.fault.empty()) return;
@@ -298,6 +338,7 @@ void judge_seed_run(SweepContext& ctx, std::size_t sweep_index, const std::map<i
         run.trial.held = false;
         return;
     }
+    if (check_dead_plane_puddle(ctx, sweep_index, off, run)) return;
     if (ctx.options.skip_route_ready) return;
     const std::size_t ready_workers = std::max<std::size_t>(1, reserve_ready_workers());
     {
@@ -314,7 +355,10 @@ void judge_seed_run(SweepContext& ctx, std::size_t sweep_index, const std::map<i
              << " rr0 +" << dt << "s: " << msg;
         sweep_log(ctx, line.str());
     };
-    run.ready = route_ready(run.planned, ctx.project, ready_setup, ready_workers);
+    ReadyOptions ready_options;
+    ready_options.threads = ready_workers;
+    ready_options.capture_pairs_checkpoint = true;
+    run.ready = route_ready(run.planned, ctx.project, ready_setup, ready_options);
     run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
     run.trial.held = run.ready->ready();
     log_route_ready_result(ctx, sweep_index, seed, 0, "", *run.ready, run.judging);
@@ -393,21 +437,8 @@ bool advance_sweep_state(SweepContext& ctx, const std::vector<Sweep>& sweeps, st
         int culprit = laying.refused;
         if (bare_refused && unchecked.size() == 1 && moved.count(unchecked.front()) != 0 && bare_checked.count(laying.refused) != 0)
             culprit = unchecked.front();
-        if (!bare_refused && laying.sensed.count(culprit) != 0 && ctx.tracked.count(culprit) == 0 &&
-            moved.count(culprit) == 0 && poured.count(culprit) == 0) {
-            const std::optional<std::pair<int, MovedRail>> move_sense =
-                move_sensed_pour_to_tracks(ctx.board, ctx.rail_class, sweep.laid[sweep.choice.kept].plans, sweeps.size() - 1, culprit);
-            if (move_sense) {
-                std::ostringstream line;
-                line << std::fixed << std::setprecision(3) << "[pour_rails] sweep " << sweep_index
-                     << ": moved poured rail " << net_name(ctx.board, culprit)
-                     << " to outer copper after planned sense-track refusal (pour=" << layout::to_mm(move_sense->second.rail.pour)
-                     << " mm, track=" << layout::to_mm(move_sense->second.rail.track) << " mm)";
-                sweep_log(ctx, line.str());
-                moved.insert(*move_sense);
-                return true;
-            }
-        }
+        if (!bare_refused && try_move_refused_poured_rail(ctx, sweeps, sweep_index, laying, culprit, moved, poured))
+            return true;
         if ((ctx.tracked.count(culprit) == 0 && moved.count(culprit) == 0) || poured.count(culprit) != 0) return false;
         moved.erase(culprit);
         const std::string reason = culprit == laying.refused
@@ -467,7 +498,7 @@ PowerSeedTrial record_seed_trial(SweepContext& ctx, const std::map<int, TrackedR
     sweep.faults.push_back(run.fault);
     PowerSeedTrial trial = run.trial;
     trial.seed = idx;
-    if (sweep.tracks.back().tried && sweep.tracks.back().refused != no_net) {
+    if (sweep.tracks.back().tried && sweep.tracks.back().refused != no_net && !is_unreachable_plane_refusal(sweep.tracks.back())) {
         if (!sweep.bare) {
             std::set<int> leading;
             sweep.bare = laid_in_order(ctx.board_text, ctx.board, ctx.project, ctx.setup, off, leading, get_bare_sensed(ctx));

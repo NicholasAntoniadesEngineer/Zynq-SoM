@@ -1,0 +1,14 @@
+{
+  "id": "carrier_s3_pair_hdmi_rx_d0",
+  "kind": "pairs",
+  "tier": "cropped",
+  "board": "",
+  "target_nets": ["HDMI_RX_D0_P", "HDMI_RX_D0_N"],
+  "target_pins": [],
+  "only_nets": ["HDMI_RX_D0_P", "HDMI_RX_D0_N"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "expect_pass": false
+}

@@ -90,7 +90,16 @@ static void run_cleanup_post_passes(DriverContext& ctx, CleanupTotals& totals, s
         }
     }
     std::vector<char> weld_dirty(n, 0);
-    const std::size_t w_post = run_guarded_pass(ctx, weld_micro_stubs_and_pad_grazes, nullptr, &weld_dirty, guarded_faults);
+    std::size_t w_post = run_guarded_pass(ctx, weld_micro_stubs_and_pad_grazes, nullptr, &weld_dirty, guarded_faults);
+    if (ctx.stated.only.empty()) {
+        std::vector<char> tip_dirty(n, 0);
+        const std::size_t tip_closed = run_guarded_pass(ctx, snap_open_tip_butt_joints, nullptr, &tip_dirty, guarded_faults);
+        if (tip_closed > 0) {
+            totals.butt += tip_closed;
+            w_post += tip_closed;
+            merge_dirty_masks(weld_dirty, tip_dirty, weld_dirty);
+        }
+    }
     if (w_post > 0) {
         totals.snapped += w_post;
         totals.split += run_guarded_pass(ctx, split_t_junctions, &weld_dirty, &weld_dirty, guarded_faults);

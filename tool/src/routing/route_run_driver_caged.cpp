@@ -21,7 +21,8 @@ static std::vector<std::size_t> build_hard_firm(const DriverContext& ctx, std::s
     for (std::size_t s_i = 0; s_i < ctx.states.size(); ++s_i) {
         if (s_i == failed) continue;
         const State& oth = ctx.states[s_i];
-        if (oth.coupled) {
+        const bool big_rail = oth.planned_rail && oth.job.terminals.size() > static_cast<std::size_t>(planned_rail_nudge_max_pins.value);
+        if (oth.coupled || big_rail) {
             hard_firm.insert(hard_firm.end(), oth.items.begin(), oth.items.end());
             for (const std::vector<std::size_t>& st_ids : oth.stubs) hard_firm.insert(hard_firm.end(), st_ids.begin(), st_ids.end());
             continue;
@@ -273,6 +274,17 @@ static bool reroute_lifted_caged_blockers(DriverContext& ctx, NegotiationState& 
     return true;
 }
 
+static bool planned_rails_intact(const DriverContext& ctx, const std::vector<State>& before,
+                                 const std::vector<std::size_t>& blockers) {
+    for (const std::size_t b_idx : blockers) {
+        if (!before[b_idx].planned_rail) continue;
+        const State& ost = ctx.states[b_idx];
+        if (ost.outcome.joined < before[b_idx].outcome.joined) return false;
+        if (!load_of(ctx.world, ost.items, BranchCluster::finished).sound) return false;
+    }
+    return true;
+}
+
 static bool execute_caged_reroute_step(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
                                        std::size_t caged_round, std::size_t failed,
                                        const std::vector<std::size_t>& blockers,
@@ -310,7 +322,8 @@ static bool execute_caged_reroute_step(DriverContext& ctx, NegotiationState& neg
         return false;
     const std::size_t now = joined_now(ctx);
     const std::pair<std::size_t, std::size_t> found_faults = now > snap.had ? faults_now(ctx) : snap.faults;
-    if (now > snap.had && found_faults.first <= snap.faults.first && (now < total_links || found_faults.second <= snap.faults.second)) {
+    if (now > snap.had && found_faults.first <= snap.faults.first && planned_rails_intact(ctx, snap.states, blockers) &&
+        (now < total_links || found_faults.second <= snap.faults.second)) {
         ctx.known_faults = found_faults;
         ctx.report.ripped += blockers.size() + sub_ripped;
         ++round_recovered;
@@ -358,6 +371,181 @@ static bool try_caged_blocker_recovery(DriverContext& ctx, NegotiationState& neg
     return false;
 }
 
+static std::vector<std::size_t> collect_blocking_return_records(const DriverContext& ctx, std::size_t failed,
+                                                                std::optional<std::size_t> target_term,
+                                                                const std::vector<std::size_t>& hit_items) {
+    if (ctx.pair_returns.empty()) return {};
+    const std::size_t cap = static_cast<std::size_t>(caged_return_relocate_cap.value);
+    const double reach = static_cast<double>(caged_return_relocate_reach.value);
+    std::map<std::size_t, std::size_t> via_to_rec;
+    for (std::size_t r = 0; r < ctx.pair_returns.size(); ++r)
+        for (const std::size_t vid : ctx.pair_returns[r].via_ids)
+            if (ctx.world.present(vid)) via_to_rec[vid] = r;
+    std::vector<std::size_t> picked;
+    for (const std::size_t hid : hit_items) {
+        const auto found = via_to_rec.find(hid);
+        if (found == via_to_rec.end()) continue;
+        if (std::find(picked.begin(), picked.end(), found->second) == picked.end()) {
+            picked.push_back(found->second);
+            if (picked.size() >= cap) return picked;
+        }
+    }
+    const State& open_st = ctx.states[failed];
+    std::vector<Point> anchors;
+    if (target_term) {
+        anchors.push_back(open_st.job.terminals[*target_term].centre);
+    } else {
+        std::vector<std::size_t> joined_tree, unjoined_terms;
+        collect_non_plane_probe_targets(ctx.world, open_st, joined_tree, unjoined_terms);
+        for (const std::size_t ut : unjoined_terms) anchors.push_back(open_st.job.terminals[ut].centre);
+    }
+    std::vector<std::pair<double, std::size_t>> nearby;
+    for (std::size_t r = 0; r < ctx.pair_returns.size(); ++r) {
+        if (std::find(picked.begin(), picked.end(), r) != picked.end()) continue;
+        double best_d = reach + 1.0;
+        for (const std::size_t vid : ctx.pair_returns[r].via_ids) {
+            if (!ctx.world.present(vid)) continue;
+            const Point vp = ctx.world.item(vid).shape.core[0];
+            for (const Point& a : anchors) best_d = std::min(best_d, length_of(vp, a));
+        }
+        if (best_d <= reach) nearby.emplace_back(best_d, r);
+    }
+    std::sort(nearby.begin(), nearby.end());
+    for (const auto& [dist, r] : nearby) {
+        (void)dist;
+        if (picked.size() >= cap) break;
+        picked.push_back(r);
+    }
+    return picked;
+}
+
+static bool has_nearby_pair_return(const DriverContext& ctx, std::size_t failed) {
+    if (ctx.pair_returns.empty()) return false;
+    const State& st = ctx.states[failed];
+    if (!st.job.plane) {
+        return !collect_blocking_return_records(ctx, failed, std::nullopt, st.wall_items).empty();
+    }
+    for (std::size_t t_i = 0; t_i < st.done.size(); ++t_i) {
+        if (!st.done[t_i] && !collect_blocking_return_records(ctx, failed, t_i, st.wall_items).empty()) return true;
+    }
+    return false;
+}
+
+static void probe_return_relocation_targets(DriverContext& ctx, const RunSetup& talks, std::size_t failed,
+                                            std::optional<std::size_t> target_term,
+                                            const std::vector<std::size_t>& hard_firm,
+                                            std::vector<std::size_t>& rec_indices, std::vector<std::size_t>& blockers,
+                                            std::vector<std::size_t>& hit_items, std::vector<std::size_t>& self_pour_hits) {
+    std::vector<std::size_t> saved_pour_blockers;
+    std::vector<Item> collected_pour_probes;
+    std::vector<int> blocker_nets;
+    const SearchSetup probe_s = build_caged_probe_setup(ctx, talks, hard_firm, {});
+    const std::size_t max_caged_blockers = static_cast<std::size_t>(caged_recovery_max_blockers.value);
+    if (target_term)
+        probe_caged_plane_term(ctx, failed, *target_term, 0, probe_s, collected_pour_probes, hit_items, self_pour_hits, blocker_nets);
+    else
+        probe_caged_non_plane(ctx, failed, 0, probe_s, max_caged_blockers, saved_pour_blockers, collected_pour_probes, hit_items, blocker_nets);
+    rec_indices = collect_blocking_return_records(ctx, failed, target_term, hit_items);
+    for (const int bnet : blocker_nets) {
+        if (blockers.size() >= max_caged_blockers) break;
+        const auto fit = ctx.index_of.find(bnet);
+        if (fit == ctx.index_of.end() || fit->second == failed || ctx.states[fit->second].coupled) continue;
+        const bool big_rail = ctx.states[fit->second].planned_rail &&
+                              ctx.states[fit->second].job.terminals.size() > static_cast<std::size_t>(planned_rail_nudge_max_pins.value);
+        if (big_rail) continue;
+        if (std::find(blockers.begin(), blockers.end(), fit->second) == blockers.end()) blockers.push_back(fit->second);
+    }
+}
+
+static bool execute_return_relocation_subset(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
+                                             std::size_t caged_round, std::size_t failed,
+                                             const std::vector<std::size_t>& rec_subset,
+                                             std::vector<std::size_t> blockers, std::vector<std::size_t> hit_items,
+                                             const std::vector<std::size_t>& self_pour_hits,
+                                             std::size_t& round_recovered, bool& stopped_early) {
+    const std::size_t total_links = links_now(ctx);
+    const DriverSnapshot snap = DriverSnapshot::capture(ctx, true);
+    const std::vector<PairReturnRecord> saved_returns = ctx.pair_returns;
+    std::map<std::size_t, std::vector<Point>> spurned_by_rec;
+    for (const std::size_t r : rec_subset) {
+        for (const std::size_t vid : ctx.pair_returns[r].via_ids) {
+            if (!ctx.world.present(vid)) continue;
+            const Item via_item = ctx.world.item(vid);
+            spurned_by_rec[r].push_back(via_item.shape.core[0]);
+            ctx.world.each_meeting(via_item, [&](std::size_t other_id) {
+                if (other_id == vid || other_id < ctx.board.fixed.size() || !ctx.world.present(other_id)) return;
+                const Item& other = ctx.world.item(other_id);
+                if (other.net != via_item.net || other.kind == ItemKind::keepout) return;
+                if (std::find(hit_items.begin(), hit_items.end(), other_id) == hit_items.end()) hit_items.push_back(other_id);
+                const auto fit = ctx.index_of.find(other.net);
+                if (fit != ctx.index_of.end() && fit->second != failed && !ctx.states[fit->second].coupled &&
+                    std::find(blockers.begin(), blockers.end(), fit->second) == blockers.end())
+                    blockers.push_back(fit->second);
+            });
+            ctx.world.remove(vid);
+        }
+        ctx.pair_returns[r].via_ids.clear();
+    }
+    std::set<std::size_t> lifted_stubs;
+    std::set<int> blocker_net_set;
+    if (!blockers.empty() || !self_pour_hits.empty())
+        lift_caged_blockers(ctx, failed, blockers, hit_items, self_pour_hits, lifted_stubs, blocker_net_set);
+    std::vector<Lane> live_lanes, prio_lanes;
+    for (const Lane& ln : snap.all_lanes) {
+        if (lifted_stubs.count(ln.stub) != 0) continue;
+        live_lanes.push_back(ln);
+        if (blocker_net_set.count(ln.net) == 0 && ln.net != ctx.states[failed].job.net) prio_lanes.push_back(ln);
+    }
+    init_active_lanes(ctx, prio_lanes);
+    RunSetup prio = talks;
+    prio.negotiate = false;
+    prio.search.firm.clear();
+    route_with_dam_fallback(ctx, prio, ctx.states[failed]);
+    init_active_lanes(ctx, live_lanes);
+    bool ok = ctx.states[failed].outcome.joined > snap.states[failed].outcome.joined;
+    std::size_t sub_ripped = 0;
+    if (ok && !blockers.empty())
+        ok = reroute_lifted_caged_blockers(ctx, neg, talks, caged_round, failed, blockers, sub_ripped, stopped_early);
+    if (stopped_early) return false;
+    for (std::size_t slot = 0; ok && slot < rec_subset.size(); ++slot)
+        ok = restitch_pair_return(ctx.world, ctx.pair_returns[rec_subset[slot]], spurned_by_rec[rec_subset[slot]]);
+    if (ok) {
+        const std::size_t now = joined_now(ctx);
+        const std::pair<std::size_t, std::size_t> found_faults = now > snap.had ? faults_now(ctx) : snap.faults;
+        if (now > snap.had && found_faults.first <= snap.faults.first && planned_rails_intact(ctx, snap.states, blockers) &&
+            (now < total_links || found_faults.second <= snap.faults.second)) {
+            ctx.known_faults = found_faults;
+            ctx.report.ripped += blockers.size() + sub_ripped;
+            ++round_recovered;
+            tell(ctx, "caged return relocation round " + std::to_string(caged_round + 1) + " kept " + net_name(ctx, failed) +
+                      ": joined " + std::to_string(now) + " against " + std::to_string(snap.had) + ", faults " +
+                      std::to_string(found_faults.second));
+            return true;
+        }
+    }
+    snap.restore(ctx, true);
+    ctx.pair_returns = saved_returns;
+    return false;
+}
+
+static bool try_caged_return_via_relocation(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
+                                            std::size_t caged_round, std::size_t failed,
+                                            std::optional<std::size_t> target_term,
+                                            const std::vector<std::size_t>& hard_firm,
+                                            std::size_t& round_recovered, bool& stopped_early) {
+    if (ctx.pair_returns.empty()) return false;
+    std::vector<std::size_t> rec_indices, blockers, hit_items, self_pour_hits;
+    probe_return_relocation_targets(ctx, talks, failed, target_term, hard_firm, rec_indices, blockers, hit_items, self_pour_hits);
+    for (std::size_t take = 1; take <= rec_indices.size(); ++take) {
+        const std::vector<std::size_t> subset(rec_indices.begin(), rec_indices.begin() + static_cast<std::ptrdiff_t>(take));
+        if (execute_return_relocation_subset(ctx, neg, talks, caged_round, failed, subset, blockers, hit_items,
+                                             self_pour_hits, round_recovered, stopped_early))
+            return true;
+        if (stopped_early) return false;
+    }
+    return false;
+}
+
 bool run_caged_recovery_stage(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
                               const std::function<bool(const State&)>& doomed_fixed_only) {
     const std::size_t max_caged_opens = static_cast<std::size_t>(caged_recovery_max_opens.value);
@@ -367,7 +555,8 @@ bool run_caged_recovery_stage(DriverContext& ctx, NegotiationState& neg, const R
         if (rem_opens == 0 || rem_opens > max_caged_opens) break;
         std::vector<std::size_t> open_now;
         for (std::size_t idx = 0; idx < ctx.states.size(); ++idx)
-            if (open_state(ctx.states[idx]) && !doomed_fixed_only(ctx.states[idx])) open_now.push_back(idx);
+            if (open_state(ctx.states[idx]) && (!doomed_fixed_only(ctx.states[idx]) || has_nearby_pair_return(ctx, idx)))
+                open_now.push_back(idx);
         if (open_now.empty()) break;
         std::size_t round_recovered = 0;
         for (const std::size_t failed : open_now) {
@@ -412,6 +601,11 @@ bool run_caged_recovery_stage(DriverContext& ctx, NegotiationState& neg, const R
                 if (open_state(ctx.states[failed]) && (!target_term || !ctx.states[failed].done[*target_term]))
                     try_saturated_pour_reinforcement(ctx, talks, caged_round, failed, target_term, hard_firm,
                                                      collected_pour_probes, round_recovered);
+                if (open_state(ctx.states[failed]) && (!target_term || !ctx.states[failed].done[*target_term])) {
+                    try_caged_return_via_relocation(ctx, neg, talks, caged_round, failed, target_term, hard_firm,
+                                                    round_recovered, stopped_early);
+                    if (stopped_early) return false;
+                }
             }
         }
         if (round_recovered == 0) break;

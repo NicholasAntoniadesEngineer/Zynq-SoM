@@ -27,9 +27,14 @@ constexpr NamedConstant orphan_move_max_track{"orphan_move_max_track", 800000, "
     "maximum outer-copper track width for an orphaned zero-corridor rail to move itself to outer tracks before evicting healthy plane rails"};
 constexpr NamedConstant orphan_move_max_pins{"orphan_move_max_pins", 20, "pins", "policy",
     "maximum pin count for an orphaned zero-corridor rail to move itself to outer tracks before evicting healthy plane rails"};
+constexpr NamedConstant dead_puddle_max_joined{"dead_puddle_max_joined", 4, "pins", "policy",
+    "maximum plane-joined pin count for a low-coverage plane puddle to be tested for zero over-plane via drops and auto-evicted to outer tracks"};
+constexpr NamedConstant dead_puddle_pin_ratio{"dead_puddle_pin_ratio", 4, "ratio", "policy",
+    "minimum ratio of total rail pins to plane-joined pins identifying a tiny low-coverage plane puddle candidate for dead-puddle eviction"};
 [[maybe_unused]] constexpr std::array route_power_sweep_local_registry{
     extreme_pour_outer_ratio, extreme_pour_width_floor, extreme_pour_max_sinks,
-    extreme_pour_max_pads, extreme_pour_max_vias, orphan_move_max_track, orphan_move_max_pins};
+    extreme_pour_max_pads, extreme_pour_max_vias, orphan_move_max_track, orphan_move_max_pins,
+    dead_puddle_max_joined, dead_puddle_pin_ratio};
 
 }
 
@@ -156,6 +161,93 @@ std::optional<std::pair<int, MovedRail>> orphaned_rail_self_move(const Board& bo
     return picked;
 }
 
+bool is_tap_terminal_items(const Board& board, const std::vector<std::size_t>& items) {
+    for (const std::size_t id : items) {
+        const auto tap = board.taps.find(board.fixed[id].owner);
+        if (tap == board.taps.end()) continue;
+        if (std::any_of(items.begin(), items.end(), [&](std::size_t other) { return board.fixed[other].owner == tap->second; })) continue;
+        return true;
+    }
+    return false;
+}
+
+bool terminal_over_own_plane(const World& world, int net, const std::vector<std::size_t>& items) {
+    const Board& board = world.board();
+    for (const std::size_t id : items) {
+        const Box bound = board.fixed[id].shape.bound();
+        const Point at{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+        for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+            const Layer& on = board.rules.layers[layer];
+            if (on.kind == LayerKind::plane && on.carries(net) && on.net_at(at, world.plane(layer)) == net) return true;
+        }
+    }
+    return false;
+}
+
+double terminal_amps_on_board(const Board& board, const std::vector<std::size_t>& items) {
+    std::set<std::string> seen;
+    double amps = 0.0;
+    for (const std::size_t id : items) {
+        const Item& item = board.fixed[id];
+        if (item.kind != ItemKind::pad || board.taps.count(item.owner) != 0 || !seen.insert(item.owner).second) continue;
+        const auto stated = board.pin_current.find(item.owner);
+        if (stated != board.pin_current.end()) amps += std::abs(stated->second);
+    }
+    return amps;
+}
+
+bool drop_holds_pour(World& world, int net, const SearchSetup& search, const std::vector<std::size_t>& sources,
+                     const Path& first_path, double amps) {
+    if (amps <= 0.0) return true;
+    const std::size_t mark = world.mark();
+    SearchSetup second = search;
+    for (const Item& item : first_path.items) {
+        world.add(item);
+        if (item.kind == ItemKind::via) second.spurned.push_back(item.shape.core[0]);
+    }
+    bool ok = world.pour_holds(net);
+    if (!ok) {
+        const SearchResult extra = find_plane_drop(world, second, net, sources);
+        if (extra.path) {
+            for (const Item& item : extra.path->items) world.add(item);
+            ok = world.pour_holds(net);
+        }
+    }
+    world.rollback(mark);
+    return ok;
+}
+
+bool plane_net_reachable(World& world, const SearchSetup& probe_search, std::size_t full_budget,
+                         const JoinJob& job, bool tiny_puddle) {
+    if (!job.planted.empty()) return true;
+    const Board& board = world.board();
+    std::vector<const std::vector<std::size_t>*> over_plane, off_plane;
+    for (const std::vector<std::size_t>& terminal : job.terminals) {
+        if (is_tap_terminal_items(board, terminal)) continue;
+        if (terminal_over_own_plane(world, job.net, terminal)) over_plane.push_back(&terminal);
+        else off_plane.push_back(&terminal);
+    }
+    if (over_plane.empty() && off_plane.empty()) return true;
+    const auto can_drop = [&](const std::vector<std::size_t>& term) {
+        SearchResult dropped = find_plane_drop(world, probe_search, job.net, term);
+        SearchSetup used = probe_search;
+        if (!dropped.path && dropped.exhausted && full_budget > probe_search.budget) {
+            used.budget = full_budget;
+            dropped = find_plane_drop(world, used, job.net, term);
+        }
+        if (dropped.path) {
+            return drop_holds_pour(world, job.net, used, term, *dropped.path, terminal_amps_on_board(board, term));
+        }
+        return dropped.exhausted;
+    };
+    for (const std::vector<std::size_t>* term : over_plane)
+        if (can_drop(*term)) return true;
+    if (tiny_puddle && !over_plane.empty()) return false;
+    for (const std::vector<std::size_t>* term : off_plane)
+        if (can_drop(*term)) return true;
+    return false;
+}
+
 }
 
 std::optional<Box> pin_bounding_box(const Board& board, int net) {
@@ -238,20 +330,26 @@ std::optional<std::pair<int, MovedRail>> moved_to_tracks(const Board& board, con
     return donor_for_tight_rail(board, heaviest, poured, sweep, *tight_plan, *tight_rail, std::numeric_limits<double>::infinity());
 }
 
-std::optional<std::pair<int, MovedRail>> move_sensed_pour_to_tracks(const Board& board, const std::string& rail_class, const std::vector<PowerPlan>& plans, std::size_t sweep, int culprit) {
+std::optional<std::pair<int, MovedRail>> move_poured_rail_to_tracks(const Board& board, const std::string& rail_class,
+                                                                    const std::vector<PowerPlan>& plans, std::size_t sweep,
+                                                                    int culprit, const std::string& reason_suffix,
+                                                                    bool allow_wider_track) {
     const std::map<int, TrackedRail> heaviest = heaviest_rail_currents(board, rail_class);
     const auto found = heaviest.find(culprit);
-    if (found == heaviest.end()) return std::nullopt;
+    if (!allow_wider_track && found == heaviest.end()) return std::nullopt;
     const std::size_t last = board.rules.layers.size() - 1;
     for (const PowerPlan& plan : plans) {
         for (const RailReport& rail : plan.rails) {
             if (rail.net != culprit) continue;
             const bool inner = plan.layer > 0 && plan.layer < last;
-            const Nm pour_w = rail.needed > 0 ? rail.needed : width_for(found->second.amps, board.rules.layers[plan.layer].copper, inner);
-            const Nm track_w = outer_track(board, culprit, found->second.amps);
-            if (track_w >= pour_w) return std::nullopt;
-            TrackedRail sized = found->second;
-            sized.pin += " (moved because its sense track was blocked on the pour)";
+            TrackedRail sized = found != heaviest.end() ? found->second : TrackedRail{"the pins on it", 0.0, 0, 0};
+            const Nm pour_w = rail.needed > 0
+                ? rail.needed
+                : (sized.amps > 0.0 ? width_for(sized.amps, board.rules.layers[plan.layer].copper, inner)
+                                    : board.rules.classes[board.nets[static_cast<std::size_t>(culprit)].net_class].track);
+            const Nm track_w = outer_track(board, culprit, sized.amps);
+            if (!allow_wider_track && track_w >= pour_w) return std::nullopt;
+            sized.pin += reason_suffix;
             sized.pour = pour_w;
             sized.track = track_w;
             const Nm room = rail.needed > 0 ? rail.corridor : pour_w;
@@ -259,6 +357,52 @@ std::optional<std::pair<int, MovedRail>> move_sensed_pour_to_tracks(const Board&
         }
     }
     return std::nullopt;
+}
+
+std::optional<std::pair<int, MovedRail>> move_sensed_pour_to_tracks(const Board& board, const std::string& rail_class, const std::vector<PowerPlan>& plans, std::size_t sweep, int culprit) {
+    return move_poured_rail_to_tracks(board, rail_class, plans, sweep, culprit,
+                                      " (moved because its sense track was blocked on the pour)", false);
+}
+
+int find_unreachable_plane_net(const std::string& planned_text, const JsonNode& project, const RunSetup& setup,
+                               const std::vector<PowerPlan>& plans, const std::map<int, TrackedRail>& off) {
+    if (plans.empty()) return no_net;
+    const Board board = loaded_board(planned_text, project, setup);
+    World world(board);
+    struct RailCheck {
+        std::size_t max_pins = 0;
+        std::size_t max_joined = 0;
+    };
+    std::map<int, RailCheck> checks;
+    for (const PowerPlan& plan : plans) {
+        for (const RailReport& rail : plan.rails) {
+            if (rail.pins == 0 || rail.net == no_net || off.count(rail.net) != 0 || board.references.count(rail.net) != 0) continue;
+            if (rail.net < 0 || static_cast<std::size_t>(rail.net) >= board.nets.size()) continue;
+            RailCheck& entry = checks[rail.net];
+            entry.max_pins = std::max(entry.max_pins, rail.pins);
+            entry.max_joined = std::max(entry.max_joined, rail.joined);
+        }
+    }
+    if (checks.empty()) return no_net;
+    const std::vector<JoinJob> jobs = join_jobs(world);
+    std::map<int, const JoinJob*> job_by_net;
+    for (const JoinJob& job : jobs) job_by_net[job.net] = &job;
+    SearchSetup probe_search = setup.search;
+    probe_search.narrowest = true;
+    probe_search.guide = nullptr;
+    probe_search.tolls = nullptr;
+    probe_search.lanes.clear();
+    probe_search.budget = std::min(probe_search.budget, static_cast<std::size_t>(constants::probe_budget.value));
+    const std::size_t puddle_joined_cap = static_cast<std::size_t>(dead_puddle_max_joined.value);
+    const std::size_t puddle_ratio = static_cast<std::size_t>(dead_puddle_pin_ratio.value);
+    for (const auto& [net, entry] : checks) {
+        const auto found = job_by_net.find(net);
+        if (found == job_by_net.end() || !found->second->plane) continue;
+        const bool tiny_puddle = entry.max_joined > 0 && entry.max_joined <= puddle_joined_cap &&
+                                 entry.max_joined * puddle_ratio < entry.max_pins;
+        if (!plane_net_reachable(world, probe_search, setup.search.budget, *found->second, tiny_puddle)) return net;
+    }
+    return no_net;
 }
 
 std::map<int, TrackedRail> left_to_tracks(const Board& board, const std::string& rail_class, const std::vector<std::size_t>& layers) {

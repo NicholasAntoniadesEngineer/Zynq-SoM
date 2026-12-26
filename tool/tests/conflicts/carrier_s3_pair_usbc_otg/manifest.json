@@ -1,0 +1,14 @@
+{
+  "id": "carrier_s3_pair_usbc_otg",
+  "kind": "pairs",
+  "tier": "cropped",
+  "board": "",
+  "target_nets": ["/usbc_otg/USBC_DP_CONN", "/usbc_otg/USBC_DM_CONN"],
+  "target_pins": [],
+  "only_nets": ["/usbc_otg/USBC_DP_CONN", "/usbc_otg/USBC_DM_CONN"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "expect_pass": false
+}

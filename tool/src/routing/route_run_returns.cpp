@@ -330,7 +330,8 @@ struct LiveMainIslands {
 namespace run_detail {
 
 void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_items, const std::vector<std::size_t>& second_items,
-                         const std::string& name, RunReport& report, Keeper* keeper, bool record_bare) {
+                         const std::string& name, RunReport& report, Keeper* keeper, bool record_bare,
+                         std::vector<PairReturnRecord>* recorded) {
     const Board& board = world.board();
     std::vector<std::size_t> ups, downs;
     std::set<std::size_t> seen_up, seen_down;
@@ -429,6 +430,7 @@ void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_ite
                    via_vip_inset_ok(world, drilled);
         };
         std::size_t seated = 0;
+        std::vector<std::size_t> placed_ids;
         const std::array sym_turns{std::make_pair(1.0, 0.0), std::make_pair(constants::half_turn.value, constants::half_turn.value), std::make_pair(constants::half_turn.value, -constants::half_turn.value), std::make_pair(0.0, 1.0)};
         for (const auto& [turn_x, turn_y] : sym_turns) {
             const double way_x = across_x * turn_x - across_y * turn_y, way_y = across_x * turn_y + across_y * turn_x;
@@ -450,6 +452,7 @@ void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_ite
                     return {one_via, two_via};
                 });
                 if (stitched.empty()) continue;
+                placed_ids.insert(placed_ids.end(), stitched.begin(), stitched.end());
                 seated = 2;
             }
             if (seated != 0) break;
@@ -471,7 +474,10 @@ void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_ite
                             if (!laid_sound(world, mark, {hole})) return {};
                             return {hole};
                         });
-                        if (!placed.empty()) return true;
+                        if (!placed.empty()) {
+                            placed_ids.insert(placed_ids.end(), placed.begin(), placed.end());
+                            return true;
+                        }
                     }
                 return first_lattice_site(base, start_away, std::min(search_limit, static_cast<Nm>(constants::signal_return_reach.value)), [&](Point at) {
                     const Item drilled = via(board, plane, at);
@@ -483,6 +489,7 @@ void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_ite
                         if (!laid_sound(world, mark, {hole})) return {};
                         return {hole};
                     });
+                    if (!placed.empty()) placed_ids.insert(placed_ids.end(), placed.begin(), placed.end());
                     return !placed.empty();
                 });
             };
@@ -493,12 +500,109 @@ void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_ite
             if (record_bare && !has_existing) report.bare_changes.push_back(where + ": no room for a return via on each side within " + std::to_string(layout::to_mm(max_return)) + " mm");
         } else {
             ++report.returns;
+            if (recorded && !placed_ids.empty()) {
+                recorded->push_back(PairReturnRecord{
+                    std::move(placed_ids), one, two, plane, low_ref, high_ref,
+                    std::vector<std::size_t>(ref_layers.begin(), ref_layers.end()),
+                    start_away, across_x, across_y});
+            }
         }
     }
 }
 
-void stitch_returns(World& world, const PairResult& laid, const std::string& name, RunReport& report, Keeper& keeper) {
-    stitch_pair_returns(world, laid.first_items, laid.second_items, name, report, &keeper, false);
+void stitch_returns(World& world, const PairResult& laid, const std::string& name, RunReport& report, Keeper& keeper,
+                    std::vector<PairReturnRecord>* recorded) {
+    stitch_pair_returns(world, laid.first_items, laid.second_items, name, report, &keeper, false, recorded);
+}
+
+static bool has_existing_pair_return(const World& world, const PairReturnRecord& rec) {
+    const Nm existing_reach = static_cast<Nm>(constants::pair_return_existing.value);
+    const Point mid{(rec.one.x + rec.two.x) / 2, (rec.one.y + rec.two.y) / 2};
+    const Nm probe_r = existing_reach + static_cast<Nm>(std::ceil(length_of(rec.one, rec.two) / 2.0));
+    const Item probe{ItemKind::via, rec.plane, rec.low_ref, rec.high_ref, disc(mid, probe_r), 0, {}};
+    bool already = false;
+    world.each_meeting(probe, [&](std::size_t other_id) -> bool {
+        const Item& other = world.item(other_id);
+        if (other.net != rec.plane) return true;
+        if (other.kind != ItemKind::via && !(other.kind == ItemKind::pad && other.first != other.last)) return true;
+        if (other.first <= rec.low_ref && other.last >= rec.high_ref &&
+            std::min(length_of(centre_of(other), rec.one), length_of(centre_of(other), rec.two)) <= static_cast<double>(existing_reach)) {
+            already = true;
+            return false;
+        }
+        return true;
+    });
+    return already;
+}
+
+static bool restitch_via_fits(const World& world, const PairReturnRecord& rec, const LiveMainIslands& live_islands,
+                              const std::vector<Point>& spurned, const Item& drilled) {
+    const Board& board = world.board();
+    if (std::find(spurned.begin(), spurned.end(), drilled.shape.core[0]) != spurned.end()) return false;
+    if (drilled.first > rec.low_ref || drilled.last < rec.high_ref || !within(drilled.shape, board.outline, board.rules.edge_clearance)) return false;
+    if (in_same_net_tht_thermal_moat(world, drilled)) return false;
+    for (const std::size_t rl : rec.ref_layers)
+        if (!board.rules.layers[rl].holds(rec.plane, drilled.shape.core[0], drilled.shape.radius, world.plane(rl)) ||
+            !live_islands.on_main_plane(rl, drilled))
+            return false;
+    return !overlaps_existing_hole(world, drilled) && !world.conflict(drilled) && world.pierces_safely(drilled) &&
+           world.has_pad_mask_dam(drilled, static_cast<Nm>(constants::mask_dam_gap.value), static_cast<Nm>(constants::vip_edge_inset.value)) &&
+           via_vip_inset_ok(world, drilled);
+}
+
+bool restitch_pair_return(World& world, PairReturnRecord& rec, const std::vector<Point>& spurned) {
+    if (has_existing_pair_return(world, rec)) {
+        rec.via_ids.clear();
+        return true;
+    }
+    const Board& board = world.board();
+    const Nm max_return = static_cast<Nm>(constants::return_reach.value);
+    const Nm step = static_cast<Nm>(constants::lattice_pitch.value);
+    LiveMainIslands live_islands(world);
+    std::vector<std::size_t> placed_ids;
+    const std::array sym_turns{std::make_pair(1.0, 0.0), std::make_pair(constants::half_turn.value, constants::half_turn.value),
+                               std::make_pair(constants::half_turn.value, -constants::half_turn.value), std::make_pair(0.0, 1.0)};
+    for (const auto& [turn_x, turn_y] : sym_turns) {
+        const double way_x = rec.across_x * turn_x - rec.across_y * turn_y, way_y = rec.across_x * turn_y + rec.across_y * turn_x;
+        for (Nm away = rec.start_away; away <= max_return && placed_ids.empty(); away += step) {
+            const Point left{rec.one.x - static_cast<Nm>(std::llround(way_x * static_cast<double>(away))),
+                             rec.one.y - static_cast<Nm>(std::llround(way_y * static_cast<double>(away)))};
+            const Point right{rec.two.x + static_cast<Nm>(std::llround(way_x * static_cast<double>(away))),
+                              rec.two.y + static_cast<Nm>(std::llround(way_y * static_cast<double>(away)))};
+            const Item first = via(board, rec.plane, left), second = via(board, rec.plane, right);
+            if (!restitch_via_fits(world, rec, live_islands, spurned, first) ||
+                !restitch_via_fits(world, rec, live_islands, spurned, second) || !world.pours_admit(first))
+                continue;
+            const std::size_t mark = world.mark();
+            const std::size_t one_via = world.add(first);
+            if (overlaps_existing_hole(world, second) || world.conflict(second) || !world.pours_admit(second)) {
+                world.rollback(mark);
+                continue;
+            }
+            const std::size_t two_via = world.add(second);
+            if (!laid_sound(world, mark, {one_via}) || !laid_sound(world, mark, {two_via})) continue;
+            placed_ids = {one_via, two_via};
+        }
+        if (!placed_ids.empty()) break;
+    }
+    if (placed_ids.empty()) {
+        const auto place_one = [&](Point base) {
+            return first_lattice_site(base, rec.start_away, max_return, [&](Point at) {
+                const Item drilled = via(board, rec.plane, at);
+                if (!restitch_via_fits(world, rec, live_islands, spurned, drilled) || !world.pours_admit(drilled)) return false;
+                const std::size_t mark = world.mark();
+                const std::size_t hole = world.add(drilled);
+                if (!laid_sound(world, mark, {hole})) return false;
+                placed_ids.push_back(hole);
+                return true;
+            });
+        };
+        place_one(rec.one);
+        place_one(rec.two);
+    }
+    if (placed_ids.empty()) return false;
+    rec.via_ids = std::move(placed_ids);
+    return true;
 }
 
 void stitch_bound_returns(World& world, const std::vector<State>& states, RunReport& report) {

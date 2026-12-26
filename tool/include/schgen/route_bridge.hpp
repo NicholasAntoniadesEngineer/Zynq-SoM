@@ -44,6 +44,10 @@ struct RailPours {
     std::optional<Readiness> ready = {};
     std::string timing = {};
     std::vector<std::string> tracked_rails = {}, moved_rails = {}, poured_rails = {}, off_rails = {};
+    const std::string& pairs_checkpoint_path() const {
+        static const std::string empty;
+        return ready ? ready->pairs_checkpoint_path : empty;
+    }
 };
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds, std::size_t threads);

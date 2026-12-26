@@ -147,11 +147,18 @@ static PairResult lay_pair_via_keeper(DriverContext& ctx, const SearchSetup& s, 
 }
 
 static bool lay_tap_leg(World& world, const SearchSetup& tap_setup, int net, const std::vector<std::size_t>& src,
-                        const std::vector<std::size_t>& dst, std::vector<std::size_t>& out_items,
+                        const std::vector<std::size_t>& dst, double max_len, std::vector<std::size_t>& out_items,
                         double& out_len, std::size_t& out_vias, std::size_t& opened) {
-    const SearchResult found = find_path(world, tap_setup, net, src, dst);
+    SearchResult found = find_path(world, tap_setup, net, src, dst);
     opened += found.opened;
-    if (!found.path || found.path->length > constants::breakout_reach.value) return false;
+    if ((!found.path || found.path->length > max_len) && !tap_setup.narrowest) {
+        SearchSetup narrow = tap_setup;
+        narrow.narrowest = true;
+        SearchResult retry = find_path(world, narrow, net, src, dst);
+        opened += retry.opened;
+        if (retry.path && (!found.path || retry.path->length < found.path->length)) found = std::move(retry);
+    }
+    if (!found.path || found.path->length > max_len) return false;
     for (const Item& item : found.path->items) {
         if (item.kind == ItemKind::via && !world.pours_admit(item)) return false;
         if (world.conflict(item)) return false;
@@ -166,15 +173,15 @@ static PairResult try_single_tap_order(DriverContext& ctx, const std::vector<Pai
                                        const SearchSetup& tap_setup, const State& one, const State& two,
                                        std::size_t tap_first_t, std::size_t tap_second_t,
                                        const std::vector<std::size_t>& goal_first, const std::vector<std::size_t>& goal_second,
-                                       bool swap) {
+                                       double max_len, bool swap) {
     PairResult res;
     const std::size_t tap_mark = ctx.world.mark();
     std::size_t v1 = 0, v2 = 0;
     const bool ok = swap
-        ? (lay_tap_leg(ctx.world, tap_setup, two.job.net, end_items_of(bridges, two, tap_second_t, false, couple), goal_second, res.second_items, res.second_length, v2, res.opened) &&
-           lay_tap_leg(ctx.world, tap_setup, one.job.net, end_items_of(bridges, one, tap_first_t, true, couple), goal_first, res.first_items, res.first_length, v1, res.opened))
-        : (lay_tap_leg(ctx.world, tap_setup, one.job.net, end_items_of(bridges, one, tap_first_t, true, couple), goal_first, res.first_items, res.first_length, v1, res.opened) &&
-           lay_tap_leg(ctx.world, tap_setup, two.job.net, end_items_of(bridges, two, tap_second_t, false, couple), goal_second, res.second_items, res.second_length, v2, res.opened));
+        ? (lay_tap_leg(ctx.world, tap_setup, two.job.net, end_items_of(bridges, two, tap_second_t, false, couple), goal_second, max_len, res.second_items, res.second_length, v2, res.opened) &&
+           lay_tap_leg(ctx.world, tap_setup, one.job.net, end_items_of(bridges, one, tap_first_t, true, couple), goal_first, max_len, res.first_items, res.first_length, v1, res.opened))
+        : (lay_tap_leg(ctx.world, tap_setup, one.job.net, end_items_of(bridges, one, tap_first_t, true, couple), goal_first, max_len, res.first_items, res.first_length, v1, res.opened) &&
+           lay_tap_leg(ctx.world, tap_setup, two.job.net, end_items_of(bridges, two, tap_second_t, false, couple), goal_second, max_len, res.second_items, res.second_length, v2, res.opened));
     if (!ok) {
         ctx.world.rollback(tap_mark);
         res.first_items.clear();
@@ -185,6 +192,14 @@ static PairResult try_single_tap_order(DriverContext& ctx, const std::vector<Pai
     res.loose_length = res.first_length + res.second_length;
     res.vias = std::max(v1, v2);
     return res;
+}
+
+static bool tap_span_within_reach(const PairSpan& span, const State& one, const State& two) {
+    if (span.span <= constants::pair_tap_span.value) return true;
+    const double d1 = length_of(one.job.terminals[span.near_first].centre, one.job.terminals[span.far_first].centre);
+    const double d2 = length_of(two.job.terminals[span.near_second].centre, two.job.terminals[span.far_second].centre);
+    return std::min(d1, d2) <= constants::pair_tap_span.value &&
+           std::max(d1, d2) <= constants::breakout_reach.value + constants::pair_reach.value;
 }
 
 static PairResult try_pair_tap_fallback(PairSpanCtx& psc, const PairSpan& span, const State& one, const State& two) {
@@ -206,18 +221,19 @@ static PairResult try_pair_tap_fallback(PairSpanCtx& psc, const PairSpan& span, 
     tap_setup.lanes.erase(std::remove_if(tap_setup.lanes.begin(), tap_setup.lanes.end(),
                                          [&](const Lane& lane) { return lane.net == one.job.net || lane.net == two.job.net; }),
                           tap_setup.lanes.end());
+    const double tap_leg_cap = constants::breakout_reach.value + constants::pair_reach.value;
     PairResult tap_res;
     psc.ctx.keeper_holder->lay(psc.ctx.world, [&]() -> std::vector<std::size_t> {
         tap_res = {};
         const std::size_t best_mark = psc.ctx.world.mark();
-        const PairResult direct = try_single_tap_order(psc.ctx, psc.bridges, psc.couple, tap_setup, one, two, tap_first_t, tap_second_t, goal_first, goal_second, false);
+        const PairResult direct = try_single_tap_order(psc.ctx, psc.bridges, psc.couple, tap_setup, one, two, tap_first_t, tap_second_t, goal_first, goal_second, tap_leg_cap, false);
         std::vector<Item> direct_f, direct_s;
         if (direct.coupled) {
             for (const std::size_t id : direct.first_items) direct_f.push_back(psc.ctx.world.item(id));
             for (const std::size_t id : direct.second_items) direct_s.push_back(psc.ctx.world.item(id));
         }
         psc.ctx.world.rollback(best_mark);
-        const PairResult swapped = try_single_tap_order(psc.ctx, psc.bridges, psc.couple, tap_setup, one, two, tap_first_t, tap_second_t, goal_first, goal_second, true);
+        const PairResult swapped = try_single_tap_order(psc.ctx, psc.bridges, psc.couple, tap_setup, one, two, tap_first_t, tap_second_t, goal_first, goal_second, tap_leg_cap, true);
         std::vector<Item> swapped_f, swapped_s;
         if (swapped.coupled) {
             for (const std::size_t id : swapped.first_items) swapped_f.push_back(psc.ctx.world.item(id));
@@ -481,18 +497,17 @@ static void route_pair_span(PairSpanCtx& psc, const State& one, const State& two
     const Point fs_pt = fs_tip ? *fs_tip : two.job.terminals[psc.fs].centre;
     psc.near_mid = {(nf_pt.x + ns_pt.x) / 2, (nf_pt.y + ns_pt.y) / 2};
     psc.far_mid = {(ff_pt.x + fs_pt.x) / 2, (ff_pt.y + fs_pt.y) / 2};
-    const double span_dist = length_of(psc.near_mid, psc.far_mid);
     const std::vector<TipCombo> tip_combos = build_tip_combos(psc.bridges[psc.couple], psc.nf, psc.ns, psc.ff, psc.fs, nf_tip, ns_tip, ff_tip, fs_tip);
     SearchSetup slot_setup = psc.pair_setup;
     if (span_solo_failed) slot_setup.budget = std::min(slot_setup.budget, psc.spec_budget);
     PairSpanCtx slot_ctx = psc;
     slot_ctx.pair_setup = slot_setup;
     entry.spans[psc.slot] = lay_pair_via_keeper(psc.ctx, slot_setup, one.job.net, two.job.net, make_pair_ends(slot_ctx, one, two, tip_combos.front()));
-    if (!entry.spans[psc.slot].coupled && spans.size() > 1 && entry.coupled_spans > 0 && span_dist <= constants::pair_tap_span.value) {
+    if (!entry.spans[psc.slot].coupled && spans.size() > 1 && entry.coupled_spans > 0 && tap_span_within_reach(span, one, two)) {
         PairResult tap_res = try_pair_tap_fallback(slot_ctx, span, one, two);
         if (tap_res.coupled) entry.spans[psc.slot] = std::move(tap_res);
     }
-    if (!entry.spans[psc.slot].coupled && tip_combos.size() > 1) {
+    if (!entry.spans[psc.slot].coupled && !span_solo_failed && tip_combos.size() > 1) {
         SearchSetup alt_setup = slot_setup;
         alt_setup.budget = std::min(alt_setup.budget, psc.spec_budget);
         for (std::size_t tc_idx = 1; tc_idx < tip_combos.size() && !entry.spans[psc.slot].coupled; ++tc_idx) {
@@ -535,7 +550,7 @@ CoupleMade lay_single_couple_spans(DriverContext& ctx, const std::vector<PairBri
     }
     if (spans.size() > 1 && entry.coupled_spans > 0 && entry.coupled_spans < spans.size()) {
         for (std::size_t slot = 0; slot < spans.size(); ++slot) {
-            if (entry.spans[slot].coupled || spans[slot].span > constants::pair_tap_span.value) continue;
+            if (entry.spans[slot].coupled || !tap_span_within_reach(spans[slot], one, two)) continue;
             PairResult tap_res = try_pair_tap_fallback(psc, spans[slot], one, two);
             if (!tap_res.coupled) continue;
             entry.spans[slot] = std::move(tap_res);

@@ -228,7 +228,10 @@ bool SpineState::goal_reached(const SpineNode& here, const Cell& here_cell, std:
     if ((here_gate & gate_goal) == 0) return false;
     if (!engine.oriented_) return true;
     const int here_heading = static_cast<int>(here.heading);
-    return here_heading != undirected && here.side != 0 && here.straight_steps >= engine.least_run_ &&
+    const std::int64_t min_run = (here.flags & (flag_bent | flag_drilled)) == 0
+                                     ? std::min<std::int64_t>(2, engine.least_run_)
+                                     : engine.least_run_;
+    return here_heading != undirected && here.side != 0 && here.straight_steps >= min_run &&
            Search::facing(here_heading, engine.far_axis_) == static_cast<int>(here.side) &&
            ((here_gate & gate_end) == 0 ? engine.arriving_ok(here_cell, here_heading, false) : here_heading == engine.end_heading_);
 }
@@ -495,7 +498,8 @@ void SpineState::expand_neighbors(std::uint32_t node_id, const SpineNode& here, 
         if (existing != none_node && arena.nodes[existing].cost <= cost) return;
         const std::int64_t straight_steps = heading == here_heading ? here.straight_steps + 1 : 1;
         const std::int64_t since_via = here_drilled ? here.since_via + step_len : 0;
-        const std::uint8_t flags = here_drilled ? flag_drilled : 0;
+        const std::uint8_t flags = static_cast<std::uint8_t>(
+            (here_drilled ? flag_drilled : 0) | ((bend > 0 || (here.flags & flag_bent) != 0) ? flag_bent : 0));
         const std::int64_t tie_bias = goal_has_layer[cell.layer] != 0 ? 0 : off_layer_rank[cell.layer];
         const std::int64_t f = cost + engine.greed_ * estimate_planar(nc, nr) / greed_base +
                                spine_extra_lb(cell.layer, at, side) + tie_bias;

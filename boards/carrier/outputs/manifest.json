@@ -2,7 +2,7 @@
   "artifacts": [
     {
       "path": "Zynq_Carrier.kicad_pcb",
-      "sha256": "373ba341bcf1d802224d7e9f990f963a77ff99b2855e4e39a8aed4974606fee2"
+      "sha256": "fa98b0a5e621cc6a892834dab0ffe0f6cda51f761a1b542d28ec0c0bf99ed8bc"
     },
     {
       "path": "Zynq_Carrier.kicad_pro",
@@ -14,15 +14,15 @@
     },
     {
       "path": "docs/FLOORPLAN.md",
-      "sha256": "4425dd893973bf1b9a1ee0e0ebcba96ade0e82ee602eebd91674dde742722d31"
+      "sha256": "4a8c60046c1de70711edf7b4952036e9b2700b408ceb242dd66c4a62d95cfcf2"
     },
     {
       "path": "docs/FLOORPLAN.svg",
-      "sha256": "23e282a3883e1f88869b45a06b2c77e8d84701c20d0455c0d63f0b49acd91c57"
+      "sha256": "5bdd708369a5b4a0105dcf797e3b958dca11626d94f413453d79a0a0a2adc4b3"
     },
     {
       "path": "docs/RATSNEST.svg",
-      "sha256": "ffdbc155247510ffc142fde240d37bf6661eabcb45a4510080ee8651010d87ed"
+      "sha256": "a437ec6e8dccd79ab523914a6257635b7bb3134d65802da7f73e2044ab38c20a"
     },
     {
       "path": "docs/block_diagram.svg",
@@ -50,7 +50,7 @@
     },
     {
       "path": "manufacturing/Zynq_Carrier_cpl.csv",
-      "sha256": "b0fe939322a2c2a476d7c0590206dc963283c6afec4066a2a8bae0e22f43dafe"
+      "sha256": "b9faf444394fa508d78174716271dd8defd335bccde87c5943397b00670dee15"
     },
     {
       "path": "manufacturing/Zynq_Carrier_pcb.kicad_dru",
@@ -86,7 +86,7 @@
     },
     {
       "path": "reports/authoring_purity.txt",
-      "sha256": "44dc6a2379b18e4c2e813fdb38c6b0839683334388ee2c61a4af0c221f97659d"
+      "sha256": "7821b99bd45d12123d7af7f0d0715bb48f4739b41f8cccc53f1bc245ae0c6993"
     },
     {
       "path": "reports/board_definition.txt",
@@ -98,7 +98,7 @@
     },
     {
       "path": "reports/board_plan.txt",
-      "sha256": "30ff22e4dc33ba4a2093e441dfa43d2d14e1a040488e6bdcb15bb59d3c8e2ab1"
+      "sha256": "0eee1d10ac3546c1c7462b760f03a340af10b702f02924e462c9240c0fa013ca"
     },
     {
       "path": "reports/bom_ratings.txt",
@@ -110,7 +110,7 @@
     },
     {
       "path": "reports/build_ledger.txt",
-      "sha256": "73d4217b1831ccd551ec7c931c2ef4c28156a8a28a48847b8410906ea407e799"
+      "sha256": "2dd34f6a927e96cf74e17121816605f67b9baeee0a73a6a94fc3f08ed9745510"
     },
     {
       "path": "reports/carrier_structure.txt",
@@ -130,11 +130,11 @@
     },
     {
       "path": "reports/connector_spacing.txt",
-      "sha256": "7fb560e71f23c314d23973580eddf45c8f60733bf81dead302c5edcbd9323c7d"
+      "sha256": "a6036ef38ddd0d079a5f725d3804bb9b3f35733ff2b839540ba49c9b884caa77"
     },
     {
       "path": "reports/contract_coverage.txt",
-      "sha256": "7cee57a3e0ad059d816c4b97cb2f94018817786f6e7083117f670566a0410406"
+      "sha256": "6f4d53d78b5d4e430131c85d2aa7fcd792a9e2da54d4527f23e05a15d87ef40d"
     },
     {
       "path": "reports/contract_coverage_lint.txt",
@@ -142,15 +142,15 @@
     },
     {
       "path": "reports/convergence.txt",
-      "sha256": "4a33c3c90efbb45eec4bacbf9597e79a35548b826e6009e3e0c825850886a0e6"
+      "sha256": "6d844cac6d07947db32b85f86c2469f32b2a5e4703dc50f9b20f7d719129c30c"
     },
     {
       "path": "reports/copper_debt.txt",
-      "sha256": "737e0a380b1ec4e372ebbe5ca96e009eb7311a262f3f8d5dfbf91893de0fc4d3"
+      "sha256": "e8273ebdad0b747126dbe31a81a57f3a9e88ebd7dc7da7224385dba10e048b32"
     },
     {
       "path": "reports/decoupling.txt",
-      "sha256": "455b0a45731db27e17c4ab48fd7773100ab7ba6bbdf221ef4ba944dcec7956b2"
+      "sha256": "e6258910d0e8014ad73812b8d3a8b86e68a1bee039879c26d42c152e72b1c3a0"
     },
     {
       "path": "reports/decoupling_report.txt",
@@ -161,20 +161,24 @@
       "sha256": "3de81b8e8150cb7d875e5af4a3378422012906e424dc152283389e0e9554fa14"
     },
     {
+      "path": "reports/dfm_audit.txt",
+      "sha256": "b6fad9f7d6e9e26ed7fe8ebd886417791f887866ce30b0b6cbbf01e85828657f"
+    },
+    {
       "path": "reports/escape_lanes.txt",
       "sha256": "3ab00583ce4904196ad0216b1df72a486a6c836cfdc9bc9e3bf2cd124f7287dd"
     },
     {
       "path": "reports/fab_profile.txt",
-      "sha256": "f11343b4867198b8723c137422651af4c94bc8a36dfc210bd1ad9feebeabc0cb"
+      "sha256": "a9ce094ebd8bc884d5499ee785cd3308136abd62d99395367fd33a6236b342c2"
     },
     {
       "path": "reports/fallbacks.txt",
-      "sha256": "178f9666a7a9479f6cdc7a75fe4affc62d3e53b697f656eaa3b7468ab7e12a87"
+      "sha256": "7e88ffd68cd6e4d9b39cdf760c40699cf64131f9e2d0546c21135963e58a8ed1"
     },
     {
       "path": "reports/fanout.txt",
-      "sha256": "918620bdb9bd32a0afc4fab69cace0a3b3dee1dbacd93501c92dd436f8b8a00a"
+      "sha256": "e023ba1ccb4822e5ec5cc53c4f063ad5064b4df29f80244b66e08247f8a25dfe"
     },
     {
       "path": "reports/fanout_red_on_before.txt",
@@ -186,7 +190,7 @@
     },
     {
       "path": "reports/floorplan_composition.txt",
-      "sha256": "6c0a2315c1679e334311a69b0c6e2f79a47855dbcd9a8d86e9f1b3e3a990440f"
+      "sha256": "40e2e4bf13a18866427e75bce33a377513ce4dbc6644f43554a17d05e33939f0"
     },
     {
       "path": "reports/footprint_pads.txt",
@@ -194,11 +198,11 @@
     },
     {
       "path": "reports/gates.txt",
-      "sha256": "e6f03d8f76233c5d6475992bc0d972b553115eff7f29bb80134941224f0f7412"
+      "sha256": "04b6aa3782eb0ca1ee19125b9e3fef05f8b14c3be3c218871ac33f3599e3d475"
     },
     {
       "path": "reports/golden.txt",
-      "sha256": "de4f728209ba92c9b74fed49b2d3186591d3364bc08ca9e78d8e17f17dfbcf62"
+      "sha256": "c0bade285ce2db62bc8dc04f70f58a985a12e798866627d76a754fd90b53f229"
     },
     {
       "path": "reports/i2c_bus_map.txt",
@@ -210,7 +214,7 @@
     },
     {
       "path": "reports/layout_density.txt",
-      "sha256": "7caf47841fc548204a106aeff042335c1772ab179464f5f78d60c1bca53b1f5f"
+      "sha256": "435b044b6f167f8b26e605cfabdca6f611268132858f3ea3ab7c31f741f0c582"
     },
     {
       "path": "reports/layout_intent.txt",
@@ -218,7 +222,7 @@
     },
     {
       "path": "reports/layout_squeeze.txt",
-      "sha256": "ff4e27c15ab2b3798b5221abec716ffd8d75c6e2b7f42ab55f1f2d57655a6188"
+      "sha256": "3fc948bb8eb1ca7ffed7498a4d8140fc02d28eb264b42766a4c9fa86efe6d62b"
     },
     {
       "path": "reports/ledger_import.txt",
@@ -270,19 +274,19 @@
     },
     {
       "path": "reports/placement_contract.txt",
-      "sha256": "a88874b9f7306b660265e498b7553dc43685edc63b9c19f590b0068d7b9a8a3b"
+      "sha256": "ffaf0289a7035ddff96903ebfbb52a232e41a51f0a9f898baa3588c4b0fa0fc5"
     },
     {
       "path": "reports/placement_flow.txt",
-      "sha256": "0aadf8239476d21390bf0ac85a39dbcf27bbf8398dba3718853c43cd5637fdb4"
+      "sha256": "c2a539c668cb09f32e35052db84cc4a391d0483ab5a0c856ba81442f38fa0f0d"
     },
     {
       "path": "reports/placement_integrity.txt",
-      "sha256": "6c950030d0e6b0397c2f5706b25fcf3260969a254a7c408a8f30dc7ca8cf7803"
+      "sha256": "8fa617d9a39f59cb72a24317d13712e98b48b5cba6e42eda758b8be9bae2587d"
     },
     {
       "path": "reports/placement_mech.txt",
-      "sha256": "9b2394c3531ea86ca79d359fa7bc08abc4322970c366b8483d8c028464fac910"
+      "sha256": "529afde407a1008c0452e9f4f574336ab6ee61c3609e206cde13be21bdd48946"
     },
     {
       "path": "reports/placement_requirements.txt",
@@ -290,15 +294,15 @@
     },
     {
       "path": "reports/placement_requirements_unverified.txt",
-      "sha256": "942a54e7ff7f9ba3709dbb7dbbe5d8ad24deacd7421c8817a0aab92cfe1dbfca"
+      "sha256": "7fee336f6acd7c6893960dcf378f30d6052241375491eaa9cc504a2774b72261"
     },
     {
       "path": "reports/plug_path.txt",
-      "sha256": "fbee963085acf994b41a473fcaa54bc40e46b23744eaaa9f2fb8d7e661614e07"
+      "sha256": "fbe217e2be960b2c18e069d970965f46a7bfd171d14e1731c33945a0ce6163a5"
     },
     {
       "path": "reports/power_layer.txt",
-      "sha256": "aef5e68ee0a960884f8de742a3190059ccb0cab8c90f8ab1da772115ac275ae9"
+      "sha256": "22f05748cd0846999cc097670ec6b3e7aef3e909d336568fafb13a96344d5b5b"
     },
     {
       "path": "reports/power_tree.txt",
@@ -306,7 +310,7 @@
     },
     {
       "path": "reports/quantize_census.txt",
-      "sha256": "e30711d17e018068852192c0c8a2699ab3813fad6a8362f6826ab9b836e4967f"
+      "sha256": "b33d09d68423955c387a9b3ff1541034890f7453eb2eb813e459be545d2b0c0a"
     },
     {
       "path": "reports/rail_ampacity.txt",
@@ -314,7 +318,7 @@
     },
     {
       "path": "reports/ratsnest.txt",
-      "sha256": "aff14a75e06e993b4431d74bf95e650be75976f69eb68579d6274a76f22cbc8f"
+      "sha256": "7695eb2091f2394c3992b2eba1a8950d822c05fc10bca96f20ca68b78d108820"
     },
     {
       "path": "reports/ratsnest_images.txt",
@@ -338,19 +342,19 @@
     },
     {
       "path": "reports/route_ready.txt",
-      "sha256": "cc5ef6d6f762427d29d5398a986bc8e7c7a2e9c4df7363d4f4a44de3b823b1f7"
+      "sha256": "9d12dec6de90d98fd4e928c2da3eec43f4f58daf4060ff485ba47ceb31eb156f"
     },
     {
       "path": "reports/routing.txt",
-      "sha256": "9524b5cabfb74ce049b55c8cba2dd542d6d3cae68a7cdde0bd99c1dc059f9b92"
+      "sha256": "440359dcaf4a927a1af19b4dfd338ab6540e60733e0f5734b7212c121428d234"
     },
     {
       "path": "reports/search.txt",
-      "sha256": "00ff6b75daad6e3207c64b23c9347b7692b3cc37ca2832a80e4a2068d77cc155"
+      "sha256": "370e128c841f4ec4c89ffb5ff48cbad41f16b7b298e0168c79fea8097e269944"
     },
     {
       "path": "reports/seed_routing.txt",
-      "sha256": "a29e39a1d7a80bc5a47af36e098a5d561f7500a7485ab58567b027e93541a2ac"
+      "sha256": "b6e146fb61c0f7327304d920cf7dd14de96dda7f61df5374a4565531b6fd3f76"
     },
     {
       "path": "reports/si.txt",
@@ -374,11 +378,11 @@
     },
     {
       "path": "reports/test_point_stubs.txt",
-      "sha256": "af99a7097080b364848d5b522086d3aa0a054cea57a88c4924546b61acb09363"
+      "sha256": "19c615b3ede05d4f6cf70e6dbeb29b28722610ef5a10a666b9afd40b5b8728fd"
     },
     {
       "path": "reports/test_points.txt",
-      "sha256": "dcdd48b1a241e8b9376721bca37c3f91b76d2362b44c0528b22c9a3c233ffef2"
+      "sha256": "72e4ba8c8742d9a8f6803fbe0063cb8e945c8c8cfa51cdd8f82a1d50afd0d931"
     },
     {
       "path": "reports/testpoint_map.txt",
@@ -390,7 +394,7 @@
     },
     {
       "path": "reports/thermal.txt",
-      "sha256": "95884fba0a602cb289ee20b1c3153ce93a103b4ac935a4e76706ebc2f15a8741"
+      "sha256": "e677052654eebae142ba6d13afa5a086f14c580daf322c528155f7c30e6edf7b"
     },
     {
       "path": "schematic/board_aux.kicad_sch",

@@ -12,6 +12,8 @@ struct PerfBuildConfig {
     std::string cpu_arch = "portable";
     bool thin_lto = false;
     std::string simd = "auto";
+    std::string pgo = "off";
+    std::string allocator = "auto";
     std::size_t build_jobs = 1;
 };
 

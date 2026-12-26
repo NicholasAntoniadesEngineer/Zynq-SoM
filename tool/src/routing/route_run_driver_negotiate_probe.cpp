@@ -29,7 +29,9 @@ std::vector<std::size_t> firm_by_rule(const DriverContext& ctx, std::size_t move
     for (std::size_t index = 0; index < ctx.states.size(); ++index) {
         if (index == mover) continue;
         const State& other = ctx.states[index];
-        if (other.coupled || requeues[index] >= requeue_cap || (other.planned_rail && !relax_width)) {
+        const bool rail_locked = other.planned_rail &&
+                                 (!relax_width || other.job.terminals.size() > static_cast<std::size_t>(planned_rail_nudge_max_pins.value));
+        if (other.coupled || rail_locked || requeues[index] >= requeue_cap) {
             out.insert(out.end(), other.items.begin(), other.items.end());
             continue;
         }

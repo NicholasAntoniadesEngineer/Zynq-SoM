@@ -67,7 +67,9 @@ std::vector<std::string> frontend(const std::vector<std::string>& args, const fs
         }
         if (arg=="-MF" || arg=="-MT" || arg=="-MQ") { (void)next(); continue; }
         if ((starts(arg,"-W") && !starts(arg,"-Wp,") && !starts(arg,"-Wl,") && !starts(arg,"-Wa,")) || arg=="-pedantic" || arg=="-pedantic-errors") continue;
-        if (arg=="-std=c++17" || arg=="-ffp-contract=off" || arg=="-flto" || arg=="-flto=thin" || arg=="-flto=auto") continue;
+        if (arg=="-std=c++17" || arg=="-ffp-contract=off" || arg=="-flto" || arg=="-flto=thin" || arg=="-flto=auto" ||
+            arg=="-fprofile-instr-generate" || starts(arg,"-fprofile-instr-use=") ||
+            arg=="-fprofile-generate" || starts(arg,"-fprofile-use=") || arg=="-fprofile-correction") continue;
         if (arg=="-I" || arg=="-isystem" || arg=="-iquote") {
             // Preserve compiler search precedence. The semantic checker also
             // requires the physical path to be in configured trust roots.

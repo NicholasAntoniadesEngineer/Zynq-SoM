@@ -4,6 +4,7 @@
 #include "schgen/route_run.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -59,6 +60,8 @@ struct Readiness {
     HeavyCheck heavy;
     double pairs_seconds = 0, ways_seconds = 0;
     std::string report;
+    std::string pairs_checkpoint_path = {};
+    std::shared_ptr<const void> pairs_checkpoint_lease = {};
     std::size_t findings() const {
         return static_cast<std::size_t>(std::count_if(split.begin(), split.end(), [](const SplitPair& pair) { return pair.hard(); })) + shut.size();
     }
@@ -81,6 +84,7 @@ struct ReadyOptions {
     bool pairs_only = false;
     bool ways_only = false;
     std::string checkpoint_in = {};
+    bool capture_pairs_checkpoint = true;
 };
 
 Readiness route_ready(const Board& board, const RunSetup& setup, std::size_t threads = 1);

@@ -1,0 +1,14 @@
+{
+  "id": "carrier_s3_pair_stm32_usb",
+  "kind": "pairs",
+  "tier": "cropped",
+  "board": "",
+  "target_nets": ["STM32_USB_D_P", "STM32_USB_D_N"],
+  "target_pins": [],
+  "only_nets": ["STM32_USB_D_P", "STM32_USB_D_N"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "expect_pass": false
+}

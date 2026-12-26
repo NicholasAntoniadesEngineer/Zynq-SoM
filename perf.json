@@ -5,6 +5,8 @@
     "cpu_arch": "native",
     "thin_lto": true,
     "simd": "auto",
+    "pgo": "auto",
+    "allocator": "mimalloc",
     "build_jobs": 8
   },
   "runtime": {

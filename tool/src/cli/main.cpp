@@ -1,3 +1,4 @@
+#include "schgen/board_pipeline.hpp"
 #include "schgen/run_config.hpp"
 #include "schgen/perf_config.hpp"
 #include "schgen/study.hpp"
@@ -15,6 +16,7 @@
 #include "schgen/measure.hpp"
 #include "schgen/layout_cli.hpp"
 #include "schgen/route_bridge.hpp"
+#include "schgen/conflict_suite.hpp"
 #include "schgen/rules.hpp"
 #include "schgen/part_import.hpp"
 #include "schgen/footprint_courtyard.hpp"
@@ -22,9 +24,69 @@
 #include "schgen/guide_cli.hpp"
 #include "schgen/selftest_full.hpp"
 
+#include <charconv>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+
+namespace {
+
+std::uint64_t parse_seed_value(const std::string& raw) {
+    if (raw.empty()) throw std::runtime_error("--seed requires a non-negative integer");
+    std::uint64_t value = 0;
+    const auto parsed = std::from_chars(raw.data(), raw.data() + raw.size(), value);
+    if (parsed.ec != std::errc{} || parsed.ptr != raw.data() + raw.size()) {
+        throw std::runtime_error("--seed requires a non-negative integer");
+    }
+    return value;
+}
+
+bool accepts_board_run_overrides(const std::vector<char*>& argv_list) {
+    const std::string seed_prefix = "--seed=";
+    for (std::size_t i = 1; i < argv_list.size(); ++i) {
+        const std::string arg = argv_list[i];
+        if (arg == "--seed") {
+            ++i;
+            continue;
+        }
+        if (arg.rfind(seed_prefix, 0) == 0 || arg == "--fast-pass") continue;
+        return arg == "run" || arg == "place" || arg == "board";
+    }
+    return true;
+}
+
+void apply_board_run_overrides(std::vector<char*>& argv_list) {
+    schgen::BoardPipelineCliOverrides overrides;
+    schgen::set_board_pipeline_cli_overrides(overrides);
+    if (!accepts_board_run_overrides(argv_list)) return;
+    std::vector<char*> kept;
+    kept.reserve(argv_list.size());
+    if (!argv_list.empty()) kept.push_back(argv_list[0]);
+    const std::string seed_prefix = "--seed=";
+    for (std::size_t i = 1; i < argv_list.size(); ++i) {
+        const std::string arg = argv_list[i];
+        if (arg == "--seed") {
+            if (overrides.only_seed) throw std::runtime_error("duplicate option --seed");
+            if (i + 1 >= argv_list.size()) throw std::runtime_error("--seed requires a non-negative integer");
+            overrides.only_seed = parse_seed_value(argv_list[++i]);
+            continue;
+        }
+        if (arg.rfind(seed_prefix, 0) == 0) {
+            if (overrides.only_seed) throw std::runtime_error("duplicate option --seed");
+            overrides.only_seed = parse_seed_value(arg.substr(seed_prefix.size()));
+            continue;
+        }
+        if (arg == "--fast-pass") {
+            overrides.fast_pass = true;
+            continue;
+        }
+        kept.push_back(argv_list[i]);
+    }
+    schgen::set_board_pipeline_cli_overrides(overrides);
+    argv_list = std::move(kept);
+}
+
+}
 
 int main(int argc, char** argv) {
     try {
@@ -48,6 +110,7 @@ int main(int argc, char** argv) {
             filtered_argv.push_back(argv[i]);
         }
         schgen::init_active_perf_config(perf_config_path);
+        apply_board_run_overrides(filtered_argv);
         argc = static_cast<int>(filtered_argv.size());
         argv = filtered_argv.data();
         if (argc == 2 && std::string(argv[1]) == "--help") {
@@ -81,6 +144,9 @@ int main(int argc, char** argv) {
                          "  pcb-drc [--project NAME] [--pcb FILE] [-o REPORT]\n"
                          "  measure --pcb FILE --project-file FILE --sheet-index FILE [-o REPORT] [--map SVG] (placed-board scoreboard)\n"
                          "  layout-export [--repo DIR] [--project NAME] --project-file FILE --plane-net NAME -o FILE | layout-check FILE\n"
+                         "  conflict-crop --pcb FILE --pro FILE [--setup FILE] [--nets NET_A,NET_B] [--pins REF.PIN,...] [--margin-mm 8] -o DIR\n"
+                         "  conflict-promote [--from DIR] --id CASE_ID --kind layout|power|pairs|negotiate|dfm [--tier cropped|full] [--nets ...] [--pins ...] [--out-dir DIR]\n"
+                         "  conflict-test [--dir DIR] [--only CASE_A,CASE_B] [--tier cropped|full|all] [--kind ...] [--update-baseline]\n"
                          "  rules (print the placement rule book as markdown)\n"
                          "  subsystem-new NAME [--repo DIRECTORY] (new C++ package; never overwrites)\n"
                          "  part-import --parts-root DIRECTORY (--from-json FILE | --lcsc ID) [--name NAME] [--overwrite] [--catalog FILE]\n"
@@ -119,6 +185,7 @@ int main(int argc, char** argv) {
         if (const auto status = schgen::run_measure_command(argc, argv)) return *status;
         if (const auto status = schgen::run_layout_command(argc, argv)) return *status;
         if (const auto status = schgen::route::run_route_command(argc, argv)) return *status;
+        if (const auto status = schgen::run_conflict_command(argc, argv)) return *status;
         if (const auto status = schgen::rules::run_rules_command(argc, argv)) return *status;
         if (const auto status = schgen::run_guide_command(argc, argv)) return *status;
         if (const auto status = schgen::run_part_import_command(argc, argv)) return *status;
