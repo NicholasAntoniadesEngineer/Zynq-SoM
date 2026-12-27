@@ -121,6 +121,7 @@ struct PackContext {
     bool first_recovery = true;
     const std::atomic<std::size_t>* cancel_winner = nullptr;
     std::size_t trial_index = 0;
+    std::vector<const FloorplanBlock*> live_in_occ{};
 
     bool is_cancelled() const {
         return cancel_winner != nullptr

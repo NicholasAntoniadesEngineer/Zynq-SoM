@@ -216,7 +216,7 @@ std::vector<std::tuple<Box4, int>> daughter_seat_guards(
                                   ctx.engine.plan.som_y + j.y + j.h / 2.0},
                              occ_ep_top_m);
     }
-    for (const auto* p : ctx.placed) {
+    for (const auto* p : ctx.live_in_occ) {
         if (!skip_name.empty() && p->name == skip_name) continue;
         const auto pit = ctx.shapes.find(p->name);
         if (pit == ctx.shapes.end() || p->shape_idx < 0 ||
@@ -271,7 +271,7 @@ std::vector<std::tuple<Box4, int>> daughter_bga_hard_guards(
                                   ctx.engine.plan.som_y + j.y + j.h / 2.0},
                              occ_ep_top_m);
     }
-    for (const auto* p : ctx.placed) {
+    for (const auto* p : ctx.live_in_occ) {
         if (!skip_name.empty() && p->name == skip_name) continue;
         const auto pit = ctx.shapes.find(p->name);
         if (pit == ctx.shapes.end() || p->shape_idx < 0 ||
@@ -282,9 +282,9 @@ std::vector<std::tuple<Box4, int>> daughter_bga_hard_guards(
         if (flags.has_bga_bot) push_pad(ps.multipin_top, p->x, p->y, -clear, occ_bga_bot_m);
         if (flags.has_multipin_bot) push_pad(ps.bga_shadow_top, p->x, p->y, -clear, occ_mp_bot_m);
         if (flags.has_multipin_top) push_pad(ps.bga_shadow_bot, p->x, p->y, -clear, occ_mp_top_m);
-        if (flags.has_emi) {
-            push_pad(ps.ic_top, p->x, p->y, -clear, occ_emi_bot_m);
-            push_pad(ps.ic_bot, p->x, p->y, -clear, occ_emi_top_m);
+        if (flags.has_emi || flags.has_pour) {
+            push_pad(ps.bga_shadow_top, p->x, p->y, -clear, occ_emi_bot_m);
+            push_pad(ps.bga_shadow_bot, p->x, p->y, -clear, occ_emi_top_m);
         }
     }
     return out;
@@ -304,6 +304,8 @@ void append_shape_shadow_comps(std::vector<Comp>& dst, const Shape& vs) {
     append_boxes(vs.emi_top, occ_ep_top_m);
     append_boxes(vs.emi_top, occ_emi_top_m);
     append_boxes(vs.emi_bot, occ_emi_bot_m);
+    append_boxes(vs.pour_top, occ_emi_top_m);
+    append_boxes(vs.pour_bot, occ_emi_bot_m);
 }
 
 void attach_bga_shadow_comps(std::vector<SeatShapeCand>& cands, const std::vector<Shape>& variants) {
@@ -345,7 +347,7 @@ void select_face_balanced_hit(PackContext& ctx, const std::vector<Shape>& varian
                               double incumbent, double challenger, EvalFn& evaluate,
                               SeatShapeHit& best, double& selected) {
     const Engine& eng = ctx.engine;
-    using GuardKey = std::tuple<bool, double, bool>;
+    using GuardKey = std::tuple<bool, double, bool, bool>;
     std::vector<GuardKey> guards;
     std::vector<double> peaks;
     guards.reserve(hits.size());
@@ -354,8 +356,9 @@ void select_face_balanced_hit(PackContext& ctx, const std::vector<Shape>& varian
         const auto [ht, hb] = shape_face_loads(h.comps);
         const bool stitch = daughter_stitch_overlap_penalty(eng, variants[h.index].comps, h) > 0.0;
         const double emi = daughter_emi_conflict(ctx, variants[h.index], h);
+        const bool bga_off_top = !variants[h.index].bga_shadow_bot.empty();
         const bool mixed = shape_is_mixed(h.comps);
-        guards.emplace_back(stitch, emi, mixed);
+        guards.emplace_back(stitch, emi, bga_off_top, mixed);
         peaks.push_back(std::max(ctx.daughter_top_load + ht, ctx.daughter_bot_load + hb));
     }
     const GuardKey best_guard = *std::min_element(guards.begin(), guards.end());
@@ -560,6 +563,7 @@ void PackContext::occ_put(const FloorplanBlock& b) {
     const auto& comps = map_get(chosen, b.name);
     occ->add(b.x, b.y, b.w, b.h, b.fanout_reach, b.fanout_inset,
              engine.reservation_mask(b.name, b.shape_idx, b.side), comps, counts);
+    live_in_occ.push_back(&b);
     if (engine.in.project.daughter_mode) {
         const auto [tl, bl] = shape_face_loads(comps);
         daughter_top_load += tl;
@@ -571,6 +575,7 @@ void PackContext::occ_pull(const FloorplanBlock& b) {
     const auto& comps = map_get(chosen, b.name);
     occ->remove(b.x, b.y, b.w, b.h, b.fanout_reach, b.fanout_inset,
                 engine.reservation_mask(b.name, b.shape_idx, b.side), comps, counts);
+    live_in_occ.erase(std::remove(live_in_occ.begin(), live_in_occ.end(), &b), live_in_occ.end());
     if (engine.in.project.daughter_mode) {
         const auto [tl, bl] = shape_face_loads(comps);
         daughter_top_load -= tl;
@@ -663,6 +668,7 @@ std::optional<Pose> PackContext::place_near_block(const FloorplanBlock& b, int s
             const auto& vs = vit->second[static_cast<std::size_t>(shape_index)];
             shape_ptr = &vs;
             bga_flags.has_emi = !vs.emi_top.empty() || !vs.emi_bot.empty();
+            bga_flags.has_pour = !vs.pour_top.empty() || !vs.pour_bot.empty();
             bga_flags.has_ep_top = !vs.ep_top.empty() || !vs.emi_top.empty();
             bga_flags.has_bga_top = !vs.bga_shadow_top.empty();
             bga_flags.has_bga_bot = !vs.bga_shadow_bot.empty();
@@ -672,7 +678,7 @@ std::optional<Pose> PackContext::place_near_block(const FloorplanBlock& b, int s
     }
     const bool use_bga_guard = bga_flags.has_bga_top || bga_flags.has_bga_bot ||
                                bga_flags.has_multipin_top || bga_flags.has_multipin_bot ||
-                               bga_flags.has_ep_top || bga_flags.has_emi;
+                               bga_flags.has_ep_top || bga_flags.has_emi || bga_flags.has_pour;
     if (use_bga_guard && shape_ptr) {
         const std::string skip = evicted ? evicted->name : b.name;
         FaceBoxGuard fg(*occ, daughter_bga_hard_guards(*this, bga_flags, skip), counts);
@@ -761,7 +767,8 @@ bool PackContext::seat_block(FloorplanBlock& b, FloorplanPoint a, const Floorpla
         return out;
     };
     const bool is_bga_block = guard_flags.has_bga_top || guard_flags.has_bga_bot;
-    const bool hard_shadow_block = is_bga_block || guard_flags.has_multipin_top || guard_flags.has_multipin_bot;
+    const bool hard_shadow_block = is_bga_block || guard_flags.has_multipin_top ||
+                                   guard_flags.has_multipin_bot || guard_flags.has_pour;
     const bool any_hard_guard = hard_shadow_block || guard_flags.has_ep_top || guard_flags.has_emi;
     auto hits = run_seat(engine.in.project.daughter_mode, engine.in.project.daughter_mode);
     if (hits.empty() && engine.in.project.daughter_mode && any_hard_guard)
