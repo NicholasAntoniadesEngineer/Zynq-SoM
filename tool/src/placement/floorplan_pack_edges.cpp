@@ -73,6 +73,13 @@ void sort_daughter_constrained_first(PackContext& ctx) {
                 return true;
         return false;
     };
+    auto is_bga = [&](const FloorplanBlock* block) {
+        const auto it = ctx.shapes.find(block->name);
+        if (it == ctx.shapes.end()) return false;
+        for (const auto& s : it->second)
+            if (!s.bga_shadow_top.empty() || !s.bga_shadow_bot.empty()) return true;
+        return false;
+    };
     auto monolith = [&](const FloorplanBlock* block) {
         const auto it = ctx.shapes.find(block->name);
         if (it == ctx.shapes.end() || it->second.empty()) return true;
@@ -83,8 +90,8 @@ void sort_daughter_constrained_first(PackContext& ctx) {
     std::stable_sort(ctx.order.begin(), ctx.order.end(), [&](const auto* a, const auto* b) {
         const auto awh = eng.zbox.at(a->name), bwh = eng.zbox.at(b->name);
         const double aa = awh.first * awh.second, ba = bwh.first * bwh.second;
-        const int ta = monolith(a) && !constrained(a) ? 0 : (constrained(a) ? 1 : 2);
-        const int tb = monolith(b) && !constrained(b) ? 0 : (constrained(b) ? 1 : 2);
+        const int ta = is_bga(a) || (monolith(a) && !constrained(a)) ? 0 : (constrained(a) ? 1 : 2);
+        const int tb = is_bga(b) || (monolith(b) && !constrained(b)) ? 0 : (constrained(b) ? 1 : 2);
         if (ta != tb) return ta < tb;
         return aa > ba;
     });
