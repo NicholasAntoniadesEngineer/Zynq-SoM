@@ -467,7 +467,7 @@
       },
       {
         "netclass": "POWER",
-        "pattern": "+2V5_VADJ"
+        "pattern": "+1V8_VADJ"
       },
       {
         "netclass": "POWER",

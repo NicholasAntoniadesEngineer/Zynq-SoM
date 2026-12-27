@@ -1,6 +1,13 @@
 #include "schgen/board_schematic.hpp"
 #include "schematic_title_correction_fixture.hpp"
 #include "schgen/atomic_file.hpp"
+#include "schgen/bom.hpp"
+#include "schgen/layout_adapter.hpp"
+#include "schgen/order_files.hpp"
+#include "schgen/pcb_checks.hpp"
+#include "schgen/pcb_placement_gates.hpp"
+#include "schgen/rules.hpp"
+#include "schgen/stackup.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -262,10 +269,189 @@ void contracts(const fs::path& fixtures,const std::string& cli,const fs::path& s
     rejects([&]{run_kicad_erc(result.root_path,{"/definitely/missing/kicad-cli"});},"cannot execute");
     rejects([&]{run_kicad_erc(result.root_path,{std::string("bad\0executable",14)});},"embedded null");
 }
+void test_multi_unit_merge() {
+    auto make_part = [](const std::string& ref, const std::string& lib, const std::string& val,
+                        const std::string& fp, int unit, const std::string& lcsc) {
+        CircuitPartIr p;
+        p.ref = ref; p.lib_id = lib; p.value = val; p.footprint = fp; p.unit = unit;
+        p.fields.push_back({"LCSC", lcsc});
+        return p;
+    };
+    const std::string fpga = "XCZU2CG-1SFVC784E:XCZU2CG-1SFVC784E";
+    const std::string emmc = "KLM8G1GETF-B041:KLM8G1GETF-B041";
+    const std::string opamp = "Amplifier_Operational:LM358";
+    std::vector<CircuitSheetIr> sheets;
+    auto add_sheet = [&](const std::string& name, std::vector<CircuitPartIr> parts) {
+        CircuitSheetIr s; s.schema = "schgen.circuit/1"; s.name = name; s.parts = std::move(parts);
+        sheets.push_back(std::move(s));
+    };
+    add_sheet("us_zynq_ps_mio", {
+        make_part("U1", fpga, "XCZU2CG-1SFVC784E", fpga, 1, "C100"),
+        make_part("U10", fpga, "XCZU2CG-1SFVC784E", fpga, 2, "C100"),
+        make_part("R1", "Device:R", "10k", "Resistor_SMD:R_0402_1005Metric", 1, "C200"),
+        make_part("U20", opamp, "LM358", "Package_SO:SOIC-8", 1, "C300"),
+        make_part("U21", opamp, "LM358", "Package_SO:SOIC-8", 2, "C300")
+    });
+    add_sheet("us_zynq_ps_pwr", {make_part("U1", fpga, "XCZU2CG-1SFVC784E", fpga, 5, "C100")});
+    add_sheet("us_ddr4_ctrl", {
+        make_part("U1", fpga, "XCZU2CG-1SFVC784E", fpga, 3, "C100"),
+        make_part("R1", "Device:R", "240R", "Resistor_SMD:R_0402_1005Metric", 1, "C201")
+    });
+    add_sheet("us_emmc", {
+        make_part("U1", emmc, "KLM8G1GETF-B041", emmc, 1, "C101"),
+        make_part("U2", emmc, "KLM8G1GETF-B041", emmc, 2, "C101")
+    });
+    add_sheet("us_clocks_gtr", {
+        make_part("U2", fpga, "XCZU2CG-1SFVC784E", fpga, 4, "C100"),
+        make_part("U30", opamp, "LM358", "Package_SO:SOIC-8", 1, "C300"),
+        make_part("U31", opamp, "LM358", "Package_SO:SOIC-8", 2, "C300")
+    });
+    add_sheet("us_pl_banks_hd", {make_part("U1", fpga, "XCZU2CG-1SFVC784E", fpga, 6, "C100")});
+    add_sheet("us_pl_banks_hp", {make_part("U1", fpga, "XCZU2CG-1SFVC784E", fpga, 7, "C100")});
+    add_sheet("us_pl_core_pwr", {
+        make_part("U1", fpga, "XCZU2CG-1SFVC784E", fpga, 8, "C100"),
+        make_part("U2", fpga, "XCZU2CG-1SFVC784E", fpga, 9, "C100")
+    });
+    const std::map<std::string, std::int64_t> bands{
+        {"us_zynq_ps_mio", 4}, {"us_zynq_ps_pwr", 5}, {"us_ddr4_ctrl", 6},
+        {"us_emmc", 10}, {"us_clocks_gtr", 12}, {"us_pl_banks_hd", 16},
+        {"us_pl_banks_hp", 17}, {"us_pl_core_pwr", 18}
+    };
+    const auto pkgs = board_physical_packages(sheets, bands);
+    equal_text(pkgs.ref_of("us_zynq_ps_mio", "U1", ""), "U4001", "FPGA unit 1 canonical");
+    equal_text(pkgs.ref_of("us_zynq_ps_mio", "U10", ""), "U4001", "FPGA unit 2 merged");
+    equal_text(pkgs.ref_of("us_ddr4_ctrl", "U1", ""), "U4001", "FPGA unit 3 merged");
+    equal_text(pkgs.ref_of("us_clocks_gtr", "U2", ""), "U4001", "FPGA unit 4 merged");
+    equal_text(pkgs.ref_of("us_zynq_ps_pwr", "U1", ""), "U4001", "FPGA unit 5 merged");
+    equal_text(pkgs.ref_of("us_pl_banks_hd", "U1", ""), "U4001", "FPGA unit 6 merged");
+    equal_text(pkgs.ref_of("us_pl_banks_hp", "U1", ""), "U4001", "FPGA unit 7 merged");
+    equal_text(pkgs.ref_of("us_pl_core_pwr", "U1", ""), "U4001", "FPGA unit 8 merged");
+    equal_text(pkgs.ref_of("us_pl_core_pwr", "U2", ""), "U4001", "FPGA unit 9 merged");
+    require(!pkgs.is_secondary("us_zynq_ps_mio", "U1"), "FPGA unit 1 primary");
+    require(pkgs.is_secondary("us_ddr4_ctrl", "U1"), "FPGA unit 3 secondary");
+    require(pkgs.is_secondary("us_pl_core_pwr", "U2"), "FPGA unit 9 secondary");
+    require(pkgs.owns_or_merges_sheet("U4001", "us_pl_core_pwr"), "merged sheet membership");
+    equal_text(pkgs.ref_of("us_emmc", "U1", ""), "U10001", "eMMC unit 1 canonical");
+    equal_text(pkgs.ref_of("us_emmc", "U2", ""), "U10001", "eMMC unit 2 merged");
+    require(pkgs.is_secondary("us_emmc", "U2"), "eMMC unit 2 secondary");
+    equal_text(pkgs.ref_of("us_zynq_ps_mio", "U20", ""), "U4020", "dual opamp #0 primary");
+    equal_text(pkgs.ref_of("us_zynq_ps_mio", "U21", ""), "U4020", "dual opamp #0 secondary");
+    equal_text(pkgs.ref_of("us_clocks_gtr", "U30", ""), "U12030", "dual opamp #1 primary");
+    equal_text(pkgs.ref_of("us_clocks_gtr", "U31", ""), "U12030", "dual opamp #1 secondary");
+    require(!pkgs.is_secondary("us_zynq_ps_mio", "R1"), "single-unit identity");
+    const KicadNetlist raw_nets{
+        {"DDR_ZQ", {{"U6001", "U24"}, {"R6001", "1"}}},
+        {"+0V85_CORE", {{"U4001", "A1"}, {"U18001", "M9"}, {"U18002", "N11"}}},
+        {"EMMC_CLK", {{"U10001", "M6"}, {"U10002", "K5"}}}
+    };
+    const KicadNetlist merged_nets = merge_multi_unit_netlist(raw_nets, pkgs);
+    equal_text(merged_nets[0].second[0].ref, "U4001", "DDR_ZQ pin remapped to U4001");
+    equal_text(merged_nets[1].second[1].ref, "U4001", "PL PWR pin remapped to U4001");
+    equal_text(merged_nets[2].second[1].ref, "U10001", "eMMC unit 2 pin remapped to U10001");
+    const KicadNetlist bad_nets{
+        {"NET_A", {{"U4001", "U24"}}},
+        {"NET_B", {{"U6001", "U24"}}}
+    };
+    rejects([&] { (void)merge_multi_unit_netlist(bad_nets, pkgs); }, "conflicting nets");
+    SheetIndex idx;
+    for (const auto& [s, b] : bands) idx.emplace_back(s, static_cast<int>(b));
+    const auto lines = order_lines(sheets, idx);
+    auto count_val = [&](const std::vector<BomRow>& rows, const std::string& val) {
+        std::size_t n = 0;
+        for (const auto& r : rows) if (r.value == val) n += r.refs.size();
+        return n;
+    };
+    require(count_val(lines, "XCZU2CG-1SFVC784E") == 1, "order_lines FPGA qty == 1");
+    require(count_val(lines, "KLM8G1GETF-B041") == 1, "order_lines eMMC qty == 1");
+    require(count_val(lines, "LM358") == 2, "order_lines dual opamp qty == 2");
+    const auto bom = generate_bom(sheets, true);
+    require(count_val(bom.rows, "XCZU2CG-1SFVC784E") == 1, "generate_bom FPGA qty == 1");
+    require(count_val(bom.rows, "KLM8G1GETF-B041") == 1, "generate_bom eMMC qty == 1");
+    require(count_val(bom.rows, "LM358") == 2, "generate_bom dual opamp qty == 2");
+    const std::string fp_bga = "(footprint \"BGA\" (layer \"F.Cu\") (fp_rect (start -2 -2) (end 2 2) (layer \"F.CrtYd\")) (pad \"U24\" smd circle (at 0 0) (size 0.5 0.5) (layers \"F.Cu\")))";
+    const std::string fp_r = "(footprint \"R0402\" (layer \"F.Cu\") (fp_rect (start -0.6 -0.3) (end 0.6 0.3) (layer \"F.CrtYd\")) (pad \"1\" smd rect (at -0.4 0) (size 0.4 0.4) (layers \"F.Cu\")) (pad \"2\" smd rect (at 0.4 0) (size 0.4 0.4) (layers \"F.Cu\")))";
+    PcbCheckModel model;
+    model.board_w = 50; model.board_h = 42;
+    PcbCheckInstance fpga_inst;
+    fpga_inst.ref = "U4001"; fpga_inst.sheet = "us_zynq_ps_mio"; fpga_inst.value = "XCZU2CG-1SFVC784E";
+    fpga_inst.footprint = fpga; fpga_inst.side = "top"; fpga_inst.x = 20; fpga_inst.y = 20;
+    fpga_inst.mod = pcb_check_footprint("bga.kicad_mod", fp_bga);
+    fpga_inst.part_class = PartClass::integrated_circuit; fpga_inst.height = {2.48, "test"};
+    PcbCheckInstance zq_inst;
+    zq_inst.ref = "R6001"; zq_inst.sheet = "us_ddr4_ctrl"; zq_inst.value = "240R";
+    zq_inst.footprint = "Resistor_SMD:R_0402_1005Metric"; zq_inst.side = "top"; zq_inst.x = 22; zq_inst.y = 20;
+    zq_inst.mod = pcb_check_footprint("r0402.kicad_mod", fp_r);
+    zq_inst.part_class = PartClass::resistor; zq_inst.height = {0.35, "test"};
+    model.insts = {fpga_inst, zq_inst};
+    const JsonNode contract = parse_json_text(R"({"contract":"placement/v2","structures":[{"type":"proximity","anchor":"U1","anchor_pins":["U24"],"members":["R1"],"max_mm":4.0,"basis":"ZQ"}]})");
+    const std::map<std::string, std::string> ddr_map{{"U1", "U4001"}, {"R1", "R6001"}};
+    require(check_pcb_placement_contract(PcbCheckInput(model), "us_ddr4_ctrl", &contract, ddr_map).ok,
+            "cross-sheet contract passes when close to canonical U4001");
+    model.insts[1].x = 40;
+    require(!check_pcb_placement_contract(PcbCheckInput(model), "us_ddr4_ctrl", &contract, ddr_map).ok,
+            "cross-sheet contract fails when far from canonical U4001");
+}
+
+void test_daughter_rear_height_gate() {
+    require(layout::constants::daughter_rear_height_limit.value == 1.20, "daughter_rear_height_limit == 1.20 mm");
+    require(layout::daughter_rear_class(PartClass::integrated_circuit), "IC eligible class");
+    require(layout::daughter_rear_class(PartClass::crystal), "crystal eligible class");
+    require(layout::daughter_rear_class(PartClass::capacitor), "cap eligible class");
+    require(layout::daughter_rear_class(PartClass::resistor), "res eligible class");
+    require(!layout::daughter_rear_class(PartClass::led), "LED excluded");
+    require(!layout::daughter_rear_class(PartClass::control_switch), "switch excluded");
+    require(!layout::daughter_rear_class(PartClass::connector), "connector excluded");
+    require(!layout::daughter_rear_class(PartClass::module_connector), "module_connector excluded");
+    require(!layout::daughter_rear_class(PartClass::test_point), "test_point excluded");
+    const std::string smd_fp = "(footprint \"SMD\" (layer \"B.Cu\") (fp_rect (start -1 -1) (end 1 1) (layer \"B.CrtYd\")) (pad \"1\" smd rect (at 0 0) (size 0.5 0.5) (layers \"B.Cu\")))";
+    const std::string tht_fp = "(footprint \"THT\" (layer \"B.Cu\") (fp_rect (start -1 -1) (end 1 1) (layer \"B.CrtYd\")) (pad \"1\" thru_hole circle (at 0 0) (size 1 1) (drill 0.5) (layers \"*.Cu\")))";
+    auto check_case = [&](const std::string& ref, PartClass cls, double height_mm, bool tht) {
+        PcbModel m;
+        m.board_w = 50; m.board_h = 42; m.daughter_mode = true;
+        PcbCheckInstance inst;
+        inst.ref = ref; inst.sheet = "s1"; inst.value = "V"; inst.footprint = "F";
+        inst.side = "bottom"; inst.x = 10; inst.y = 10;
+        inst.mod = pcb_check_footprint(tht ? "tht.kicad_mod" : "smd.kicad_mod", tht ? tht_fp : smd_fp);
+        inst.part_class = cls; inst.height = {height_mm, "test"};
+        m.insts.push_back(inst);
+        const PcbCheckInput input(m);
+        const bool mech_ok = check_placement_mech(input).ok;
+        const auto& book = rules::rule_book();
+        const auto rule_it = std::find_if(book.begin(), book.end(), [](const rules::RuleEntry& e) {
+            return e.rule.id == "module-clearance";
+        });
+        require(rule_it != book.end(), "module-clearance rule registered");
+        const Stackup empty_stackup;
+        const rules::RuleContext rctx(input, m, empty_stackup, layout::AuthoredIntent{});
+        const auto rule_res = rule_it->check(rctx);
+        return std::make_pair(mech_ok, rule_res.findings.empty());
+    };
+    const auto emmc_ok = check_case("U1", PartClass::integrated_circuit, 1.10, false);
+    require(emmc_ok.first && emmc_ok.second, "KLM8G1GETF 1.10mm SMD IC allowed on daughter B.Cu");
+    const auto exact_ok = check_case("U2", PartClass::integrated_circuit, 1.20, false);
+    require(exact_ok.first && exact_ok.second, "1.20mm SMD IC allowed at exact limit on daughter B.Cu");
+    const auto cap_0402 = check_case("C1", PartClass::capacitor, 0.50, false);
+    require(cap_0402.first && cap_0402.second, "0402 0.50mm cap allowed on daughter B.Cu");
+    const auto cap_0805 = check_case("C2", PartClass::capacitor, 1.25, false);
+    require(!cap_0805.first && !cap_0805.second, "0805 1.25mm cap strictly rejected on daughter B.Cu");
+    const auto sot23 = check_case("U3", PartClass::integrated_circuit, 1.45, false);
+    require(!sot23.first && !sot23.second, "SOT-23-5 1.45mm IC strictly rejected on daughter B.Cu");
+    const auto fnr4020 = check_case("L1", PartClass::inductor, 2.00, false);
+    require(!fnr4020.first && !fnr4020.second, "FNR4020S 2.00mm inductor strictly rejected on daughter B.Cu");
+    const auto fpga_bot = check_case("U4", PartClass::integrated_circuit, 2.48, false);
+    require(!fpga_bot.first && !fpga_bot.second, "XCZU2CG 2.48mm FPGA strictly rejected on daughter B.Cu");
+    const auto tht_low = check_case("U5", PartClass::integrated_circuit, 0.80, true);
+    require(!tht_low.first && !tht_low.second, "THT part strictly rejected on daughter B.Cu");
+    const auto led_low = check_case("D1", PartClass::led, 0.60, false);
+    require(!led_low.first && !led_low.second, "LED strictly rejected on daughter B.Cu");
+}
+
 }  // namespace
 int main(int argc,char** argv) {
     try{if(argc>1&&std::string(argv[1])=="sch")return process_probe(argc,argv);
         require(argc==2||(argc==4&&std::string(argv[2])=="--kicad"),"usage: board_schematic_contracts DATA_DIR [--kicad CLI]");
+        test_multi_unit_merge();
+        test_daughter_rear_height_gate();
         contracts(argv[1],argc==4?argv[3]:"",fs::absolute(argv[0]));std::cout<<"board schematic contracts: "<<checks<<" checks passed\n";return 0;
     }catch(const std::exception& e){std::cerr<<"board schematic contracts: "<<e.what()<<'\n';return 1;}
 }

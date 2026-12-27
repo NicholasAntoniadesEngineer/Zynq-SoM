@@ -1,0 +1,135 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_ddr4_lo",
+  "sheet": "us_ddr4_lo",
+  "citations": [
+    "AMD/Xilinx UG583 DDR4-2400 PCB Design Guidelines",
+    "Micron MT40A512M16LY-062E:E 8Gb x16 DDR4 Datasheet"
+  ],
+  "roles": {
+    "U1": "ddr4_sdram_lo",
+    "R1": "u1_zq_r",
+    "C1": "u1_vdd_bulk",
+    "C3": "u1_vdd_hf",
+    "C4": "u1_vdd_hf",
+    "C9": "u1_vpp_bulk",
+    "C10": "u1_vpp_hf",
+    "C12": "u1_vrefca_cap"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "F9"
+      ],
+      "members": [
+        "R1"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "Micron DDR4 240R 1% ZQ resistor tight to U1 ball F9|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "M1"
+      ],
+      "members": [
+        "C12"
+      ],
+      "max_mm": 3.5,
+      "basis": "Micron DDR4 VREFCA 100nF bypass tight to U1 ball M1|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "B1",
+        "R9"
+      ],
+      "members": [
+        "C9",
+        "C10"
+      ],
+      "max_mm": 4.5,
+      "basis": "Micron DDR4 +2V5_VPP bypass tight to U1 balls B1/R9|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "A1",
+        "A9",
+        "B3",
+        "B9",
+        "C1",
+        "D1",
+        "D9",
+        "F2",
+        "F8",
+        "G1",
+        "G7",
+        "G9",
+        "J1",
+        "J2",
+        "J8",
+        "J9",
+        "L1",
+        "L9",
+        "R1",
+        "T9"
+      ],
+      "members": [
+        "C3",
+        "C4"
+      ],
+      "max_mm": 6.0,
+      "basis": "UG583 0201 100nF VDD/VDDQ decoupling tight to U1 +1V2_DDR balls (B.Cu under-BGA allowed)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "A1",
+        "A9",
+        "B3",
+        "B9",
+        "C1",
+        "D1",
+        "D9",
+        "F2",
+        "F8",
+        "G1",
+        "G7",
+        "G9",
+        "J1",
+        "J2",
+        "J8",
+        "J9",
+        "L1",
+        "L9",
+        "R1",
+        "T9"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 6.0,
+      "basis": "UG583 10uF VDD bulk caps near U1 +1V2_DDR balls|judgment:6.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ],
+  "external": {
+    "near_max": [
+      {
+        "other": "us_ddr4_ctrl",
+        "max_mm": 12.0,
+        "basis": "UG583 DDR4 low-word SDRAM tightly flanking SFVC784 Bank 504 West edge|judgment:12.0"
+      }
+    ]
+  }
+}

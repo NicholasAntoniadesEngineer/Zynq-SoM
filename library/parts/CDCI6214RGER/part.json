@@ -1,0 +1,146 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "CDCI6214RGER",
+  "safe_name": "CDCI6214RGER",
+  "lcsc": "C469901",
+  "description": "CDCI6214RGER (VQFN-24_L4.0-W4.0-P0.50-BL-EP2.5)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "VQFN-24_L4.0-W4.0-P0.50-BL-EP2.5",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C469901.pdf",
+  "product_url": "https://lcsc.com/product-detail/Clock-Generators-PLLs-Frequency-Synthesizers_Texas-Instruments-Texas-Instruments-CDCI6214RGER_C469901.html",
+  "lib_id": "CDCI6214RGER:CDCI6214RGER",
+  "footprint": "CDCI6214RGER:CDCI6214RGER",
+  "models_3d": [
+    "CDCI6214RGER.wrl",
+    "CDCI6214RGER.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "XOUT/FB_P",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "XIN/FB_N",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "VDDREF",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "REFSEL",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "REFP",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "REFN",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "Y0",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "RESETN/SYNC",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "Y4N",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "Y4P",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "OE/GPIO4",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "SCL/GPIO3",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "Y3N",
+      "etype": "passive"
+    },
+    {
+      "num": "14",
+      "name": "Y3P",
+      "etype": "passive"
+    },
+    {
+      "num": "15",
+      "name": "VDDO34",
+      "etype": "passive"
+    },
+    {
+      "num": "16",
+      "name": "VDDO12",
+      "etype": "passive"
+    },
+    {
+      "num": "17",
+      "name": "Y2N",
+      "etype": "passive"
+    },
+    {
+      "num": "18",
+      "name": "Y2P",
+      "etype": "passive"
+    },
+    {
+      "num": "19",
+      "name": "SDA/GPIO2",
+      "etype": "passive"
+    },
+    {
+      "num": "20",
+      "name": "TATUS/GPIO1",
+      "etype": "passive"
+    },
+    {
+      "num": "21",
+      "name": "Y1N",
+      "etype": "passive"
+    },
+    {
+      "num": "22",
+      "name": "Y1P",
+      "etype": "passive"
+    },
+    {
+      "num": "23",
+      "name": "EEPROMSEL",
+      "etype": "passive"
+    },
+    {
+      "num": "24",
+      "name": "VDDVCO",
+      "etype": "passive"
+    },
+    {
+      "num": "25",
+      "name": "GND",
+      "etype": "passive"
+    }
+  ]
+}

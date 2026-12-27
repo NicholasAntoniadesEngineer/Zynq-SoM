@@ -1,0 +1,121 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_stm32_sc",
+  "sheet": "us_stm32_sc",
+  "citations": [
+    "ST AN5093 (Getting started with STM32G4 hardware development)",
+    "ST AN5093 STM32G4 ADC voltage-divider & RC filter layout"
+  ],
+  "roles": {
+    "U1": "stm32_sc_mcu",
+    "C1": "mcu_vdd_bulk",
+    "C2": "mcu_vdd_hf",
+    "C9": "nrst_cap",
+    "R1": "nrst_pu",
+    "R2": "boot0_pd",
+    "R3": "i2c2_pu",
+    "R4": "i2c2_pu",
+    "R9": "adc_divider_r",
+    "R10": "adc_divider_r",
+    "R11": "adc_divider_r",
+    "R12": "adc_divider_r",
+    "R13": "adc_divider_r",
+    "R14": "adc_divider_r",
+    "C4": "adc_filter_cap",
+    "C5": "adc_filter_cap",
+    "C6": "adc_filter_cap"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "1",
+        "20",
+        "21",
+        "23",
+        "35",
+        "48"
+      ],
+      "members": [
+        "C2"
+      ],
+      "max_mm": 4.5,
+      "basis": "AN5093 STM32G431 VDD/VDDA 100nF+1uF decoupling close to power pins (B.Cu allowed)|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "1",
+        "23",
+        "35",
+        "48"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 6.0,
+      "basis": "AN5093 STM32G431 4.7uF VDD bulk cap near power pins|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "7"
+      ],
+      "members": [
+        "C9",
+        "R1"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "AN5093 STM32G431 NRST 100nF/10k RC close to pin 7|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "46"
+      ],
+      "members": [
+        "R2"
+      ],
+      "max_mm": 6.0,
+      "basis": "STM32G431 BOOT0 10k pulldown near pin 46|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "30",
+        "31"
+      ],
+      "members": [
+        "R3",
+        "R4"
+      ],
+      "max_mm": 6.5,
+      "basis": "STM32 I2C2 4k7 pullups near pins 30/31|judgment:6.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "R9",
+      "members": [
+        "R10",
+        "R11",
+        "R12",
+        "R13",
+        "R14",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "max_mm": 8.0,
+      "basis": "Rail-sense ADC divider & filter bank A (B.Cu allowed)|judgment:8.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ]
+}

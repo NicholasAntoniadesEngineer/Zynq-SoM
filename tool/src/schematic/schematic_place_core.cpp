@@ -124,8 +124,8 @@ Box4 llabel_box(const std::string& text, double x, double y, int rotation) {
     return schgen::llabel_box(text, x, y, rotation, TEXT_SIZE, CHAR_W, LINE_H, 0.7, 0.127);
 }
 VisualBox body_box_page(const SymbolDef& symbol, double ax, double ay, int rotation,
-                        const std::string& kind, const std::string& owner) {
-    const auto b = symbol_body_box_page(symbol, ax, ay, rotation);
+                        const std::string& kind, const std::string& owner, int unit) {
+    const auto b = symbol_body_box_page(symbol, ax, ay, rotation, unit);
     return {b[0], b[1], b[2], b[3], kind, owner};
 }
 Point value_anchor(const SymbolDef& symbol, double ax, double ay, int rotation) {
@@ -147,7 +147,7 @@ Point value_anchor(const SymbolDef& symbol, double ax, double ay, int rotation) 
 }
 std::vector<VisualBox> pin_text_boxes(const SymbolDef& symbol, const SchematicPlacedPart& part) {
     std::vector<PinTextIn> pins;
-    for (const auto& p : symbol.pins)
+    for (const auto& p : symbol_unit_pins(symbol, part.unit))
         pins.push_back({p.x, p.y, p.rotation, p.length, p.hidden, p.number, p.name});
     std::vector<VisualBox> boxes;
     for (const auto& b : schgen::pin_text_boxes(pins, part.x, part.y, part.rotation,
@@ -155,9 +155,14 @@ std::vector<VisualBox> pin_text_boxes(const SymbolDef& symbol, const SchematicPl
         boxes.push_back(visual(b.box, b.kind, part.ref));
     return boxes;
 }
-const SymbolPin& pin(const SymbolDef& symbol, const std::string& number) {
-    for (const auto& p : symbol.pins) if (p.number == number) return p;
+const SymbolPin& pin(const SymbolDef& symbol, const std::string& number, int unit) {
+    for (const auto& p : symbol_unit_pins(symbol, unit)) if (p.number == number) return p;
     throw SchematicPlaceError("pin " + number + " not in " + symbol.lib_id);
+}
+std::set<std::string> unit_pin_numbers(const SymbolDef& symbol, int unit) {
+    std::set<std::string> out;
+    for (const auto& p : symbol_unit_pins(symbol, unit)) out.insert(p.number);
+    return out;
 }
 std::string side_of_rotation(int rotation) {
     switch ((rotation % 360 + 360) % 360) {
@@ -253,13 +258,15 @@ const CircuitNetIr* Engine::net_of(const std::string& ref, const std::string& nu
     return found == pin2net_.end() ? nullptr : &c.nets[found->second];
 }
 std::string Engine::other_pin(const std::string& ref, const std::string& number) {
-    auto numbers = lib.pin_numbers(part(ref).lib_id);
+    const auto& p = part(ref);
+    auto numbers = unit_pin_numbers(lib.get(p.lib_id), p.unit);
     numbers.erase(number);
     if (numbers.size() != 1) throw SchematicPlaceError(ref + " is not a 2-pin part");
     return *numbers.begin();
 }
 std::string Engine::_pin_of_net(const std::string& ref, const std::string& name) {
-    for (const auto& number : lib.pin_numbers(part(ref).lib_id)) {
+    const auto& p = part(ref);
+    for (const auto& number : unit_pin_numbers(lib.get(p.lib_id), p.unit)) {
         const auto* n = net_of(ref, number);
         if (n && n->name == name) return number;
     }
@@ -313,15 +320,16 @@ std::size_t Engine::flag(const std::string& name, double x, double y, int rotati
 void Engine::passive(const std::string& ref, double x, double y, int rotation, const std::string& side) {
     const auto& p = part(ref);
     const auto& symbol = lib.get(p.lib_id);
-    const auto body = body_box_page(symbol, x, y, rotation, "body", ref);
+    const auto body = body_box_page(symbol, x, y, rotation, "body", ref, p.unit);
     const int half_turn = static_cast<int>(HALF_TURN.value);
     const int quarter_turn = static_cast<int>(QUARTER_TURN.value);
     const bool quarter_rotated = (rotation % half_turn + half_turn) % half_turn == quarter_turn;
     bool horizontal_body = quarter_rotated;
-    if (symbol.pins.size() >= 2) {
+    const auto& unit_pins = symbol_unit_pins(symbol, p.unit);
+    if (unit_pins.size() >= 2) {
         double px0 = std::numeric_limits<double>::infinity(), py0 = px0;
         double px1 = -px0, py1 = -px0;
-        for (const auto& sym_pin : symbol.pins) {
+        for (const auto& sym_pin : unit_pins) {
             const auto tip = pin_page_position(sym_pin, x, y, rotation);
             px0 = std::min(px0, tip.first); px1 = std::max(px1, tip.first);
             py0 = std::min(py0, tip.second); py1 = std::max(py1, tip.second);
@@ -345,7 +353,7 @@ void Engine::passive(const std::string& ref, double x, double y, int rotation, c
             };
             for (const auto& placed : pl.parts) {
                 if (std::find(multi.begin(), multi.end(), placed.ref) == multi.end()) continue;
-                for (const auto& ppin : lib.get(placed.lib_id).pins) {
+                for (const auto& ppin : symbol_unit_pins(lib.get(placed.lib_id), placed.unit)) {
                     if (ppin.hidden) continue;
                     const auto tip = pin_page_position(ppin, placed.x, placed.y, placed.rotation);
                     const auto pin_side = side_of_rotation(ppin.rotation + placed.rotation);
@@ -369,7 +377,7 @@ void Engine::passive(const std::string& ref, double x, double y, int rotation, c
         rp = {rx, y - U, ta};
         vp = {vx, y + U, ta};
     }
-    pl.parts.push_back({ref, p.lib_id, p.value, x, y, rotation, p.footprint, rp, vp});
+    pl.parts.push_back({ref, p.lib_id, p.value, x, y, rotation, p.footprint, rp, vp, p.unit});
     pl.boxes.push_back(body);
     pl.boxes.push_back(visual(centered_box(ref, rp.x, rp.y), "reference", ref));
     pl.boxes.push_back(visual(centered_box(p.value, vp.x, vp.y), "value", ref));
@@ -414,15 +422,14 @@ bool box_eq(const Box4& a, const Box4& b) {
 }
 
 void SpatialBoxIndex::invalidate() {
-    padded_boxes_.clear();
+    box_boxes_.clear();
+    nc_boxes_.clear();
     seg_boxes_.clear();
-    padded_buckets_.clear();
+    seg_owners_.clear();
+    box_buckets_.clear();
+    nc_buckets_.clear();
     seg_buckets_.clear();
-    box_count_ = 0;
-    nc_count_ = 0;
-    first_box_ = {};
-    last_box_ = {};
-    last_nc_ = {};
+    nc_pts_.clear();
     plan_marks_.clear();
 }
 
@@ -452,60 +459,174 @@ void SpatialBoxIndex::insert_box(
     }
 }
 
-bool SpatialBoxIndex::needs_rebuild(const SchematicPlacement& pl) const {
-    if (pl.boxes.size() < box_count_) return true;
-    if (box_count_ > 0) {
-        if (!box_eq(pl.boxes[0].bounds(), first_box_)) return true;
-        if (!box_eq(pl.boxes[box_count_ - 1].bounds(), last_box_)) return true;
-    }
-    if (pl.no_connects.size() < nc_count_) return true;
-    if (nc_count_ > 0) {
-        const auto& nc = pl.no_connects[nc_count_ - 1];
-        if (nc.x != last_nc_.first || nc.y != last_nc_.second) return true;
-    }
-    if (pl.plans.size() < plan_marks_.size()) return true;
-    for (std::size_t k = 0; k < plan_marks_.size(); ++k) {
-        const auto& mark = plan_marks_[k];
-        const auto& entry = pl.plans[k];
-        if (entry.first != mark.net || entry.second.size() < mark.paths) return true;
-        if (mark.has_last) {
-            const auto& path = entry.second[mark.paths - 1];
-            if (path.empty() || path.back() != mark.last_pt) return true;
+void SpatialBoxIndex::pop_box(
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>>& buckets,
+    std::vector<Box4>& storage) {
+    const Box4 box = storage.back();
+    storage.pop_back();
+    const int gx0 = cell_of(box.x0);
+    const int gx1 = cell_of(box.x1);
+    const int gy0 = cell_of(box.y0);
+    const int gy1 = cell_of(box.y1);
+    for (int gx = gx0; gx <= gx1; ++gx) {
+        for (int gy = gy0; gy <= gy1; ++gy) {
+            buckets.at(pack_key(gx, gy)).pop_back();
         }
     }
-    return false;
+}
+
+bool SpatialBoxIndex::query_buckets(
+    const std::unordered_map<std::uint64_t, std::vector<std::size_t>>& buckets,
+    const std::vector<Box4>& storage, const Box4& bx, double pad) {
+    const int gx0 = cell_of(bx.x0 - pad);
+    const int gx1 = cell_of(bx.x1 + pad);
+    const int gy0 = cell_of(bx.y0 - pad);
+    const int gy1 = cell_of(bx.y1 + pad);
+    for (int gx = gx0; gx <= gx1; ++gx) {
+        for (int gy = gy0; gy <= gy1; ++gy) {
+            const auto it = buckets.find(pack_key(gx, gy));
+            if (it == buckets.end()) continue;
+            for (const std::size_t idx : it->second) {
+                const Box4& b = storage[idx];
+                if (bx.x0 - pad < b.x1 && bx.x1 + pad > b.x0
+                    && bx.y0 - pad < b.y1 && bx.y1 + pad > b.y0) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+bool SpatialBoxIndex::rollback_boxes_and_ncs(const SchematicPlacement& pl) {
+    const std::size_t kept_boxes = std::min(pl.boxes.size(), box_boxes_.size());
+    if (kept_boxes > 0 && (!box_eq(pl.boxes[0].bounds(), box_boxes_[0])
+                           || !box_eq(pl.boxes[kept_boxes - 1].bounds(), box_boxes_[kept_boxes - 1]))) {
+        invalidate();
+        return false;
+    }
+    while (box_boxes_.size() > kept_boxes) pop_box(box_buckets_, box_boxes_);
+
+    const std::size_t kept_ncs = std::min(pl.no_connects.size(), nc_boxes_.size());
+    if (kept_ncs > 0) {
+        const auto& first_nc = pl.no_connects[0];
+        const auto& last_nc = pl.no_connects[kept_ncs - 1];
+        if (first_nc.x != nc_pts_[0].first || first_nc.y != nc_pts_[0].second
+            || last_nc.x != nc_pts_[kept_ncs - 1].first || last_nc.y != nc_pts_[kept_ncs - 1].second) {
+            invalidate();
+            return false;
+        }
+    }
+    while (nc_boxes_.size() > kept_ncs) {
+        pop_box(nc_buckets_, nc_boxes_);
+        nc_pts_.pop_back();
+    }
+    return true;
+}
+
+bool SpatialBoxIndex::rollback_plans(const SchematicPlacement& pl) {
+    const std::size_t kept_plans = std::min(pl.plans.size(), plan_marks_.size());
+    if (kept_plans > 0) {
+        for (const std::size_t k : {std::size_t{0}, kept_plans - 1}) {
+            const auto& mark = plan_marks_[k];
+            const auto& entry = pl.plans[k];
+            if (entry.first != mark.net) { invalidate(); return false; }
+            const std::size_t kept_paths = std::min(entry.second.size(), mark.path_segs.size());
+            if (kept_paths > 0) {
+                const auto& path = entry.second[kept_paths - 1];
+                const auto& last_opt = mark.path_last[kept_paths - 1];
+                if (path.empty() != !last_opt.has_value() || (!path.empty() && path.back() != *last_opt)) {
+                    invalidate(); return false;
+                }
+            }
+        }
+    }
+    std::size_t expected_removed = 0;
+    for (std::size_t k = kept_plans; k < plan_marks_.size(); ++k)
+        for (const std::size_t sc : plan_marks_[k].path_segs) expected_removed += sc;
+    bool any_shrank = kept_plans < plan_marks_.size();
+    for (std::size_t k = 0; k < kept_plans; ++k) {
+        const auto& mark = plan_marks_[k];
+        const std::size_t new_paths = pl.plans[k].second.size();
+        if (new_paths < mark.path_segs.size()) {
+            any_shrank = true;
+            for (std::size_t pi = new_paths; pi < mark.path_segs.size(); ++pi) expected_removed += mark.path_segs[pi];
+        }
+    }
+    if (!any_shrank) return true;
+    if (expected_removed > 0) {
+        std::size_t popped = 0;
+        while (!seg_owners_.empty()) {
+            const auto owner = seg_owners_.back();
+            if (owner.plan_idx < kept_plans && owner.path_idx < pl.plans[owner.plan_idx].second.size()) break;
+            pop_box(seg_buckets_, seg_boxes_);
+            seg_owners_.pop_back();
+            ++popped;
+        }
+        if (popped != expected_removed) { invalidate(); return false; }
+    }
+    if (plan_marks_.size() > kept_plans) plan_marks_.resize(kept_plans);
+    for (std::size_t k = 0; k < kept_plans; ++k) {
+        const std::size_t new_paths = pl.plans[k].second.size();
+        if (new_paths < plan_marks_[k].path_segs.size()) {
+            plan_marks_[k].path_segs.resize(new_paths);
+            plan_marks_[k].path_last.resize(new_paths);
+        }
+    }
+    return true;
+}
+
+void SpatialBoxIndex::rollback(const SchematicPlacement& pl) {
+    if (rollback_boxes_and_ncs(pl)) rollback_plans(pl);
+}
+
+void SpatialBoxIndex::rollback_trusted(const SchematicPlacement& pl) {
+    while (box_boxes_.size() > pl.boxes.size()) pop_box(box_buckets_, box_boxes_);
+    while (nc_boxes_.size() > pl.no_connects.size()) {
+        pop_box(nc_buckets_, nc_boxes_);
+        nc_pts_.pop_back();
+    }
+    while (!seg_owners_.empty()) {
+        const auto owner = seg_owners_.back();
+        if (owner.plan_idx < pl.plans.size()
+            && owner.path_idx < pl.plans[owner.plan_idx].second.size()) break;
+        pop_box(seg_buckets_, seg_boxes_);
+        seg_owners_.pop_back();
+        if (owner.plan_idx < plan_marks_.size()) {
+            const std::size_t kept = owner.plan_idx < pl.plans.size()
+                ? std::min(pl.plans[owner.plan_idx].second.size(), plan_marks_[owner.plan_idx].path_segs.size())
+                : 0;
+            if (kept < plan_marks_[owner.plan_idx].path_segs.size()) {
+                plan_marks_[owner.plan_idx].path_segs.resize(kept);
+                plan_marks_[owner.plan_idx].path_last.resize(kept);
+            }
+        }
+    }
+    if (plan_marks_.size() > pl.plans.size()) plan_marks_.resize(pl.plans.size());
 }
 
 void SpatialBoxIndex::sync(const SchematicPlacement& pl) {
-    if (needs_rebuild(pl)) invalidate();
-    for (std::size_t i = box_count_; i < pl.boxes.size(); ++i) {
-        insert_box(padded_buckets_, padded_boxes_, pl.boxes[i].bounds());
-    }
-    box_count_ = pl.boxes.size();
-    if (box_count_ > 0) {
-        first_box_ = pl.boxes[0].bounds();
-        last_box_ = pl.boxes[box_count_ - 1].bounds();
+    rollback(pl);
+    for (std::size_t i = box_boxes_.size(); i < pl.boxes.size(); ++i) {
+        insert_box(box_buckets_, box_boxes_, pl.boxes[i].bounds());
     }
     const double half_nc = NC_MARKER / 2;
-    for (std::size_t i = nc_count_; i < pl.no_connects.size(); ++i) {
+    for (std::size_t i = nc_boxes_.size(); i < pl.no_connects.size(); ++i) {
         const auto& p = pl.no_connects[i];
-        insert_box(padded_buckets_, padded_boxes_,
+        nc_pts_.push_back({p.x, p.y});
+        insert_box(nc_buckets_, nc_boxes_,
                    {p.x - half_nc, p.y - half_nc, p.x + half_nc, p.y + half_nc});
-    }
-    nc_count_ = pl.no_connects.size();
-    if (nc_count_ > 0) {
-        const auto& nc = pl.no_connects[nc_count_ - 1];
-        last_nc_ = {nc.x, nc.y};
     }
     const double wire_half = route_grid_constants::schematic_wire_clearance.value;
     for (std::size_t k = 0; k < pl.plans.size(); ++k) {
         const auto& [name, paths] = pl.plans[k];
         if (k == plan_marks_.size()) {
-            plan_marks_.push_back({name, 0, false, {}});
+            plan_marks_.push_back({name, {}, {}});
         }
         auto& mark = plan_marks_[k];
-        for (std::size_t pi = mark.paths; pi < paths.size(); ++pi) {
+        for (std::size_t pi = mark.path_segs.size(); pi < paths.size(); ++pi) {
             const auto& path = paths[pi];
+            std::size_t added = 0;
             for (std::size_t i = 1; i < path.size(); ++i) {
                 const auto& a = path[i - 1];
                 const auto& b = path[i];
@@ -514,14 +635,11 @@ void SpatialBoxIndex::sync(const SchematicPlacement& pl) {
                             std::min(a.second, b.second) - wire_half,
                             std::max(a.first, b.first) + wire_half,
                             std::max(a.second, b.second) + wire_half});
+                seg_owners_.push_back({k, pi});
+                ++added;
             }
-        }
-        mark.paths = paths.size();
-        if (mark.paths > 0 && !paths[mark.paths - 1].empty()) {
-            mark.has_last = true;
-            mark.last_pt = paths[mark.paths - 1].back();
-        } else {
-            mark.has_last = false;
+            mark.path_segs.push_back(added);
+            mark.path_last.push_back(path.empty() ? std::nullopt : std::optional<Point>{path.back()});
         }
     }
 }
@@ -529,48 +647,19 @@ void SpatialBoxIndex::sync(const SchematicPlacement& pl) {
 bool SpatialBoxIndex::spot_free(const SchematicPlacement& pl, const Box4& bx, double pad) {
     sync(pl);
     if (pad < 0.0) {
-        for (const Box4& b : padded_boxes_) {
-            if (bx.x0 - pad < b.x1 && bx.x1 + pad > b.x0
-                && bx.y0 - pad < b.y1 && bx.y1 + pad > b.y0) {
-                return false;
-            }
-        }
-    } else {
-        const int gx0 = cell_of(bx.x0 - pad);
-        const int gx1 = cell_of(bx.x1 + pad);
-        const int gy0 = cell_of(bx.y0 - pad);
-        const int gy1 = cell_of(bx.y1 + pad);
-        for (int gx = gx0; gx <= gx1; ++gx) {
-            for (int gy = gy0; gy <= gy1; ++gy) {
-                const auto it = padded_buckets_.find(pack_key(gx, gy));
-                if (it == padded_buckets_.end()) continue;
-                for (const std::size_t idx : it->second) {
-                    const Box4& b = padded_boxes_[idx];
-                    if (bx.x0 - pad < b.x1 && bx.x1 + pad > b.x0
-                        && bx.y0 - pad < b.y1 && bx.y1 + pad > b.y0) {
-                        return false;
-                    }
-                }
-            }
-        }
-    }
-    const int sgx0 = cell_of(bx.x0);
-    const int sgx1 = cell_of(bx.x1);
-    const int sgy0 = cell_of(bx.y0);
-    const int sgy1 = cell_of(bx.y1);
-    for (int gx = sgx0; gx <= sgx1; ++gx) {
-        for (int gy = sgy0; gy <= sgy1; ++gy) {
-            const auto it = seg_buckets_.find(pack_key(gx, gy));
-            if (it == seg_buckets_.end()) continue;
-            for (const std::size_t idx : it->second) {
-                const Box4& s = seg_boxes_[idx];
-                if (bx.x0 < s.x1 && bx.x1 > s.x0 && bx.y0 < s.y1 && bx.y1 > s.y0) {
+        for (const auto* storage : {&box_boxes_, &nc_boxes_}) {
+            for (const Box4& b : *storage) {
+                if (bx.x0 - pad < b.x1 && bx.x1 + pad > b.x0
+                    && bx.y0 - pad < b.y1 && bx.y1 + pad > b.y0) {
                     return false;
                 }
             }
         }
+    } else {
+        if (!query_buckets(box_buckets_, box_boxes_, bx, pad)) return false;
+        if (!query_buckets(nc_buckets_, nc_boxes_, bx, pad)) return false;
     }
-    return true;
+    return query_buckets(seg_buckets_, seg_boxes_, bx, 0.0);
 }
 
 bool Engine::_spot_free(const Box4& b, double pad) const {
@@ -589,14 +678,17 @@ double Engine::_band_edge(double y0, double y1, int side, double default_edge) c
 void Engine::_classify() {
     multi.clear(); multi_nets.clear(); cluster.clear(); pull.clear(); hang.clear();
     series.clear(); trunks.clear(); shunts.clear(); float_chains.clear();
-    for (const auto& p : c.parts) if (lib.pin_numbers(p.lib_id).size() > 2) multi.push_back(p.ref);
+    for (const auto& p : c.parts) {
+        const auto& sym = lib.get(p.lib_id);
+        if (sym.unit_count() > 1 || unit_pin_numbers(sym, p.unit).size() > 2) multi.push_back(p.ref);
+    }
     const std::set<std::string> mset(multi.begin(), multi.end());
     for (const auto& n : c.nets) for (const auto& p : n.pins) {
         if (mset.count(p.ref)) { multi_nets.insert(n.name); break; }
     }
     for (const auto& p : c.parts) {
         if (mset.count(p.ref)) continue;
-        const auto pins = lib.pin_numbers(p.lib_id);
+        const auto pins = unit_pin_numbers(lib.get(p.lib_id), p.unit);
         if (pins.size() != 2) throw SchematicPlaceError(p.ref + ": " + std::to_string(pins.size())
             + "-pin part is neither a multi-pin part nor a 2-pin passive");
         const auto* n1 = net_of(p.ref, *pins.begin());
@@ -627,7 +719,8 @@ void Engine::_classify() {
     }
     for (const auto& ref : multi) {
         bool has_signal = false, all_passive = true, ground = false, power = false;
-        for (const auto& p : lib.get(part(ref).lib_id).pins) {
+        const auto& mp_part = part(ref);
+        for (const auto& p : symbol_unit_pins(lib.get(mp_part.lib_id), mp_part.unit)) {
             const auto* n = net_of(ref, p.number);
             if (!n) continue;
             if (signal(*n)) { has_signal = true; if (p.etype != "passive") all_passive = false; }
@@ -670,7 +763,8 @@ void Engine::_extract_float_chains() {
     for (const auto& [sig, hangs] : hang) if (floating.count(sig)) {
         for (const auto& ref : hangs) {
             std::optional<std::string> far;
-            for (const auto& number : lib.pin_numbers(part(ref).lib_id)) {
+            const auto& hp = part(ref);
+            for (const auto& number : unit_pin_numbers(lib.get(hp.lib_id), hp.unit)) {
                 const auto* n = net_of(ref, number);
                 if (n && n->name != sig) { far = n->name; break; }
             }
@@ -687,7 +781,7 @@ void Engine::_extract_float_chains() {
     for (const auto& p : c.parts) {
         if (std::find(multi.begin(), multi.end(), p.ref) != multi.end()) continue;
         std::vector<const CircuitNetIr*> ends;
-        for (const auto& number : lib.pin_numbers(p.lib_id)) ends.push_back(net_of(p.ref, number));
+        for (const auto& number : unit_pin_numbers(lib.get(p.lib_id), p.unit)) ends.push_back(net_of(p.ref, number));
         if (std::none_of(ends.begin(), ends.end(), [&](const auto* n) { return n && label_of.count(n->name); })) continue;
         for (const auto* n : ends) if (n && !label_of.count(n->name)) beside_labels.insert(n->name);
     }

@@ -290,6 +290,7 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                 place_terminal_stub(world, state, index, id, exit->second, planned, setup, paired, stub_of, pair_row_ranks, pair_pads, keeper, lanes, made);
             }
     }
+    lay_bga_fanout(world, setup, states, paired, keeper, made);
     if (partial) add_partial_guard_lanes(world, states, lane_of, exit_of, lanes);
     return made;
 }

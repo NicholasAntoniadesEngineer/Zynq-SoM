@@ -1,0 +1,1 @@
+{"schema":"schgen.subsystem-layout/1","name":"us_imu","serves":[{"part":"C1","role":"bypass","pin":"U1.8"},{"part":"C2","role":"bypass","pin":"U1.5"}],"free":[]}

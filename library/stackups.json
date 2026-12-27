@@ -720,6 +720,177 @@
      "source": "field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred"
     }
    ]
+  },
+  {
+   "name": "JLC12161H-3313",
+   "fabricator": "JLCPCB",
+   "thickness_mm": 1.6,
+   "outer_copper_mm": 0.035,
+   "inner_copper_mm": 0.0152,
+   "outer_oz": 1,
+   "inner_oz": 0.5,
+   "roles": "SGSGSPPSGSGS",
+   "between": [
+    [
+     {
+      "kind": "prepreg",
+      "material": "3313",
+      "thickness_mm": 0.0994,
+      "permittivity": 4.1
+     }
+    ],
+    [
+     {
+      "kind": "core",
+      "material": "core",
+      "thickness_mm": 0.1,
+      "permittivity": 4.36
+     }
+    ],
+    [
+     {
+      "kind": "prepreg",
+      "material": "1080",
+      "thickness_mm": 0.0764,
+      "permittivity": 3.91
+     },
+     {
+      "kind": "prepreg",
+      "material": "1080",
+      "thickness_mm": 0.0764,
+      "permittivity": 3.91
+     }
+    ],
+    [
+     {
+      "kind": "core",
+      "material": "core",
+      "thickness_mm": 0.1,
+      "permittivity": 4.36
+     }
+    ],
+    [
+     {
+      "kind": "prepreg",
+      "material": "1080",
+      "thickness_mm": 0.0764,
+      "permittivity": 3.91
+     },
+     {
+      "kind": "prepreg",
+      "material": "1080",
+      "thickness_mm": 0.0764,
+      "permittivity": 3.91
+     }
+    ],
+    [
+     {
+      "kind": "core",
+      "material": "core",
+      "thickness_mm": 0.2,
+      "permittivity": 4.42
+     }
+    ],
+    [
+     {
+      "kind": "prepreg",
+      "material": "1080",
+      "thickness_mm": 0.0764,
+      "permittivity": 3.91
+     },
+     {
+      "kind": "prepreg",
+      "material": "1080",
+      "thickness_mm": 0.0764,
+      "permittivity": 3.91
+     }
+    ],
+    [
+     {
+      "kind": "core",
+      "material": "core",
+      "thickness_mm": 0.1,
+      "permittivity": 4.36
+     }
+    ],
+    [
+     {
+      "kind": "prepreg",
+      "material": "1080",
+      "thickness_mm": 0.0764,
+      "permittivity": 3.91
+     },
+     {
+      "kind": "prepreg",
+      "material": "1080",
+      "thickness_mm": 0.0764,
+      "permittivity": 3.91
+     }
+    ],
+    [
+     {
+      "kind": "core",
+      "material": "core",
+      "thickness_mm": 0.1,
+      "permittivity": 4.36
+     }
+    ],
+    [
+     {
+      "kind": "prepreg",
+      "material": "3313",
+      "thickness_mm": 0.0994,
+      "permittivity": 4.1
+     }
+    ]
+   ],
+   "pair_basis": "field solve on JLCPCB published calculation parameters for 3313 outer prepreg (0.0994 mm, Dk 4.10) over L2/L11 GND and dual-GND inner striplines L3/L10 (0.1 mm core / 2x 1080 prepreg); confirm exact widths against JLCPCB Impedance Calculator for JLC12161H before release",
+   "pairs": [
+    {
+     "impedance": 80,
+     "width_mm": 0.184,
+     "gap_mm": 0.15,
+     "inner_width_mm": 0.105,
+     "inner_gap_mm": 0.12,
+     "source": "field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (DDR4 CK/DQS 80 ohm)"
+    },
+    {
+     "impedance": 85,
+     "width_mm": 0.162,
+     "gap_mm": 0.15,
+     "inner_width_mm": 0.095,
+     "inner_gap_mm": 0.125,
+     "source": "field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (DDR4/PCIe/GTR 85 ohm)"
+    },
+    {
+     "impedance": 90,
+     "width_mm": 0.1455,
+     "gap_mm": 0.2032,
+     "inner_width_mm": 0.092,
+     "inner_gap_mm": 0.145,
+     "source": "field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm)"
+    },
+    {
+     "impedance": 100,
+     "width_mm": 0.1148,
+     "gap_mm": 0.2032,
+     "inner_width_mm": 0.09,
+     "inner_gap_mm": 0.2,
+     "source": "field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm)"
+    }
+   ],
+   "single_ended": {
+    "40": {
+     "outer_width_mm": 0.245,
+     "inner_width_mm": 0.145,
+     "source": "IPC-2141 / Wadell estimate on JLC12161H-3313 (DDR4 DQ/DM/Addr/Cmd/Ctrl); verify in JLCPCB Impedance Calculator"
+    },
+    "50": {
+     "outer_width_mm": 0.165,
+     "inner_width_mm": 0.098,
+     "source": "IPC-2141 / Wadell estimate on JLC12161H-3313 (eMMC/QSPI/RGMII/ULPI/clocks); verify in JLCPCB Impedance Calculator"
+    }
+   }
   }
  ]
 }

@@ -1,32 +1,31 @@
 PLACEMENT INTEGRITY GATE: PASS
   mechanical/module-mating: checked 300, findings 0 [GATE]
-  mechanical/land-spacing: checked 22133, findings 0 [GATE]
-  mechanical/module-clearance: checked 226, findings 0 [GATE]
-  mechanical/module-escape-corridor: checked 1068, findings 0 [GATE]
-  mechanical/tall-part-beside-module: checked 235, findings 0 [MEASURED]
+  mechanical/land-spacing: checked 23068, findings 0 [GATE]
+  mechanical/module-clearance: checked 211, findings 0 [GATE]
+  mechanical/module-escape-corridor: checked 1152, findings 0 [GATE]
+  mechanical/tall-part-beside-module: checked 220, findings 0 [MEASURED]
   high_speed/controlled-net-needs-ground: checked 35, findings 0 [GATE]
-  high_speed/termination-distance-report: checked 24, findings 9 [MEASURED]
+  high_speed/termination-distance-report: checked 23, findings 10 [MEASURED]
   power/regulator-loop-one-face: checked 4, findings 0 [GATE]
   power/regulator-over-ground: checked 8, findings 0 [GATE]
-  power/input-capacitor-nearest: checked 7, findings 2 [MEASURED]
+  power/input-capacitor-nearest: checked 7, findings 0 [MEASURED]
   power/nothing-sensitive-under-inductor: checked 116, findings 0 [GATE]
   protection/protect-first-after-connector: checked 15, findings 0 [GATE]
-  decoupling/bypass-on-pin-face-or-under: checked 99, findings 0 [GATE]
+  decoupling/bypass-on-pin-face-or-under: checked 107, findings 0 [GATE]
   sensing/sense-distance-report: checked 11, findings 0 [MEASURED]
   timing/timing-parts-on-crystal-face: checked 3, findings 0 [GATE]
-    FOUND termination-distance-report: R13008 (hdmi_rx_term) is 7.83586 mm from J25002 on HDMI_RX_CLK_N; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13006 (hdmi_rx_term) is 6.7902 mm from J25002 on HDMI_RX_D0_N; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13005 (hdmi_rx_term) is 5.695 mm from J25002 on HDMI_RX_D0_P; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13007 (hdmi_rx_term) is 5.61504 mm from J25002 on HDMI_RX_CLK_P; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13001 (hdmi_rx_term) is 4.5115 mm from J25002 on HDMI_RX_D2_P; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13002 (hdmi_rx_term) is 4.46184 mm from J25002 on HDMI_RX_D2_N; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13003 (hdmi_rx_term) is 4.2675 mm from J25002 on HDMI_RX_D1_P; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: R13004 (hdmi_rx_term) is 4.26329 mm from J25002 on HDMI_RX_D1_N; the reach of a terminate part is 3 mm
-    FOUND termination-distance-report: C10001 (ethernet) is 3.56488 mm from T10001.24; the reach of a terminate part is 3 mm
-    FOUND input-capacitor-nearest: U20002 (power) input pin VIN2 (pad 12): the nearest authored part is C20009 (power) at 0.600956 mm, nearer than its input capacitor C20029 at 0.970301 mm
-    FOUND input-capacitor-nearest: U20002 (power) input pin VIN1 (pad 8): the nearest authored part is R20014 (power) at 0.936903 mm, nearer than its input capacitor C20007 at 0.97928 mm
+    FOUND termination-distance-report: R15007 (lcd) serves net LCD_PCLK_3V3, but no module connector has a pad on it
+    FOUND termination-distance-report: R13008 (hdmi_rx_term) is 7.26866 mm from J25002 on HDMI_RX_CLK_N; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13007 (hdmi_rx_term) is 6.27006 mm from J25002 on HDMI_RX_CLK_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13001 (hdmi_rx_term) is 4.96726 mm from J25002 on HDMI_RX_D2_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13002 (hdmi_rx_term) is 4.51196 mm from J25002 on HDMI_RX_D2_N; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13006 (hdmi_rx_term) is 4.38424 mm from J25002 on HDMI_RX_D0_N; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13004 (hdmi_rx_term) is 4.38354 mm from J25002 on HDMI_RX_D1_N; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13005 (hdmi_rx_term) is 4.35243 mm from J25002 on HDMI_RX_D0_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: R13003 (hdmi_rx_term) is 4.19805 mm from J25002 on HDMI_RX_D1_P; the reach of a terminate part is 3 mm
+    FOUND termination-distance-report: C10002 (ethernet) is 3.74395 mm from T10001.21; the reach of a terminate part is 3 mm
     NOTE module-mating: J24001 mates module J1: worst pad error 8.15239e-15 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
-    NOTE module-mating: J25002 mates module J2: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE module-mating: J25002 mates module J2: worst pad error 7.10543e-15 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE module-mating: J26003 mates module J3: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE land-spacing: D1001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D16001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
@@ -58,122 +57,121 @@ PLACEMENT INTEGRITY GATE: PASS
     NOTE land-spacing: J24001 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
     NOTE land-spacing: J25002 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
     NOTE land-spacing: J26003 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
-    NOTE tall-part-beside-module: J23001 (rj45_connector) KH-5224-8P8C-D is 16.3001 mm tall, 14.8001 mm above the module underside at 1.5 mm, and 3.01 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl)
-    NOTE tall-part-beside-module: SW9001 (debug_boot) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: BT3001 (board_services) KH-CR1220-2 is 4.09991 mm tall, 2.59991 mm above the module underside at 1.5 mm, and 3.07 mm from the module body (battery_holder; highest point of the 3D model ${KIPRJMOD}/../parts/KH-CR1220-2/KH-CR1220-2.wrl)
-    NOTE tall-part-beside-module: J11001 (fmc) Header_2x20_2.54mm is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 3.235 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x20_P2.54mm_Vertical.step)
-    NOTE tall-part-beside-module: J2001 (board_qwiic) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 3.2899 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
-    NOTE tall-part-beside-module: C10004 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 4.0899 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: T10001 (ethernet) HX5008NLT is 6.37997 mm tall, 4.87997 mm above the module underside at 1.5 mm, and 5.355 mm from the module body (transformer; highest point of the 3D model ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl)
-    NOTE tall-part-beside-module: J36001 (fan) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 5.82 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
-    NOTE tall-part-beside-module: J9001 (debug_boot) 878311420 is 5.89991 mm tall, 4.39991 mm above the module underside at 1.5 mm, and 6.13 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/878311420/878311420.wrl)
-    NOTE tall-part-beside-module: U2001 (board_qwiic) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 6.2799 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: U18003 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 8.696 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: C10003 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 9.31 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: U18004 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 10.186 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: J3001 (board_services) Header_1x03_2.54mm is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 10.23 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x03_P2.54mm_Vertical.step)
-    NOTE tall-part-beside-module: SW28001 (usb_jtag) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 10.322 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: J9002 (debug_boot) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 10.48 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
-    NOTE tall-part-beside-module: SW7001 (bringup_rails) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 10.69 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: SW7002 (bringup_rails) DSHP08TSGER is 2.36068 mm tall, 0.860676 mm above the module underside at 1.5 mm, and 11.53 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP08TSGER/DSHP08TSGER.wrl)
-    NOTE tall-part-beside-module: SW1001 (board_aux) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 11.55 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: SW19001 (pmod_expansion) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 11.68 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: C10005 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 11.81 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: C20003 (power) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 14.052 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: U18002 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 14.67 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: J8001 (camera) SFW15R-1STE1LF is 2.70993 mm tall, 1.20993 mm above the module underside at 1.5 mm, and 16.1499 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/SFW15R-1STE1LF/SFW15R-1STE1LF.wrl)
-    NOTE tall-part-beside-module: C10002 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 16.28 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: J12001 (hdmi_rx) HDMI-019S is 5.69998 mm tall, 4.19998 mm above the module underside at 1.5 mm, and 16.8784 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl)
-    NOTE tall-part-beside-module: J18002 (pmod) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 17.031 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
-    NOTE tall-part-beside-module: L20001 (power) 10uH is 4.21005 mm tall, 2.71005 mm above the module underside at 1.5 mm, and 19.2121 mm from the module body (inductor; highest point of the 3D model ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl)
-    NOTE tall-part-beside-module: U12001 (hdmi_rx) M24C02-WMN6TP is 1.70002 mm tall, 0.200022 mm above the module underside at 1.5 mm, and 19.2728 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/M24C02-WMN6TP/M24C02-WMN6TP.wrl)
-    NOTE tall-part-beside-module: U18001 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 19.4938 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: U32002 (usbc_otg) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 19.8118 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: U29001 (usb_jtag_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 20.2818 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: C17002 (pd_input) 10u is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 20.6959 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
-    NOTE tall-part-beside-module: C10001 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 21.25 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: J18001 (pmod) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 21.69 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
-    NOTE tall-part-beside-module: C32003 (usbc_otg) 100u is 7.72008 mm tall, 6.22008 mm above the module underside at 1.5 mm, and 21.9518 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1C101M0605_100UF_16V/RVT1C101M0605_100UF_16V.wrl)
-    NOTE tall-part-beside-module: U31001 (usb_uart_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 23.652 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: SW7006 (bringup_rails) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 23.88 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: J29001 (usb_jtag_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 24.5959 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: J32002 (usbc_otg) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 24.5959 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: U17002 (pd_input) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 26.3625 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: J31001 (usb_uart_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 26.8138 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: U15002 (lcd) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 27.1244 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: C20002 (power) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 28.0122 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: J16001 (microsd) TF-01A is 1.94991 mm tall, 0.449906 mm above the module underside at 1.5 mm, and 30.3939 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl)
-    NOTE tall-part-beside-module: J17001 (pd_input) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 31.0959 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: U19002 (pmod_expansion) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 31.741 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: D17001 (pd_input) SMBJ22A is 2.15 mm tall, 0.65 mm above the module underside at 1.5 mm, and 32.0018 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SMB.step)
-    NOTE tall-part-beside-module: J15001 (lcd) AFC07-S40FCA-00 is 2 mm tall, 0.499996 mm above the module underside at 1.5 mm, and 32.4572 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/AFC07-S40FCA-00/AFC07-S40FCA-00.wrl)
-    NOTE tall-part-beside-module: U19003 (pmod_expansion) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 32.561 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
-    NOTE tall-part-beside-module: J14001 (hdmi_tx) HDMI-019S is 5.69998 mm tall, 4.19998 mm above the module underside at 1.5 mm, and 33.5937 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl)
-    NOTE tall-part-beside-module: J19001 (pmod_expansion) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 38.281 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
-    NOTE termination-distance-report: R13008 (hdmi_rx_term) is 7.83586 mm from J25002 on HDMI_RX_CLK_N; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13006 (hdmi_rx_term) is 6.7902 mm from J25002 on HDMI_RX_D0_N; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13005 (hdmi_rx_term) is 5.695 mm from J25002 on HDMI_RX_D0_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13007 (hdmi_rx_term) is 5.61504 mm from J25002 on HDMI_RX_CLK_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13001 (hdmi_rx_term) is 4.5115 mm from J25002 on HDMI_RX_D2_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13002 (hdmi_rx_term) is 4.46184 mm from J25002 on HDMI_RX_D2_N; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13003 (hdmi_rx_term) is 4.2675 mm from J25002 on HDMI_RX_D1_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R13004 (hdmi_rx_term) is 4.26329 mm from J25002 on HDMI_RX_D1_N; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: C10001 (ethernet) is 3.56488 mm from T10001.24; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: C10002 (ethernet) is 2.92889 mm from T10001.21; the reach of a terminate part is 3 mm
+    NOTE land-spacing: U17001 (TPS259474LRPWR): land gap 0.190101 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: TI SLVSEB9 TPS25947 RPW0010A 10-pin HotRod VQFN-HR (2.0x2.0mm) recommended land pattern: 0.45mm pitch with 0.25mm wide pads (0.190mm minimum copper gap, >= JLCPCB 0.09mm min and IPC-2221B B2 coated 0.10mm clearance)
+    NOTE tall-part-beside-module: BT3001 (board_services) KH-CR1220-2 is 4.09991 mm tall, 2.59991 mm above the module underside at 1.5 mm, and 3.03 mm from the module body (battery_holder; highest point of the 3D model ${KIPRJMOD}/../parts/KH-CR1220-2/KH-CR1220-2.wrl)
+    NOTE tall-part-beside-module: SW7006 (bringup_rails) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: U5002 (bringup_en_modules) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
+    NOTE tall-part-beside-module: J9001 (debug_boot) 878311420 is 5.89991 mm tall, 4.39991 mm above the module underside at 1.5 mm, and 3.07 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/878311420/878311420.wrl)
+    NOTE tall-part-beside-module: J11001 (fmc) Header_2x20_2.54mm is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 3.12 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x20_P2.54mm_Vertical.step)
+    NOTE tall-part-beside-module: J23001 (rj45_connector) KH-5224-8P8C-D is 16.3001 mm tall, 14.8001 mm above the module underside at 1.5 mm, and 5.8 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl)
+    NOTE tall-part-beside-module: SW7002 (bringup_rails) DSHP08TSGER is 2.36068 mm tall, 0.860676 mm above the module underside at 1.5 mm, and 6.16631 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP08TSGER/DSHP08TSGER.wrl)
+    NOTE tall-part-beside-module: C10004 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 6.8349 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: U5004 (bringup_en_modules) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 7.35 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
+    NOTE tall-part-beside-module: T10001 (ethernet) HX5008NLT is 6.37997 mm tall, 4.87997 mm above the module underside at 1.5 mm, and 8.1 mm from the module body (transformer; highest point of the 3D model ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl)
+    NOTE tall-part-beside-module: U18003 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 9.73234 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: U18001 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 10.646 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: U18002 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 11.011 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: SW9001 (debug_boot) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 11.21 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: U18004 (pmod) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 11.5149 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: U5009 (bringup_en_modules) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 11.7 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
+    NOTE tall-part-beside-module: U29001 (usb_jtag_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 11.7818 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: U32002 (usbc_otg) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 12.0618 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: U15002 (lcd) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 12.8744 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: C10003 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 13.055 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J2001 (board_qwiic) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 13.1271 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: C32003 (usbc_otg) 100u is 7.72008 mm tall, 6.22008 mm above the module underside at 1.5 mm, and 14.2018 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1C101M0605_100UF_16V/RVT1C101M0605_100UF_16V.wrl)
+    NOTE tall-part-beside-module: SW1001 (board_aux) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 14.4081 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: J36001 (fan) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 14.53 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: J29001 (usb_jtag_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 15.8459 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: C10005 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 15.905 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: D17001 (pd_input) SMBJ22A is 2.15 mm tall, 0.65 mm above the module underside at 1.5 mm, and 16.7843 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SMB.step)
+    NOTE tall-part-beside-module: J32002 (usbc_otg) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 16.8459 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: J18001 (pmod) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 18.031 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
+    NOTE tall-part-beside-module: J8001 (camera) 1.0-15P is 2.53009 mm tall, 1.03009 mm above the module underside at 1.5 mm, and 18.2 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/1.0-15P/1.0-15P.wrl)
+    NOTE tall-part-beside-module: J15001 (lcd) AFC07-S40FCA-00 is 2 mm tall, 0.499996 mm above the module underside at 1.5 mm, and 18.2072 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/AFC07-S40FCA-00/AFC07-S40FCA-00.wrl)
+    NOTE tall-part-beside-module: J18002 (pmod) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 18.521 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
+    NOTE tall-part-beside-module: J9002 (debug_boot) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 19.17 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
+    NOTE tall-part-beside-module: U17002 (pd_input) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 19.5425 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: U2001 (board_qwiic) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 19.7564 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: C10002 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 21.025 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J17001 (pd_input) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 21.3805 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: C10001 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 22.345 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: SW19001 (pmod_expansion) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 23.999 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: U12001 (hdmi_rx) M24C02-WMN6TP is 1.70002 mm tall, 0.200022 mm above the module underside at 1.5 mm, and 25.2174 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/M24C02-WMN6TP/M24C02-WMN6TP.wrl)
+    NOTE tall-part-beside-module: SW28001 (usb_jtag) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 25.4346 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: U31001 (usb_uart_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 25.8655 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: U19002 (pmod_expansion) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 26.741 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: J3001 (board_services) Header_1x03_2.54mm is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 26.98 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x03_P2.54mm_Vertical.step)
+    NOTE tall-part-beside-module: SW7001 (bringup_rails) DSHP04TSGER is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 29.0821 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: J16001 (microsd) TF-01A is 1.94991 mm tall, 0.449906 mm above the module underside at 1.5 mm, and 29.8939 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl)
+    NOTE tall-part-beside-module: J31001 (usb_uart_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 30.355 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: J19001 (pmod_expansion) DS1024-2x6R2 is 5.19988 mm tall, 3.69988 mm above the module underside at 1.5 mm, and 32.531 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl)
+    NOTE tall-part-beside-module: U19003 (pmod_expansion) TPD4E1U06 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 32.811 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl)
+    NOTE tall-part-beside-module: J12001 (hdmi_rx) HDMI-019S is 5.69998 mm tall, 4.19998 mm above the module underside at 1.5 mm, and 33.0937 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl)
+    NOTE tall-part-beside-module: J14001 (hdmi_tx) HDMI-019S is 5.69998 mm tall, 4.19998 mm above the module underside at 1.5 mm, and 33.0937 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl)
+    NOTE termination-distance-report: R13008 (hdmi_rx_term) is 7.26866 mm from J25002 on HDMI_RX_CLK_N; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13007 (hdmi_rx_term) is 6.27006 mm from J25002 on HDMI_RX_CLK_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13001 (hdmi_rx_term) is 4.96726 mm from J25002 on HDMI_RX_D2_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13002 (hdmi_rx_term) is 4.51196 mm from J25002 on HDMI_RX_D2_N; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13006 (hdmi_rx_term) is 4.38424 mm from J25002 on HDMI_RX_D0_N; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13004 (hdmi_rx_term) is 4.38354 mm from J25002 on HDMI_RX_D1_N; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13005 (hdmi_rx_term) is 4.35243 mm from J25002 on HDMI_RX_D0_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R13003 (hdmi_rx_term) is 4.19805 mm from J25002 on HDMI_RX_D1_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C10002 (ethernet) is 3.74395 mm from T10001.21; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R8003 (camera) is 2.74566 mm from J26003 on CAM_CLK_P; the reach of a terminate part is 3 mm
     NOTE termination-distance-report: C10004 (ethernet) is 2.59897 mm from T10001.15; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R3002 (board_services) is 2.585 mm from U3003.4; the reach of a series part is 4 mm
-    NOTE termination-distance-report: C10005 (ethernet) is 2.55 mm from R10003.2; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R8003 (camera) is 2.13099 mm from J26003 on CAM_CLK_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R15007 (lcd) is 2.13099 mm from J26003 on LCD_PCLK; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R10001 (ethernet) is 1.96622 mm from T10001.24; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R20007 (power) is 1.79425 mm from Q20001.1; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R10004 (ethernet) is 1.5725 mm from T10001.15; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R10003 (ethernet) is 1.39858 mm from T10001.18; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R10002 (ethernet) is 1.3225 mm from T10001.21; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: C10003 (ethernet) is 1.24786 mm from T10001.18; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R8002 (camera) is 0.945 mm from J26003 on CAM_D1_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R8001 (camera) is 0.91 mm from J26003 on CAM_D0_P; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: C10006 (ethernet) is 0.4875 mm from T10001.1; the reach of a terminate part is 3 mm
-    NOTE input-capacitor-nearest: U15001 (lcd) IN (pad 6): input capacitor C15005 at 1.225 mm
-    NOTE input-capacitor-nearest: U20001 (power) VIN2 (pad 12): input capacitor C20025 at 0.955001 mm
-    NOTE input-capacitor-nearest: U20001 (power) VIN1 (pad 8): input capacitor C20001 at 0.969801 mm
-    NOTE input-capacitor-nearest: U20002 (power) VIN2 (pad 12): input capacitor C20029 at 0.970301 mm
-    NOTE input-capacitor-nearest: U20002 (power) VIN1 (pad 8): input capacitor C20007 at 0.97928 mm
+    NOTE termination-distance-report: R10001 (ethernet) is 2.50894 mm from T10001.24; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R10003 (ethernet) is 1.96622 mm from T10001.18; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R3002 (board_services) is 1.92829 mm from U3003.4; the reach of a series part is 4 mm
+    NOTE termination-distance-report: C10001 (ethernet) is 1.88 mm from T10001.24; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R10002 (ethernet) is 1.28346 mm from T10001.21; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C10003 (ethernet) is 1.2475 mm from T10001.18; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C10005 (ethernet) is 1.2 mm from R10003.2; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R8001 (camera) is 1.16 mm from J26003 on CAM_D0_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R10004 (ethernet) is 1.0725 mm from T10001.15; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C10006 (ethernet) is 1.02264 mm from T10001.1; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R8002 (camera) is 0.994548 mm from J26003 on CAM_D1_P; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R20007 (power) is 0 mm from Q20001.1; the reach of a series part is 4 mm
+    NOTE input-capacitor-nearest: U15001 (lcd) IN (pad 6): input capacitor C15001 at 0.725001 mm
+    NOTE input-capacitor-nearest: U20001 (power) VIN2 (pad 12): input capacitor C20025 at 0.969901 mm
+    NOTE input-capacitor-nearest: U20001 (power) VIN1 (pad 8): input capacitor C20001 at 0.955001 mm
+    NOTE input-capacitor-nearest: U20002 (power) VIN2 (pad 12): input capacitor C20029 at 0.955001 mm
+    NOTE input-capacitor-nearest: U20002 (power) VIN1 (pad 8): input capacitor C20007 at 0.969801 mm
     NOTE input-capacitor-nearest: U22004 (power_som) VIN2 (pad 12): input capacitor C22025 at 0.969901 mm
     NOTE input-capacitor-nearest: U22004 (power_som) VIN1 (pad 8): input capacitor C22014 at 0.955001 mm
-    NOTE nothing-sensitive-under-inductor: inductor L15001 (lcd): nearest sense or timing part is R15001 (lcd), 6.37358 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L20001 (power): nearest sense or timing part is RS21004 (power_mon), 8.86961 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L20002 (power): nearest sense or timing part is RS21001 (power_mon), 11.4195 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L22003 (power_som): nearest sense or timing part is C28006 (usb_jtag), 33.1454 mm centre to centre
-    NOTE protect-first-after-connector: U2001 (board_qwiic) is 2.60146 mm from J2001.3 on net /board_qwiic/QWIIC_SDA
-    NOTE protect-first-after-connector: U8001 (camera) is 4.1854 mm from J8001.3 on net CAM_D0_P
-    NOTE protect-first-after-connector: U8002 (camera) is 5.72419 mm from J8001.9 on net CAM_CLK_P
-    NOTE protect-first-after-connector: U12002 (hdmi_rx) is 5.96715 mm from J12001.3 on net HDMI_RX_D2_N
-    NOTE protect-first-after-connector: U12003 (hdmi_rx) is 5.54435 mm from J12001.9 on net HDMI_RX_D0_N
-    NOTE protect-first-after-connector: U12004 (hdmi_rx) is 5.72566 mm from J12001.16 on net /hdmi_rx/HDMI_RX_SDA
-    NOTE protect-first-after-connector: U15002 (lcd) is 3.63637 mm from J15001.37 on net /lcd/CTP_SDA_FFC
-    NOTE protect-first-after-connector: U16002 (microsd) is 3.90844 mm from J16001.5 on net /microsd/SD_CARD_CLK
-    NOTE protect-first-after-connector: D17001 (pd_input) is 3.39559 mm from J17001.A4B9 on net +VBUS_IN
-    NOTE protect-first-after-connector: U17002 (pd_input) is 1.74844 mm from J17001.A6 on net /pd_input/PD_USB_DP_CONN
+    NOTE nothing-sensitive-under-inductor: inductor L15001 (lcd): nearest sense or timing part is R15001 (lcd), 4.09542 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L20001 (power): nearest sense or timing part is R17003 (pd_input), 22.7902 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L20002 (power): nearest sense or timing part is R17003 (pd_input), 9.36048 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L22003 (power_som): nearest sense or timing part is R27003 (uart_bridge), 13.5404 mm centre to centre
+    NOTE protect-first-after-connector: U2001 (board_qwiic) is 2.25468 mm from J2001.3 on net /board_qwiic/QWIIC_SDA
+    NOTE protect-first-after-connector: U8001 (camera) is 5.98057 mm from J8001.3 on net CAM_D0_P
+    NOTE protect-first-after-connector: U8002 (camera) is 5.49534 mm from J8001.9 on net CAM_CLK_P
+    NOTE protect-first-after-connector: U12002 (hdmi_rx) is 5.97229 mm from J12001.3 on net HDMI_RX_D2_N
+    NOTE protect-first-after-connector: U12003 (hdmi_rx) is 8.91532 mm from J12001.9 on net HDMI_RX_D0_N
+    NOTE protect-first-after-connector: U12004 (hdmi_rx) is 5.56756 mm from J12001.16 on net /hdmi_rx/HDMI_RX_SDA
+    NOTE protect-first-after-connector: U15002 (lcd) is 5.36276 mm from J15001.37 on net /lcd/CTP_SDA_FFC
+    NOTE protect-first-after-connector: U16002 (microsd) is 4.05749 mm from J16001.5 on net /microsd/SD_CARD_CLK
+    NOTE protect-first-after-connector: D17001 (pd_input) is 3.3 mm from J17001.A4B9 on net +VBUS_IN
+    NOTE protect-first-after-connector: U17002 (pd_input) is 1.6649 mm from J17001.A6 on net /pd_input/PD_USB_DP_CONN
     NOTE protect-first-after-connector: U18001 (pmod) protects R18002.1, which is not a connector pin; its order is not judged
     NOTE protect-first-after-connector: U18002 (pmod) protects R18006.1, which is not a connector pin; its order is not judged
     NOTE protect-first-after-connector: U18003 (pmod) protects R18010.1, which is not a connector pin; its order is not judged
     NOTE protect-first-after-connector: U18004 (pmod) protects R18014.1, which is not a connector pin; its order is not judged
-    NOTE protect-first-after-connector: U19002 (pmod_expansion) is 4.12404 mm from J19001.3 on net PMODX_IO2
-    NOTE protect-first-after-connector: U19003 (pmod_expansion) is 4.75046 mm from J19001.4 on net PMODX_IO6
-    NOTE protect-first-after-connector: U29001 (usb_jtag_connector) is 5.09708 mm from J29001.A6 on net /usb_jtag_connector/DBG_USB_DP_CONN
-    NOTE protect-first-after-connector: U31001 (usb_uart_connector) is 1.884 mm from J31001.A6 on net /usb_uart_connector/USB_UART_DP_CONN
+    NOTE protect-first-after-connector: U19002 (pmod_expansion) is 3.34253 mm from J19001.3 on net PMODX_IO2
+    NOTE protect-first-after-connector: U19003 (pmod_expansion) is 5.611 mm from J19001.4 on net PMODX_IO6
+    NOTE protect-first-after-connector: U29001 (usb_jtag_connector) is 5.89585 mm from J29001.A6 on net /usb_jtag_connector/DBG_USB_DP_CONN
+    NOTE protect-first-after-connector: U31001 (usb_uart_connector) is 1.6649 mm from J31001.A6 on net /usb_uart_connector/USB_UART_DP_CONN
     NOTE protect-first-after-connector: U32002 (usbc_otg) is 1.6649 mm from J32002.A6 on net /usbc_otg/USBC_DP_CONN
-    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 99 capacitors: least 0.005 mm, median 0.861503 mm, greatest 2.17155 mm; 2 beyond the 2 mm bypass reach; 86 on the pin's face, 13 directly under
-    NOTE sense-distance-report: R12003 (hdmi_rx) is 4.24804 mm from J12001.18 (same face)
-    NOTE sense-distance-report: RS21001 (power_mon) is 3.6242 mm from U21001.12 (same face)
-    NOTE sense-distance-report: RS21003 (power_mon) is 3.606 mm from U21001.2 (same face)
-    NOTE sense-distance-report: RS21002 (power_mon) is 3.07122 mm from U21001.15 (same face)
-    NOTE sense-distance-report: R27003 (uart_bridge) is 2.22749 mm from U27001.8 (same face)
-    NOTE sense-distance-report: RS21004 (power_mon) is 1.87395 mm from U21002.12 (same face)
-    NOTE sense-distance-report: R27002 (uart_bridge) is 1.125 mm from U27001.8 (same face)
-    NOTE sense-distance-report: R15001 (lcd) is 0.975 mm from U15001.3 (same face)
-    NOTE sense-distance-report: R17003 (pd_input) is 0.965106 mm from U17001.8 (same face)
-    NOTE sense-distance-report: R17004 (pd_input) is 0.595122 mm from U17001.8 (same face)
-    NOTE sense-distance-report: R12004 (hdmi_rx) is 0.455 mm from R12003.2 (same face)
+    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 107 capacitors: least 0 mm, median 0.925001 mm, greatest 2.11 mm; 2 beyond the 2 mm bypass reach; 93 on the pin's face, 14 directly under
+    NOTE sense-distance-report: R12003 (hdmi_rx) is 5.44596 mm from J12001.18 (same face)
+    NOTE sense-distance-report: RS21003 (power_mon) is 3.356 mm from U21001.2 (same face)
+    NOTE sense-distance-report: RS21001 (power_mon) is 3.10152 mm from U21001.12 (same face)
+    NOTE sense-distance-report: RS21004 (power_mon) is 2.85664 mm from U21002.12 (same face)
+    NOTE sense-distance-report: RS21002 (power_mon) is 2.43514 mm from U21001.15 (same face)
+    NOTE sense-distance-report: R27002 (uart_bridge) is 2.135 mm from U27001.8 (same face)
+    NOTE sense-distance-report: R15001 (lcd) is 1.56565 mm from U15001.3 (same face)
+    NOTE sense-distance-report: R27003 (uart_bridge) is 1.16851 mm from U27001.8 (same face)
+    NOTE sense-distance-report: R17004 (pd_input) is 1.13929 mm from U17001.2 (same face)
+    NOTE sense-distance-report: R17003 (pd_input) is 1.13 mm from U17001.2 (same face)
+    NOTE sense-distance-report: R12004 (hdmi_rx) is 0.705 mm from R12003.2 (same face)
 

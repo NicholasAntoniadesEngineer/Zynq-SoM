@@ -148,7 +148,7 @@ void bind_one_part(const PcbModel& model, const PcbCheckInstance& instance, std:
     part.value = instance.value;
     part.footprint_name = instance.footprint;
     part.part_class = part_class;
-    part.height = to_nm(part_height_of(instance).mm);
+    part.height = ceil_nm(part_height_of(instance).mm);
     part.footprint = fp_id;
     part.fanout_pins = pins;
     const int escape_nets = pcb_escape_nets(instance);
@@ -167,11 +167,11 @@ void bind_one_part(const PcbModel& model, const PcbCheckInstance& instance, std:
     part.module = mezzanine;
     part.isolated = part_fact_for(model.isolation, instance.value, instance.footprint) != nullptr;
     part.field_sensitive = part_class == PartClass::crystal;
-    const bool daughter_rear_passive =
-        (part_class == PartClass::resistor || part_class == PartClass::capacitor) && part.height &&
+    const bool daughter_rear_eligible =
+        daughter_rear_class(part_class) && !drilled && part.height &&
         *part.height <= to_nm(constants::daughter_rear_height_limit.value);
     part.top_only = part.top_only || part.isolated ||
-                    (model.daughter_mode && !mezzanine && !daughter_rear_passive) ||
+                    (model.daughter_mode && !mezzanine && !daughter_rear_eligible) ||
                     (face == Face::top && part.height && *part.height > to_nm(constants::rear_height_limit.value));
     if (corner_mark(part_class))
         part.corner = corner_rule(problem.board, {to_nm(instance.x), to_nm(instance.y)});

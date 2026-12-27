@@ -1,0 +1,1 @@
+FAIL: VCCO bank-rail drift: project.json fpga.bank_rails and the project som_conn_gen.VCCO_RAIL_MAP disagree — the XDC would emit the wrong IOSTANDARD on a re-railed bank: {'34': {'bank_rails': '+1V8_HP64', 'VCCO_RAIL_MAP': '+VCCO_34_SENSE'}, '35': {'bank_rails': '+1V8_HP65', 'VCCO_RAIL_MAP': '+VCCO_35_SENSE'}}

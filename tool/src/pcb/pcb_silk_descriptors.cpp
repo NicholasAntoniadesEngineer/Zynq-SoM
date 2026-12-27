@@ -25,6 +25,7 @@ struct DescriptorSearchCtx {
     double body_guard = 0.0;
     bool allow_major_near = false;
     bool fine_step = false;
+    bool expand_reach = false;
     std::array<int, layout::edge_count> dirs{};
 };
 
@@ -59,14 +60,12 @@ Point2 candidate_xy_for_dir(const Box4 &b, int dir, double ring, double shift,
 
 bool has_part_body_conflict(const DescriptorSearchCtx &ctx, const Box4 &candidate, double true_dist,
                             double eps) {
-    if (ctx.allow_major_near)
-        return false;
     for (const PartBody &nb : ctx.part_bodies) {
         if (nb.ref == ctx.self_ref)
             continue;
-        if (rects_intersect_open(candidate, grow_rect(nb.box, ctx.body_guard)))
+        if (ctx.body_guard > 0.0 && rects_intersect_open(candidate, grow_rect(nb.box, ctx.body_guard)))
             return true;
-        if (nb.major && box_gap_mm(candidate, nb.box) + eps < true_dist)
+        if (!ctx.allow_major_near && nb.major && box_gap_mm(candidate, nb.box) + eps < true_dist)
             return true;
     }
     return false;
@@ -80,7 +79,7 @@ std::optional<std::pair<DescriptorSeat, double>> search_descriptor_size(
     const double start_gap =
         ctx.fine_step ? labels::constants::descriptor_gap.value / 2 : labels::constants::descriptor_gap.value;
     const double tight_reach =
-        ctx.fine_step ? labels::constants::descriptor_max_reach.value : labels::constants::descriptor_tight_reach.value;
+        ctx.expand_reach ? labels::constants::descriptor_max_reach.value : labels::constants::descriptor_tight_reach.value;
     const double eps = labels::constants::silk_clip_epsilon.value;
     const double half_w = (ctx.b.x1 - ctx.b.x0) / 2;
     const double half_h = (ctx.b.y1 - ctx.b.y0) / 2;
@@ -133,10 +132,10 @@ std::optional<DescriptorSeat> seat_descriptor_near(
     const std::vector<PartBody> &part_bodies, const std::string &self_ref,
     QuantizationCounts *counts,
     double body_guard = labels::constant_mm(labels::constants::part_body_guard),
-    bool allow_major_near = false, bool fine_step = false) {
+    bool allow_major_near = false, bool fine_step = false, bool expand_reach = false) {
     const double eps = labels::constants::silk_clip_epsilon.value;
     const DescriptorSearchCtx ctx{b, text, occupied, bounds, part_bodies, self_ref,
-                                  counts, body_guard, allow_major_near, fine_step,
+                                  counts, body_guard, allow_major_near, fine_step, expand_reach,
                                   ordered_dirs(preferred_dir)};
     const auto pref = search_descriptor_size(ctx, preferred_size);
     if (min_text_height > 0 && min_text_height + eps < preferred_size) {
@@ -244,12 +243,75 @@ std::map<std::string, std::string> compute_connector_ordinals(const PcbModel &m,
     return ordinal;
 }
 
+std::optional<DescriptorSeat> try_compact_fallback(
+    const Box4 &b, std::string &text, bool size_by_length, double min_text_height,
+    int preferred_dir, const DescriptorOccupancy &occ, const std::string &self_ref,
+    QuantizationCounts *counts, bool compact) {
+    const double tight_guard = labels::constant_mm(labels::constants::part_body_guard_tight);
+    const std::string orig_text = text;
+    std::vector<std::string> candidates{orig_text};
+    if (const auto w2 = wrap_two_lines(orig_text))
+        candidates.push_back(*w2);
+    if (orig_text.find(':') != orig_text.npos) {
+        const auto short_text = trim(orig_text.substr(0, orig_text.find(':')));
+        if (!short_text.empty())
+            candidates.push_back(short_text);
+    }
+    for (const std::string &cand : candidates) {
+        const double sz = pref_desc_size(cand, size_by_length, min_text_height, compact);
+        if (auto seated = seat_descriptor_near(b, cand, sz, min_text_height, preferred_dir,
+                                               occ.compact_occupied, occ.bounds, occ.part_bodies,
+                                               self_ref, counts, tight_guard, true, true, false)) {
+            text = cand;
+            return seated;
+        }
+    }
+    return std::nullopt;
+}
+
+void emit_legacy_connector_descriptor(
+    const Box4 &b, const std::string &desc, const std::string &ref, int direction,
+    const Uid &uid, QuantizationCounts *counts, DescriptorOccupancy &occ,
+    std::vector<Sexpr> &out) {
+    double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, x = mx, y = my;
+    double size = std::max(labels::constants::descriptor_height.value, occ.min_text_height);
+    bool clear = false;
+    for (double gap : {1.8, 3.2, 4.6, 6., 7.6, 9.4}) {
+        if (direction == 0) {
+            x = mx;
+            y = b.y1 + gap;
+        } else if (direction == 1) {
+            x = mx;
+            y = b.y0 - gap;
+        } else if (direction == 2) {
+            x = b.x1 + gap;
+            y = my;
+        } else {
+            x = b.x0 - gap;
+            y = my;
+        }
+        if (!occ.occupied.hits(text_box(desc, x, y, size, labels::constants::label_margin.value), counts)) {
+            clear = true;
+            break;
+        }
+    }
+    if (!clear) {
+        auto seat = place_clear_label(b.x0, b.y0, b.x1, b.y1, desc, size, occ.occupied, nullptr,
+                                      occ.bounds, counts);
+        x = seat.x;
+        y = seat.y;
+    }
+    out.push_back(silk_text(desc, x, y, size, uid("conn-desc:" + ref), counts, occ.min_text_stroke));
+    occ.occupied.add(text_box(desc, x, y, size, labels::constants::label_margin.value), counts);
+}
+
 void emit_connector_descriptors(
     const PcbModel &m, const PcbEmitPolicy &p, const Uid &uid, QuantizationCounts *counts,
     DescriptorOccupancy &occ, const std::map<std::string, std::string> &ordinal,
     std::vector<Sexpr> &out) {
     for (const auto &i : m.insts) {
-        if (!connector_fact(p.connectors, i.value) || !i.silk_label)
+        if (!connector_fact(p.connectors, i.value) || !i.silk_label ||
+            lookup(p.header_descriptions, i.ref))
             continue;
         std::string desc = ordinal.count(i.ref) ? ordinal.at(i.ref) : *i.silk_label;
         auto b = courtyard(i);
@@ -257,50 +319,24 @@ void emit_connector_descriptors(
             b.y0 - occ.raw_bounds.y0, occ.raw_bounds.y1 - b.y1,
             b.x0 - occ.raw_bounds.x0, occ.raw_bounds.x1 - b.x1};
         auto edge = std::min_element(distances.begin(), distances.end());
-        if (*edge > 12)
+        if (!p.silk_to_floor && *edge > 12)
             continue;
         int direction = static_cast<int>(edge - distances.begin());
         if (p.silk_to_floor) {
             auto seated = seat_descriptor_with_fallbacks(b, desc, false, occ.min_text_height, direction,
                                                          occ.occupied, occ.bounds, occ.part_bodies,
-                                                         i.ref, counts);
+                                                         i.ref, counts, m.daughter_mode);
+            if (!seated)
+                seated = try_compact_fallback(b, desc, false, occ.min_text_height, direction, occ,
+                                              i.ref, counts, m.daughter_mode);
             if (!seated)
                 continue;
+            add_dual_occupied(occ.occupied, occ.compact_occupied, true, seated->box, counts);
             out.push_back(silk_text(desc, seated->x, seated->y, seated->size, uid("conn-desc:" + i.ref),
                                     counts, occ.min_text_stroke, seated->rot));
-            occ.occupied.add(seated->box, counts);
             continue;
         }
-        double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, x = mx, y = my;
-        double size = std::max(labels::constants::descriptor_height.value, occ.min_text_height);
-        bool clear = false;
-        for (double gap : {1.8, 3.2, 4.6, 6., 7.6, 9.4}) {
-            if (direction == 0) {
-                x = mx;
-                y = b.y1 + gap;
-            } else if (direction == 1) {
-                x = mx;
-                y = b.y0 - gap;
-            } else if (direction == 2) {
-                x = b.x1 + gap;
-                y = my;
-            } else {
-                x = b.x0 - gap;
-                y = my;
-            }
-            if (!occ.occupied.hits(text_box(desc, x, y, size, labels::constants::label_margin.value), counts)) {
-                clear = true;
-                break;
-            }
-        }
-        if (!clear) {
-            auto seat = place_clear_label(b.x0, b.y0, b.x1, b.y1, desc, size, occ.occupied, nullptr,
-                                          occ.bounds, counts);
-            x = seat.x;
-            y = seat.y;
-        }
-        out.push_back(silk_text(desc, x, y, size, uid("conn-desc:" + i.ref), counts, occ.min_text_stroke));
-        occ.occupied.add(text_box(desc, x, y, size, labels::constants::label_margin.value), counts);
+        emit_legacy_connector_descriptor(b, desc, i.ref, direction, uid, counts, occ, out);
     }
 }
 
@@ -325,13 +361,16 @@ void emit_header_switch_descriptors(
             auto seated = seat_descriptor_with_fallbacks(b, text, true, occ.min_text_height, 0,
                                                          occ.occupied, occ.bounds, occ.part_bodies,
                                                          i.ref, counts, m.daughter_mode);
+            if (!seated)
+                seated = try_compact_fallback(b, text, true, occ.min_text_height, 0, occ,
+                                              i.ref, counts, m.daughter_mode);
             if (!seated && m.daughter_mode)
                 seated = seat_descriptor_near(b, text, size, occ.min_text_height, 0,
                                               occ.compact_occupied, occ.bounds, occ.part_bodies,
-                                              i.ref, counts, 0.0, true, true);
+                                              i.ref, counts, 0.0, true, true, true);
             if (!seated)
                 continue;
-            add_dual_occupied(occ.occupied, occ.compact_occupied, m.daughter_mode, seated->box, counts);
+            add_dual_occupied(occ.occupied, occ.compact_occupied, true, seated->box, counts);
             out.push_back(silk_text(text, seated->x, seated->y, seated->size, uid(prefix + ":" + i.ref),
                                     counts, occ.min_text_stroke, seated->rot));
             continue;
@@ -372,8 +411,7 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
     init_floor_occupancy(m, p, doc, counts, occ);
     populate_descriptor_occupancy(m, p, doc, counts, seats, occ);
     const auto ordinal = compute_connector_ordinals(m, p);
-    if (p.labels)
-        emit_connector_descriptors(m, p, uid, counts, occ, ordinal, out);
+    emit_connector_descriptors(m, p, uid, counts, occ, ordinal, out);
     emit_header_switch_descriptors(m, p, uid, counts, occ, out);
     return out;
 }

@@ -25,6 +25,7 @@ struct SchematicPlacedPart {
     int rotation = 0;
     std::string footprint;
     std::optional<SchematicTextPosition> ref_pos, val_pos;
+    int unit = 1;
 };
 struct SchematicPlacedPower {
     std::string lib_id, value, ref;
@@ -117,5 +118,19 @@ SchematicOutput emit_schematic(const SchematicDesign& design,
 SchematicOutput emit_schematic(const SchematicDesign& design,
                                const std::vector<SymbolDef>& symbols,
                                const SchematicOptions& options = {});
+const std::vector<SymbolPin>& part_pins(const SymbolDef& symbol,
+                                        const SchematicPlacedPart& part);
+std::array<double, 4> part_body_box_page(const SymbolDef& symbol,
+                                         const SchematicPlacedPart& part);
+Sexpr emit_symbol(const std::string& lib_id, double x, double y, double rot,
+                  const std::string& uuid, const std::string& ref,
+                  double ref_x, double ref_y, double ref_rot, bool hide_ref,
+                  const std::string& value, double val_x, double val_y,
+                  double val_rot, bool hide_val, const std::string& footprint,
+                  const std::vector<std::pair<std::string, std::string>>&
+                      extra_fields,
+                  const std::vector<std::pair<std::string, std::string>>& pins,
+                  const std::string& inst_project, const std::string& inst_path,
+                  int unit);
 
 }  // namespace schgen

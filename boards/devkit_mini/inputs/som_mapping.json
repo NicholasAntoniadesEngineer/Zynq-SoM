@@ -46,8 +46,8 @@
   "vcco_rail_map": {
     "+VCCO_13": "+3V3",
     "+VCCO_33": "+3V3",
-    "+VCCO_34": "+3V3",
-    "+VCCO_35": "+3V3"
+    "+VCCO_34": "+1V8",
+    "+VCCO_35": "+1V8"
   },
   "rebound_som_rails": {
     "VIN": "+5V_SOM"

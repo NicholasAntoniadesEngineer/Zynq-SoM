@@ -1,0 +1,7 @@
+TEST POINT GATE: PASS
+  a test point sits within its limit of another pad of its net, or adds no more than its limit to the path between two of them, on either face;
+  beside a module connector pin the limit counts from the edge of the area kept clear for that connector (the module on top, its escape corridor on the rear)
+  test points on routed nets: 2 (0 over their limit, 0 on the rear face); test points on plane nets connect by a via and are not listed
+    OK   TP1001 (top) on PS_POR_B: stub 1.425 mm to U1001, detour 0.216435 mm, limit 3 mm
+    OK   TP1005 (top) on +3V3_SC_EXT: stub 3.30547 mm to J25001, limit 3 mm plus 5.23 mm to leave the module connector's keep-out
+

@@ -1,0 +1,782 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_eth_phy",
+  "title": "Gigabit Ethernet PHY | RTL8211FI-CG (RGMII) & 25 MHz oscillator",
+  "interface": [
+    "ETH_PHY_MDI0_N",
+    "ETH_PHY_MDI0_P",
+    "ETH_PHY_MDI1_N",
+    "ETH_PHY_MDI1_P",
+    "ETH_PHY_MDI2_N",
+    "ETH_PHY_MDI2_P",
+    "ETH_PHY_MDI3_N",
+    "ETH_PHY_MDI3_P",
+    "ETH_RST_N",
+    "ETH_MDC",
+    "ETH_MDIO",
+    "RGMII_TXD3",
+    "RGMII_TXD2",
+    "RGMII_TXD1",
+    "RGMII_TXD0",
+    "RGMII_TX_CTL",
+    "RGMII_TX_CLK",
+    "RGMII_RXD3",
+    "RGMII_RXD2",
+    "RGMII_RXD1",
+    "RGMII_RXD0",
+    "RGMII_RX_CTL",
+    "RGMII_RX_CLK",
+    "ETH_INT_N",
+    "ETH_LED1",
+    "ETH_LED2",
+    "+3V3_SOM",
+    "+1V8",
+    "GND"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "RTL8211FI-CG"
+    },
+    {
+      "ref": "Y1",
+      "symbol": "Device:Crystal_GND24",
+      "value": "25MHz",
+      "footprint": "Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm",
+      "fields": {
+        "LCSC": "C255883"
+      }
+    },
+    {
+      "ref": "L1",
+      "symbol": "Device:L",
+      "value": "2.2uH",
+      "footprint": "Inductor_SMD:L_Wuerth_PMCI-201210",
+      "fields": {
+        "LCSC": "C42455275"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "2.49k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25884"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "1.5k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25867"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R6",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R7",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R8",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R9",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R10",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R11",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C9",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C13",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C14",
+      "symbol": "Device:C",
+      "value": "16p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C77590",
+        "MPN": "CC0402JRNPO9BN160"
+      }
+    },
+    {
+      "ref": "C15",
+      "symbol": "Device:C",
+      "value": "16p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C77590",
+        "MPN": "CC0402JRNPO9BN160"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "ETH_PHY_MDI0_N",
+      "pins": [
+        "U1.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_PHY_MDI0_P",
+      "pins": [
+        "U1.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_PHY_MDI1_N",
+      "pins": [
+        "U1.5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_PHY_MDI1_P",
+      "pins": [
+        "U1.4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_PHY_MDI2_N",
+      "pins": [
+        "U1.7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_PHY_MDI2_P",
+      "pins": [
+        "U1.6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_PHY_MDI3_N",
+      "pins": [
+        "U1.10"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_PHY_MDI3_P",
+      "pins": [
+        "U1.9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_RST_N",
+      "pins": [
+        "U1.12",
+        "R4.2",
+        "C13.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_MDC",
+      "pins": [
+        "U1.13"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_MDIO",
+      "pins": [
+        "U1.14",
+        "R3.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TXD3",
+      "pins": [
+        "U1.15"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TXD2",
+      "pins": [
+        "U1.16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TXD1",
+      "pins": [
+        "U1.17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TXD0",
+      "pins": [
+        "U1.18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TX_CTL",
+      "pins": [
+        "U1.19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TX_CLK",
+      "pins": [
+        "U1.20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RXD3",
+      "pins": [
+        "U1.22",
+        "R6.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RXD2",
+      "pins": [
+        "U1.23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RXD1",
+      "pins": [
+        "U1.24",
+        "R7.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RXD0",
+      "pins": [
+        "U1.25",
+        "R8.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RX_CTL",
+      "pins": [
+        "U1.26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RX_CLK",
+      "pins": [
+        "U1.27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_INT_N",
+      "pins": [
+        "U1.31",
+        "R5.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_LED1",
+      "pins": [
+        "U1.32",
+        "R9.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_LED2",
+      "pins": [
+        "U1.33",
+        "R10.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+3V3_SOM",
+      "pins": [
+        "U1.11",
+        "U1.29",
+        "U1.40",
+        "R9.1",
+        "R11.1",
+        "C1.1",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "U1.28",
+        "R3.1",
+        "R4.1",
+        "R5.1",
+        "R6.1",
+        "R7.1",
+        "R8.1",
+        "C7.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.41",
+        "R2.2",
+        "R10.2",
+        "C1.2",
+        "C2.2",
+        "C7.2",
+        "C8.2",
+        "C9.2",
+        "C13.2",
+        "Y1.2",
+        "Y1.4",
+        "C14.2",
+        "C15.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "PHY_REG_SW",
+      "pins": [
+        "U1.30",
+        "L1.1"
+      ]
+    },
+    {
+      "name": "PHY_VDD10",
+      "pins": [
+        "U1.3",
+        "U1.8",
+        "U1.21",
+        "U1.38",
+        "L1.2",
+        "C8.1",
+        "C9.1"
+      ]
+    },
+    {
+      "name": "PHY_RSET",
+      "pins": [
+        "U1.39",
+        "R2.1"
+      ]
+    },
+    {
+      "name": "PHY_CFG_LDO1",
+      "pins": [
+        "U1.34",
+        "R11.2"
+      ]
+    },
+    {
+      "name": "ETH_XTAL_IN",
+      "pins": [
+        "U1.35",
+        "Y1.1",
+        "C14.1"
+      ]
+    },
+    {
+      "name": "ETH_XTAL_OUT",
+      "pins": [
+        "U1.36",
+        "Y1.3",
+        "C15.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "U1.37"
+  ],
+  "ports": [
+    {
+      "net": "ETH_PHY_MDI0_P",
+      "kind": "diff_pair",
+      "pair_with": "ETH_PHY_MDI0_N",
+      "impedance": 100,
+      "expect": "som_j1"
+    },
+    {
+      "net": "ETH_PHY_MDI1_P",
+      "kind": "diff_pair",
+      "pair_with": "ETH_PHY_MDI1_N",
+      "impedance": 100,
+      "expect": "som_j1"
+    },
+    {
+      "net": "ETH_PHY_MDI2_P",
+      "kind": "diff_pair",
+      "pair_with": "ETH_PHY_MDI2_N",
+      "impedance": 100,
+      "expect": "som_j1"
+    },
+    {
+      "net": "ETH_PHY_MDI3_P",
+      "kind": "diff_pair",
+      "pair_with": "ETH_PHY_MDI3_N",
+      "impedance": 100,
+      "expect": "som_j1"
+    },
+    {
+      "net": "ETH_RST_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ETH_MDC",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ETH_MDIO",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_TXD3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_TXD2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_TXD1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_TXD0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_TX_CTL",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_TX_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_RXD3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_RXD2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_RXD1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_RXD0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_RX_CTL",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "RGMII_RX_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ETH_INT_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ETH_LED1",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "ETH_LED2",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+3V3_SOM",
+      "amps": 0.115,
+      "note": "RTL8211FI-CG GbE PHY (~110 mA) + 25 MHz osc (~5 mA)"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.02,
+      "note": "RTL8211FI RGMII VDDIO"
+    }
+  ],
+  "waivers": [],
+  "purpose": [
+    {
+      "part": "L1",
+      "role": "switching",
+      "pin": "U1.30"
+    },
+    {
+      "part": "R2",
+      "role": "set",
+      "pin": "U1.39"
+    },
+    {
+      "part": "R3",
+      "role": "pull",
+      "pin": "U1.14"
+    },
+    {
+      "part": "R4",
+      "role": "pull",
+      "pin": "U1.12"
+    },
+    {
+      "part": "R5",
+      "role": "pull",
+      "pin": "U1.31"
+    },
+    {
+      "part": "R6",
+      "role": "pull",
+      "pin": "U1.22"
+    },
+    {
+      "part": "R7",
+      "role": "pull",
+      "pin": "U1.24"
+    },
+    {
+      "part": "R8",
+      "role": "pull",
+      "pin": "U1.25"
+    },
+    {
+      "part": "R9",
+      "role": "pull",
+      "pin": "U1.32"
+    },
+    {
+      "part": "R10",
+      "role": "pull",
+      "pin": "U1.33"
+    },
+    {
+      "part": "R11",
+      "role": "pull",
+      "pin": "U1.34"
+    },
+    {
+      "part": "C1",
+      "role": "reservoir",
+      "pin": "U1.29"
+    },
+    {
+      "part": "C2",
+      "role": "bypass",
+      "pin": "U1.11"
+    },
+    {
+      "part": "C7",
+      "role": "bypass",
+      "pin": "U1.28"
+    },
+    {
+      "part": "C8",
+      "role": "reservoir",
+      "pin": "L1.2"
+    },
+    {
+      "part": "C9",
+      "role": "bypass",
+      "pin": "L1.2"
+    },
+    {
+      "part": "C13",
+      "role": "filter",
+      "pin": "U1.12"
+    },
+    {
+      "part": "C14",
+      "role": "timing",
+      "pin": "Y1.1"
+    },
+    {
+      "part": "C15",
+      "role": "timing",
+      "pin": "Y1.3"
+    },
+    {
+      "part": "Y1",
+      "role": "timing",
+      "pin": "U1.35"
+    }
+  ],
+  "free": []
+}

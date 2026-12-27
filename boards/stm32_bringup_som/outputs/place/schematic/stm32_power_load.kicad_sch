@@ -3023,8 +3023,8 @@
 		)
 		(property
 			"Value"
-			"1k"
-			(at 205.843 93.98 0)
+			"330R"
+			(at 207.049 93.98 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3055,7 +3055,7 @@
 		)
 		(property
 			"LCSC"
-			"C11702"
+			"C25104"
 			(at 203.2 92.71 0)
 			(effects
 				(font

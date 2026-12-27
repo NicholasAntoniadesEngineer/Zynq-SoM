@@ -7,7 +7,7 @@
   "root_readme": false,
   "owned_groups": [],
   "module": {
-    "folder": "boards/zynq_som",
+    "folder": "boards/zynq_som_archive",
     "pairs": [],
     "loads": [
       {
@@ -18,9 +18,9 @@
       },
       {
         "connector": "J3",
-        "rail": "+3V3",
+        "rail": "+1V8",
         "amps": 0.03,
-        "note": "Zynq banks 34+35 VCCO: bank 34 drives the 32 expansion-header pins when a daughter card is fitted, bank 35 unused; estimate"
+        "note": "Zynq banks 34+35 VCCO (1.8 V HP-compatible: PUDC_34 + ESC_VBAT_SENSE/ESC_IMON)"
       }
     ]
   },
@@ -30,7 +30,7 @@
         "rail": "+VBUS_IN",
         "volts": 20.0,
         "amps": 3.0,
-        "basis": "USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS26631 eFuse, round 5)"
+        "basis": "USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS259474 eFuse)"
       },
       {
         "rail": "+3V3_SC",
@@ -104,7 +104,7 @@
       "settings": {
         "bind": {
           "+3V3_SC": "+3V3_SC",
-          "+3V3": "+3V3",
+          "+1V8": "+1V8",
           "GND": "GND",
           "I2C_SCL": "STM32_I2C2_SCL",
           "I2C_SDA": "STM32_I2C2_SDA",
@@ -129,7 +129,7 @@
           "DIP_5V0": "bringup_en",
           "DIP_3V3": "bringup_en",
           "DIP_1V8": "bringup_en",
-          "FLT_PD_N": "pd_input (TPS26631 FLT)",
+          "FLT_PD_N": "pd_input (TPS259474 PG/FLT)",
           "ALERT_PMON_N": "power_mon (INA3221 alerts)",
           "FLT_BAT_N": "vbat_supply (TPS26631 FLT)",
           "ALERT_ESC_N": "esc_power_and_control (INA237 ALERT)",
@@ -224,6 +224,7 @@
           "PWR_EN": "ESC_PWR_EN",
           "+5V": "+5V",
           "+3V3": "+3V3",
+          "+1V8": "+1V8",
           "+5V_SERVO": "+5V_MOTOR_IO",
           "OE_N": "ESC_BUF_OE_N",
           "OE_SENSE_N": "ESC_BUF_OE_SENSE_N",
@@ -393,12 +394,16 @@
           "GND": "GND",
           "EN_VOUT_5V": "EN_5V0",
           "EN_VOUT_3V3": "EN_3V3",
-          "EN_VOUT_1V8": "EN_1V8"
+          "EN_VOUT_1V8": "EN_1V8",
+          "PG_VOUT_5V": "STM32_RAIL_EN_3V3",
+          "PG_VOUT_3V3": "STM32_RAIL_EN_1V8"
         },
         "expects": {
           "EN_VOUT_5V": "bringup_en (rail-enable cells)",
           "EN_VOUT_3V3": "bringup_en (rail-enable cells)",
-          "EN_VOUT_1V8": "bringup_en (rail-enable cells)"
+          "EN_VOUT_1V8": "bringup_en (rail-enable cells)",
+          "PG_VOUT_5V": "bringup_en (PG->EN wire-AND cascade onto STM32_RAIL_EN_3V3)",
+          "PG_VOUT_3V3": "bringup_en (PG->EN wire-AND cascade onto STM32_RAIL_EN_1V8)"
         },
         "notes": {
           "draws_5v": "PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA",

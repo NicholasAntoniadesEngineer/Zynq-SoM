@@ -81,4 +81,72 @@ inline std::string label_shape(const std::string& etype) {
     return "bidirectional";
 }
 
+inline bool segment_clear_of_boxes(const Engine& e, const std::string& name, Point a, Point b) {
+    const VisualSegment seg{a.first, a.second, b.first, b.second, name};
+    const double x0 = std::min(a.first, b.first), x1 = std::max(a.first, b.first);
+    const double y0 = std::min(a.second, b.second), y1 = std::max(a.second, b.second);
+    for (const auto& box : e.pl.boxes) {
+        if (wire_over_text(seg, box)) return false;
+        if (box.kind == "body" && !box.rail.empty()
+            && x0 <= box.x1 + PIN_CLEAR && x1 >= box.x0 - PIN_CLEAR
+            && y0 <= box.y1 + PIN_CLEAR && y1 >= box.y0 - PIN_CLEAR)
+            return false;
+    }
+    return true;
+}
+
+inline bool try_stub_same_net_tap(Engine& e, const std::string& name, Point pt, int sgn) {
+    for (int kv = 1; kv <= TAP_STUB_STEPS; ++kv) {
+        const double mid_y = py_round(pt.second + sgn * U * kv, 3);
+        if (!e._cell_free(pt.first, mid_y, name) || !e._corridor_clear_vert(pt.first, pt.second, mid_y, name)
+            || !segment_clear_of_boxes(e, name, pt, {pt.first, mid_y}))
+            break;
+        for (const auto& [planned, paths] : e.pl.plans) {
+            if (planned != name) continue;
+            for (const auto& path : paths) {
+                for (std::size_t i = 1; i < path.size(); ++i) {
+                    const auto a = path[i - 1], b = path[i];
+                    if (std::fabs(a.first - b.first) >= PIN_CLEAR || std::fabs(a.first - pt.first) <= PIN_CLEAR) continue;
+                    const double lo = std::min(a.second, b.second), hi = std::max(a.second, b.second);
+                    if (mid_y < lo - PIN_CLEAR || mid_y > hi + PIN_CLEAR) continue;
+                    const int hdir = a.first > pt.first ? 1 : -1;
+                    if (!e._corridor_free(mid_y, pt.first + hdir * PIN_CLEAR, a.first - hdir * PIN_CLEAR, {name})
+                        || !segment_clear_of_boxes(e, name, {pt.first, mid_y}, {a.first, mid_y}))
+                        continue;
+                    e.pl.plan(name, {pt, {pt.first, mid_y}, {a.first, mid_y}});
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+inline bool find_vert_l_stub_label(Engine& e, const std::string& name, Point pt, int sgn, int prefer_dir,
+                                   double margin, Point& end, int& rot, std::vector<Point>& path) {
+    const std::array<int, 2> dirs = prefer_dir < 0 ? std::array<int, 2>{-1, 1} : std::array<int, 2>{1, -1};
+    for (int kv = 1; kv <= TAP_STUB_STEPS; ++kv) {
+        const double mid_y = py_round(pt.second + sgn * U * kv, 3);
+        if (!e._cell_free(pt.first, mid_y, name) || !e._corridor_clear_vert(pt.first, pt.second, mid_y, name)
+            || !segment_clear_of_boxes(e, name, pt, {pt.first, mid_y}))
+            break;
+        for (int kh = 1; kh <= TAP_STUB_STEPS; ++kh) {
+            for (const int hdir : dirs) {
+                const double end_x = py_round(pt.first + hdir * GRAFT_STEP * kh, 3);
+                const int cand_rot = hdir < 0 ? static_cast<int>(LABEL_LEFT.value) : 0;
+                if (!e._cell_free(end_x, mid_y, name)
+                    || !e._corridor_free(mid_y, pt.first + hdir * PIN_CLEAR, end_x, {name})
+                    || !segment_clear_of_boxes(e, name, {pt.first, mid_y}, {end_x, mid_y})
+                    || !e._spot_free(llabel_box(name, end_x, mid_y, cand_rot), margin))
+                    continue;
+                end = {end_x, mid_y};
+                rot = cand_rot;
+                path = {pt, {pt.first, mid_y}, end};
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 }

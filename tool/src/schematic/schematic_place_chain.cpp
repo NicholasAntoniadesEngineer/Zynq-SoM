@@ -1,5 +1,6 @@
 #include "schematic_place_internal.hpp"
 #include "schgen/occupancy.hpp"
+#include "schgen/validation.hpp"
 
 #include <charconv>
 #include <cmath>
@@ -94,18 +95,41 @@ Refs refs_on_net(const CircuitNetIr& net, const Refs& multi) {
 std::vector<Point> all_tips(Point first, const std::vector<Point>& rest) {
     std::vector<Point> out{first}; out.insert(out.end(), rest.begin(), rest.end()); return out;
 }
+double stack_chain_top_reach(Engine& e, const FloatChain& ch) {
+    if (ch.kind == "port") {
+        const Box4 lb = glabel_box(ch.root, 0.0, 0.0, static_cast<int>(LABEL_ABOVE.value));
+        return std::max(0.0, -lb.y0);
+    }
+    const auto& sym = e.lib.get(e._power_lib(ch.root));
+    const auto body = body_box_page(sym, 0.0, 0.0, 0, "body", "?");
+    const auto vp = value_anchor(sym, 0.0, 0.0, 0);
+    const auto val = centered_box(ch.root, vp.first, vp.second);
+    return std::max(0.0, -std::min(body.y0, val.y0));
+}
+double boxes_x1_since(const SchematicPlacement& pl, std::size_t box_mark) {
+    double right = -std::numeric_limits<double>::infinity();
+    for (std::size_t i = box_mark; i < pl.boxes.size(); ++i) right = std::max(right, pl.boxes[i].x1);
+    return right;
+}
 }  // namespace
 
 SchematicPlacement Engine::_stack_columns_template() {
-    double x = 0.0;
+    double x = 0.0, row_y = 0.0;
+    const bool wrap_rows = sp.refine || sp.compact;
+    std::size_t row_box_mark = pl.boxes.size();
     for (const auto& ch : float_chains) {
         require(ch->kind == "rail" || ch->kind == "port",
             "passive-only sheet: chain rooted on " + py_quote(ch->root) + " is not rail- or port-rooted");
+        if (wrap_rows && x > PAPER_W_BUDGET) {
+            row_y = gceil(_extent().y1 + stack_chain_top_reach(*this, *ch) + 4 * U);
+            x = 0.0;
+            row_box_mark = pl.boxes.size();
+        }
         Point cur;
         if (ch->kind == "port") {
-            label(ch->root, x, 0.0, 90); cur = {x, gceil(2 * U)};
-            pl.plan(ch->root, {{x, 0.0}, cur});
-        } else { power(ch->root, x, 0.0); cur = {x, 0.0}; }
+            label(ch->root, x, row_y, 90); cur = {x, gceil(row_y + 2 * U)};
+            pl.plan(ch->root, {{x, row_y}, cur});
+        } else { power(ch->root, x, row_y); cur = {x, row_y}; }
         auto cur_net = ch->root;
         for (const auto& leg : ch->legs) {
             const auto near = leg.a == cur_net ? leg.a : leg.b;
@@ -118,7 +142,8 @@ SchematicPlacement Engine::_stack_columns_template() {
             const Point end{cur.first, r3(cur.second + 2 * U)};
             pl.plan(cur_net, {cur, end}); power(cur_net, end.first, end.second, _power_rot(cur_net, true));
         }
-        x = gceil(_extent().x1 + 2 * sp.cap_pitch);
+        const double edge = wrap_rows ? boxes_x1_since(pl, row_box_mark) : _extent().x1;
+        x = gceil(edge + 2 * sp.cap_pitch);
     }
     _rail_decoupling_columns(); _flags_row(); return pl;
 }
@@ -126,9 +151,15 @@ SchematicPlacement Engine::_stack_columns_template() {
 void Engine::_rail_decoupling_columns() {
     if (cluster.empty()) return;
     const auto extent = _extent();
-    double x = gsnap(extent.x0 + 8 * U);
-    const double y0 = gceil(extent.y1 + 8 * U);
+    const double row_x0 = gsnap(extent.x0 + 8 * U);
+    double x = row_x0;
+    double y0 = gceil(extent.y1 + 8 * U);
+    const bool wrap_rows = sp.refine || sp.compact;
     for (const auto& name : sorted_keys(cluster)) for (const auto& ref : cluster.at(name)) {
+        if (wrap_rows && x - row_x0 > PAPER_W_BUDGET) {
+            x = row_x0;
+            y0 = gceil(_extent().y1 + 8 * U);
+        }
         power(name, x, y0);
         const auto far = _vertical_2pin(ref, x, y0, name, true);
         require(net(far.second).net_class == "ground",
@@ -198,9 +229,11 @@ void Engine::_port_strap_columns() {
 void Engine::_shunt_cells(Handled& handled) {
     for (const auto& ref : shunts) {
         if (_done.count(ref)) continue;
-        const auto extent = _extent(); const auto& symbol = lib.get(part(ref).lib_id);
-        const double ay = gceil(extent.y1 + 8 * U - symbol.body[1]);
-        const double ax = gsnap(extent.x0 - symbol.body[0] + 16 * U);
+        const auto extent = _extent();
+        const auto& sp_part = part(ref);
+        const auto body = symbol_unit_body(lib.get(sp_part.lib_id), sp_part.unit);
+        const double ay = gceil(extent.y1 + 8 * U - body[1]);
+        const double ax = gsnap(extent.x0 - body[0] + 16 * U);
         for (const auto& n : c.nets) if (signal(n))
             for (const auto& pr : n.pins) if (pr.ref == ref) { _bridge(n.name); break; }
         const auto mark = _mark();
@@ -390,7 +423,23 @@ bool Engine::_label_open_stubs() {
     std::vector<OpenStub> open;
     for (const auto& stub : _open_stubs) {
         if (!pl.label_bridged.count(stub.net)) { open.push_back(stub); continue; }
-        llabel(stub.net, stub.at.first, stub.at.second, stub.rotation); changed = true;
+        Point at = stub.at;
+        if (sp.refine && !_label_clear(llabel_box(stub.net, at.first, at.second, stub.rotation), stub.net)) {
+            const int sign = stub.rotation == static_cast<int>(LABEL_LEFT.value) ? -1 : 1;
+            for (int step = 1; step <= SEAT_SEARCH_STEPS; ++step) {
+                const double cx = r3(stub.at.first + sign * step * GRAFT_STEP);
+                if (!_label_clear(llabel_box(stub.net, cx, at.second, stub.rotation), stub.net)) continue;
+                if (!_corridor_free(at.second, stub.at.first + sign * PIN_CLEAR, cx, {stub.net})) continue;
+                const VisualSegment seg{stub.at.first, at.second, cx, at.second, stub.net};
+                const bool hits_text = std::any_of(pl.boxes.begin(), pl.boxes.end(),
+                    [&](const VisualBox& b) { return wire_over_text(seg, b); });
+                if (hits_text) continue;
+                pl.plan(stub.net, {stub.at, {cx, at.second}});
+                at.first = cx;
+                break;
+            }
+        }
+        llabel(stub.net, at.first, at.second, stub.rotation); changed = true;
     }
     _open_stubs = std::move(open);
     return changed;
@@ -418,8 +467,21 @@ double Engine::_clear_label_x(const std::string& name, double x, double y, doubl
     return x;
 }
 void Engine::_rung_islet_drop(const std::string& name, Point pt, int sign) {
-    const double lx = r3(pt.first + sign * sp.port_run);
-    pl.plan(name, {pt, {lx, pt.second}}); llabel(name, lx, pt.second, sign > 0 ? 0 : 180); _bridge(name);
+    const int rot = sign > 0 ? 0 : static_cast<int>(LABEL_LEFT.value);
+    double lx = r3(pt.first + sign * sp.port_run);
+    if (sp.refine && !_label_clear(llabel_box(name, lx, pt.second, rot), name)) {
+        for (int step = 1; step <= SEAT_SEARCH_STEPS; ++step) {
+            const double cx = r3(lx + sign * step * GRAFT_STEP);
+            if (!_label_clear(llabel_box(name, cx, pt.second, rot), name)) continue;
+            if (!_corridor_free(pt.second, pt.first + sign * PIN_CLEAR, cx, {name})) continue;
+            const VisualSegment seg{pt.first, pt.second, cx, pt.second, name};
+            if (std::any_of(pl.boxes.begin(), pl.boxes.end(), [&](const VisualBox& b) { return wire_over_text(seg, b); }))
+                continue;
+            lx = cx;
+            break;
+        }
+    }
+    pl.plan(name, {pt, {lx, pt.second}}); llabel(name, lx, pt.second, rot); _bridge(name);
 }
 void Engine::_rung_islet_columns() {
     if (_rung_islets.empty()) return;
@@ -472,7 +534,8 @@ Refs Engine::_chain_order() {
         for (const auto& n : c.nets) for (const auto& pr : n.pins) if (pr.ref == ref) {
             nets[ref].insert(n.name); if (signal(n)) signals[ref].insert(n.name); break;
         }
-        for (const auto& pn : lib.pin_numbers(part(ref).lib_id))
+        const auto& p = part(ref);
+        for (const auto& pn : unit_pin_numbers(lib.get(p.lib_id), p.unit))
             if (const auto* n = net_of(ref, pn); n && n->net_class == "port") ++port_count[ref];
     }
     std::stable_sort(others.begin(), others.end(), [&](const auto& a, const auto& b) { return port_count[a] > port_count[b]; });
@@ -597,9 +660,10 @@ std::vector<FacingPair> Engine::_facing_pairs(const std::string& a, const std::s
     return out;
 }
 std::vector<SideTip> Engine::_side_tips(const std::string& ref) {
-    const auto rotation = get(orient, ref); const auto& symbol = lib.get(part(ref).lib_id);
+    const auto& pt = part(ref);
+    const auto rotation = get(orient, ref); const auto& symbol = lib.get(pt.lib_id);
     std::set<std::pair<Point, int>> seen; std::vector<SideTip> out;
-    for (const auto& p : symbol.pins) {
+    for (const auto& p : symbol_unit_pins(symbol, pt.unit)) {
         if (p.hidden) continue;
         const auto tip = pin_page_position(p, 0.0, 0.0, rotation);
         if (!seen.emplace(tip, p.rotation).second) continue;
@@ -673,7 +737,7 @@ double Engine::_side_reach(const std::string& ref, const std::string& side,
 SchematicPlacement Engine::run() {
     SchematicPlacement result;
     if (multi.empty()) result = _stack_columns_template();
-    else if (c.parts.size() == 1 && lib.pin_numbers(part(multi.front()).lib_id).size() >= 40)
+    else if (c.parts.size() == 1 && unit_pin_numbers(lib.get(part(multi.front()).lib_id), part(multi.front()).unit).size() >= 40)
         result = _connector_template(multi.front());
     else {
         auto stages = _detect_stages(); bool shared_ok = true;
@@ -824,10 +888,12 @@ SchematicPlacement Engine::_chain_template() {
     if (!_path.nets.empty()) {
         _power_path_row(handled);
         const double bottom = _extent().y1;
-        double left_tip = lib.get(part(order.front()).lib_id).body[0];
+        const auto& first_part = part(order.front());
+        const auto& first_sym = lib.get(first_part.lib_id);
+        double left_tip = symbol_unit_body(first_sym, first_part.unit)[0];
         for (const auto& tip : _side_tips(order.front())) if (tip.side == "left") left_tip = std::min(left_tip, tip.point.first);
         row_x0 = gsnap(gceil(_extent().x0 + _side_reach(order.front(), "left", &trunk_jobs)) - left_tip);
-        const auto shape = body_box_page(lib.get(part(order.front()).lib_id), 0.0, 0.0, get(orient, order.front()), "body", order.front());
+        const auto shape = body_box_page(first_sym, 0.0, 0.0, get(orient, order.front()), "body", order.front(), first_part.unit);
         comp_dy = gceil(bottom + 14 * U - shape.y0) - ays.at(order.front()); row_y0 = gceil(bottom + 2 * U);
     }
     const auto seat = [&](const std::string& ref, double ax, double ay) {
@@ -846,7 +912,13 @@ SchematicPlacement Engine::_chain_template() {
             const double left = row_y0 > -1e8 ? _band_edge(row_y0, 1e9, -1, 0.0) : _extent().x0;
             if (right - left > 170.0) {
                 const double bottom = _extent().y1;
-                comp_dy = gceil(bottom + 14 * U) - ays.at(ref); row_y0 = gceil(bottom + 2 * U); new_row = true;
+                double lift = 0.0;
+                if (sp.refine) {
+                    const auto& rp = part(ref);
+                    const auto shape = body_box_page(lib.get(rp.lib_id), 0.0, 0.0, get(orient, ref), "body", ref, rp.unit);
+                    lift = -shape.y0;
+                }
+                comp_dy = gceil(bottom + 14 * U + lift) - ays.at(ref); row_y0 = gceil(bottom + 2 * U); new_row = true;
             }
         }
         double ay = r3(ays.at(ref) + comp_dy);
@@ -859,7 +931,10 @@ SchematicPlacement Engine::_chain_template() {
         std::optional<double> left_tip;
         for (const auto& tip : _side_tips(ref)) if (tip.side == "left")
             left_tip = left_tip ? std::min(*left_tip, tip.point.first) : tip.point.first;
-        const double b_left = left_tip ? *left_tip : lib.get(part(ref).lib_id).body[0];
+        const auto& ref_part = part(ref);
+        const auto& ref_sym = lib.get(ref_part.lib_id);
+        const auto ref_body = symbol_unit_body(ref_sym, ref_part.unit);
+        const double b_left = left_tip ? *left_tip : ref_body[0];
         std::set<std::string> exclude; for (const auto& p : pairs) exclude.insert(p.first.net);
         const double reach = _side_reach(ref, "left", &trunk_jobs, exclude);
         const double margin = pairs.empty() ? 10 * U : 4 * U;
@@ -877,11 +952,11 @@ SchematicPlacement Engine::_chain_template() {
         }
         const double row_left = row_y0 > -1e8 ? _band_edge(row_y0, 1e9, -1, 0.0) : _extent().x0;
         if (sp.compact && pairs.empty()) {
-            double right_tip = lib.get(part(ref).lib_id).body[2];
+            double right_tip = ref_body[2];
             for (const auto& tip : _side_tips(ref)) if (tip.side == "right") right_tip = std::max(right_tip, tip.point.first);
             if (ax + right_tip + _side_reach(ref, "right", &trunk_jobs) - row_left > PACK_WIDTH_BUDGET) {
                 const double bottom = _extent().y1;
-                const auto shape = body_box_page(lib.get(part(ref).lib_id), 0.0, 0.0, get(orient, ref), "body", ref);
+                const auto shape = body_box_page(ref_sym, 0.0, 0.0, get(orient, ref), "body", ref, ref_part.unit);
                 comp_dy = gceil(bottom + 14 * U - shape.y0) - ays.at(ref); row_y0 = gceil(bottom + 2 * U);
                 ay = r3(ays.at(ref) + comp_dy);
                 seat(ref, gsnap(gceil(_extent().x0 + _side_reach(ref, "left", &trunk_jobs)) - b_left), ay); continue;
@@ -902,7 +977,12 @@ SchematicPlacement Engine::_chain_template() {
             }
             binfo[ref].clear();
             const double bottom = _extent().y1;
-            comp_dy = gceil(bottom + 14 * U) - ays.at(ref); row_y0 = gceil(bottom + 2 * U);
+            double lift = 0.0;
+            if (sp.refine) {
+                const auto shape = body_box_page(ref_sym, 0.0, 0.0, get(orient, ref), "body", ref, ref_part.unit);
+                lift = -shape.y0;
+            }
+            comp_dy = gceil(bottom + 14 * U + lift) - ays.at(ref); row_y0 = gceil(bottom + 2 * U);
             ay = r3(ays.at(ref) + comp_dy); seat(ref, 0.0, ay); continue;
         }
         double jog_x = jog_base;
@@ -991,7 +1071,7 @@ SchematicPlacement Engine::_chain_template() {
     const auto first = std::find_if(pl.parts.begin(), pl.parts.end(), [&](const auto& p) { return p.ref == order.front(); });
     require(first != pl.parts.end(), "chain template: first component was not placed");
     const auto& symbol = lib.get(first->lib_id);
-    const auto body = body_box_page(symbol, first->x, first->y, first->rotation, "body", order.front());
+    const auto body = body_box_page(symbol, first->x, first->y, first->rotation, "body", order.front(), first->unit);
     const auto packed = [&](const auto& stage) {
         if (!sp.compact) { stage(); return; }
         const auto mark = _mark(); stage(); _pack_since(mark);

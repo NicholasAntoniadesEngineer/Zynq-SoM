@@ -11,20 +11,21 @@ SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap
     bringup_rails: level 10 (board level), 0 mm, 21 parts, 11 limited pairs
     camera: level 10 (board level), 0 mm, 13 parts, 0 limited pairs
     debug_boot: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
-    ethernet: level 8 (stated for it), 0.5 mm, 11 parts, 11 limited pairs, smallest 0.51 mm (R10002 / R10003)
+    ethernet: level 8 (stated for it), 0.5 mm, 11 parts, 11 limited pairs, smallest 0.52 mm (C10002 / C10005)
     fan: level 10 (board level), 0 mm, 12 parts, 0 limited pairs
     fmc: level 10 (board level), 0 mm, 8 parts, 0 limited pairs
     hdmi_rx: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     hdmi_rx_term: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     hdmi_tx: level 10 (board level), 0 mm, 12 parts, 0 limited pairs
     lcd: level 10 (board level), 0 mm, 21 parts, 0 limited pairs
+    lcd_shifters: level 10 (board level), 0 mm, 13 parts, 0 limited pairs
     mechanical: level 10 (board level), 0 mm, 9 parts, 0 limited pairs
     microsd: level 10 (board level), 0 mm, 17 parts, 0 limited pairs
-    pd_input: level 10 (board level), 0 mm, 16 parts, 2 limited pairs
+    pd_input: level 10 (board level), 0 mm, 17 parts, 2 limited pairs
     pmod: level 10 (board level), 0 mm, 26 parts, 0 limited pairs
     pmod_expansion: level 10 (board level), 0 mm, 15 parts, 0 limited pairs
     power: level 10 (board level), 0 mm, 50 parts, 6 limited pairs
-    power_mon: level 8 (stated for it), 0.5 mm, 12 parts, 19 limited pairs, smallest 0.5185 mm (R21001 / U21001)
+    power_mon: level 8 (stated for it), 0.5 mm, 12 parts, 19 limited pairs, smallest 0.5251 mm (R21001 / U21001)
     power_som: level 10 (board level), 0 mm, 20 parts, 0 limited pairs
     rj45_connector: level 10 (board level), 0 mm, 3 parts, 11 limited pairs
     som_decoupling: level 10 (board level), 0 mm, 18 parts, 0 limited pairs
@@ -67,5 +68,5 @@ PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 30 in 8 rules (the rule wins: parts it 
     test point on STM32_I2C2_SCL, within the stub limit of its net: 2 pairs keep 0 mm
     test point on STM32_I2C2_SDA, within the stub limit of its net: 2 pairs keep 0 mm
     tied cluster of C10001: 11 pairs keep 0 mm
-OPENING: 12 gaps were closed in the placement handed over; 3 cluster moves opened them, and the outline was opened 0 times by 0.5 mm a side, from 175 x 143 mm to 175 x 143 mm, before the squeeze closed it to 134 x 98.25 mm
+OPENING: 14 gaps were closed in the placement handed over; 0 cluster moves opened them, and the outline was opened 0 times by 0.5 mm a side, from 171 x 158 mm to 171 x 158 mm, before the squeeze closed it to 99.5 x 124.75 mm
 

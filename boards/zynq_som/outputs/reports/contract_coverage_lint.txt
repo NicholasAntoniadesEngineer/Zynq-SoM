@@ -1,0 +1,47 @@
+CONTRACT COVERAGE LINT — every wired-sheet part in >=1 contract structure or explicitly free
+CONTRACT COVERAGE LINT (advisory): 27 sheets, 310 parts — 293 structured / 0 free / 17 UNGATED
+
+som_j1               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
+    UNGATED J1     -> J25001   DF40C-100DS-0.4V(51)   nets: +1V8_EXT_SENSE, +3V3_EXT_SENSE, +3V3_SC_EXT, +5V_IN, +USB_VBUS, ETH_LED1 (+57 more)
+som_j2               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
+    UNGATED J2     -> J26002   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO13, +3V3_VCCO33, GND, HD24_IO00, HD24_IO01, HD24_IO02 (+69 more)
+som_j3               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
+    UNGATED J3     -> J27003   DF40C-100DS-0.4V(51)   nets: +1V8_VCCO34, +1V8_VCCO35, GND, HD44_IO05, HD44_IO06, HD44_IO07 (+71 more)
+us_ddr4_ctrl         parts= 13  structured= 12  free= 0  UNGATED=  1
+    UNGATED U1     -> U5001    XCZU2CG-1SFVC784E      nets: DDR4_A0, DDR4_A1, DDR4_A10, DDR4_A11, DDR4_A12, DDR4_A13 (+67 more)
+us_ddr4_hi           parts= 25  structured= 24  free= 0  UNGATED=  1
+    UNGATED C13    -> C11013   100n                   nets: DDR4_RESET_N, GND
+us_ddr4_lo           parts=  8  structured=  8  free= 0  UNGATED=  0
+us_ddr4_term         parts= 19  structured= 19  free= 0  UNGATED=  0
+us_emmc              parts= 11  structured=  9  free= 0  UNGATED=  2
+    UNGATED C2     -> C13002   100n                   nets: EMMC_VDDI, GND
+    UNGATED U2     -> U13001   KLM8G1GETF-B041        nets: -
+us_eth_phy           parts= 21  structured= 21  free= 0  UNGATED=  0
+us_gtr_bank505       parts= 20  structured= 19  free= 0  UNGATED=  1
+    UNGATED U1     -> U5001    XCZU2CG-1SFVC784E      nets: +0V85_GTR, +1V8_GTR, GTR_CLK0_AC_N, GTR_CLK0_AC_P, GTR_CLK1_AC_N, GTR_CLK1_AC_P (+5 more)
+us_gtr_clkgen        parts=  6  structured=  6  free= 0  UNGATED=  0
+us_imu               parts=  3  structured=  3  free= 0  UNGATED=  0
+us_jtag_uart_shifters parts=  7  structured=  7  free= 0  UNGATED=  0
+us_pl_banks_hd       parts= 15  structured= 14  free= 0  UNGATED=  1
+    UNGATED U1     -> U5001    XCZU2CG-1SFVC784E      nets: HD24_IO00, HD24_IO01, HD24_IO02, HD24_IO03, HD24_IO04, HD24_IO05 (+76 more)
+us_pl_banks_hp       parts= 13  structured= 12  free= 0  UNGATED=  1
+    UNGATED U1     -> U5001    XCZU2CG-1SFVC784E      nets: HP64_IO00, HP64_IO01, HP64_IO02, HP64_IO03, HP64_IO04, HP64_IO05 (+71 more)
+us_pl_core_pwr       parts= 13  structured= 11  free= 0  UNGATED=  2
+    UNGATED U1     -> U5001    XCZU2CG-1SFVC784E      nets: +0V85_CORE, +1V2_DDR, +1V2_PLL, +1V8, +1V8_HP64, +1V8_HP65 (+3 more)
+    UNGATED U2     -> U5001    XCZU2CG-1SFVC784E      nets: GND
+us_power_buck_1v2    parts= 12  structured= 12  free= 0  UNGATED=  0
+us_power_buck_1v8    parts= 10  structured= 10  free= 0  UNGATED=  0
+us_power_core_0v85   parts= 14  structured= 14  free= 0  UNGATED=  0
+us_power_por         parts= 11  structured= 10  free= 0  UNGATED=  1
+    UNGATED TP5    -> TP1005   +3V3_SC_EXT            nets: +3V3_SC_EXT
+us_qspi_boot         parts=  5  structured=  5  free= 0  UNGATED=  0
+us_shifters_ctrl     parts= 17  structured= 17  free= 0  UNGATED=  0
+us_shifters_i2c_spi  parts= 11  structured= 11  free= 0  UNGATED=  0
+us_stm32_sc          parts= 17  structured= 17  free= 0  UNGATED=  0
+us_usb_phy           parts= 16  structured= 13  free= 0  UNGATED=  3
+    UNGATED C2     -> C18002   1u                     nets: +3V3_SOM, GND
+    UNGATED C5     -> C18005   100n                   nets: GND, USB_VDD33
+    UNGATED C7     -> C18007   100n                   nets: GND, USB_VDD18
+us_zynq_ps_mio       parts=  2  structured=  2  free= 0  UNGATED=  0
+us_zynq_ps_pwr       parts= 18  structured= 17  free= 0  UNGATED=  1
+    UNGATED U1     -> U5001    XCZU2CG-1SFVC784E      nets: GND, PL_PUDC_B

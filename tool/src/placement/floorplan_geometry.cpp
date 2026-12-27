@@ -1,11 +1,131 @@
 #include "floorplan_internal.hpp"
+#include "schgen/layout_kernel.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <limits>
+#include <string_view>
 
 namespace schgen::floorplan_detail {
 namespace {
+constexpr NamedConstant bga_min_pads{
+    "bga_min_pads", 16, "pads", "physical",
+    "minimum single-layer surface-mount pad count for a two-dimensional array footprint"};
+constexpr NamedConstant bga_max_pitch_mm{
+    "bga_max_pitch_mm", 0.85, "mm", "physical",
+    "maximum modal nearest-neighbor pad pitch identifying fine-pitch array footprints requiring opposite-face via-shadow clearance"};
+constexpr NamedConstant bga_max_interior_pad_mm{
+    "bga_max_interior_pad_mm", 1.0, "mm", "physical",
+    "maximum pad span for an interior array pad distinguishing array balls from large thermal pads"};
+constexpr NamedConstant bga_min_interior_names{
+    "bga_min_interior_names", 4, "pads", "physical",
+    "minimum distinct interior pad names inside the outer perimeter ring confirming a two-dimensional array"};
+constexpr NamedConstant bga_perimeter_inset_factor{
+    "bga_perimeter_inset_factor", 0.5, "ratio", "physical",
+    "fraction of modal pad pitch inset from outer pad-center bounds defining the interior array ring"};
+constexpr NamedConstant bga_pitch_cluster_tol_mm{
+    "bga_pitch_cluster_tol_mm", 0.02, "mm", "policy",
+    "distance tolerance grouping nearest-neighbor pad pitches when finding the modal array pitch"};
+constexpr NamedConstant bga_coincident_pad_eps_mm{
+    "bga_coincident_pad_eps_mm", 1e-6, "mm", "policy",
+    "minimum center separation ignoring coincident duplicate pads during nearest-neighbor pitch scan"};
+constexpr NamedConstant bga_shadow_margin_mm{
+    "bga_shadow_margin_mm", 0.24, "mm", "physical",
+    "radial via-shadow margin grown around an array pad hull to keep opposite-face multi-pin pads clear of escape vias"};
+constexpr NamedConstant bga_shadow_multipin_min{
+    "bga_shadow_multipin_min", 8, "pins", "policy",
+    "minimum pin count of an opposite-face part excluded from sitting under an array via shadow while allowing two-pin passives"};
+[[maybe_unused]] constexpr std::array floorplan_geometry_local_registry{
+    bga_min_pads, bga_max_pitch_mm, bga_max_interior_pad_mm, bga_min_interior_names,
+    bga_perimeter_inset_factor, bga_pitch_cluster_tol_mm, bga_coincident_pad_eps_mm,
+    bga_shadow_margin_mm, bga_shadow_multipin_min};
+
+struct SmdPadCoord {
+    std::string_view name;
+    double cx = 0.0;
+    double cy = 0.0;
+    double span = 0.0;
+};
+
+double modal_smd_pitch_mm(std::vector<SmdPadCoord>& pads) {
+    std::sort(pads.begin(), pads.end(), [](const SmdPadCoord& a, const SmdPadCoord& b) {
+        return a.cx != b.cx ? a.cx < b.cx : a.cy < b.cy;
+    });
+    const double eps = bga_coincident_pad_eps_mm.value;
+    const double eps2 = eps * eps;
+    std::vector<double> dists;
+    dists.reserve(pads.size());
+    for (std::size_t i = 0; i < pads.size(); ++i) {
+        double best2 = std::numeric_limits<double>::infinity();
+        for (std::size_t j = i + 1; j < pads.size(); ++j) {
+            const double dx = pads[j].cx - pads[i].cx;
+            if (dx * dx >= best2) break;
+            const double dy = pads[j].cy - pads[i].cy;
+            const double d2 = dx * dx + dy * dy;
+            if (d2 > eps2 && d2 < best2) best2 = d2;
+        }
+        for (std::size_t j = i; j > 0; --j) {
+            const double dx = pads[i].cx - pads[j - 1].cx;
+            if (dx * dx >= best2) break;
+            const double dy = pads[i].cy - pads[j - 1].cy;
+            const double d2 = dx * dx + dy * dy;
+            if (d2 > eps2 && d2 < best2) best2 = d2;
+        }
+        if (std::isfinite(best2)) dists.push_back(std::sqrt(best2));
+    }
+    if (dists.empty()) return 0.0;
+    std::sort(dists.begin(), dists.end());
+    const double tol = bga_pitch_cluster_tol_mm.value;
+    std::size_t best_start = 0, best_len = 0, left = 0;
+    for (std::size_t right = 0; right < dists.size(); ++right) {
+        while (dists[right] - dists[left] > tol) ++left;
+        const std::size_t len = right - left + 1;
+        if (len > best_len) {
+            best_len = len;
+            best_start = left;
+        }
+    }
+    return dists[best_start + best_len / 2];
+}
+
+bool is_true_2d_bga(const CachedFootprint& fp) {
+    if (fp.has_thru) return false;
+    std::vector<SmdPadCoord> pads;
+    pads.reserve(fp.pads.size());
+    for (const auto& [name, type, x, y, angle, w, h] : fp.pads) {
+        (void)angle;
+        if (type != "smd" || name.empty()) continue;
+        pads.push_back({name, x, y, std::max(w, h)});
+    }
+    if (static_cast<double>(pads.size()) < bga_min_pads.value) return false;
+    double x0 = pads.front().cx, x1 = x0, y0 = pads.front().cy, y1 = y0;
+    for (const auto& p : pads) {
+        x0 = std::min(x0, p.cx);
+        x1 = std::max(x1, p.cx);
+        y0 = std::min(y0, p.cy);
+        y1 = std::max(y1, p.cy);
+    }
+    std::size_t raw_interior = 0;
+    for (const auto& p : pads) {
+        if (p.span <= bga_max_interior_pad_mm.value && p.cx > x0 && p.cx < x1 && p.cy > y0 && p.cy < y1)
+            ++raw_interior;
+    }
+    if (static_cast<double>(raw_interior) < bga_min_interior_names.value) return false;
+    const double pitch = modal_smd_pitch_mm(pads);
+    if (pitch <= bga_coincident_pad_eps_mm.value || pitch > bga_max_pitch_mm.value) return false;
+    const double inset = bga_perimeter_inset_factor.value * pitch;
+    std::vector<std::string_view> interior_names;
+    for (const auto& p : pads) {
+        if (p.span <= bga_max_interior_pad_mm.value &&
+            p.cx > x0 + inset && p.cx < x1 - inset && p.cy > y0 + inset && p.cy < y1 - inset)
+            interior_names.push_back(p.name);
+    }
+    std::sort(interior_names.begin(), interior_names.end());
+    interior_names.erase(std::unique(interior_names.begin(), interior_names.end()), interior_names.end());
+    return static_cast<double>(interior_names.size()) >= bga_min_interior_names.value;
+}
+
 double rotation(double value) {
     const double r = std::fmod(value, 360.0);
     return r < 0 ? r + 360 : r;
@@ -141,6 +261,7 @@ Engine::Engine(const FloorplanInput& input) : in(input) {
                 cached.has_thru |= type == "thru_hole" || type == "np_thru_hole";
             }
         }
+        cached.is_bga = is_true_2d_bga(cached);
         footprint_cache.emplace(key, std::move(cached));
     }
     for (const auto& [ref, key] : in.geometry.resolvable) {
@@ -369,18 +490,80 @@ void Engine::prepare_geometry() {
         if (zg.zone_box.count(b->name)) prepare_components(base,0);
         if(component_shapes.count({b->name,0}))b->fanout_reach=b->fanout_inset={};
         const auto variants = zg.shapes.find(b->name);
-        if (variants == zg.shapes.end()) continue;
-        for (std::size_t k=1; k<variants->second.size(); ++k)
-            prepare_components(variants->second[k],static_cast<int>(k));
+        const bool has_variants = variants != zg.shapes.end();
+        if (has_variants)
+            for (std::size_t k=1; k<variants->second.size(); ++k)
+                prepare_components(variants->second[k],static_cast<int>(k));
         for (int policy : {1,0}) {
             auto& co = components[policy];
-            if (b->kind == "edge" || variants->second.size() < 2) continue;
+            const bool need_single = in.project.daughter_mode && b->kind != "edge" && zg.zone_box.count(b->name);
+            if (b->kind == "edge" || (!need_single && (!has_variants || variants->second.size() < 2))) continue;
             auto& sets = shape_sets[policy][b->name];
-            sets.push_back({base.w,base.h,b->fanout_reach,b->fanout_inset,"top",get(co,{b->name,0})});
-            for (std::size_t k=1; k<variants->second.size(); ++k) {
+            auto attach_emi_ic = [&](Shape& dst, const FloorplanZoneShape& src) {
+                if (!in.project.daughter_mode) return;
+                const double ep_span =
+                    layout::constants::ep_vip_min_span.value / layout::constants::nano_scale.value;
+                auto rots = zg.conn_rot;
+                for (const auto& [r, ex] : src.extra_rot) rots[r] = rotation(rots[r] + ex);
+                auto add_face = [&](const FloorplanOffsets& offs, bool top_face) {
+                    for (const auto& [r, xy] : offs) {
+                        const bool is_emi = zg.dual_face_refs.count(r) != 0;
+                        const bool is_ic = zg.ic_refs.count(r) != 0;
+                        const bool is_sens = zg.sens_refs.count(r) != 0;
+                        const auto pour_it = zg.thermal_pour_of.find(r);
+                        const bool has_pour = pour_it != zg.thermal_pour_of.end();
+                        std::string key;
+                        if (src.mirror.count(r)) key = src.mirror.at(r);
+                        else if (zg.resolvable.count(r)) key = zg.resolvable.at(r);
+                        const CachedFootprint* fp = key.empty() ? nullptr : &footprint(key);
+                        const bool is_bga = fp && fp->is_bga;
+                        const bool is_multipin = fp && static_cast<double>(fp->pins) >= bga_shadow_multipin_min.value;
+                        if (!is_emi && !is_ic && !is_sens && !has_pour && !is_bga && !is_multipin) continue;
+                        const double rot = get(rots, r);
+                        const Box4 raw = src.mirror.count(r) ? footprint(key).bbox : zg.bbox_of.at(r);
+                        const Box4 box = offset_turned_box(raw, rot, xy.first, xy.second);
+                        if (is_emi) (top_face ? dst.emi_top : dst.emi_bot).push_back(box);
+                        if (is_sens) (top_face ? dst.sens_top : dst.sens_bot).push_back(box);
+                        if (has_pour) {
+                            const Box4 pb = offset_turned_box(pour_it->second, rot, xy.first, xy.second);
+                            (top_face ? dst.ep_top : dst.ep_bot).push_back(pb);
+                            (top_face ? dst.pour_top : dst.pour_bot).push_back(pb);
+                        }
+                        if (is_ic || is_bga || is_multipin) {
+                            const auto pads = pad_boxes(key, rot, false);
+                            if (is_ic) {
+                                (top_face ? dst.ic_top : dst.ic_bot).push_back(box);
+                                for (const auto& pb : pads) {
+                                    if (pb.x1 - pb.x0 >= ep_span && pb.y1 - pb.y0 >= ep_span)
+                                        (top_face ? dst.ep_top : dst.ep_bot).push_back(
+                                            {pb.x0 + xy.first, pb.y0 + xy.second, pb.x1 + xy.first, pb.y1 + xy.second});
+                                }
+                            }
+                            if ((is_bga || is_multipin) && !pads.empty()) {
+                                if (const auto local_hull = boxes_union(pads)) {
+                                    const Box4 hull = offset_rect(*local_hull, xy.first, xy.second);
+                                    if (is_bga)
+                                        (top_face ? dst.bga_shadow_top : dst.bga_shadow_bot)
+                                            .push_back(grow_rect(hull, bga_shadow_margin_mm.value));
+                                    if (is_multipin)
+                                        (top_face ? dst.multipin_top : dst.multipin_bot).push_back(hull);
+                                }
+                            }
+                        }
+                    }
+                };
+                add_face(src.top_off, src.side == "top");
+                add_face(src.bot_off, src.side != "top");
+            };
+            Shape s0{base.w,base.h,b->fanout_reach,b->fanout_inset,"top",get(co,{b->name,0}),{},{},{},{},{},{},{},{},{},{},{},{},{},{}};
+            attach_emi_ic(s0, base);
+            sets.push_back(std::move(s0));
+            if (has_variants) for (std::size_t k=1; k<variants->second.size(); ++k) {
                 const auto& s = variants->second[k];
                 const auto ri = component_shapes.count({b->name,static_cast<int>(k)})?std::pair<Halo,Halo>{}:fanout(s);
-                sets.push_back({s.w,s.h,ri.first,ri.second,s.side,get(co,{b->name,static_cast<int>(k)})});
+                Shape sk{s.w,s.h,ri.first,ri.second,s.side,get(co,{b->name,static_cast<int>(k)}),{},{},{},{},{},{},{},{},{},{},{},{},{},{}};
+                attach_emi_ic(sk, s);
+                sets.push_back(std::move(sk));
             }
         }
     }

@@ -332,10 +332,15 @@ Parts Engine::solve_contract() {
     std::set<std::string> all, members;
     for (const auto &s : optional(in.contract, "structures").array_value)
         if (text(s, "type") == "proximity") {
-            auto a = bref(text(s, "anchor"));
-            if (a.empty())
+            const auto raw_anchor = text(s, "anchor");
+            auto a = bref(raw_anchor);
+            if (a.empty()) {
+                auto cross = in.board_refs.find(raw_anchor);
+                if (cross != in.board_refs.end() && in.footprints.count(cross->second))
+                    continue;
                 throw PcbZoneInfeasible("contract graph: proximity anchor does not resolve: " +
-                                        text(s, "anchor"));
+                                        raw_anchor);
+            }
             all.insert(a);
             for (const auto &lib : strings(s, "members")) {
                 auto b = bref(lib);

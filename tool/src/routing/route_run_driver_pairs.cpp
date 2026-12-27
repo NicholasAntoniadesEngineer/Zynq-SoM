@@ -134,11 +134,19 @@ static PairEnds make_pair_ends(const PairSpanCtx& psc, const State& one, const S
     return pe;
 }
 
-static PairResult lay_pair_via_keeper(DriverContext& ctx, const SearchSetup& s, int net1, int net2, const PairEnds& ends) {
+static PairResult lay_pair_via_keeper(DriverContext& ctx, const SearchSetup& s, int net1, int net2, const PairEnds& ends,
+                                      std::optional<std::size_t> must_beat_vias = std::nullopt) {
     PairResult res;
     ctx.keeper_holder->lay(ctx.world, [&]() -> std::vector<std::size_t> {
+        const std::size_t try_mark = ctx.world.mark();
         res = route_pair(ctx.world, s, net1, net2, ends);
         ctx.report.opened += res.opened;
+        if (!res.coupled || (must_beat_vias && res.vias >= *must_beat_vias)) {
+            ctx.world.rollback(try_mark);
+            res.first_items.clear();
+            res.second_items.clear();
+            return {};
+        }
         std::vector<std::size_t> laid = res.first_items;
         laid.insert(laid.end(), res.second_items.begin(), res.second_items.end());
         return laid;
@@ -401,9 +409,10 @@ static bool attempt_pair_yield_retry(PairSpanCtx& psc, const State& one, const S
             return (strip_own && (lane.net == one.job.net || lane.net == two.job.net)) || lifted_ids.count(lane.stub) != 0;
         }),
         retry_setup.lanes.end());
+    const std::optional<std::size_t> must_beat_vias = prev_best.coupled ? std::optional<std::size_t>{prev_best.vias} : std::nullopt;
     for (std::size_t tc_idx = 0; tc_idx < tip_limit; ++tc_idx) {
         PairResult retry = lay_pair_via_keeper(psc.ctx, retry_setup, one.job.net, two.job.net,
-                                               make_pair_ends(psc, one, two, tip_combos[tc_idx]));
+                                               make_pair_ends(psc, one, two, tip_combos[tc_idx]), must_beat_vias);
         if (retry.coupled && (!prev_best.coupled || retry.vias < prev_best.vias)) {
             span_slot = std::move(retry);
             psc.ctx.setup.search.lanes.erase(

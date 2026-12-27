@@ -319,12 +319,16 @@ Sexpr emit_symbol(const std::string& lib_id, double x, double y, double rot,
                       extra_fields,
                   const std::vector<std::pair<std::string, std::string>>& pins,
                   const std::string& inst_project,
-                  const std::string& inst_path) {
+                  const std::string& inst_path, int unit) {
+    if (unit < 1) {
+        throw std::runtime_error("emit_symbol: unit must be >= 1");
+    }
+    const double unit_num = static_cast<double>(unit);
     SexprList node{
         S("symbol"),
         L({S("lib_id"), T(lib_id)}),
         L({S("at"), N(x), N(y), N(rot)}),
-        L({S("unit"), N(1)}),
+        L({S("unit"), N(unit_num)}),
         L({S("exclude_from_sim"), S("no")}),
         L({S("in_bom"), S("yes")}),
         L({S("on_board"), S("yes")}),
@@ -346,9 +350,25 @@ Sexpr emit_symbol(const std::string& lib_id, double x, double y, double rot,
         S("instances"),
         L({S("project"), T(inst_project),
            L({S("path"), T(inst_path), L({S("reference"), T(ref)}),
-              L({S("unit"), N(1)})})}),
+              L({S("unit"), N(unit_num)})})}),
     }));
     return Sexpr{std::move(node)};
+}
+
+Sexpr emit_symbol(const std::string& lib_id, double x, double y, double rot,
+                  const std::string& uuid, const std::string& ref,
+                  double ref_x, double ref_y, double ref_rot, bool hide_ref,
+                  const std::string& value, double val_x, double val_y,
+                  double val_rot, bool hide_val, const std::string& footprint,
+                  const std::vector<std::pair<std::string, std::string>>&
+                      extra_fields,
+                  const std::vector<std::pair<std::string, std::string>>& pins,
+                  const std::string& inst_project,
+                  const std::string& inst_path) {
+    return emit_symbol(lib_id, x, y, rot, uuid, ref, ref_x, ref_y, ref_rot,
+                       hide_ref, value, val_x, val_y, val_rot, hide_val,
+                       footprint, extra_fields, pins, inst_project, inst_path,
+                       1);
 }
 
 namespace {

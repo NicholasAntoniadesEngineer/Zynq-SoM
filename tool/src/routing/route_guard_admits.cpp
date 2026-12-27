@@ -120,7 +120,10 @@ bool GuardDetail::check_parallel_block_safe(const PourGuard& guard, const Item& 
     return safe;
 }
 
-bool PourGuard::admits(const Item& drilled) { return admits_single(drilled); }
+bool PourGuard::admits(const Item& drilled) {
+    std::lock_guard<std::mutex> lock(query_mu_);
+    return admits_single(drilled);
+}
 
 bool PourGuard::admits_pour_single(Pour& pour, const Item& drilled) const {
     refresh(pour);
@@ -197,6 +200,7 @@ bool PourGuard::admits_single(const Item& drilled) const {
 }
 
 bool PourGuard::quiet(const Item& drilled) {
+    std::lock_guard<std::mutex> lock(query_mu_);
     if (!drilled_item(drilled)) return true;
     discover();
     for (Pour& pour : pours_) {

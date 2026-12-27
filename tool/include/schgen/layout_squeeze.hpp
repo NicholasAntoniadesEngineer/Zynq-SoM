@@ -49,11 +49,15 @@ inline constexpr NamedConstant bundle_rigid_max{"bundle_rigid_max", 10.0e6, "nm"
     "maximum rigid pad-gap reach that welds two parts into one indivisible squeeze bundle"};
 inline constexpr NamedConstant squeeze_workers{"squeeze_workers", 4, "threads", "policy",
     "maximum parallel worker threads used for independent deterministic squeeze trials"};
+inline constexpr NamedConstant daughter_search_pitch{"daughter_search_pitch", 200000, "nm", "policy",
+    "squeeze translation step for fixed-outline boards preserving 0.10 mm routing lattice phase"};
+inline constexpr NamedConstant bga_phase_snap_nm{"bga_phase_snap_nm", 100000, "nm", "policy",
+    "routing lattice modulus for aligning fine-pitch array footprint origins"};
 inline constexpr std::array squeeze_registry{search_pitch, part_reach, unit_reach, first_step, last_step,
                                              step_ratio, settle_rounds, wide_reach, wide_pitch, order_patience, eject_depth,
                                              eject_width, eject_branch, eject_budget, pinned_rows, relocate_choices,
                                              fall_wire_slack, fall_edge_margin, fall_edge_slack, bundle_rigid_max,
-                                             squeeze_workers};
+                                             squeeze_workers, daughter_search_pitch, bga_phase_snap_nm};
 }
 
 enum class Side : std::uint8_t { north, south, west, east };
@@ -96,11 +100,18 @@ struct SqueezeReport {
     std::size_t fallen = 0;
 };
 
+struct SqueezeSeed {
+    Snapshot start_state;
+    Snapshot end_state;
+    SqueezeOptions options;
+    SqueezeReport report;
+};
+
 SqueezeReport squeeze(Kernel& kernel, const SqueezeOptions& options);
 bool widen(Kernel& kernel, const SqueezeOptions& options, Side side, Nm by);
 bool open_side(Kernel& kernel, const SqueezeOptions& options, Side side, Nm by);
 std::size_t separate(Kernel& kernel, const SqueezeOptions& options, Breach kind);
 bool legalise(Kernel& kernel, const SqueezeOptions& options, std::string& blocker);
-SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options);
+SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options, const SqueezeSeed* order0_seed = nullptr);
 
 }

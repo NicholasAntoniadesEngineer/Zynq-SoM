@@ -146,6 +146,15 @@ int rotation_field(const JsonNode& node, int fallback = 0) {
     const auto* value = optional_field(node, "rotation");
     return value ? rotation_value(*value) : fallback;
 }
+int unit_field(const JsonNode& node) {
+    const auto* value = optional_field(node, "unit");
+    if (!value) return 1;
+    const auto number = number_value(*value, "unit");
+    if (std::trunc(number) != number || number < 1.0 ||
+        number > std::numeric_limits<int>::max())
+        throw std::runtime_error("schematic: unit must be a positive integer");
+    return static_cast<int>(number);
+}
 bool boolean_field(const JsonNode& node, const std::string& key, bool fallback) {
     const auto* value = optional_field(node, key);
     if (!value) return fallback;
@@ -177,6 +186,68 @@ const CircuitPartIr* circuit_part(const CircuitSheetIr& circuit, const std::stri
 }
 std::string label_justify(int rotation) {
     return rotation == 180 || rotation == 270 ? "right" : "left";
+}
+Sexpr build_lib_symbols(const SchematicDesign& design, const SchematicSymbolResolver& symbols) {
+    std::set<std::string> ids;
+    for (const auto& part : design.parts) ids.insert(part.lib_id);
+    for (const auto& power : design.powers) ids.insert(power.lib_id);
+    if (!ids.empty() && !symbols) throw std::runtime_error("schematic: symbol resolver is required");
+    SexprList embedded{sym("lib_symbols")};
+    for (const auto& id : ids) {
+        auto block = symbols(id).raw;
+        auto* values = std::get_if<SexprList>(&block.v);
+        if (!values || values->size() < 2 || !std::holds_alternative<Sexpr::Sym>((*values)[0].v) ||
+            std::get<Sexpr::Sym>((*values)[0].v).name != "symbol")
+            throw std::runtime_error("schematic: invalid symbol block for " + id);
+        (*values)[1] = text(id);
+        embedded.push_back(std::move(block));
+    }
+    return list(std::move(embedded));
+}
+void append_schematic_graphics(SexprList& document, const SchematicDesign& design,
+                               const SchematicOutput& output, SchematicIdFactory& uid) {
+    for (const auto& wire : design.wires)
+        document.push_back(emit_wire(wire.x0, wire.y0, wire.x1, wire.y1, uid("wire")));
+    for (const auto& junction : design.junctions)
+        document.push_back(emit_junction(junction.x, junction.y, uid("junction")));
+    for (const auto& nc : design.no_connects)
+        document.push_back(emit_no_connect(nc.x, nc.y, uid("no_connect")));
+    for (const auto& label : design.hlabels)
+        document.push_back(emit_sch_label(design.standalone ? "global_label" : "hierarchical_label",
+            label.name, label.shape, label.x, label.y, label.rotation, label_justify(label.rotation), uid("hlabel")));
+    for (const auto& label : design.llabels)
+        document.push_back(emit_sch_label("label", label.name, "", label.x, label.y, label.rotation,
+            label.rotation == 180 ? "right bottom" : "left bottom", uid("llabel")));
+    for (const auto& sheet : design.sheets) {
+        std::vector<SheetPin> pins;
+        for (const auto& pin : sheet.pins)
+            pins.push_back({pin.name, pin.shape, pin.x, pin.y, static_cast<double>(pin.rotation),
+                           label_justify(pin.rotation), uid("sheet-pin")});
+        document.push_back(emit_sheet(sheet.x, sheet.y, sheet.w, sheet.h, sheet.uuid, sheet.name, sheet.file,
+            output.project, "/" + output.root_uuid, sheet.page, pins));
+    }
+}
+Sexpr emit_part_instance(const SchematicSymbolResolver& symbols, const SchematicOutput& output,
+                         SchematicIdFactory& uid, const std::string& ref, const std::string& lib_id,
+                         const std::string& value, double x, double y, int rotation,
+                         const std::string& footprint, const std::optional<SchematicTextPosition>& ref_pos,
+                         const std::optional<SchematicTextPosition>& val_pos, bool hide_ref, bool hide_val,
+                         const std::vector<CircuitFieldIr>& fields, int unit) {
+    const auto& definition = symbols(lib_id);
+    const auto rp = ref_pos.value_or(SchematicTextPosition{x, y - 2.54, 0});
+    const auto vp = val_pos.value_or(SchematicTextPosition{x, y + 2.54, 0});
+    std::vector<std::pair<std::string, std::string>> extra{{"Datasheet", ""}};
+    for (const auto& field : fields) {
+        if (field.key == "Datasheet") extra.front().second = field.value;
+        else extra.emplace_back(field.key, field.value);
+    }
+    const auto symbol_uuid = uid("symbol");
+    const auto& unit_pins = symbol_unit_pins(definition, unit);
+    std::vector<std::pair<std::string, std::string>> pins;
+    for (const auto& pin : unit_pins) pins.emplace_back(pin.number, uid("pin"));
+    return emit_symbol(lib_id, x, y, rotation, symbol_uuid, ref, rp.x, rp.y, rp.rotation,
+        hide_ref, value, vp.x, vp.y, vp.rotation, hide_val, footprint, extra, pins,
+        output.project, output.instance_path, unit);
 }
 
 }  // namespace
@@ -213,6 +284,7 @@ SchematicDesign schematic_design_from_json(const JsonNode& node, CircuitSheetIr 
         part.x = number_field(row, "x"); part.y = number_field(row, "y");
         part.rotation = rotation_field(row); part.footprint = optional_string(row, "footprint");
         part.ref_pos = position_field(row, "ref_pos"); part.val_pos = position_field(row, "val_pos");
+        part.unit = unit_field(row);
         design.parts.push_back(std::move(part));
     }
     for (const auto& row : array_field(node, "powers")) {
@@ -251,6 +323,14 @@ SchematicDesign schematic_design_from_json(const JsonNode& node, CircuitSheetIr 
     return design;
 }
 
+const std::vector<SymbolPin>& part_pins(const SymbolDef& symbol, const SchematicPlacedPart& part) {
+    return symbol_unit_pins(symbol, part.unit);
+}
+
+std::array<double, 4> part_body_box_page(const SymbolDef& symbol, const SchematicPlacedPart& part) {
+    return symbol_body_box_page(symbol, part.x, part.y, part.rotation, part.unit);
+}
+
 SchematicOutput emit_schematic(const SchematicDesign& design,
                                const SchematicSymbolResolver& symbols,
                                const SchematicOptions& options) {
@@ -265,71 +345,19 @@ SchematicOutput emit_schematic(const SchematicDesign& design,
         list({sym("generator"), text("schgen")}), list({sym("generator_version"), text("1.0")}),
         list({sym("uuid"), text(output.root_uuid)}), list({sym("paper"), text(design.paper)}),
         fitted_title_block(circuit, options.project_name)};
-    std::set<std::string> ids;
-    for (const auto& part : design.parts) ids.insert(part.lib_id);
-    for (const auto& power : design.powers) ids.insert(power.lib_id);
-    if (!ids.empty() && !symbols) throw std::runtime_error("schematic: symbol resolver is required");
-    SexprList embedded{sym("lib_symbols")};
-    for (const auto& id : ids) {
-        auto block = symbols(id).raw;  // Deep value copy; never change the library cache.
-        auto* values = std::get_if<SexprList>(&block.v);
-        if (!values || values->size() < 2 || !std::holds_alternative<Sexpr::Sym>((*values)[0].v) ||
-            std::get<Sexpr::Sym>((*values)[0].v).name != "symbol")
-            throw std::runtime_error("schematic: invalid symbol block for " + id);
-        (*values)[1] = text(id);
-        embedded.push_back(std::move(block));
-    }
-    document.push_back(list(std::move(embedded)));
-    for (const auto& wire : design.wires)
-        document.push_back(emit_wire(wire.x0, wire.y0, wire.x1, wire.y1, uid("wire")));
-    for (const auto& junction : design.junctions)
-        document.push_back(emit_junction(junction.x, junction.y, uid("junction")));
-    for (const auto& nc : design.no_connects)
-        document.push_back(emit_no_connect(nc.x, nc.y, uid("no_connect")));
-    for (const auto& label : design.hlabels)
-        document.push_back(emit_sch_label(design.standalone ? "global_label" : "hierarchical_label",
-            label.name, label.shape, label.x, label.y, label.rotation, label_justify(label.rotation), uid("hlabel")));
-    for (const auto& label : design.llabels)
-        document.push_back(emit_sch_label("label", label.name, "", label.x, label.y, label.rotation,
-            label.rotation == 180 ? "right bottom" : "left bottom", uid("llabel")));
-    for (const auto& sheet : design.sheets) {
-        std::vector<SheetPin> pins;
-        for (const auto& pin : sheet.pins)
-            pins.push_back({pin.name, pin.shape, pin.x, pin.y, static_cast<double>(pin.rotation),
-                           label_justify(pin.rotation), uid("sheet-pin")});
-        document.push_back(emit_sheet(sheet.x, sheet.y, sheet.w, sheet.h, sheet.uuid, sheet.name, sheet.file,
-            output.project, "/" + output.root_uuid, sheet.page, pins));
-    }
-    const auto instance = [&](const std::string& ref, const std::string& lib_id,
-            const std::string& value, double x, double y, int rotation, const std::string& footprint,
-            const std::optional<SchematicTextPosition>& ref_pos,
-            const std::optional<SchematicTextPosition>& val_pos, bool hide_ref, bool hide_val,
-            const std::vector<CircuitFieldIr>& fields) {
-        const auto& definition = symbols(lib_id);
-        const auto rp = ref_pos.value_or(SchematicTextPosition{x, y - 2.54, 0});
-        const auto vp = val_pos.value_or(SchematicTextPosition{x, y + 2.54, 0});
-        std::vector<std::pair<std::string, std::string>> extra{{"Datasheet", ""}};
-        for (const auto& field : fields) {
-            if (field.key == "Datasheet") extra.front().second = field.value;
-            else extra.emplace_back(field.key, field.value);
-        }
-        const auto symbol_uuid = uid("symbol");
-        std::vector<std::pair<std::string, std::string>> pins;
-        for (const auto& pin : definition.pins) pins.emplace_back(pin.number, uid("pin"));
-        return emit_symbol(lib_id, x, y, rotation, symbol_uuid, ref, rp.x, rp.y, rp.rotation,
-            hide_ref, value, vp.x, vp.y, vp.rotation, hide_val, footprint, extra, pins,
-            output.project, output.instance_path);
-    };
+    document.push_back(build_lib_symbols(design, symbols));
+    append_schematic_graphics(document, design, output, uid);
     for (const auto& part : design.parts) {
         const auto* original = circuit_part(circuit, part.ref);
         const auto footprint = part.footprint.empty() && original ? original->footprint : part.footprint;
-        document.push_back(instance(part.ref, part.lib_id, part.value, part.x, part.y, part.rotation,
-            footprint, part.ref_pos, part.val_pos, false, false,
-            original ? original->fields : std::vector<CircuitFieldIr>{}));
+        const int unit = part.unit > 1 ? part.unit : (original ? original->unit : part.unit);
+        document.push_back(emit_part_instance(symbols, output, uid, part.ref, part.lib_id, part.value,
+            part.x, part.y, part.rotation, footprint, part.ref_pos, part.val_pos, false, false,
+            original ? original->fields : std::vector<CircuitFieldIr>{}, unit));
     }
     for (const auto& power : design.powers)
-        document.push_back(instance(power.ref, power.lib_id, power.value, power.x, power.y, power.rotation,
-            "", std::nullopt, power.val_pos, true, !power.show_value, {}));
+        document.push_back(emit_part_instance(symbols, output, uid, power.ref, power.lib_id, power.value,
+            power.x, power.y, power.rotation, "", std::nullopt, power.val_pos, true, !power.show_value, {}, 1));
     document.push_back(list({sym("sheet_instances"), list({sym("path"), text("/"),
         list({sym("page"), text("1")})})}));
     output.document = list(std::move(document));

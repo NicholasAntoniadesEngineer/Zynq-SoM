@@ -1,8 +1,11 @@
 #pragma once
 #include "schgen/execution_accounting.hpp"
+#include "schgen/occupancy_precision.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <tuple>
 #include <unordered_map>
@@ -102,17 +105,53 @@ public:
                                    double win_x0, double win_x1, double win_y0, double win_y1,
                                    std::size_t max_poses, std::size_t max_frontier_nodes,
                                    QuantizationCounts* counts = nullptr) const;
-    std::size_t rect_count() const { return rects_.size(); }
+    std::size_t rect_count() const { return live_count_; }
 
 private:
+    struct BinEntry {
+        double bx0 = 0.0;
+        double bx1 = 0.0;
+        double by0 = 0.0;
+        double by1 = 0.0;
+        std::uint32_t idx = 0;
+        std::uint32_t pad = 0;
+    };
+    struct FineCell {
+        std::vector<BinEntry> top;
+        std::vector<BinEntry> bot;
+        std::vector<BinEntry> both;
+    };
+    struct FineGrid {
+        std::array<FineCell, 256> bins{};
+    };
+    void init_splits();
+    void detach_fine();
+    BinEntry make_bin_entry(const Rect& r, std::uint32_t idx) const;
+    void insert_fine_entry(const Rect& r, std::uint32_t idx);
+    void erase_fine_entry(const Rect& r, std::uint32_t idx);
+    void compact_storage();
     std::optional<Pose> place_near_impl(double ax, double ay, double w, double h,
                                    const Halo& reach, const Halo& inset,
                                    int mask, const std::vector<Comp>& comps,
                                    double win_x0, double win_x1, double win_y0, double win_y1,
                                    QuantizationCounts* counts, NearPoseCandidates* alternatives,
                                    std::size_t max_poses, std::size_t max_frontier_nodes) const;
-    // Borrowed only for one immutable place_near invocation; never retained in
-    // Occupancy across edits, copies or changes to the candidate's children.
+    std::optional<Pose> place_near_unbounded(
+        double w, double h, const Halo& reach, const Halo& inset, int mask,
+        const std::vector<Comp>& comps, const Halo& body_h4,
+        const std::vector<Halo>& comp_h4,
+        const std::vector<std::pair<double, double>>& xs,
+        const std::vector<std::pair<double, double>>& ys,
+        OccupancyCellCounter cell_count, QuantizationCounts* counts) const;
+    std::optional<Pose> place_near_bounded(
+        double w, double h, const Halo& reach, const Halo& inset, int mask,
+        const std::vector<Comp>& comps, const Halo& body_h4,
+        const std::vector<Halo>& comp_h4,
+        const std::vector<std::pair<double, double>>& xs,
+        const std::vector<std::pair<double, double>>& ys,
+        OccupancyCellCounter cell_count, QuantizationCounts* counts,
+        NearPoseCandidates* alternatives, std::size_t max_poses,
+        std::size_t max_frontier_nodes) const;
     struct Rejection {
         const Rect* obstacle = nullptr;
         const Comp* child = nullptr;
@@ -120,19 +159,23 @@ private:
     };
     bool fits_indexed(double x, double y, double w, double h,
                       const Halo& reach, const Halo& inset, int mask,
-                      const std::vector<Comp>& comps, QuantizationCounts* counts,
+                      const std::vector<Comp>& comps, const Halo& body_h4,
+                      const std::vector<Halo>* comp_h4,
+                      OccupancyCellCounter cell_count,
                       Rejection* rejection) const;
     void add_one(double x, double y, double w, double h, const Halo& reach,
-                 const Halo& inset, int mask, int pmask, bool main, QuantizationCounts* counts);
+                 const Halo& inset, int mask, int pmask, bool main,
+                 OccupancyCellCounter cell_count);
     void remove_one(double x, double y, double w, double h, const Halo& reach,
-                    const Halo& inset, int mask, int pmask, bool main, QuantizationCounts* counts);
+                    const Halo& inset, int mask, int pmask, bool main,
+                    OccupancyCellCounter cell_count);
     bool body_clear(double x, double y, double w, double h, const Halo& reach,
                     const Halo& inset, int qmask, int qpmask, bool qmain,
                     bool hashed, QuantizationCounts* counts) const;
     bool query_hashed_cells(double x, double y, double w, double h,
                             const Halo& qh, const Halo& reach,
                             const Halo& inset, int qmask, int qpmask,
-                            bool qmain, QuantizationCounts* counts,
+                            bool qmain, OccupancyCellCounter cell_count,
                             const Rect** obstacle = nullptr) const;
 
     double board_w_;
@@ -143,7 +186,11 @@ private:
     double step_;
     double frontier_half_;
     std::vector<Rect> rects_;
-    std::unordered_map<CellKey, std::vector<Rect>, CellKeyHash> cells_;
+    std::vector<std::uint8_t> alive_;
+    std::size_t live_count_ = 0;
+    std::array<double, 16> split_x_{};
+    std::array<double, 16> split_y_{};
+    std::shared_ptr<FineGrid> fine_;
 };
 
 double fanout_sep(const Halo& a_reach, const Halo& a_inset,

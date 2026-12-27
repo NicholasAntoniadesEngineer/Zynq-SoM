@@ -62,6 +62,34 @@ void align_daughter_edge_groups(Engine& eng, double bw, double bh, int align_dir
     }
 }
 
+void sort_daughter_constrained_first(PackContext& ctx) {
+    Engine& eng = ctx.engine;
+    auto constrained = [&](const FloorplanBlock* block) {
+        const auto it = ctx.shapes.find(block->name);
+        if (it == ctx.shapes.end()) return false;
+        for (const auto& s : it->second)
+            if (!s.emi_top.empty() || !s.emi_bot.empty() || !s.ep_top.empty() || !s.ep_bot.empty() ||
+                !s.pour_top.empty() || !s.pour_bot.empty() || !s.sens_top.empty() || !s.sens_bot.empty())
+                return true;
+        return false;
+    };
+    auto monolith = [&](const FloorplanBlock* block) {
+        const auto it = ctx.shapes.find(block->name);
+        if (it == ctx.shapes.end() || it->second.empty()) return true;
+        for (const auto& s : it->second)
+            if (ctx.has_stitch_monolith(s.comps)) return true;
+        return false;
+    };
+    std::stable_sort(ctx.order.begin(), ctx.order.end(), [&](const auto* a, const auto* b) {
+        const auto awh = eng.zbox.at(a->name), bwh = eng.zbox.at(b->name);
+        const double aa = awh.first * awh.second, ba = bwh.first * bwh.second;
+        const int ta = monolith(a) && !constrained(a) ? 0 : (constrained(a) ? 1 : 2);
+        const int tb = monolith(b) && !constrained(b) ? 0 : (constrained(b) ? 1 : 2);
+        if (ta != tb) return ta < tb;
+        return aa > ba;
+    });
+}
+
 void build_interior_order(PackContext& ctx, const std::string& promote) {
     Engine& eng = ctx.engine;
     std::vector<std::string> names;
@@ -86,9 +114,12 @@ void build_interior_order(PackContext& ctx, const std::string& promote) {
     }
     for (int i : pack_interior_order(names, tiers, connections, areas))
         ctx.order.push_back(&eng.plan.interior_blocks[i]);
-    const bool alternate_order = eng.in.compact_search || (eng.in.experiment && eng.in.experiment->interior_order);
+    const bool alternate_order = eng.in.compact_search || eng.in.project.daughter_mode ||
+                                 (eng.in.experiment && eng.in.experiment->interior_order);
     if (alternate_order && eng.compact_order == 3) {
         sort_constraint_first(ctx.order, eng.in.compose.index, eng.zbox);
+    } else if (alternate_order && eng.compact_order == 4) {
+        sort_daughter_constrained_first(ctx);
     } else if (alternate_order && eng.compact_order) {
         std::stable_sort(ctx.order.begin(), ctx.order.end(), [&](const auto* a, const auto* b) {
             if (eng.compact_order == 2) {
@@ -202,9 +233,19 @@ void init_pack_occupancy(PackContext& ctx, const std::string& promote) {
     ctx.lattice_step = eng.in.project.daughter_mode ? 0.5 : occ_step;
     ctx.occ.emplace(ctx.bw, ctx.bh, clear, envelope, reach_bound, ctx.lattice_step, frontier_half);
     if (eng.in.project.daughter_mode) {
-        for (const auto& j : eng.plan.som.js)
+        const bool has_corridors = !eng.daughter_escape_corridors.empty();
+        for (const auto& j : eng.plan.som.js) {
             ctx.occ->add(eng.plan.som_x + j.x - j.w / 2, eng.plan.som_y + j.y - j.h / 2,
                          j.w, j.h, {}, {}, occ_bottom, {}, ctx.counts);
+            if (!has_corridors) ctx.daughter_bot_load += j.w * j.h;
+        }
+        for (const auto& ec : eng.daughter_escape_corridors) {
+            const double ew = ec.x1 - ec.x0;
+            const double eh = ec.y1 - ec.y0;
+            ctx.occ->add(eng.plan.som_x + ec.x0, eng.plan.som_y + ec.y0,
+                         ew, eh, {}, {}, occ_bottom, {}, ctx.counts);
+            ctx.daughter_bot_load += ew * eh;
+        }
         for (const auto& fp : {FloorplanPoint{4.5, 4.5}, FloorplanPoint{ctx.bw - 4.5, ctx.bh - 4.5},
                                FloorplanPoint{4.5, ctx.bh - 4.5}})
             ctx.occ->add(fp.first - 1.2, fp.second - 1.2, 2.4, 2.4, {}, {}, occ_top, {}, ctx.counts);

@@ -1,0 +1,3940 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "XCZU2CG-1SFVC784E",
+  "safe_name": "XCZU2CG-1SFVC784E",
+  "lcsc": "C3228798",
+  "description": "XCZU2CG-1SFVC784E (FCBGA-784_L23.0-W23.0-P0.80, Zynq UltraScale+ MPSoC, 9-unit bank-split symbol from AMD/Xilinx UG1075 xczu2cgsfvc784pkg.txt; pin-compatible JLCPCB stock LCSC C3228798 = XCZU2CG-2SFVC784I)",
+  "manufacturer": "AMD / Xilinx",
+  "package": "FCBGA-784_L23.0-W23.0-P0.80",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://docs.amd.com/r/en-US/ug1075-packaging-pinout",
+  "product_url": "https://www.amd.com/en/products/adaptive-socs-and-fpgas/soc/zynq-ultrascale-plus-mpsoc.html",
+  "lib_id": "XCZU2CG-1SFVC784E:XCZU2CG-1SFVC784E",
+  "footprint": "XCZU2CG-1SFVC784E:XCZU2CG-1SFVC784E",
+  "models_3d": [
+    "XCZU2CG-1SFVC784E.wrl"
+  ],
+  "pins": [
+    {
+      "num": "A1",
+      "name": "IO_L8N_T1L_N3_AD5N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A2",
+      "name": "IO_L8P_T1L_N2_AD5P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A3",
+      "name": "IO_L9N_T1L_N5_AD12N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A4",
+      "name": "IO_L10N_T1U_N7_QBC_AD4N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A5",
+      "name": "IO_L19N_T3L_N1_DBC_AD9N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A6",
+      "name": "IO_L21N_T3L_N5_AD8N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A7",
+      "name": "IO_L21P_T3L_N4_AD8P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A8",
+      "name": "IO_L23N_T3U_N9_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A9",
+      "name": "IO_L23P_T3U_N8_66",
+      "etype": "passive"
+    },
+    {
+      "num": "A10",
+      "name": "IO_L10N_AD10N_25",
+      "etype": "passive"
+    },
+    {
+      "num": "A11",
+      "name": "IO_L11N_AD9N_25",
+      "etype": "passive"
+    },
+    {
+      "num": "A12",
+      "name": "IO_L11P_AD9P_25",
+      "etype": "passive"
+    },
+    {
+      "num": "A13",
+      "name": "IO_L3N_AD9N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "A14",
+      "name": "IO_L2N_AD10N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "A15",
+      "name": "IO_L1N_AD11N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "A16",
+      "name": "PS_MIO57",
+      "etype": "passive"
+    },
+    {
+      "num": "A17",
+      "name": "PS_MIO62",
+      "etype": "passive"
+    },
+    {
+      "num": "A18",
+      "name": "PS_MIO65",
+      "etype": "passive"
+    },
+    {
+      "num": "A19",
+      "name": "PS_MIO75",
+      "etype": "passive"
+    },
+    {
+      "num": "A20",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "A21",
+      "name": "PS_MGTREFCLK3P_505",
+      "etype": "passive"
+    },
+    {
+      "num": "A22",
+      "name": "PS_MGTREFCLK3N_505",
+      "etype": "passive"
+    },
+    {
+      "num": "A23",
+      "name": "PS_MGTRAVTT",
+      "etype": "passive"
+    },
+    {
+      "num": "A24",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "A25",
+      "name": "PS_MGTRRXP3_505",
+      "etype": "passive"
+    },
+    {
+      "num": "A26",
+      "name": "PS_MGTRRXN3_505",
+      "etype": "passive"
+    },
+    {
+      "num": "A27",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "A28",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "B1",
+      "name": "IO_L7N_T1L_N1_QBC_AD13N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "B2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "B3",
+      "name": "IO_L9P_T1L_N4_AD12P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "B4",
+      "name": "IO_L10P_T1U_N6_QBC_AD4P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "B5",
+      "name": "IO_L19P_T3L_N0_DBC_AD9P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "B6",
+      "name": "IO_L20N_T3L_N3_AD1N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "B7",
+      "name": "VCCO_66",
+      "etype": "passive"
+    },
+    {
+      "num": "B8",
+      "name": "IO_L22N_T3U_N7_DBC_AD0N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "B9",
+      "name": "IO_L24N_T3U_N11_66",
+      "etype": "passive"
+    },
+    {
+      "num": "B10",
+      "name": "IO_L9N_AD11N_25",
+      "etype": "passive"
+    },
+    {
+      "num": "B11",
+      "name": "IO_L10P_AD10P_25",
+      "etype": "passive"
+    },
+    {
+      "num": "B12",
+      "name": "VCCO_25",
+      "etype": "passive"
+    },
+    {
+      "num": "B13",
+      "name": "IO_L3P_AD9P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "B14",
+      "name": "IO_L2P_AD10P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "B15",
+      "name": "IO_L1P_AD11P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "B16",
+      "name": "PS_MIO55",
+      "etype": "passive"
+    },
+    {
+      "num": "B17",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "B18",
+      "name": "PS_MIO67",
+      "etype": "passive"
+    },
+    {
+      "num": "B19",
+      "name": "PS_MIO71",
+      "etype": "passive"
+    },
+    {
+      "num": "B20",
+      "name": "PS_MIO76",
+      "etype": "passive"
+    },
+    {
+      "num": "B21",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "B22",
+      "name": "PS_MGTRAVCC",
+      "etype": "passive"
+    },
+    {
+      "num": "B23",
+      "name": "PS_MGTRTXP3_505",
+      "etype": "passive"
+    },
+    {
+      "num": "B24",
+      "name": "PS_MGTRTXN3_505",
+      "etype": "passive"
+    },
+    {
+      "num": "B25",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "B26",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "B27",
+      "name": "PS_MGTRRXP2_505",
+      "etype": "passive"
+    },
+    {
+      "num": "B28",
+      "name": "PS_MGTRRXN2_505",
+      "etype": "passive"
+    },
+    {
+      "num": "C1",
+      "name": "IO_L7P_T1L_N0_QBC_AD13P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "C2",
+      "name": "IO_L12N_T1U_N11_GC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "C3",
+      "name": "IO_L12P_T1U_N10_GC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "C4",
+      "name": "IO_L11N_T1U_N9_GC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "C5",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "C6",
+      "name": "IO_L20P_T3L_N2_AD1P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "C7",
+      "name": "IO_T3U_N12_66",
+      "etype": "passive"
+    },
+    {
+      "num": "C8",
+      "name": "IO_L22P_T3U_N6_DBC_AD0P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "C9",
+      "name": "IO_L24P_T3U_N10_66",
+      "etype": "passive"
+    },
+    {
+      "num": "C10",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "C11",
+      "name": "IO_L9P_AD11P_25",
+      "etype": "passive"
+    },
+    {
+      "num": "C12",
+      "name": "IO_L12N_AD8N_25",
+      "etype": "passive"
+    },
+    {
+      "num": "C13",
+      "name": "IO_L4N_AD8N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "C14",
+      "name": "IO_L4P_AD8P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "C15",
+      "name": "VCCO_26",
+      "etype": "passive"
+    },
+    {
+      "num": "C16",
+      "name": "PS_MIO56",
+      "etype": "passive"
+    },
+    {
+      "num": "C17",
+      "name": "PS_MIO60",
+      "etype": "passive"
+    },
+    {
+      "num": "C18",
+      "name": "PS_MIO68",
+      "etype": "passive"
+    },
+    {
+      "num": "C19",
+      "name": "PS_MIO70",
+      "etype": "passive"
+    },
+    {
+      "num": "C20",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "C21",
+      "name": "PS_MGTREFCLK2P_505",
+      "etype": "passive"
+    },
+    {
+      "num": "C22",
+      "name": "PS_MGTREFCLK2N_505",
+      "etype": "passive"
+    },
+    {
+      "num": "C23",
+      "name": "PS_MGTRAVTT",
+      "etype": "passive"
+    },
+    {
+      "num": "C24",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "C25",
+      "name": "PS_MGTRTXP2_505",
+      "etype": "passive"
+    },
+    {
+      "num": "C26",
+      "name": "PS_MGTRTXN2_505",
+      "etype": "passive"
+    },
+    {
+      "num": "C27",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "C28",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "D1",
+      "name": "IO_L2N_T0L_N3_66",
+      "etype": "passive"
+    },
+    {
+      "num": "D2",
+      "name": "IO_T1U_N12_66",
+      "etype": "passive"
+    },
+    {
+      "num": "D3",
+      "name": "VCCO_66",
+      "etype": "passive"
+    },
+    {
+      "num": "D4",
+      "name": "IO_L11P_T1U_N8_GC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "D5",
+      "name": "IO_L14N_T2L_N3_GC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "D6",
+      "name": "IO_L13N_T2L_N1_GC_QBC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "D7",
+      "name": "IO_L13P_T2L_N0_GC_QBC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "D8",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "D9",
+      "name": "IO_L18N_T2U_N11_AD2N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "D10",
+      "name": "IO_L7N_HDGC_25",
+      "etype": "passive"
+    },
+    {
+      "num": "D11",
+      "name": "IO_L8N_HDGC_25",
+      "etype": "passive"
+    },
+    {
+      "num": "D12",
+      "name": "IO_L12P_AD8P_25",
+      "etype": "passive"
+    },
+    {
+      "num": "D13",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "D14",
+      "name": "IO_L5N_HDGC_AD7N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "D15",
+      "name": "IO_L5P_HDGC_AD7P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "D16",
+      "name": "PS_MIO53",
+      "etype": "passive"
+    },
+    {
+      "num": "D17",
+      "name": "PS_MIO61",
+      "etype": "passive"
+    },
+    {
+      "num": "D18",
+      "name": "VCCO_PSIO2_502",
+      "etype": "passive"
+    },
+    {
+      "num": "D19",
+      "name": "PS_MIO69",
+      "etype": "passive"
+    },
+    {
+      "num": "D20",
+      "name": "PS_MIO74",
+      "etype": "passive"
+    },
+    {
+      "num": "D21",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "D22",
+      "name": "PS_MGTRAVCC",
+      "etype": "passive"
+    },
+    {
+      "num": "D23",
+      "name": "PS_MGTRTXP1_505",
+      "etype": "passive"
+    },
+    {
+      "num": "D24",
+      "name": "PS_MGTRTXN1_505",
+      "etype": "passive"
+    },
+    {
+      "num": "D25",
+      "name": "PS_MGTRAVTT",
+      "etype": "passive"
+    },
+    {
+      "num": "D26",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "D27",
+      "name": "PS_MGTRRXP1_505",
+      "etype": "passive"
+    },
+    {
+      "num": "D28",
+      "name": "PS_MGTRRXN1_505",
+      "etype": "passive"
+    },
+    {
+      "num": "E1",
+      "name": "IO_L2P_T0L_N2_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E2",
+      "name": "IO_L3N_T0L_N5_AD15N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E3",
+      "name": "IO_L5N_T0U_N9_AD14N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E4",
+      "name": "IO_L5P_T0U_N8_AD14P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E5",
+      "name": "IO_L14P_T2L_N2_GC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E6",
+      "name": "VCCO_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E7",
+      "name": "IO_T2U_N12_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E8",
+      "name": "IO_L17N_T2U_N9_AD10N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E9",
+      "name": "IO_L18P_T2U_N10_AD2P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "E10",
+      "name": "IO_L7P_HDGC_25",
+      "etype": "passive"
+    },
+    {
+      "num": "E11",
+      "name": "VCCO_25",
+      "etype": "passive"
+    },
+    {
+      "num": "E12",
+      "name": "IO_L8P_HDGC_25",
+      "etype": "passive"
+    },
+    {
+      "num": "E13",
+      "name": "IO_L6N_HDGC_AD6N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "E14",
+      "name": "IO_L6P_HDGC_AD6P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "E15",
+      "name": "IO_L8N_HDGC_AD4N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "E16",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "E17",
+      "name": "PS_MIO59",
+      "etype": "passive"
+    },
+    {
+      "num": "E18",
+      "name": "PS_MIO63",
+      "etype": "passive"
+    },
+    {
+      "num": "E19",
+      "name": "PS_MIO64",
+      "etype": "passive"
+    },
+    {
+      "num": "E20",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "E21",
+      "name": "PS_MGTREFCLK1P_505",
+      "etype": "passive"
+    },
+    {
+      "num": "E22",
+      "name": "PS_MGTREFCLK1N_505",
+      "etype": "passive"
+    },
+    {
+      "num": "E23",
+      "name": "PS_MGTRAVTT",
+      "etype": "passive"
+    },
+    {
+      "num": "E24",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "E25",
+      "name": "PS_MGTRTXP0_505",
+      "etype": "passive"
+    },
+    {
+      "num": "E26",
+      "name": "PS_MGTRTXN0_505",
+      "etype": "passive"
+    },
+    {
+      "num": "E27",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "E28",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "F1",
+      "name": "IO_L1N_T0L_N1_DBC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "F2",
+      "name": "IO_L3P_T0L_N4_AD15P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "F3",
+      "name": "IO_L4N_T0U_N7_DBC_AD7N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "F4",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "F5",
+      "name": "IO_L6N_T0U_N11_AD6N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "F6",
+      "name": "IO_L15N_T2L_N5_AD11N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "F7",
+      "name": "IO_L16N_T2U_N7_QBC_AD3N_66",
+      "etype": "passive"
+    },
+    {
+      "num": "F8",
+      "name": "IO_L17P_T2U_N8_AD10P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "F9",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "F10",
+      "name": "IO_L5N_HDGC_25",
+      "etype": "passive"
+    },
+    {
+      "num": "F11",
+      "name": "IO_L6N_HDGC_25",
+      "etype": "passive"
+    },
+    {
+      "num": "F12",
+      "name": "IO_L6P_HDGC_25",
+      "etype": "passive"
+    },
+    {
+      "num": "F13",
+      "name": "IO_L7N_HDGC_AD5N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "F14",
+      "name": "VCCO_26",
+      "etype": "passive"
+    },
+    {
+      "num": "F15",
+      "name": "IO_L8P_HDGC_AD4P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "F16",
+      "name": "PS_MIO30",
+      "etype": "passive"
+    },
+    {
+      "num": "F17",
+      "name": "PS_MIO54",
+      "etype": "passive"
+    },
+    {
+      "num": "F18",
+      "name": "PS_MIO58",
+      "etype": "passive"
+    },
+    {
+      "num": "F19",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "F20",
+      "name": "PS_MIO77",
+      "etype": "passive"
+    },
+    {
+      "num": "F21",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "F22",
+      "name": "PS_MGTRREF_505",
+      "etype": "passive"
+    },
+    {
+      "num": "F23",
+      "name": "PS_MGTREFCLK0P_505",
+      "etype": "passive"
+    },
+    {
+      "num": "F24",
+      "name": "PS_MGTREFCLK0N_505",
+      "etype": "passive"
+    },
+    {
+      "num": "F25",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "F26",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "F27",
+      "name": "PS_MGTRRXP0_505",
+      "etype": "passive"
+    },
+    {
+      "num": "F28",
+      "name": "PS_MGTRRXN0_505",
+      "etype": "passive"
+    },
+    {
+      "num": "G1",
+      "name": "IO_L1P_T0L_N0_DBC_66",
+      "etype": "passive"
+    },
+    {
+      "num": "G2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "G3",
+      "name": "IO_L4P_T0U_N6_DBC_AD7P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "G4",
+      "name": "IO_T0U_N12_VRP_66",
+      "etype": "passive"
+    },
+    {
+      "num": "G5",
+      "name": "IO_L6P_T0U_N10_AD6P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "G6",
+      "name": "IO_L15P_T2L_N4_AD11P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "G7",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "G8",
+      "name": "IO_L16P_T2U_N6_QBC_AD3P_66",
+      "etype": "passive"
+    },
+    {
+      "num": "G9",
+      "name": "VREF_66",
+      "etype": "passive"
+    },
+    {
+      "num": "G10",
+      "name": "IO_L3N_AD13N_25",
+      "etype": "passive"
+    },
+    {
+      "num": "G11",
+      "name": "IO_L5P_HDGC_25",
+      "etype": "passive"
+    },
+    {
+      "num": "G12",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "G13",
+      "name": "IO_L7P_HDGC_AD5P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "G14",
+      "name": "IO_L9N_AD3N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "G15",
+      "name": "IO_L9P_AD3P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "G16",
+      "name": "PS_MIO29",
+      "etype": "passive"
+    },
+    {
+      "num": "G17",
+      "name": "VCCO_PSIO2_502",
+      "etype": "passive"
+    },
+    {
+      "num": "G18",
+      "name": "PS_MIO52",
+      "etype": "passive"
+    },
+    {
+      "num": "G19",
+      "name": "PS_MIO66",
+      "etype": "passive"
+    },
+    {
+      "num": "G20",
+      "name": "PS_MIO72",
+      "etype": "passive"
+    },
+    {
+      "num": "G21",
+      "name": "PS_MIO73",
+      "etype": "passive"
+    },
+    {
+      "num": "G22",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "G23",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "G24",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "G25",
+      "name": "PS_DDR_DQ61",
+      "etype": "passive"
+    },
+    {
+      "num": "G26",
+      "name": "PS_DDR_DQ60",
+      "etype": "passive"
+    },
+    {
+      "num": "G27",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "G28",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "H1",
+      "name": "IO_L8N_T1L_N3_AD5N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H2",
+      "name": "IO_T1U_N12_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H3",
+      "name": "IO_L10N_T1U_N7_QBC_AD4N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H4",
+      "name": "IO_L10P_T1U_N6_QBC_AD4P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H5",
+      "name": "VCCO_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H6",
+      "name": "IO_L20N_T3L_N3_AD1N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H7",
+      "name": "IO_L21N_T3L_N5_AD8N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H8",
+      "name": "IO_L24N_T3U_N11_PERSTN0_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H9",
+      "name": "IO_L24P_T3U_N10_PERSTN1_I2C_SDA_65",
+      "etype": "passive"
+    },
+    {
+      "num": "H10",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "H11",
+      "name": "IO_L3P_AD13P_25",
+      "etype": "passive"
+    },
+    {
+      "num": "H12",
+      "name": "IO_L4N_AD12N_25",
+      "etype": "passive"
+    },
+    {
+      "num": "H13",
+      "name": "IO_L10N_AD2N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "H14",
+      "name": "IO_L10P_AD2P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "H15",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "H16",
+      "name": "PS_MIO31",
+      "etype": "passive"
+    },
+    {
+      "num": "H17",
+      "name": "PS_MIO35",
+      "etype": "passive"
+    },
+    {
+      "num": "H18",
+      "name": "PS_MIO38",
+      "etype": "passive"
+    },
+    {
+      "num": "H19",
+      "name": "PS_MIO39",
+      "etype": "passive"
+    },
+    {
+      "num": "H20",
+      "name": "VCCO_PSIO1_501",
+      "etype": "passive"
+    },
+    {
+      "num": "H21",
+      "name": "PS_MIO47",
+      "etype": "passive"
+    },
+    {
+      "num": "H22",
+      "name": "PS_DDR_DQ45",
+      "etype": "passive"
+    },
+    {
+      "num": "H23",
+      "name": "PS_DDR_DM5",
+      "etype": "passive"
+    },
+    {
+      "num": "H24",
+      "name": "PS_DDR_DQ40",
+      "etype": "passive"
+    },
+    {
+      "num": "H25",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "H26",
+      "name": "PS_DDR_DM7",
+      "etype": "passive"
+    },
+    {
+      "num": "H27",
+      "name": "PS_DDR_DQ59",
+      "etype": "passive"
+    },
+    {
+      "num": "H28",
+      "name": "PS_DDR_DQ58",
+      "etype": "passive"
+    },
+    {
+      "num": "J1",
+      "name": "IO_L8P_T1L_N2_AD5P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "J2",
+      "name": "IO_L9N_T1L_N5_AD12N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "J3",
+      "name": "VCCO_65",
+      "etype": "passive"
+    },
+    {
+      "num": "J4",
+      "name": "IO_L19N_T3L_N1_DBC_AD9N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "J5",
+      "name": "IO_L19P_T3L_N0_DBC_AD9P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "J6",
+      "name": "IO_L20P_T3L_N2_AD1P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "J7",
+      "name": "IO_L21P_T3L_N4_AD8P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "J8",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "J9",
+      "name": "IO_L23N_T3U_N9_65",
+      "etype": "passive"
+    },
+    {
+      "num": "J10",
+      "name": "IO_L1N_AD15N_25",
+      "etype": "passive"
+    },
+    {
+      "num": "J11",
+      "name": "IO_L1P_AD15P_25",
+      "etype": "passive"
+    },
+    {
+      "num": "J12",
+      "name": "IO_L4P_AD12P_25",
+      "etype": "passive"
+    },
+    {
+      "num": "J13",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "J14",
+      "name": "IO_L11N_AD1N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "J15",
+      "name": "PS_MIO27",
+      "etype": "passive"
+    },
+    {
+      "num": "J16",
+      "name": "PS_MIO32",
+      "etype": "passive"
+    },
+    {
+      "num": "J17",
+      "name": "PS_MIO37",
+      "etype": "passive"
+    },
+    {
+      "num": "J18",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "J19",
+      "name": "PS_MIO41",
+      "etype": "passive"
+    },
+    {
+      "num": "J20",
+      "name": "PS_MIO44",
+      "etype": "passive"
+    },
+    {
+      "num": "J21",
+      "name": "PS_MIO48",
+      "etype": "passive"
+    },
+    {
+      "num": "J22",
+      "name": "PS_DDR_DQ44",
+      "etype": "passive"
+    },
+    {
+      "num": "J23",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "J24",
+      "name": "PS_DDR_DQ41",
+      "etype": "passive"
+    },
+    {
+      "num": "J25",
+      "name": "PS_DDR_DQ63",
+      "etype": "passive"
+    },
+    {
+      "num": "J26",
+      "name": "PS_DDR_DQS_P7",
+      "etype": "passive"
+    },
+    {
+      "num": "J27",
+      "name": "PS_DDR_DQS_N7",
+      "etype": "passive"
+    },
+    {
+      "num": "J28",
+      "name": "PS_DDR_DQ56",
+      "etype": "passive"
+    },
+    {
+      "num": "K1",
+      "name": "IO_L7N_T1L_N1_QBC_AD13N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "K2",
+      "name": "IO_L9P_T1L_N4_AD12P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "K3",
+      "name": "IO_L11N_T1U_N9_GC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "K4",
+      "name": "IO_L11P_T1U_N8_GC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "K5",
+      "name": "IO_T3U_N12_65",
+      "etype": "passive"
+    },
+    {
+      "num": "K6",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "K7",
+      "name": "IO_L22N_T3U_N7_DBC_AD0N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "K8",
+      "name": "IO_L22P_T3U_N6_DBC_AD0P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "K9",
+      "name": "IO_L23P_T3U_N8_I2C_SCLK_65",
+      "etype": "passive"
+    },
+    {
+      "num": "K10",
+      "name": "VCCINT_IO",
+      "etype": "passive"
+    },
+    {
+      "num": "K11",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "K12",
+      "name": "IO_L2N_AD14N_25",
+      "etype": "passive"
+    },
+    {
+      "num": "K13",
+      "name": "IO_L2P_AD14P_25",
+      "etype": "passive"
+    },
+    {
+      "num": "K14",
+      "name": "IO_L11P_AD1P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "K15",
+      "name": "PS_MIO28",
+      "etype": "passive"
+    },
+    {
+      "num": "K16",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "K17",
+      "name": "PS_MIO36",
+      "etype": "passive"
+    },
+    {
+      "num": "K18",
+      "name": "PS_MIO40",
+      "etype": "passive"
+    },
+    {
+      "num": "K19",
+      "name": "PS_MIO43",
+      "etype": "passive"
+    },
+    {
+      "num": "K20",
+      "name": "PS_MIO45",
+      "etype": "passive"
+    },
+    {
+      "num": "K21",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "K22",
+      "name": "PS_DDR_DQ46",
+      "etype": "passive"
+    },
+    {
+      "num": "K23",
+      "name": "PS_DDR_DQS_N5",
+      "etype": "passive"
+    },
+    {
+      "num": "K24",
+      "name": "PS_DDR_DQ43",
+      "etype": "passive"
+    },
+    {
+      "num": "K25",
+      "name": "PS_DDR_DQ62",
+      "etype": "passive"
+    },
+    {
+      "num": "K26",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "K27",
+      "name": "PS_DDR_DQ57",
+      "etype": "passive"
+    },
+    {
+      "num": "K28",
+      "name": "PS_DDR_DQ52",
+      "etype": "passive"
+    },
+    {
+      "num": "L1",
+      "name": "IO_L7P_T1L_N0_QBC_AD13P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "L2",
+      "name": "IO_L12N_T1U_N11_GC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "L3",
+      "name": "IO_L12P_T1U_N10_GC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "L4",
+      "name": "VCCO_65",
+      "etype": "passive"
+    },
+    {
+      "num": "L5",
+      "name": "IO_L14N_T2L_N3_GC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "L6",
+      "name": "IO_L13N_T2L_N1_GC_QBC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "L7",
+      "name": "IO_L13P_T2L_N0_GC_QBC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "L8",
+      "name": "IO_L18N_T2U_N11_AD2N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "L9",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "L10",
+      "name": "VCCINT_IO",
+      "etype": "passive"
+    },
+    {
+      "num": "L11",
+      "name": "VCCBRAM",
+      "etype": "passive"
+    },
+    {
+      "num": "L12",
+      "name": "VCCBRAM",
+      "etype": "passive"
+    },
+    {
+      "num": "L13",
+      "name": "IO_L12N_AD0N_26",
+      "etype": "passive"
+    },
+    {
+      "num": "L14",
+      "name": "IO_L12P_AD0P_26",
+      "etype": "passive"
+    },
+    {
+      "num": "L15",
+      "name": "PS_MIO26",
+      "etype": "passive"
+    },
+    {
+      "num": "L16",
+      "name": "PS_MIO33",
+      "etype": "passive"
+    },
+    {
+      "num": "L17",
+      "name": "PS_MIO34",
+      "etype": "passive"
+    },
+    {
+      "num": "L18",
+      "name": "PS_MIO42",
+      "etype": "passive"
+    },
+    {
+      "num": "L19",
+      "name": "VCCO_PSIO1_501",
+      "etype": "passive"
+    },
+    {
+      "num": "L20",
+      "name": "PS_MIO46",
+      "etype": "passive"
+    },
+    {
+      "num": "L21",
+      "name": "PS_MIO51",
+      "etype": "passive"
+    },
+    {
+      "num": "L22",
+      "name": "PS_DDR_DQ47",
+      "etype": "passive"
+    },
+    {
+      "num": "L23",
+      "name": "PS_DDR_DQS_P5",
+      "etype": "passive"
+    },
+    {
+      "num": "L24",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "L25",
+      "name": "PS_DDR_DQ50",
+      "etype": "passive"
+    },
+    {
+      "num": "L26",
+      "name": "PS_DDR_DQ51",
+      "etype": "passive"
+    },
+    {
+      "num": "L27",
+      "name": "PS_DDR_DM6",
+      "etype": "passive"
+    },
+    {
+      "num": "L28",
+      "name": "PS_DDR_DQ53",
+      "etype": "passive"
+    },
+    {
+      "num": "M1",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "M2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "M3",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "M4",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "M5",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "M6",
+      "name": "IO_L14P_T2L_N2_GC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "M7",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "M8",
+      "name": "IO_L18P_T2U_N10_AD2P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "M9",
+      "name": "VCCINT_IO",
+      "etype": "passive"
+    },
+    {
+      "num": "M10",
+      "name": "VCCINT_IO",
+      "etype": "passive"
+    },
+    {
+      "num": "M11",
+      "name": "VCCBRAM",
+      "etype": "passive"
+    },
+    {
+      "num": "M12",
+      "name": "VCCBRAM",
+      "etype": "passive"
+    },
+    {
+      "num": "M13",
+      "name": "VCCAUX_IO",
+      "etype": "passive"
+    },
+    {
+      "num": "M14",
+      "name": "VCCAUX_IO",
+      "etype": "passive"
+    },
+    {
+      "num": "M15",
+      "name": "VCCAUX_IO",
+      "etype": "passive"
+    },
+    {
+      "num": "M16",
+      "name": "VCCAUX",
+      "etype": "passive"
+    },
+    {
+      "num": "M17",
+      "name": "VCCO_PSIO3_503",
+      "etype": "passive"
+    },
+    {
+      "num": "M18",
+      "name": "PS_MIO49",
+      "etype": "passive"
+    },
+    {
+      "num": "M19",
+      "name": "PS_MIO50",
+      "etype": "passive"
+    },
+    {
+      "num": "M20",
+      "name": "PS_ERROR_STATUS",
+      "etype": "passive"
+    },
+    {
+      "num": "M21",
+      "name": "PS_DONE",
+      "etype": "passive"
+    },
+    {
+      "num": "M22",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "M23",
+      "name": "PS_DDR_DQS_N4",
+      "etype": "passive"
+    },
+    {
+      "num": "M24",
+      "name": "PS_DDR_DQ42",
+      "etype": "passive"
+    },
+    {
+      "num": "M25",
+      "name": "PS_DDR_DQ48",
+      "etype": "passive"
+    },
+    {
+      "num": "M26",
+      "name": "PS_DDR_DQ49",
+      "etype": "passive"
+    },
+    {
+      "num": "M27",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "M28",
+      "name": "PS_DDR_DQ54",
+      "etype": "passive"
+    },
+    {
+      "num": "N1",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "N2",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "N3",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "N4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "N5",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "N6",
+      "name": "IO_L15N_T2L_N5_AD11N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "N7",
+      "name": "IO_L15P_T2L_N4_AD11P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "N8",
+      "name": "IO_L17N_T2U_N9_AD10N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "N9",
+      "name": "IO_L17P_T2U_N8_AD10P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "N10",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "N11",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "N12",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "N13",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "N14",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "N15",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "N16",
+      "name": "VCCAUX",
+      "etype": "passive"
+    },
+    {
+      "num": "N17",
+      "name": "PS_PADI",
+      "etype": "passive"
+    },
+    {
+      "num": "N18",
+      "name": "PS_PADO",
+      "etype": "passive"
+    },
+    {
+      "num": "N19",
+      "name": "PS_SRST_B",
+      "etype": "passive"
+    },
+    {
+      "num": "N20",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "N21",
+      "name": "PS_JTAG_TMS",
+      "etype": "passive"
+    },
+    {
+      "num": "N22",
+      "name": "PS_DDR_DQ35",
+      "etype": "passive"
+    },
+    {
+      "num": "N23",
+      "name": "PS_DDR_DQS_P4",
+      "etype": "passive"
+    },
+    {
+      "num": "N24",
+      "name": "PS_DDR_DQ39",
+      "etype": "passive"
+    },
+    {
+      "num": "N25",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "N26",
+      "name": "PS_DDR_DQS_P6",
+      "etype": "passive"
+    },
+    {
+      "num": "N27",
+      "name": "PS_DDR_DQS_N6",
+      "etype": "passive"
+    },
+    {
+      "num": "N28",
+      "name": "PS_DDR_DQ55",
+      "etype": "passive"
+    },
+    {
+      "num": "P1",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "P2",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "P3",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "P4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "P5",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "P6",
+      "name": "IO_L16N_T2U_N7_QBC_AD3N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "P7",
+      "name": "IO_L16P_T2U_N6_QBC_AD3P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "P8",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "P9",
+      "name": "IO_T2U_N12_65",
+      "etype": "passive"
+    },
+    {
+      "num": "P10",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "P11",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "P12",
+      "name": "VCCADC",
+      "etype": "passive"
+    },
+    {
+      "num": "P13",
+      "name": "GNDADC",
+      "etype": "passive"
+    },
+    {
+      "num": "P14",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "P15",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "P16",
+      "name": "PS_POR_B",
+      "etype": "passive"
+    },
+    {
+      "num": "P17",
+      "name": "PS_ERROR_OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "P18",
+      "name": "VCCO_PSIO3_503",
+      "etype": "passive"
+    },
+    {
+      "num": "P19",
+      "name": "PS_MODE0",
+      "etype": "passive"
+    },
+    {
+      "num": "P20",
+      "name": "PS_MODE1",
+      "etype": "passive"
+    },
+    {
+      "num": "P21",
+      "name": "PS_INIT_B",
+      "etype": "passive"
+    },
+    {
+      "num": "P22",
+      "name": "PS_DDR_DQ34",
+      "etype": "passive"
+    },
+    {
+      "num": "P23",
+      "name": "VCCO_PSDDR_504",
+      "etype": "passive"
+    },
+    {
+      "num": "P24",
+      "name": "PS_DDR_DQ37",
+      "etype": "passive"
+    },
+    {
+      "num": "P25",
+      "name": "PS_DDR_DQ70",
+      "etype": "passive"
+    },
+    {
+      "num": "P26",
+      "name": "PS_DDR_DQ68",
+      "etype": "passive"
+    },
+    {
+      "num": "P27",
+      "name": "PS_DDR_DQ67",
+      "etype": "passive"
+    },
+    {
+      "num": "P28",
+      "name": "PS_DDR_DQ66",
+      "etype": "passive"
+    },
+    {
+      "num": "R1",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "R2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "R3",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "R4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "R5",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "R6",
+      "name": "IO_L6P_T0U_N10_AD6P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "R7",
+      "name": "IO_L5P_T0U_N8_AD14P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "R8",
+      "name": "IO_L4P_T0U_N6_DBC_AD7P_SMBALERT_65",
+      "etype": "passive"
+    },
+    {
+      "num": "R9",
+      "name": "VREF_65",
+      "etype": "passive"
+    },
+    {
+      "num": "R10",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "R11",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "R12",
+      "name": "VREFN",
+      "etype": "passive"
+    },
+    {
+      "num": "R13",
+      "name": "VP",
+      "etype": "passive"
+    },
+    {
+      "num": "R14",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "R15",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "R16",
+      "name": "PS_REF_CLK",
+      "etype": "passive"
+    },
+    {
+      "num": "R17",
+      "name": "PS_PROG_B",
+      "etype": "passive"
+    },
+    {
+      "num": "R18",
+      "name": "PS_JTAG_TDI",
+      "etype": "passive"
+    },
+    {
+      "num": "R19",
+      "name": "PS_JTAG_TCK",
+      "etype": "passive"
+    },
+    {
+      "num": "R20",
+      "name": "PS_MODE2",
+      "etype": "passive"
+    },
+    {
+      "num": "R21",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "R22",
+      "name": "PS_DDR_DQ33",
+      "etype": "passive"
+    },
+    {
+      "num": "R23",
+      "name": "PS_DDR_DM4",
+      "etype": "passive"
+    },
+    {
+      "num": "R24",
+      "name": "PS_DDR_DQ38",
+      "etype": "passive"
+    },
+    {
+      "num": "R25",
+      "name": "PS_DDR_DQ69",
+      "etype": "passive"
+    },
+    {
+      "num": "R26",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "R27",
+      "name": "PS_DDR_DQS_P8",
+      "etype": "passive"
+    },
+    {
+      "num": "R28",
+      "name": "PS_DDR_DQ65",
+      "etype": "passive"
+    },
+    {
+      "num": "T1",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "T2",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "T3",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "T4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "T5",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "T6",
+      "name": "IO_L6N_T0U_N11_AD6N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "T7",
+      "name": "IO_L5N_T0U_N9_AD14N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "T8",
+      "name": "IO_L4N_T0U_N7_DBC_AD7N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "T9",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "T10",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "T11",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "T12",
+      "name": "VN",
+      "etype": "passive"
+    },
+    {
+      "num": "T13",
+      "name": "VREFP",
+      "etype": "passive"
+    },
+    {
+      "num": "T14",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "T15",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "T16",
+      "name": "VCC_PSPLL",
+      "etype": "passive"
+    },
+    {
+      "num": "T17",
+      "name": "VCC_PSPLL",
+      "etype": "passive"
+    },
+    {
+      "num": "T18",
+      "name": "VCC_PSPLL",
+      "etype": "passive"
+    },
+    {
+      "num": "T19",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "T20",
+      "name": "PS_MODE3",
+      "etype": "passive"
+    },
+    {
+      "num": "T21",
+      "name": "PS_JTAG_TDO",
+      "etype": "passive"
+    },
+    {
+      "num": "T22",
+      "name": "PS_DDR_DQ32",
+      "etype": "passive"
+    },
+    {
+      "num": "T23",
+      "name": "PS_DDR_DQ36",
+      "etype": "passive"
+    },
+    {
+      "num": "T24",
+      "name": "VCCO_PSDDR_504",
+      "etype": "passive"
+    },
+    {
+      "num": "T25",
+      "name": "PS_DDR_DQ71",
+      "etype": "passive"
+    },
+    {
+      "num": "T26",
+      "name": "PS_DDR_DM8",
+      "etype": "passive"
+    },
+    {
+      "num": "T27",
+      "name": "PS_DDR_DQS_N8",
+      "etype": "passive"
+    },
+    {
+      "num": "T28",
+      "name": "PS_DDR_DQ64",
+      "etype": "passive"
+    },
+    {
+      "num": "U1",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "U2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "U3",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "U4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "U5",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "U6",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "U7",
+      "name": "PUDC_B",
+      "etype": "passive"
+    },
+    {
+      "num": "U8",
+      "name": "IO_L3P_T0L_N4_AD15P_65",
+      "etype": "passive"
+    },
+    {
+      "num": "U9",
+      "name": "IO_L2P_T0L_N2_65",
+      "etype": "passive"
+    },
+    {
+      "num": "U10",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "U11",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "U12",
+      "name": "DXN",
+      "etype": "passive"
+    },
+    {
+      "num": "U13",
+      "name": "DXP",
+      "etype": "passive"
+    },
+    {
+      "num": "U14",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "U15",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "U16",
+      "name": "VCC_PSDDR_PLL",
+      "etype": "passive"
+    },
+    {
+      "num": "U17",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "U18",
+      "name": "VCC_PSDDR_PLL",
+      "etype": "passive"
+    },
+    {
+      "num": "U19",
+      "name": "VCC_PSAUX",
+      "etype": "passive"
+    },
+    {
+      "num": "U20",
+      "name": "VCC_PSAUX",
+      "etype": "passive"
+    },
+    {
+      "num": "U21",
+      "name": "RSVDGND",
+      "etype": "passive"
+    },
+    {
+      "num": "U22",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "U23",
+      "name": "PS_DDR_RAM_RST_N",
+      "etype": "passive"
+    },
+    {
+      "num": "U24",
+      "name": "PS_DDR_ZQ",
+      "etype": "passive"
+    },
+    {
+      "num": "U25",
+      "name": "PS_DDR_ALERT_N",
+      "etype": "passive"
+    },
+    {
+      "num": "U26",
+      "name": "PS_DDR_ODT1",
+      "etype": "passive"
+    },
+    {
+      "num": "U27",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "U28",
+      "name": "PS_DDR_ODT0",
+      "etype": "passive"
+    },
+    {
+      "num": "V1",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "V2",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "V3",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "V4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "V5",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "V6",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "V7",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "V8",
+      "name": "IO_L3N_T0L_N5_AD15N_65",
+      "etype": "passive"
+    },
+    {
+      "num": "V9",
+      "name": "IO_L2N_T0L_N3_65",
+      "etype": "passive"
+    },
+    {
+      "num": "V10",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "V11",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "V12",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "V13",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "V14",
+      "name": "VCCINT",
+      "etype": "passive"
+    },
+    {
+      "num": "V15",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "V16",
+      "name": "VCC_PSINTLP",
+      "etype": "passive"
+    },
+    {
+      "num": "V17",
+      "name": "VCC_PSINTLP",
+      "etype": "passive"
+    },
+    {
+      "num": "V18",
+      "name": "VCC_PSINTLP",
+      "etype": "passive"
+    },
+    {
+      "num": "V19",
+      "name": "VCC_PSAUX",
+      "etype": "passive"
+    },
+    {
+      "num": "V20",
+      "name": "RSVDGND",
+      "etype": "passive"
+    },
+    {
+      "num": "V21",
+      "name": "RSVDGND",
+      "etype": "passive"
+    },
+    {
+      "num": "V22",
+      "name": "PS_DDR_BG1",
+      "etype": "passive"
+    },
+    {
+      "num": "V23",
+      "name": "PS_DDR_BA0",
+      "etype": "passive"
+    },
+    {
+      "num": "V24",
+      "name": "PS_DDR_PARITY",
+      "etype": "passive"
+    },
+    {
+      "num": "V25",
+      "name": "VCCO_PSDDR_504",
+      "etype": "passive"
+    },
+    {
+      "num": "V26",
+      "name": "PS_DDR_CS_N1",
+      "etype": "passive"
+    },
+    {
+      "num": "V27",
+      "name": "PS_DDR_CKE1",
+      "etype": "passive"
+    },
+    {
+      "num": "V28",
+      "name": "PS_DDR_CKE0",
+      "etype": "passive"
+    },
+    {
+      "num": "W1",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "W2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "W3",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "W4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "W5",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "W6",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "W7",
+      "name": "POR_OVERRIDE",
+      "etype": "passive"
+    },
+    {
+      "num": "W8",
+      "name": "IO_L1P_T0L_N0_DBC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "W9",
+      "name": "IO_T0U_N12_VRP_65",
+      "etype": "passive"
+    },
+    {
+      "num": "W10",
+      "name": "IO_L10P_AD2P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "W11",
+      "name": "IO_L11N_AD9N_24",
+      "etype": "passive"
+    },
+    {
+      "num": "W12",
+      "name": "IO_L11P_AD9P_24",
+      "etype": "passive"
+    },
+    {
+      "num": "W13",
+      "name": "IO_L9N_AD11N_24",
+      "etype": "passive"
+    },
+    {
+      "num": "W14",
+      "name": "IO_L9P_AD11P_24",
+      "etype": "passive"
+    },
+    {
+      "num": "W15",
+      "name": "VCC_PSINTLP",
+      "etype": "passive"
+    },
+    {
+      "num": "W16",
+      "name": "VCC_PSINTLP",
+      "etype": "passive"
+    },
+    {
+      "num": "W17",
+      "name": "VCC_PSINTLP",
+      "etype": "passive"
+    },
+    {
+      "num": "W18",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "W19",
+      "name": "VCC_PSAUX",
+      "etype": "passive"
+    },
+    {
+      "num": "W20",
+      "name": "GND_PSADC",
+      "etype": "passive"
+    },
+    {
+      "num": "W21",
+      "name": "RSVDGND",
+      "etype": "passive"
+    },
+    {
+      "num": "W22",
+      "name": "PS_DDR_BA1",
+      "etype": "passive"
+    },
+    {
+      "num": "W23",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "W24",
+      "name": "PS_DDR_BG0",
+      "etype": "passive"
+    },
+    {
+      "num": "W25",
+      "name": "PS_DDR_CK0",
+      "etype": "passive"
+    },
+    {
+      "num": "W26",
+      "name": "PS_DDR_CK_N0",
+      "etype": "passive"
+    },
+    {
+      "num": "W27",
+      "name": "PS_DDR_CS_N0",
+      "etype": "passive"
+    },
+    {
+      "num": "W28",
+      "name": "PS_DDR_A0",
+      "etype": "passive"
+    },
+    {
+      "num": "Y1",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "Y2",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "Y3",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "Y4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "Y5",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "Y6",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "Y7",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "Y8",
+      "name": "IO_L1N_T0L_N1_DBC_65",
+      "etype": "passive"
+    },
+    {
+      "num": "Y9",
+      "name": "IO_L11P_AD1P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "Y10",
+      "name": "IO_L10N_AD2N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "Y11",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "Y12",
+      "name": "IO_L12P_AD8P_24",
+      "etype": "passive"
+    },
+    {
+      "num": "Y13",
+      "name": "IO_L10N_AD10N_24",
+      "etype": "passive"
+    },
+    {
+      "num": "Y14",
+      "name": "IO_L10P_AD10P_24",
+      "etype": "passive"
+    },
+    {
+      "num": "Y15",
+      "name": "VCC_PSINTFP",
+      "etype": "passive"
+    },
+    {
+      "num": "Y16",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "Y17",
+      "name": "VCC_PSINTFP",
+      "etype": "passive"
+    },
+    {
+      "num": "Y18",
+      "name": "VCC_PSBATT",
+      "etype": "passive"
+    },
+    {
+      "num": "Y19",
+      "name": "VCC_PSINTFP_DDR",
+      "etype": "passive"
+    },
+    {
+      "num": "Y20",
+      "name": "VCC_PSADC",
+      "etype": "passive"
+    },
+    {
+      "num": "Y21",
+      "name": "RSVDGND",
+      "etype": "passive"
+    },
+    {
+      "num": "Y22",
+      "name": "PS_DDR_A6",
+      "etype": "passive"
+    },
+    {
+      "num": "Y23",
+      "name": "PS_DDR_ACT_N",
+      "etype": "passive"
+    },
+    {
+      "num": "Y24",
+      "name": "PS_DDR_CK1",
+      "etype": "passive"
+    },
+    {
+      "num": "Y25",
+      "name": "PS_DDR_CK_N1",
+      "etype": "passive"
+    },
+    {
+      "num": "Y26",
+      "name": "VCCO_PSDDR_504",
+      "etype": "passive"
+    },
+    {
+      "num": "Y27",
+      "name": "PS_DDR_A4",
+      "etype": "passive"
+    },
+    {
+      "num": "Y28",
+      "name": "PS_DDR_A1",
+      "etype": "passive"
+    },
+    {
+      "num": "AA1",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA3",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA4",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA5",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA6",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA7",
+      "name": "VREF_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AA8",
+      "name": "IO_L11N_AD1N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AA9",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA10",
+      "name": "IO_L9N_AD3N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AA11",
+      "name": "IO_L9P_AD3P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AA12",
+      "name": "IO_L12N_AD8N_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AA13",
+      "name": "IO_L7P_HDGC_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AA14",
+      "name": "VCCO_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AA15",
+      "name": "VCC_PSINTFP",
+      "etype": "passive"
+    },
+    {
+      "num": "AA16",
+      "name": "VCC_PSINTFP",
+      "etype": "passive"
+    },
+    {
+      "num": "AA17",
+      "name": "VCC_PSINTFP",
+      "etype": "passive"
+    },
+    {
+      "num": "AA18",
+      "name": "VCC_PSINTFP",
+      "etype": "passive"
+    },
+    {
+      "num": "AA19",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA20",
+      "name": "VCC_PSINTFP_DDR",
+      "etype": "passive"
+    },
+    {
+      "num": "AA21",
+      "name": "VCC_PSINTFP_DDR",
+      "etype": "passive"
+    },
+    {
+      "num": "AA22",
+      "name": "PS_DDR_A8",
+      "etype": "passive"
+    },
+    {
+      "num": "AA23",
+      "name": "PS_DDR_A7",
+      "etype": "passive"
+    },
+    {
+      "num": "AA24",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AA25",
+      "name": "PS_DDR_A10",
+      "etype": "passive"
+    },
+    {
+      "num": "AA26",
+      "name": "PS_DDR_A11",
+      "etype": "passive"
+    },
+    {
+      "num": "AA27",
+      "name": "PS_DDR_A5",
+      "etype": "passive"
+    },
+    {
+      "num": "AA28",
+      "name": "PS_DDR_A3",
+      "etype": "passive"
+    },
+    {
+      "num": "AB1",
+      "name": "IO_L18P_T2U_N10_AD2P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AB2",
+      "name": "IO_L17P_T2U_N8_AD10P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AB3",
+      "name": "IO_L15N_T2L_N5_AD11N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AB4",
+      "name": "IO_L15P_T2L_N4_AD11P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AB5",
+      "name": "IO_T2U_N12_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AB6",
+      "name": "IO_L6P_T0U_N10_AD6P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AB7",
+      "name": "IO_L5P_T0U_N8_AD14P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AB8",
+      "name": "IO_L3P_T0L_N4_AD15P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AB9",
+      "name": "IO_L12N_AD0N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AB10",
+      "name": "IO_L12P_AD0P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AB11",
+      "name": "IO_L8P_HDGC_AD4P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AB12",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AB13",
+      "name": "IO_L7N_HDGC_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AB14",
+      "name": "IO_L8N_HDGC_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AB15",
+      "name": "IO_L8P_HDGC_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AB16",
+      "name": "VCC_PSINTFP",
+      "etype": "passive"
+    },
+    {
+      "num": "AB17",
+      "name": "VCCO_PSIO0_500",
+      "etype": "passive"
+    },
+    {
+      "num": "AB18",
+      "name": "PS_MIO23",
+      "etype": "passive"
+    },
+    {
+      "num": "AB19",
+      "name": "PS_MIO24",
+      "etype": "passive"
+    },
+    {
+      "num": "AB20",
+      "name": "PS_MIO22",
+      "etype": "passive"
+    },
+    {
+      "num": "AB21",
+      "name": "PS_MIO25",
+      "etype": "passive"
+    },
+    {
+      "num": "AB22",
+      "name": "VCCO_PSDDR_504",
+      "etype": "passive"
+    },
+    {
+      "num": "AB23",
+      "name": "PS_DDR_A9",
+      "etype": "passive"
+    },
+    {
+      "num": "AB24",
+      "name": "PS_DDR_A14",
+      "etype": "passive"
+    },
+    {
+      "num": "AB25",
+      "name": "PS_DDR_A12",
+      "etype": "passive"
+    },
+    {
+      "num": "AB26",
+      "name": "PS_DDR_A13",
+      "etype": "passive"
+    },
+    {
+      "num": "AB27",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AB28",
+      "name": "PS_DDR_A2",
+      "etype": "passive"
+    },
+    {
+      "num": "AC1",
+      "name": "IO_L18N_T2U_N11_AD2N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC2",
+      "name": "IO_L17N_T2U_N9_AD10N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC3",
+      "name": "IO_L14N_T2L_N3_GC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC4",
+      "name": "IO_L14P_T2L_N2_GC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC5",
+      "name": "VCCO_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC6",
+      "name": "IO_L6N_T0U_N11_AD6N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC7",
+      "name": "IO_L5N_T0U_N9_AD14N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC8",
+      "name": "IO_L3N_T0L_N5_AD15N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC9",
+      "name": "IO_L1P_T0L_N0_DBC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AC10",
+      "name": "VCCO_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AC11",
+      "name": "IO_L8N_HDGC_AD4N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AC12",
+      "name": "IO_L6P_HDGC_AD6P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AC13",
+      "name": "IO_L6N_HDGC_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AC14",
+      "name": "IO_L6P_HDGC_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AC15",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AC16",
+      "name": "PS_MIO9",
+      "etype": "passive"
+    },
+    {
+      "num": "AC17",
+      "name": "PS_MIO12",
+      "etype": "passive"
+    },
+    {
+      "num": "AC18",
+      "name": "PS_MIO17",
+      "etype": "passive"
+    },
+    {
+      "num": "AC19",
+      "name": "PS_MIO18",
+      "etype": "passive"
+    },
+    {
+      "num": "AC20",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AC21",
+      "name": "PS_MIO21",
+      "etype": "passive"
+    },
+    {
+      "num": "AC22",
+      "name": "PS_DDR_A17",
+      "etype": "passive"
+    },
+    {
+      "num": "AC23",
+      "name": "PS_DDR_A16",
+      "etype": "passive"
+    },
+    {
+      "num": "AC24",
+      "name": "PS_DDR_A15",
+      "etype": "passive"
+    },
+    {
+      "num": "AC25",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AC26",
+      "name": "PS_DDR_DQ16",
+      "etype": "passive"
+    },
+    {
+      "num": "AC27",
+      "name": "PS_DDR_DQ28",
+      "etype": "passive"
+    },
+    {
+      "num": "AC28",
+      "name": "PS_DDR_DQ31",
+      "etype": "passive"
+    },
+    {
+      "num": "AD1",
+      "name": "IO_L16N_T2U_N7_QBC_AD3N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AD2",
+      "name": "IO_L16P_T2U_N6_QBC_AD3P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AD3",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AD4",
+      "name": "IO_L13N_T2L_N1_GC_QBC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AD5",
+      "name": "IO_L13P_T2L_N0_GC_QBC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AD6",
+      "name": "IO_T0U_N12_VRP_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AD7",
+      "name": "IO_L4P_T0U_N6_DBC_AD7P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AD8",
+      "name": "VCCO_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AD9",
+      "name": "IO_L1N_T0L_N1_DBC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AD10",
+      "name": "IO_L7N_HDGC_AD5N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AD11",
+      "name": "IO_L7P_HDGC_AD5P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AD12",
+      "name": "IO_L6N_HDGC_AD6N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AD13",
+      "name": "VCCO_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AD14",
+      "name": "IO_L5N_HDGC_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AD15",
+      "name": "IO_L5P_HDGC_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AD16",
+      "name": "PS_MIO5",
+      "etype": "passive"
+    },
+    {
+      "num": "AD17",
+      "name": "PS_MIO10",
+      "etype": "passive"
+    },
+    {
+      "num": "AD18",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AD19",
+      "name": "PS_MIO20",
+      "etype": "passive"
+    },
+    {
+      "num": "AD20",
+      "name": "PS_DDR_DQ2",
+      "etype": "passive"
+    },
+    {
+      "num": "AD21",
+      "name": "PS_DDR_DQ0",
+      "etype": "passive"
+    },
+    {
+      "num": "AD22",
+      "name": "PS_DDR_DQ11",
+      "etype": "passive"
+    },
+    {
+      "num": "AD23",
+      "name": "VCCO_PSDDR_504",
+      "etype": "passive"
+    },
+    {
+      "num": "AD24",
+      "name": "PS_DDR_DQ19",
+      "etype": "passive"
+    },
+    {
+      "num": "AD25",
+      "name": "PS_DDR_DQ18",
+      "etype": "passive"
+    },
+    {
+      "num": "AD26",
+      "name": "PS_DDR_DQ17",
+      "etype": "passive"
+    },
+    {
+      "num": "AD27",
+      "name": "PS_DDR_DQ29",
+      "etype": "passive"
+    },
+    {
+      "num": "AD28",
+      "name": "PS_DDR_DQ30",
+      "etype": "passive"
+    },
+    {
+      "num": "AE1",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AE2",
+      "name": "IO_L22P_T3U_N6_DBC_AD0P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AE3",
+      "name": "IO_L21P_T3L_N4_AD8P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AE4",
+      "name": "IO_T3U_N12_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AE5",
+      "name": "IO_L12P_T1U_N10_GC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AE6",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AE7",
+      "name": "IO_L4N_T0U_N7_DBC_AD7N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AE8",
+      "name": "IO_L2N_T0L_N3_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AE9",
+      "name": "IO_L2P_T0L_N2_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AE10",
+      "name": "IO_L4P_AD8P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AE11",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AE12",
+      "name": "IO_L5P_HDGC_AD7P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AE13",
+      "name": "IO_L4P_AD12P_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AE14",
+      "name": "IO_L1N_AD15N_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AE15",
+      "name": "IO_L1P_AD15P_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AE16",
+      "name": "VCCO_PSIO0_500",
+      "etype": "passive"
+    },
+    {
+      "num": "AE17",
+      "name": "PS_MIO11",
+      "etype": "passive"
+    },
+    {
+      "num": "AE18",
+      "name": "PS_MIO15",
+      "etype": "passive"
+    },
+    {
+      "num": "AE19",
+      "name": "PS_MIO19",
+      "etype": "passive"
+    },
+    {
+      "num": "AE20",
+      "name": "PS_DDR_DQ1",
+      "etype": "passive"
+    },
+    {
+      "num": "AE21",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AE22",
+      "name": "PS_DDR_DQ10",
+      "etype": "passive"
+    },
+    {
+      "num": "AE23",
+      "name": "PS_DDR_DM1",
+      "etype": "passive"
+    },
+    {
+      "num": "AE24",
+      "name": "PS_DDR_DQ14",
+      "etype": "passive"
+    },
+    {
+      "num": "AE25",
+      "name": "PS_DDR_DM2",
+      "etype": "passive"
+    },
+    {
+      "num": "AE26",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AE27",
+      "name": "PS_DDR_DQS_P3",
+      "etype": "passive"
+    },
+    {
+      "num": "AE28",
+      "name": "PS_DDR_DM3",
+      "etype": "passive"
+    },
+    {
+      "num": "AF1",
+      "name": "IO_L24P_T3U_N10_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AF2",
+      "name": "IO_L22N_T3U_N7_DBC_AD0N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AF3",
+      "name": "IO_L21N_T3L_N5_AD8N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AF4",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AF5",
+      "name": "IO_L12N_T1U_N11_GC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AF6",
+      "name": "IO_L11N_T1U_N9_GC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AF7",
+      "name": "IO_L11P_T1U_N8_GC_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AF8",
+      "name": "IO_L8P_T1L_N2_AD5P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AF9",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AF10",
+      "name": "IO_L4N_AD8N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AF11",
+      "name": "IO_L2P_AD10P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AF12",
+      "name": "IO_L5N_HDGC_AD7N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AF13",
+      "name": "IO_L4N_AD12N_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AF14",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AF15",
+      "name": "PS_MIO2",
+      "etype": "passive"
+    },
+    {
+      "num": "AF16",
+      "name": "PS_MIO6",
+      "etype": "passive"
+    },
+    {
+      "num": "AF17",
+      "name": "PS_MIO8",
+      "etype": "passive"
+    },
+    {
+      "num": "AF18",
+      "name": "PS_MIO16",
+      "etype": "passive"
+    },
+    {
+      "num": "AF19",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AF20",
+      "name": "PS_DDR_DQ3",
+      "etype": "passive"
+    },
+    {
+      "num": "AF21",
+      "name": "PS_DDR_DQS_P0",
+      "etype": "passive"
+    },
+    {
+      "num": "AF22",
+      "name": "PS_DDR_DQ8",
+      "etype": "passive"
+    },
+    {
+      "num": "AF23",
+      "name": "PS_DDR_DQS_P1",
+      "etype": "passive"
+    },
+    {
+      "num": "AF24",
+      "name": "VCCO_PSDDR_504",
+      "etype": "passive"
+    },
+    {
+      "num": "AF25",
+      "name": "PS_DDR_DQS_P2",
+      "etype": "passive"
+    },
+    {
+      "num": "AF26",
+      "name": "PS_DDR_DQS_N2",
+      "etype": "passive"
+    },
+    {
+      "num": "AF27",
+      "name": "PS_DDR_DQS_N3",
+      "etype": "passive"
+    },
+    {
+      "num": "AF28",
+      "name": "PS_DDR_DQ26",
+      "etype": "passive"
+    },
+    {
+      "num": "AG1",
+      "name": "IO_L24N_T3U_N11_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AG2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AG3",
+      "name": "IO_L20P_T3L_N2_AD1P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AG4",
+      "name": "IO_L19P_T3L_N0_DBC_AD9P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AG5",
+      "name": "IO_L10N_T1U_N7_QBC_AD4N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AG6",
+      "name": "IO_L10P_T1U_N6_QBC_AD4P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AG7",
+      "name": "VCCO_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AG8",
+      "name": "IO_L8N_T1L_N3_AD5N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AG9",
+      "name": "IO_L7P_T1L_N0_QBC_AD13P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AG10",
+      "name": "IO_L1P_AD11P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AG11",
+      "name": "IO_L2N_AD10N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AG12",
+      "name": "VCCO_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AG13",
+      "name": "IO_L3P_AD13P_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AG14",
+      "name": "IO_L2P_AD14P_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AG15",
+      "name": "PS_MIO0",
+      "etype": "passive"
+    },
+    {
+      "num": "AG16",
+      "name": "PS_MIO1",
+      "etype": "passive"
+    },
+    {
+      "num": "AG17",
+      "name": "VCCO_PSIO0_500",
+      "etype": "passive"
+    },
+    {
+      "num": "AG18",
+      "name": "PS_MIO14",
+      "etype": "passive"
+    },
+    {
+      "num": "AG19",
+      "name": "PS_DDR_DQ7",
+      "etype": "passive"
+    },
+    {
+      "num": "AG20",
+      "name": "PS_DDR_DM0",
+      "etype": "passive"
+    },
+    {
+      "num": "AG21",
+      "name": "PS_DDR_DQS_N0",
+      "etype": "passive"
+    },
+    {
+      "num": "AG22",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AG23",
+      "name": "PS_DDR_DQS_N1",
+      "etype": "passive"
+    },
+    {
+      "num": "AG24",
+      "name": "PS_DDR_DQ15",
+      "etype": "passive"
+    },
+    {
+      "num": "AG25",
+      "name": "PS_DDR_DQ23",
+      "etype": "passive"
+    },
+    {
+      "num": "AG26",
+      "name": "PS_DDR_DQ20",
+      "etype": "passive"
+    },
+    {
+      "num": "AG27",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AG28",
+      "name": "PS_DDR_DQ27",
+      "etype": "passive"
+    },
+    {
+      "num": "AH1",
+      "name": "IO_L23N_T3U_N9_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AH2",
+      "name": "IO_L23P_T3U_N8_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AH3",
+      "name": "IO_L20N_T3L_N3_AD1N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AH4",
+      "name": "IO_L19N_T3L_N1_DBC_AD9N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AH5",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "AH6",
+      "name": "IO_T1U_N12_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AH7",
+      "name": "IO_L9N_T1L_N5_AD12N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AH8",
+      "name": "IO_L9P_T1L_N4_AD12P_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AH9",
+      "name": "IO_L7N_T1L_N1_QBC_AD13N_64",
+      "etype": "passive"
+    },
+    {
+      "num": "AH10",
+      "name": "IO_L1N_AD11N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AH11",
+      "name": "IO_L3N_AD9N_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AH12",
+      "name": "IO_L3P_AD9P_44",
+      "etype": "passive"
+    },
+    {
+      "num": "AH13",
+      "name": "IO_L3N_AD13N_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AH14",
+      "name": "IO_L2N_AD14N_24",
+      "etype": "passive"
+    },
+    {
+      "num": "AH15",
+      "name": "PS_MIO3",
+      "etype": "passive"
+    },
+    {
+      "num": "AH16",
+      "name": "PS_MIO4",
+      "etype": "passive"
+    },
+    {
+      "num": "AH17",
+      "name": "PS_MIO7",
+      "etype": "passive"
+    },
+    {
+      "num": "AH18",
+      "name": "PS_MIO13",
+      "etype": "passive"
+    },
+    {
+      "num": "AH19",
+      "name": "PS_DDR_DQ6",
+      "etype": "passive"
+    },
+    {
+      "num": "AH20",
+      "name": "PS_DDR_DQ5",
+      "etype": "passive"
+    },
+    {
+      "num": "AH21",
+      "name": "PS_DDR_DQ4",
+      "etype": "passive"
+    },
+    {
+      "num": "AH22",
+      "name": "PS_DDR_DQ9",
+      "etype": "passive"
+    },
+    {
+      "num": "AH23",
+      "name": "PS_DDR_DQ12",
+      "etype": "passive"
+    },
+    {
+      "num": "AH24",
+      "name": "PS_DDR_DQ13",
+      "etype": "passive"
+    },
+    {
+      "num": "AH25",
+      "name": "PS_DDR_DQ21",
+      "etype": "passive"
+    },
+    {
+      "num": "AH26",
+      "name": "PS_DDR_DQ22",
+      "etype": "passive"
+    },
+    {
+      "num": "AH27",
+      "name": "PS_DDR_DQ24",
+      "etype": "passive"
+    },
+    {
+      "num": "AH28",
+      "name": "PS_DDR_DQ25",
+      "etype": "passive"
+    }
+  ]
+}

@@ -119,9 +119,10 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
     SearchSetup active = setup;
     SearchResult exact = search_detail::search_path(world, active, net, sources, {}, false, &spot);
     const Nm fine = static_cast<Nm>(constants::spot_pitch.value);
-    if (!exact.path && !exact.exhausted && active.pitch > fine) {
+    const auto try_fine_spot = [&](Nm pitch) {
+        if (exact.path || exact.exhausted || active.pitch <= pitch || pitch <= 0) return;
         SearchSetup fine_setup = active;
-        fine_setup.pitch = fine;
+        fine_setup.pitch = pitch;
         fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(constants::search_margin.value));
         fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(constants::probe_budget.value));
         fine_setup.margin_rounds = 1;
@@ -130,7 +131,9 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
         search_detail::carry_pour_blockers(setup, exact, retry);
         exact = std::move(retry);
         if (exact.path) active = fine_setup;
-    }
+    };
+    try_fine_spot(fine);
+    try_fine_spot(fine >> 1);
     if (!exact.path) return exact;
     if (search_detail::sound_path(world, active, *exact.path)) {
         search_detail::finish_spot_path(world, active, net, *exact.path, sources, goal);

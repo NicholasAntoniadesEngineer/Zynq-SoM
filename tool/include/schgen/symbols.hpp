@@ -29,6 +29,12 @@ struct SymbolPin {
     bool hidden = false;
 };
 
+struct SymbolUnit {
+    int unit = 1;
+    std::vector<SymbolPin> pins;
+    std::array<double, 4> body{};
+};
+
 struct SymbolDef {
     std::string lib_id;
     Sexpr raw;  // Standalone symbol; extends resolved, suitable for embedding.
@@ -36,6 +42,10 @@ struct SymbolDef {
     std::array<double, 4> body{};  // xmin, ymin, xmax, ymax in symbol coordinates.
     bool pin_names_hidden = false;
     bool pin_numbers_hidden = false;
+    std::vector<SymbolUnit> units;
+
+    const SymbolUnit* unit_def(int unit) const;
+    int unit_count() const;
 };
 
 // Extra paths win. KiCad install paths precede repository schgen/lib and parts,
@@ -85,5 +95,9 @@ std::pair<double, double> pin_page_position(const SymbolPin& pin, double anchor_
                                           double anchor_y, int rotation);
 std::array<double, 4> symbol_body_box_page(const SymbolDef& symbol, double anchor_x,
                                           double anchor_y, int rotation);
+const std::vector<SymbolPin>& symbol_unit_pins(const SymbolDef& symbol, int unit);
+std::array<double, 4> symbol_unit_body(const SymbolDef& symbol, int unit);
+std::array<double, 4> symbol_body_box_page(const SymbolDef& symbol, double anchor_x,
+                                          double anchor_y, int rotation, int unit);
 
 }  // namespace schgen

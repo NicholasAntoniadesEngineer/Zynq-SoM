@@ -389,7 +389,7 @@ static NetAttemptOutcome run_single_negotiation_attempt(AttemptCtx& ac, std::siz
     const auto searched = std::chrono::steady_clock::now();
     const std::size_t searched_opened = ac.ctx.report.opened;
     if (!open.job.plane || ac.world_changed_since_route) {
-        route_with_lanes(ac.ctx, held, open, false);
+        route_with_lanes(ac.ctx, held, open, false, false, &ac.clear_dead);
         ac.world_changed_since_route = false;
     }
     if (!open_state(open)) {

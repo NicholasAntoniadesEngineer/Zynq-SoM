@@ -136,7 +136,7 @@ bool owns_reserve(const FieldState& state, std::size_t reserve, std::size_t part
 bool owns_pour_reserve(const Problem& problem, const FieldState& state, std::size_t part);
 bool part_taps_member(const Problem& problem, const std::vector<std::size_t>& tap_rules, std::size_t part,
                       const Reserve& field);
-bool reserve_blocks_part(const Problem& problem, const FieldState& state, const std::vector<std::size_t>& tap_rules,
+bool reserve_blocks_part(const Problem& problem, const FieldState& state, const std::vector<char>& reserve_guest,
                          std::size_t reserve, std::size_t part, Face face, bool has_holes);
 
 }
@@ -153,7 +153,7 @@ struct KernelDetail {
     using IsoBridge = Kernel::IsoBridge;
     using Key = Kernel::Key;
 
-    static void rebuild_obstacle_grid(Kernel& kernel);
+    static void build_obstacle_grid(const Problem& problem, StaticIndex& table);
     static std::vector<std::size_t>* flat_or_map_bucket(
         std::vector<std::vector<std::size_t>>& flat, std::unordered_map<Key, std::vector<std::size_t>>& map,
         Nm col, Nm row, Nm col0, Nm row0, Nm cols, Nm rows);
@@ -172,25 +172,32 @@ struct KernelDetail {
     static bool check_single_reserve_follow(const Kernel& kernel, std::size_t reserve, const std::vector<Move>& moves,
                                             std::vector<Box>& boxes);
 
+    static bool proto_reserve_blocks(const Kernel& kernel, std::size_t part, const ProtoShape& proto,
+                                     const Pose& pose);
+    static bool accept_blocker(const Kernel& kernel, std::size_t part, std::size_t other,
+                               const std::vector<char>& moved, std::vector<std::size_t>* blockers,
+                               const BlockerPolicy* policy);
     static bool fast_face_rules_reject(const Kernel& kernel, std::size_t part, const Box& gate, Face face,
                                        const std::vector<char>* moved);
     static bool fast_pad_rules_reject(const Kernel& kernel, std::size_t part, const ProtoShape& proto, const Pose& pose,
                                       const std::vector<char>* moved);
     static bool shape_courts_clash_in_cells(const Kernel& kernel, const Shape& cand, Box query_box, Point shift,
                                             Face face, std::size_t skip_part, const std::vector<char>* moved,
-                                            bool skip_non_fixed);
+                                            bool skip_non_fixed, const BlockerPolicy* policy = nullptr);
     static bool validate_attempt_moves(const Kernel& kernel, const std::vector<Move>& moves, std::vector<char>& moved,
                                        std::size_t& moved_count, bool& has_reserve);
     static bool attempt_single_move(Kernel& kernel, const Move& move, const std::vector<Move>& waiting,
-                                    const std::vector<char>& moved, std::vector<std::size_t>* blockers, bool keep);
+                                    const std::vector<char>& moved, std::vector<std::size_t>* blockers, bool keep,
+                                    const BlockerPolicy* policy);
     static bool prefill_multi_moves(Kernel& kernel, const std::vector<Move>& moves, const std::vector<char>& moved,
-                                    std::vector<std::size_t>* blockers);
+                                    std::vector<std::size_t>* blockers, const BlockerPolicy* policy);
     static void apply_multi_moves(Kernel& kernel, const std::vector<Move>& moves, bool prefilled, bool has_reserve,
                                   std::vector<Pose>& before, std::vector<Box>& boxes);
     static bool check_multi_moves(const Kernel& kernel, const std::vector<Move>& moves, const std::vector<char>& moved,
-                                  std::vector<std::size_t>* blockers);
+                                  std::vector<std::size_t>* blockers, const BlockerPolicy* policy);
     static bool check_carried_reserves(const Kernel& kernel, const std::vector<std::size_t>& carried,
-                                       const std::vector<char>& moved, std::vector<std::size_t>* blockers);
+                                       const std::vector<char>& moved, std::vector<std::size_t>* blockers,
+                                       const BlockerPolicy* policy);
     static void rollback_multi_moves(Kernel& kernel, const std::vector<Move>& moves, const std::vector<Pose>& before,
                                      bool has_reserve, std::vector<Box>& boxes);
 
@@ -228,7 +235,7 @@ struct KernelDetail {
     static bool scan_face_order_group_breaches(const Kernel& kernel, std::size_t part, const Shape& shape,
                                                const Pose& pose, Nm guard, bool owned, detail::ViolationSink sink);
     static bool scan_iso_bridge_breaches(const Kernel& kernel, std::size_t part, const Shape& shape, bool owned,
-                                         detail::ViolationSink sink);
+                                         detail::ViolationSink sink, bool sorted);
     static bool scan_rule_breaches(const Kernel& kernel, std::size_t part, const Shape& shape, const Pose& pose,
                                    Nm guard, const std::vector<char>* moved, bool owned, detail::ViolationSink sink,
                                    bool sorted);

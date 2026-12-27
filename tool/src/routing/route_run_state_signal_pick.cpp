@@ -1,12 +1,18 @@
 #include "route_run_state_internal.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <limits>
 #include <optional>
 
 namespace schgen::route::run_detail {
 
 namespace {
+
+constexpr NamedConstant signal_budget_cap{"signal_budget_cap", 600000, "points", "policy",
+    "upper cap on span-scaled per-connection search budget so long cross-board nets do not explode lattice expansions"};
+[[maybe_unused]] constexpr std::array route_run_state_signal_pick_local_registry{signal_budget_cap};
 
 bool try_bridge_stub_pts(SignalCtx& ctx, std::size_t layer, Point p_base, Point p_tip,
                          Point t_base, Point t_tip, const std::vector<Point>& pts, Nm rad_floor, Nm use_w,
@@ -283,13 +289,79 @@ void record_signal_pick_failure(SignalCtx& ctx, std::size_t pick, const SearchSe
     append_through_or_wall_notes(ctx, pick, attempt, probed, through_nets);
 }
 
-bool try_primary_and_outer_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache,
+bool slim_identical_to_primary(const SignalCtx& ctx, const SearchSetup& primary, const SearchSetup& through) {
+    if (!ctx.setup.negotiate || primary.soft_from == 0) return false;
+    if (through.min_track != primary.min_track ||
+        through.allow_single_bulk_via != primary.allow_single_bulk_via) {
+        return false;
+    }
+    if (primary.narrowest) return true;
+    const Board& board = ctx.world.board();
+    if (board.rules.classes.empty()) return false;
+    const NetClass& entry = board.rules.classes[ctx.net_entry.net_class];
+    const Nm signal_track = board.rules.classes.front().track;
+    const bool wide_power = primary.sense.empty() && entry.pair_width == 0 &&
+                            (entry.track > signal_track || ctx.net_entry.bulk || primary.min_track > signal_track);
+    if (wide_power) return false;
+    if (primary.amps > 0.0 && primary.sense.empty()) return false;
+    const Nm fab_floor = std::max(board.rules.least_track,
+                                  std::min(entry.track, static_cast<Nm>(constants::min_track_floor.value)));
+    const Nm base_track = std::max(fab_floor,
+                                   !primary.sense.empty()
+                                       ? std::min(entry.track, signal_track)
+                                       : std::max({entry.track, ctx.net_entry.min_track, primary.min_track}));
+    if (base_track >= static_cast<Nm>(constants::wide_pitch_floor.value)) return false;
+    const Nm neck_floor = std::max(board.rules.least_track, fab_floor);
+    return signal_track <= neck_floor && 2 * ((base_track + 1) / 2) <= neck_floor;
+}
+
+bool clear_dead_usable(const SignalCtx& ctx, const SearchSetup& clear_setup) {
+    return ctx.clear_dead != nullptr && clear_setup.shun.empty() && clear_setup.spurned.empty() &&
+           clear_setup.sense.empty() && !clear_setup.off_plane;
+}
+
+ClearDeadKey make_clear_dead_key(const SignalCtx& ctx, std::size_t pick, const std::vector<std::size_t>& ends,
+                                 const std::vector<std::size_t>& goals_now, const SearchSetup& clear_setup) {
+    return ClearDeadKey{
+        ctx.job.net,
+        pick,
+        ends,
+        goals_now,
+        static_cast<std::int64_t>(std::llround(clear_setup.amps * constants::amps_cache_scale.value)),
+        clear_setup.min_track,
+        clear_setup.pitch,
+        clear_setup.margin,
+        clear_setup.margin_rounds,
+        clear_setup.surface,
+        clear_setup.narrowest,
+        clear_setup.strict_dam,
+        clear_setup.allow_single_bulk_via
+    };
+}
+
+const ClearDeadEntry* lookup_clear_dead(const SignalCtx& ctx, const ClearDeadKey& key) {
+    ClearDeadCache& cache = *ctx.clear_dead;
+    const std::size_t we = ctx.world.state_epoch();
+    if (cache.world_epoch != we || cache.lanes_epoch != ctx.lanes_epoch) {
+        cache.entries.clear();
+        cache.world_epoch = we;
+        cache.lanes_epoch = ctx.lanes_epoch;
+        return nullptr;
+    }
+    for (const auto& [k, entry] : cache.entries) {
+        if (k == key) return &entry;
+    }
+    return nullptr;
+}
+
+bool try_primary_and_outer_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::size_t pick,
                                   const std::vector<std::size_t>& ends, const SearchSetup& loaded,
                                   const SearchSetup& through, PickAttemptState& attempt) {
     std::vector<std::size_t> goals_now;
     if (prefer_outer_signal(ctx, loaded)) {
         SearchSetup surf = ctx.setup.negotiate ? through : loaded;
         surf.surface = true;
+        surf.need_blockers = false;
         surf.budget = std::min(surf.budget, static_cast<std::size_t>(outer_surface_probe_budget.value));
         goals_now = goals_cache.goals_for(surf.amps);
         SearchResult surf_res = seek_signal_path(ctx, surf, ends, goals_now, attempt.walled, attempt.fenced);
@@ -307,10 +379,26 @@ bool try_primary_and_outer_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache,
     attempt.wall = attempt.found.blockers;
     attempt.laid = settle_signal_path(ctx, goals_cache, ends, goals_now, primary, attempt.found,
                                       attempt.added, attempt.walled, attempt.fenced);
+    attempt.primary_walled = attempt.walled;
+    attempt.primary_fenced = attempt.fenced;
     if (!attempt.laid && ctx.setup.negotiate && attempt.found.path) {
         goals_now = goals_cache.goals_for(loaded.amps);
         SearchSetup clear_setup = loaded;
+        clear_setup.need_blockers = false;
+        const bool use_cache = clear_dead_usable(ctx, clear_setup);
+        std::optional<ClearDeadKey> key;
+        if (use_cache) {
+            key = make_clear_dead_key(ctx, pick, ends, goals_now, clear_setup);
+            if (const ClearDeadEntry* hit = lookup_clear_dead(ctx, *key)) {
+                attempt.walled = hit->walled;
+                attempt.fenced = hit->fenced;
+                return false;
+            }
+        }
         SearchResult clear = seek_signal_path(ctx, clear_setup, ends, goals_now, attempt.walled, attempt.fenced);
+        if (use_cache && !clear.path && !clear.exhausted && !clear.spot_capped_exhausted) {
+            ctx.clear_dead->entries.emplace_back(std::move(*key), ClearDeadEntry{attempt.walled, attempt.fenced});
+        }
         if (settle_signal_path(ctx, goals_cache, ends, goals_now, clear_setup, clear,
                                attempt.added, attempt.walled, attempt.fenced)) {
             attempt.found = std::move(clear);
@@ -324,27 +412,37 @@ bool try_slim_and_tap_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache,
                              const std::vector<std::size_t>& ends, const SearchSetup& loaded,
                              SearchSetup& through, double pick_carried, bool small_single_tap,
                              PickAttemptState& attempt, bool& fewer) {
+    const SearchSetup primary = ctx.setup.negotiate ? through : loaded;
     through.narrowest = true;
     through.allow_single_bulk_via = false;
     through.min_track = std::min(through.min_track, ctx.setup.search.min_track);
-    std::vector<std::size_t> goals_now = goals_cache.goals_for(through.amps);
-    attempt.slim = seek_signal_path(ctx, through, ends, goals_now, attempt.walled, attempt.fenced);
-    fewer = attempt.slim.path &&
-            (!attempt.found.path || (loaded.amps <= 0.0 &&
-                                     (!ctx.setup.negotiate ||
-                                      foreign_nets(ctx.world, ctx.job.net, attempt.slim).size() <
-                                          foreign_nets(ctx.world, ctx.job.net, attempt.found).size())));
-    if (settle_signal_path(ctx, goals_cache, ends, goals_now, through, attempt.slim,
-                           attempt.added, attempt.walled, attempt.fenced)) {
-        attempt.found = std::move(attempt.slim);
-        attempt.laid = true;
-        return true;
+    std::vector<std::size_t> goals_now;
+    if (slim_identical_to_primary(ctx, primary, through)) {
+        attempt.slim = attempt.found;
+        attempt.walled = attempt.primary_walled;
+        attempt.fenced = attempt.primary_fenced;
+        fewer = false;
+    } else {
+        goals_now = goals_cache.goals_for(through.amps);
+        attempt.slim = seek_signal_path(ctx, through, ends, goals_now, attempt.walled, attempt.fenced);
+        fewer = attempt.slim.path &&
+                (!attempt.found.path || (loaded.amps <= 0.0 &&
+                                         (!ctx.setup.negotiate ||
+                                          foreign_nets(ctx.world, ctx.job.net, attempt.slim).size() <
+                                              foreign_nets(ctx.world, ctx.job.net, attempt.found).size())));
+        if (settle_signal_path(ctx, goals_cache, ends, goals_now, through, attempt.slim,
+                               attempt.added, attempt.walled, attempt.fenced)) {
+            attempt.found = std::move(attempt.slim);
+            attempt.laid = true;
+            return true;
+        }
     }
     const double low_tap_a = low_current_tap_amps.value;
     if (ctx.balanced && ((pick_carried > 0.0 && through.amps > pick_carried) ||
                          (ctx.net_entry.bulk && small_single_tap &&
                           (through.amps >= low_tap_a || through.min_track > ctx.net_entry.min_track)))) {
         SearchSetup tap_through = through;
+        tap_through.need_blockers = false;
         tap_through.amps = pick_carried;
         tap_through.min_track = (ctx.net_entry.bulk && pick_carried >= constants::power_redundant_via_amps.value)
                                     ? std::max(ctx.net_entry.min_track, static_cast<Nm>(constants::bulk_rail_min_track.value))
@@ -365,7 +463,7 @@ bool try_slim_and_tap_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache,
 bool try_signal_fallbacks(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::size_t pick,
                           const std::vector<std::size_t>& ends, const SearchSetup& loaded, SearchSetup& through,
                           double pick_carried, bool small_single_tap, bool record_failure, PickAttemptState& attempt) {
-    if (try_primary_and_outer_routes(ctx, goals_cache, ends, loaded, through, attempt)) return true;
+    if (try_primary_and_outer_routes(ctx, goals_cache, pick, ends, loaded, through, attempt)) return true;
     bool fewer = false;
     if (try_slim_and_tap_routes(ctx, goals_cache, ends, loaded, through, pick_carried, small_single_tap, attempt, fewer)) {
         return true;
@@ -388,6 +486,7 @@ bool try_signal_fallbacks(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::si
     if (!attempt.laid && bulk_gang) {
         through.narrowest = true;
         through.allow_single_bulk_via = true;
+        through.need_blockers = false;
         std::vector<std::size_t> goals_now = goals_cache.goals_for(through.amps);
         SearchResult single_slim = seek_signal_path(ctx, through, ends, goals_now, attempt.walled, attempt.fenced);
         if (settle_signal_path(ctx, goals_cache, ends, goals_now, through, single_slim,
@@ -437,8 +536,12 @@ bool try_connect_signal_pick(SignalCtx& ctx, std::size_t pick, const std::vector
                              const std::vector<std::size_t>& group, const std::vector<std::size_t>& ends,
                              SearchSetup loaded, double nearest, double pick_carried,
                              bool small_single_tap, bool record_failure) {
-    loaded.budget = std::max(static_cast<std::size_t>(constants::budget_floor.value),
-                             static_cast<std::size_t>(static_cast<double>(loaded.budget) * nearest / constants::budget_span.value));
+    loaded.ignore_fixed_blockers = true;
+    if (!record_failure) loaded.need_blockers = false;
+    const std::size_t budget_cap = std::max(ctx.setup.search.budget, static_cast<std::size_t>(signal_budget_cap.value));
+    const std::size_t scaled_budget = static_cast<std::size_t>(
+        static_cast<double>(loaded.budget) * nearest / constants::budget_span.value);
+    loaded.budget = std::clamp(scaled_budget, static_cast<std::size_t>(constants::budget_floor.value), budget_cap);
     const bool both_sides = ctx.fed > 0.0 && ctx.drawn > 0.0;
     double pick_fed = 0.0, pick_drawn = 0.0;
     for (const std::size_t member : pick_members) {

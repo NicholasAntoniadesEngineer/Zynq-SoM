@@ -1,0 +1,45 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_imu",
+  "sheet": "us_imu",
+  "citations": [
+    "Bosch BMI323 6-axis IMU Datasheet"
+  ],
+  "roles": {
+    "U1": "bmi323_imu",
+    "C1": "imu_vdd_hf",
+    "C2": "imu_vddio_hf"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "8"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "BMI323 VDD +3V3_SOM 100nF bypass tight to pin 8|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "5",
+        "12"
+      ],
+      "members": [
+        "C2"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "BMI323 VDDIO +1V8 100nF bypass tight to pins 5/12|judgment:3.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ]
+}

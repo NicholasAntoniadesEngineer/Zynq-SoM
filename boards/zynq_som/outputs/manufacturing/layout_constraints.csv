@@ -1,0 +1,823 @@
+net,sheet,kind,net_class,impedance_ohm,track_width_mm,pair_gap_mm,pair_with,length_match_group,match_tolerance_mm,notes
+ETH_PHY_MDI0_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI0_P,PAIR:ETH_PHY_MDI0_N/ETH_PHY_MDI0_P,1.27,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI0_P,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI0_N,PAIR:ETH_PHY_MDI0_N/ETH_PHY_MDI0_P,1.27,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI1_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI1_P,PAIR:ETH_PHY_MDI1_N/ETH_PHY_MDI1_P,1.27,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI1_P,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI1_N,PAIR:ETH_PHY_MDI1_N/ETH_PHY_MDI1_P,1.27,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI2_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI2_P,PAIR:ETH_PHY_MDI2_N/ETH_PHY_MDI2_P,1.27,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI2_P,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI2_N,PAIR:ETH_PHY_MDI2_N/ETH_PHY_MDI2_P,1.27,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI3_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI3_P,PAIR:ETH_PHY_MDI3_N/ETH_PHY_MDI3_P,1.27,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI3_P,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI3_N,PAIR:ETH_PHY_MDI3_N/ETH_PHY_MDI3_P,1.27,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI0_N,us_eth_phy,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI0_P,PAIR:ETH_PHY_MDI0_N/ETH_PHY_MDI0_P,1.27,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI0_P,us_eth_phy,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI0_N,PAIR:ETH_PHY_MDI0_N/ETH_PHY_MDI0_P,1.27,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI1_N,us_eth_phy,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI1_P,PAIR:ETH_PHY_MDI1_N/ETH_PHY_MDI1_P,1.27,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI1_P,us_eth_phy,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI1_N,PAIR:ETH_PHY_MDI1_N/ETH_PHY_MDI1_P,1.27,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI2_N,us_eth_phy,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI2_P,PAIR:ETH_PHY_MDI2_N/ETH_PHY_MDI2_P,1.27,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI2_P,us_eth_phy,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI2_N,PAIR:ETH_PHY_MDI2_N/ETH_PHY_MDI2_P,1.27,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI3_N,us_eth_phy,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI3_P,PAIR:ETH_PHY_MDI3_N/ETH_PHY_MDI3_P,1.27,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+ETH_PHY_MDI3_P,us_eth_phy,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI3_N,PAIR:ETH_PHY_MDI3_N/ETH_PHY_MDI3_P,1.27,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (GbE/MIPI/HDMI/GTR 100 ohm); skew: IEEE 802.3 Clause 40 (100 ohm +-15% MDI); RTL8211F layout: intra-pair <= 50 mil"
+STM32_USB_D_N,som_j1,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_P,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm); skew: USB 2.0 Spec Sec 7.1.1.3 (90 ohm +-15%); intra-pair <= 150 mil"
+STM32_USB_D_P,som_j1,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_N,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm); skew: USB 2.0 Spec Sec 7.1.1.3 (90 ohm +-15%); intra-pair <= 150 mil"
+USB_D+,som_j1,usb_hs_pair,DP90_USB,90,0.1455,0.2032,USB_D-,PAIR:USB_D+/USB_D-,3.81,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm); skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
+USB_D-,som_j1,usb_hs_pair,DP90_USB,90,0.1455,0.2032,USB_D+,PAIR:USB_D+/USB_D-,3.81,"field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm); skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
+STM32_USB_D_N,us_stm32_sc,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_P,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm); skew: USB 2.0 Spec Sec 7.1.1.3 (90 ohm +-15%); intra-pair <= 150 mil"
+STM32_USB_D_P,us_stm32_sc,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_N,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm); skew: USB 2.0 Spec Sec 7.1.1.3 (90 ohm +-15%); intra-pair <= 150 mil"
+USB_D+,us_usb_phy,usb_hs_pair,DP90_USB,90,0.1455,0.2032,USB_D-,PAIR:USB_D+/USB_D-,3.81,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm); skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
+USB_D-,us_usb_phy,usb_hs_pair,DP90_USB,90,0.1455,0.2032,USB_D+,PAIR:USB_D+/USB_D-,3.81,"deferred: som_j1; field solve on JLCPCB parameters, 3313 outer microstrip & L3/L10 dual-GND stripline (USB2/USB3 90 ohm); skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
+ETH_LED1,som_j1,single,Default,,,,,,,
+ETH_LED2,som_j1,single,Default,,,,,,,
+HP65_IO00,som_j1,single,Default,,,,,,,
+HP65_IO01,som_j1,single,Default,,,,,,,
+HP65_IO02,som_j1,single,Default,,,,,,,
+HP65_IO03,som_j1,single,Default,,,,,,,
+HP65_IO04,som_j1,single,Default,,,,,,,
+HP65_IO05,som_j1,single,Default,,,,,,,
+HP65_IO06,som_j1,single,Default,,,,,,,
+HP65_IO07,som_j1,single,Default,,,,,,,
+HP65_IO08,som_j1,single,Default,,,,,,,
+HP65_IO09,som_j1,single,Default,,,,,,,
+JTAG_TCK_3V3,som_j1,single,Default,,,,,,,
+JTAG_TDI_3V3,som_j1,single,Default,,,,,,,
+JTAG_TDO_3V3,som_j1,single,Default,,,,,,,
+JTAG_TMS_3V3,som_j1,single,Default,,,,,,,
+PS_MIO36_1V8,som_j1,single,Default,,,,,,,
+PS_MIO37_1V8,som_j1,single,Default,,,,,,,
+PS_MIO38_CAN0_TX,som_j1,single,Default,,,,,,,
+STM32_BOOT0,som_j1,single,Default,,,,,,,
+STM32_GPIO1,som_j1,single,Default,,,,,,,
+STM32_GPIO2,som_j1,single,Default,,,,,,,
+STM32_GPIO3,som_j1,single,Default,,,,,,,
+STM32_GPIO4,som_j1,single,Default,,,,,,,
+STM32_GPIO5,som_j1,single,Default,,,,,,,
+STM32_GPIO6,som_j1,single,Default,,,,,,,
+STM32_GPIO7,som_j1,single,Default,,,,,,,
+STM32_GPIO8,som_j1,single,Default,,,,,,,
+STM32_I2C2_SCL,som_j1,single,Default,,,,,,,
+STM32_I2C2_SDA,som_j1,single,Default,,,,,,,
+STM32_NRST,som_j1,single,Default,,,,,,,
+STM32_USB_CC1,som_j1,single,Default,,,,,,,
+STM32_USB_CC2,som_j1,single,Default,,,,,,,
+UART0_RX_3V3,som_j1,single,Default,,,,,,,
+UART0_TX_3V3,som_j1,single,Default,,,,,,,
+USB_ID,som_j1,single,Default,,,,,,,
+VBUS_OUT_EN,som_j1,single,Default,,,,,,,
+ZYNQ_PS_MIO7/VM0,som_j1,single,Default,,,,,,,
+ZYNQ_PS_MIO8\VM1,som_j1,single,Default,,,,,,,
+HD24_IO00,som_j2,single,Default,,,,,,,
+HD24_IO01,som_j2,single,Default,,,,,,,
+HD24_IO02,som_j2,single,Default,,,,,,,
+HD24_IO03,som_j2,single,Default,,,,,,,
+HD24_IO04,som_j2,single,Default,,,,,,,
+HD24_IO05,som_j2,single,Default,,,,,,,
+HD24_IO06,som_j2,single,Default,,,,,,,
+HD24_IO07,som_j2,single,Default,,,,,,,
+HD24_IO08,som_j2,single,Default,,,,,,,
+HD24_IO09,som_j2,single,Default,,,,,,,
+HD24_IO10,som_j2,single,Default,,,,,,,
+HD24_IO11,som_j2,single,Default,,,,,,,
+HD24_IO12,som_j2,single,Default,,,,,,,
+HD24_IO13,som_j2,single,Default,,,,,,,
+HD24_IO14,som_j2,single,Default,,,,,,,
+HD24_IO15,som_j2,single,Default,,,,,,,
+HD24_IO16,som_j2,single,Default,,,,,,,
+HD24_IO17,som_j2,single,Default,,,,,,,
+HD24_IO18,som_j2,single,Default,,,,,,,
+HD24_IO19,som_j2,single,Default,,,,,,,
+HD24_IO20,som_j2,single,Default,,,,,,,
+HD24_IO21,som_j2,single,Default,,,,,,,
+HD24_IO22,som_j2,single,Default,,,,,,,
+HD24_IO23,som_j2,single,Default,,,,,,,
+HD25_IO00,som_j2,single,Default,,,,,,,
+HD25_IO01,som_j2,single,Default,,,,,,,
+HD25_IO02,som_j2,single,Default,,,,,,,
+HD25_IO03,som_j2,single,Default,,,,,,,
+HD25_IO04,som_j2,single,Default,,,,,,,
+HD25_IO05,som_j2,single,Default,,,,,,,
+HD25_IO06,som_j2,single,Default,,,,,,,
+HD25_IO07,som_j2,single,Default,,,,,,,
+HD25_IO08,som_j2,single,Default,,,,,,,
+HD25_IO09,som_j2,single,Default,,,,,,,
+HD25_IO10,som_j2,single,Default,,,,,,,
+HD25_IO11,som_j2,single,Default,,,,,,,
+HD25_IO12,som_j2,single,Default,,,,,,,
+HD25_IO13,som_j2,single,Default,,,,,,,
+HD25_IO14,som_j2,single,Default,,,,,,,
+HD25_IO15,som_j2,single,Default,,,,,,,
+HD25_IO16,som_j2,single,Default,,,,,,,
+HD25_IO17,som_j2,single,Default,,,,,,,
+HD25_IO18,som_j2,single,Default,,,,,,,
+HD26_IO00,som_j2,single,Default,,,,,,,
+HD26_IO01,som_j2,single,Default,,,,,,,
+HD26_IO02,som_j2,single,Default,,,,,,,
+HD26_IO03,som_j2,single,Default,,,,,,,
+HD26_IO04,som_j2,single,Default,,,,,,,
+HD26_IO05,som_j2,single,Default,,,,,,,
+HD26_IO06,som_j2,single,Default,,,,,,,
+HD26_IO07,som_j2,single,Default,,,,,,,
+HD26_IO08,som_j2,single,Default,,,,,,,
+HD26_IO09,som_j2,single,Default,,,,,,,
+HD26_IO10,som_j2,single,Default,,,,,,,
+HD26_IO11,som_j2,single,Default,,,,,,,
+HD26_IO12,som_j2,single,Default,,,,,,,
+HD26_IO13,som_j2,single,Default,,,,,,,
+HD26_IO14,som_j2,single,Default,,,,,,,
+HD26_IO15,som_j2,single,Default,,,,,,,
+HD26_IO16,som_j2,single,Default,,,,,,,
+HD26_IO17,som_j2,single,Default,,,,,,,
+HD26_IO18,som_j2,single,Default,,,,,,,
+HD26_IO19,som_j2,single,Default,,,,,,,
+HD26_IO20,som_j2,single,Default,,,,,,,
+HD26_IO21,som_j2,single,Default,,,,,,,
+HD26_IO22,som_j2,single,Default,,,,,,,
+HD26_IO23,som_j2,single,Default,,,,,,,
+HD44_IO00,som_j2,single,Default,,,,,,,
+HD44_IO01,som_j2,single,Default,,,,,,,
+HD44_IO02,som_j2,single,Default,,,,,,,
+HD44_IO03,som_j2,single,Default,,,,,,,
+HD44_IO04,som_j2,single,Default,,,,,,,
+HD44_IO05,som_j3,single,Default,,,,,,,
+HD44_IO06,som_j3,single,Default,,,,,,,
+HD44_IO07,som_j3,single,Default,,,,,,,
+HD44_IO08,som_j3,single,Default,,,,,,,
+HD44_IO09,som_j3,single,Default,,,,,,,
+HD44_IO10,som_j3,single,Default,,,,,,,
+HD44_IO11,som_j3,single,Default,,,,,,,
+HD44_IO12,som_j3,single,Default,,,,,,,
+HD44_IO13,som_j3,single,Default,,,,,,,
+HD44_IO14,som_j3,single,Default,,,,,,,
+HP64_IO00,som_j3,single,Default,,,,,,,
+HP64_IO01,som_j3,single,Default,,,,,,,
+HP64_IO02,som_j3,single,Default,,,,,,,
+HP64_IO03,som_j3,single,Default,,,,,,,
+HP64_IO04,som_j3,single,Default,,,,,,,
+HP64_IO05,som_j3,single,Default,,,,,,,
+HP64_IO06,som_j3,single,Default,,,,,,,
+HP64_IO07,som_j3,single,Default,,,,,,,
+HP64_IO08,som_j3,single,Default,,,,,,,
+HP64_IO09,som_j3,single,Default,,,,,,,
+HP64_IO10,som_j3,single,Default,,,,,,,
+HP64_IO11,som_j3,single,Default,,,,,,,
+HP64_IO12,som_j3,single,Default,,,,,,,
+HP64_IO13,som_j3,single,Default,,,,,,,
+HP64_IO14,som_j3,single,Default,,,,,,,
+HP64_IO15,som_j3,single,Default,,,,,,,
+HP64_IO16,som_j3,single,Default,,,,,,,
+HP64_IO17,som_j3,single,Default,,,,,,,
+HP64_IO18,som_j3,single,Default,,,,,,,
+HP64_IO19,som_j3,single,Default,,,,,,,
+HP64_IO20,som_j3,single,Default,,,,,,,
+HP64_IO21,som_j3,single,Default,,,,,,,
+HP64_IO22,som_j3,single,Default,,,,,,,
+HP64_IO23,som_j3,single,Default,,,,,,,
+HP64_IO24,som_j3,single,Default,,,,,,,
+HP64_IO25,som_j3,single,Default,,,,,,,
+HP64_IO26,som_j3,single,Default,,,,,,,
+HP64_IO27,som_j3,single,Default,,,,,,,
+HP64_IO28,som_j3,single,Default,,,,,,,
+HP64_IO29,som_j3,single,Default,,,,,,,
+HP64_IO30,som_j3,single,Default,,,,,,,
+HP64_IO31,som_j3,single,Default,,,,,,,
+HP64_IO32,som_j3,single,Default,,,,,,,
+HP64_IO33,som_j3,single,Default,,,,,,,
+HP65_IO10,som_j3,single,Default,,,,,,,
+HP65_IO11,som_j3,single,Default,,,,,,,
+HP65_IO12,som_j3,single,Default,,,,,,,
+HP65_IO13,som_j3,single,Default,,,,,,,
+HP65_IO14,som_j3,single,Default,,,,,,,
+HP65_IO15,som_j3,single,Default,,,,,,,
+HP65_IO16,som_j3,single,Default,,,,,,,
+HP65_IO17,som_j3,single,Default,,,,,,,
+HP65_IO18,som_j3,single,Default,,,,,,,
+HP65_IO19,som_j3,single,Default,,,,,,,
+HP65_IO20,som_j3,single,Default,,,,,,,
+HP65_IO21,som_j3,single,Default,,,,,,,
+HP65_IO22,som_j3,single,Default,,,,,,,
+HP65_IO23,som_j3,single,Default,,,,,,,
+HP65_IO24,som_j3,single,Default,,,,,,,
+HP65_IO25,som_j3,single,Default,,,,,,,
+HP65_IO26,som_j3,single,Default,,,,,,,
+HP65_IO27,som_j3,single,Default,,,,,,,
+HP65_IO28,som_j3,single,Default,,,,,,,
+HP65_IO29,som_j3,single,Default,,,,,,,
+HP65_IO30,som_j3,single,Default,,,,,,,
+HP65_IO31,som_j3,single,Default,,,,,,,
+HP65_IO32,som_j3,single,Default,,,,,,,
+HP65_IO33,som_j3,single,Default,,,,,,,
+HP65_IO34,som_j3,single,Default,,,,,,,
+HP65_IO35,som_j3,single,Default,,,,,,,
+HP65_IO36,som_j3,single,Default,,,,,,,
+HP65_IO37,som_j3,single,Default,,,,,,,
+HP65_IO38,som_j3,single,Default,,,,,,,
+HP65_IO39,som_j3,single,Default,,,,,,,
+DDR4_A0,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A1,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A10,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A11,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A12,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A13,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A14_WE_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A15_CAS_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A16_RAS_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A2,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A3,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A4,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A5,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A6,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A7,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A8,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_A9,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_ACT_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_ALERT_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_BA0,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_BA1,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_BG0,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_CK0_C,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_CK0_T,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_CKE0,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_CS0_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DM0_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DM1_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DM2_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DM3_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ0,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ1,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ10,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ11,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ12,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ13,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ14,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ15,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ16,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ17,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ18,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ19,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ2,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ20,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ21,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ22,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ23,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ24,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ25,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ26,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ27,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ28,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ29,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ3,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ30,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ31,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQ4,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ5,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ6,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ7,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ8,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQ9,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQS0_C,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQS0_T,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQS1_C,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQS1_T,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_lo
+DDR4_DQS2_C,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQS2_T,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQS3_C,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_DQS3_T,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_ODT0,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_RESET_N,us_ddr4_ctrl,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_hi
+DDR4_VTT_PG,us_ddr4_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_shifters_ctrl
+PG_1V2,us_ddr4_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_power_buck_1v8_1v2
+DDR4_A0,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A1,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A10,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A11,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A12,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A13,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A14_WE_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A15_CAS_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A16_RAS_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A2,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A3,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A4,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A5,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A6,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A7,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A8,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A9,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_ACT_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_ALERT_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_BA0,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_BA1,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_BG0,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_CK0_C,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_CK0_T,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_CKE0,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_CS0_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DM2_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DM3_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ16,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ17,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ18,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ19,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ20,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ21,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ22,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ23,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ24,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ25,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ26,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ27,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ28,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ29,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ30,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ31,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQS2_C,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQS2_T,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQS3_C,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQS3_T,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_ODT0,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_RESET_N,us_ddr4_hi,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A0,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A1,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A10,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A11,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A12,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A13,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A14_WE_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A15_CAS_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A16_RAS_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A2,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A3,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A4,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A5,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A6,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A7,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A8,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A9,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_ACT_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_ALERT_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_BA0,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_BA1,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_BG0,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_CK0_C,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_CK0_T,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_CKE0,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_CS0_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DM0_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DM1_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ0,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ1,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ10,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ11,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ12,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ13,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ14,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ15,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ2,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ3,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ4,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ5,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ6,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ7,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ8,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQ9,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQS0_C,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQS0_T,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQS1_C,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_DQS1_T,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_ODT0,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_RESET_N,us_ddr4_lo,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A0,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A1,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A10,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A11,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A12,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A13,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A2,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A3,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A4,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A5,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A6,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A7,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A8,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+DDR4_A9,us_ddr4_term,single,Default,,,,,,,level=1.2V; deferred: us_ddr4_ctrl
+PG_1V8,us_ddr4_term,single,Default,,,,,,,level=1.8V; deferred: us_power_buck_1v8
+EMMC_CLK,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_CMD,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_DATA0,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_DATA1,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_DATA2,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_DATA3,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_DATA4,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_DATA5,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_DATA6,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_DATA7,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+EMMC_RST_N,us_emmc,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ETH_INT_N,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ETH_LED1,us_eth_phy,single,Default,,,,,,,level=3.3V; deferred: som_j1
+ETH_LED2,us_eth_phy,single,Default,,,,,,,level=3.3V; deferred: som_j1
+ETH_MDC,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ETH_MDIO,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ETH_RST_N,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_RXD0,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_RXD1,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_RXD2,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_RXD3,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_RX_CLK,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_RX_CTL,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_TXD0,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_TXD1,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_TXD2,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_TXD3,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_TX_CLK,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+RGMII_TX_CTL,us_eth_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+GTR_CLK0_N,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+GTR_CLK0_P,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+GTR_CLK1_N,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+GTR_CLK1_P,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+GTR_CLK2_N,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+GTR_CLK2_P,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+GTR_CLK3_N,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+GTR_CLK3_P,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+PG_0V85,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_power_core_0v85
+PG_1V8,us_gtr_bank505,single,Default,,,,,,,level=1.8V; deferred: us_power_buck_1v8
+CDCI_PDN_N,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+CDCI_STAT,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+GTR_CLK0_N,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+GTR_CLK0_P,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+GTR_CLK1_N,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+GTR_CLK1_P,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+GTR_CLK2_N,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+GTR_CLK2_P,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+GTR_CLK3_N,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+GTR_CLK3_P,us_gtr_clkgen,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+BMI323_INT1,us_imu,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+JTAG_TCK_3V3,us_jtag_uart_shifters,single,Default,,,,,,,level=3.3V; deferred: som_j1
+JTAG_TDI_3V3,us_jtag_uart_shifters,single,Default,,,,,,,level=3.3V; deferred: som_j1
+JTAG_TDO_3V3,us_jtag_uart_shifters,single,Default,,,,,,,level=3.3V; deferred: som_j1
+JTAG_TMS_3V3,us_jtag_uart_shifters,single,Default,,,,,,,level=3.3V; deferred: som_j1
+PS_JTAG_1V8_TCK,us_jtag_uart_shifters,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_JTAG_1V8_TDI,us_jtag_uart_shifters,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_JTAG_1V8_TDO,us_jtag_uart_shifters,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_JTAG_1V8_TMS,us_jtag_uart_shifters,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_UART0_1V8_RX,us_jtag_uart_shifters,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_UART0_1V8_TX,us_jtag_uart_shifters,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+UART0_RX_3V3,us_jtag_uart_shifters,single,Default,,,,,,,level=3.3V; deferred: som_j1
+UART0_TX_3V3,us_jtag_uart_shifters,single,Default,,,,,,,level=3.3V; deferred: som_j1
+HD24_IO00,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO01,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO02,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO03,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO04,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO05,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO06,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO07,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO08,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO09,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO10,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO11,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO12,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO13,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO14,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO15,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO16,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO17,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO18,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO19,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO20,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO21,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO22,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD24_IO23,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO00,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO01,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO02,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO03,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO04,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO05,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO06,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO07,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO08,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO09,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO10,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO11,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO12,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO13,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO14,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO15,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO16,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO17,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD25_IO18,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO00,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO01,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO02,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO03,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO04,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO05,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO06,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO07,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO08,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO09,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO10,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO11,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO12,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO13,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO14,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO15,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO16,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO17,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO18,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO19,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO20,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO21,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO22,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD26_IO23,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD44_IO00,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD44_IO01,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD44_IO02,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD44_IO03,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD44_IO04,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j2
+HD44_IO05,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO06,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO07,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO08,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO09,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO10,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO11,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO12,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO13,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+HD44_IO14,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: som_j3
+PG_1V2,us_pl_banks_hd,single,Default,,,,,,,level=1.8V; deferred: us_power_buck_1v8_1v2
+PG_3V3_SOM,us_pl_banks_hd,single,Default,,,,,,,level=3.3V; deferred: us_power_por
+HP64_IO00,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO01,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO02,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO03,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO04,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO05,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO06,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO07,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO08,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO09,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO10,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO11,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO12,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO13,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO14,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO15,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO16,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO17,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO18,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO19,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO20,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO21,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO22,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO23,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO24,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO25,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO26,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO27,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO28,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO29,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO30,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO31,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO32,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP64_IO33,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO00,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO01,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO02,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO03,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO04,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO05,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO06,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO07,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO08,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO09,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j1
+HP65_IO10,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO11,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO12,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO13,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO14,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO15,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO16,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO17,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO18,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO19,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO20,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO21,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO22,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO23,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO24,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO25,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO26,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO27,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO28,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO29,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO30,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO31,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO32,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO33,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO34,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO35,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO36,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO37,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO38,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+HP65_IO39,us_pl_banks_hp,single,Default,,,,,,,level=1.8V; deferred: som_j3
+SC_HP64_EN,us_pl_banks_hp,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_HP65_EN,us_pl_banks_hp,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+PG_1V2,us_power_buck_1v2,single,Default,,,,,,,level=1.8V; deferred: us_ddr4_ctrl
+PG_1V8,us_power_buck_1v2,single,Default,,,,,,,level=1.8V; deferred: us_ddr4_term
+PG_0V85,us_power_buck_1v8,single,Default,,,,,,,level=1.8V; deferred: us_power_core_0v85
+PG_1V8,us_power_buck_1v8,single,Default,,,,,,,level=1.8V; deferred: us_ddr4_term
+PG_0V85,us_power_core_0v85,single,Default,,,,,,,level=1.8V; deferred: us_gtr_bank505
+SC_PWR_EN,us_power_core_0v85,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+PG_3V3_SOM,us_power_por,single,Default,,,,,,,level=3.3V; deferred: us_pl_banks_hd
+PS_POR_B,us_power_por,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+SC_POR_ALLOW,us_power_por,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+QSPI_CS_B,us_qspi_boot,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+QSPI_FBCLK,us_qspi_boot,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+QSPI_IO0,us_qspi_boot,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+QSPI_IO1,us_qspi_boot,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+QSPI_IO2,us_qspi_boot,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+QSPI_IO3,us_qspi_boot,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+QSPI_SCLK,us_qspi_boot,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ADC_VCCO13,us_shifters_ctrl,single,Default,,,,,,,level=1.65V; deferred: us_stm32_sc
+ADC_VCCO33,us_shifters_ctrl,single,Default,,,,,,,level=1.65V; deferred: us_stm32_sc
+ADC_VCCO34,us_shifters_ctrl,single,Default,,,,,,,level=0.9V; deferred: us_stm32_sc
+ADC_VCCO35,us_shifters_ctrl,single,Default,,,,,,,level=0.9V; deferred: us_stm32_sc
+DDR4_VTT_PG,us_shifters_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_ddr4_ctrl
+PS_MODE0,us_shifters_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_MODE1,us_shifters_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_MODE2,us_shifters_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_MODE3,us_shifters_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_TO_SC_WAKE,us_shifters_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_TO_SC_WAKE_3V3,us_shifters_ctrl,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_DDR4_VTT_PG,us_shifters_ctrl,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_PS_MODE0,us_shifters_ctrl,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_PS_MODE1,us_shifters_ctrl,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_PS_MODE2,us_shifters_ctrl,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_PS_MODE3,us_shifters_ctrl,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_TO_PS_IRQ,us_shifters_ctrl,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+SC_TO_PS_IRQ_3V3,us_shifters_ctrl,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+PS_SPI0_MISO,us_shifters_i2c_spi,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_SPI0_MOSI,us_shifters_i2c_spi,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_SPI0_SCLK,us_shifters_i2c_spi,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_SPI0_SS0,us_shifters_i2c_spi,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+SC_SPI0_MISO,us_shifters_i2c_spi,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_SPI0_MOSI,us_shifters_i2c_spi,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_SPI0_SCLK,us_shifters_i2c_spi,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+SC_SPI0_SS0,us_shifters_i2c_spi,single,Default,,,,,,,level=3.3V; deferred: us_stm32_sc
+ADC_VCCO13,us_stm32_sc,single,Default,,,,,,,level=1.65V; deferred: us_shifters_ctrl
+ADC_VCCO33,us_stm32_sc,single,Default,,,,,,,level=1.65V; deferred: us_shifters_ctrl
+ADC_VCCO34,us_stm32_sc,single,Default,,,,,,,level=0.9V; deferred: us_shifters_ctrl
+ADC_VCCO35,us_stm32_sc,single,Default,,,,,,,level=0.9V; deferred: us_shifters_ctrl
+PS_TO_SC_WAKE_3V3,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_ctrl
+SC_DDR4_VTT_PG,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_ctrl
+SC_HP64_EN,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_pl_banks_hp
+SC_HP65_EN,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_pl_banks_hp
+SC_POR_ALLOW,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_power_por
+SC_PS_MODE0,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_ctrl
+SC_PS_MODE1,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_ctrl
+SC_PS_MODE2,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_ctrl
+SC_PS_MODE3,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_ctrl
+SC_PWR_EN,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_power_core_0v85
+SC_SPI0_MISO,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_i2c_spi
+SC_SPI0_MOSI,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_i2c_spi
+SC_SPI0_SCLK,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_i2c_spi
+SC_SPI0_SS0,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_i2c_spi
+SC_TO_PS_IRQ_3V3,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: us_shifters_ctrl
+STM32_BOOT0,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_GPIO1,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_GPIO2,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_GPIO3,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_GPIO4,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_GPIO5,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_GPIO6,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_GPIO7,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_GPIO8,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_NRST,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_USB_CC1,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+STM32_USB_CC2,us_stm32_sc,single,Default,,,,,,,level=3.3V; deferred: som_j1
+ULPI_CLK,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_D0,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_D1,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_D2,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_D3,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_D4,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_D5,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_D6,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_D7,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_DIR,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_NXT,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+ULPI_STP,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+USB_ID,us_usb_phy,single,Default,,,,,,,level=3.3V; deferred: som_j1
+USB_RST_N,us_usb_phy,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+VBUS_OUT_EN,us_usb_phy,single,Default,,,,,,,level=3.3V; deferred: som_j1
+BMI323_INT1,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_imu
+CDCI_PDN_N,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+CDCI_STAT,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_gtr_clkgen
+EMMC_CLK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_CMD,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_DATA0,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_DATA1,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_DATA2,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_DATA3,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_DATA4,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_DATA5,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_DATA6,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_DATA7,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+EMMC_RST_N,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_emmc
+ETH_INT_N,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+ETH_MDC,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+ETH_MDIO,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+ETH_RST_N,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+PS_DONE_PU,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_pwr
+PS_INIT_B_PU,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_pwr
+PS_JTAG_1V8_TCK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_jtag_uart_shifters
+PS_JTAG_1V8_TDI,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_jtag_uart_shifters
+PS_JTAG_1V8_TDO,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_jtag_uart_shifters
+PS_JTAG_1V8_TMS,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_jtag_uart_shifters
+PS_MIO36_1V8,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: som_j1
+PS_MIO37_1V8,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: som_j1
+PS_MIO38_CAN0_TX,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: som_j1
+PS_MODE0,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_ctrl
+PS_MODE1,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_ctrl
+PS_MODE2,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_ctrl
+PS_MODE3,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_ctrl
+PS_POR_B,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_power_por
+PS_PROG_B_PU,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_pwr
+PS_REF_CLK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_pwr
+PS_SPI0_MISO,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_i2c_spi
+PS_SPI0_MOSI,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_i2c_spi
+PS_SPI0_SCLK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_i2c_spi
+PS_SPI0_SS0,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_i2c_spi
+PS_SRST_B,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_pwr
+PS_TO_SC_WAKE,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_ctrl
+PS_UART0_1V8_RX,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_jtag_uart_shifters
+PS_UART0_1V8_TX,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_jtag_uart_shifters
+QSPI_CS_B,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_qspi_boot
+QSPI_FBCLK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_qspi_boot
+QSPI_IO0,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_qspi_boot
+QSPI_IO1,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_qspi_boot
+QSPI_IO2,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_qspi_boot
+QSPI_IO3,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_qspi_boot
+QSPI_SCLK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_qspi_boot
+RGMII_RXD0,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_RXD1,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_RXD2,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_RXD3,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_RX_CLK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_RX_CTL,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_TXD0,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_TXD1,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_TXD2,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_TXD3,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_TX_CLK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+RGMII_TX_CTL,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_eth_phy
+SC_TO_PS_IRQ,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_shifters_ctrl
+ULPI_CLK,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_D0,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_D1,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_D2,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_D3,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_D4,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_D5,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_D6,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_D7,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_DIR,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_NXT,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+ULPI_STP,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+USB_RST_N,us_zynq_ps_mio,single,Default,,,,,,,level=1.8V; deferred: us_usb_phy
+PS_DONE_PU,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_INIT_B_PU,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_MODE0,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_MODE1,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_MODE2,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_MODE3,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_PROG_B_PU,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_REF_CLK,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_SRST_B,us_zynq_ps_pwr,single,Default,,,,,,,level=1.8V; deferred: us_zynq_ps_mio
+PS_I2C0_SCL,us_gtr_clkgen,i2c,I2C,,,,,,,bus=PS_I2C0; speed=400000Hz; level=1.8V; deferred: us_zynq_ps_mio
+PS_I2C0_SDA,us_gtr_clkgen,i2c,I2C,,,,,,,bus=PS_I2C0; speed=400000Hz; level=1.8V; deferred: us_zynq_ps_mio
+PS_I2C0_SCL,us_imu,i2c,I2C,,,,,,,bus=PS_I2C0; speed=400000Hz; level=1.8V; deferred: us_zynq_ps_mio
+PS_I2C0_SDA,us_imu,i2c,I2C,,,,,,,bus=PS_I2C0; speed=400000Hz; level=1.8V; deferred: us_zynq_ps_mio
+PS_I2C1_SCL,us_shifters_i2c_spi,i2c,I2C,,,,,,,bus=PS_I2C1; speed=400000Hz; level=1.8V; deferred: us_zynq_ps_mio
+PS_I2C1_SDA,us_shifters_i2c_spi,i2c,I2C,,,,,,,bus=PS_I2C1; speed=400000Hz; level=1.8V; deferred: us_zynq_ps_mio
+SC_I2C1_SCL,us_shifters_i2c_spi,i2c,I2C,,,,,,,bus=SC_I2C1; speed=400000Hz; level=3.3V; deferred: us_stm32_sc
+SC_I2C1_SDA,us_shifters_i2c_spi,i2c,I2C,,,,,,,bus=SC_I2C1; speed=400000Hz; level=3.3V; deferred: us_stm32_sc
+SC_I2C1_SCL,us_stm32_sc,i2c,I2C,,,,,,,bus=SC_I2C1; speed=400000Hz; level=3.3V; deferred: us_shifters_i2c_spi
+SC_I2C1_SDA,us_stm32_sc,i2c,I2C,,,,,,,bus=SC_I2C1; speed=400000Hz; level=3.3V; deferred: us_shifters_i2c_spi
+STM32_I2C2_SCL,us_stm32_sc,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; level=3.3V; deferred: som_j1
+STM32_I2C2_SDA,us_stm32_sc,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; level=3.3V; deferred: som_j1
+PS_I2C0_SCL,us_zynq_ps_mio,i2c,I2C,,,,,,,bus=PS_I2C0; speed=400000Hz; level=1.8V; deferred: us_gtr_clkgen
+PS_I2C0_SDA,us_zynq_ps_mio,i2c,I2C,,,,,,,bus=PS_I2C0; speed=400000Hz; level=1.8V; deferred: us_gtr_clkgen
+PS_I2C1_SCL,us_zynq_ps_mio,i2c,I2C,,,,,,,bus=PS_I2C1; speed=400000Hz; level=1.8V; deferred: us_shifters_i2c_spi
+PS_I2C1_SDA,us_zynq_ps_mio,i2c,I2C,,,,,,,bus=PS_I2C1; speed=400000Hz; level=1.8V; deferred: us_shifters_i2c_spi
+PS_I2C0_SCL,us_zynq_ps_pwr,i2c,I2C,,,,,,,bus=PS_I2C0; level=1.8V; deferred: us_zynq_ps_mio
+PS_I2C0_SDA,us_zynq_ps_pwr,i2c,I2C,,,,,,,bus=PS_I2C0; level=1.8V; deferred: us_zynq_ps_mio
+SDIO_CLK,som_j1,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V
+SDIO_CMD,som_j1,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V
+SDIO_D0,som_j1,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V
+SDIO_D1,som_j1,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V
+SDIO_D2,som_j1,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V
+SDIO_D3,som_j1,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V
+SDIO_CLK,us_zynq_ps_mio,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V; deferred: som_j1
+SDIO_CMD,us_zynq_ps_mio,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V; deferred: som_j1
+SDIO_D0,us_zynq_ps_mio,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V; deferred: som_j1
+SDIO_D1,us_zynq_ps_mio,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V; deferred: som_j1
+SDIO_D2,us_zynq_ps_mio,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V; deferred: som_j1
+SDIO_D3,us_zynq_ps_mio,sd_bus,SD_1V8,,,,,BUS:SDIO,2.5,bus=SDIO; level=1.8V; deferred: som_j1

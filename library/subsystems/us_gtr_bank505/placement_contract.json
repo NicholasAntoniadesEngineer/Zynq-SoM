@@ -1,0 +1,117 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_gtr_bank505",
+  "sheet": "us_gtr_bank505",
+  "citations": [
+    "AMD/Xilinx UG583 / UG1085 PS-GTR Bank 505 Clocking Guidelines",
+    "TI TLV757P & TPS7A20 LDO Datasheets",
+    "TI SBVS389 (TPS7A20 low-noise LDO)",
+    "TI SBVS345 (TPS745 adjustable LDO)"
+  ],
+  "roles": {
+    "R1": "gtr_rref",
+    "C1": "gtr_0v85_bulk",
+    "C2": "gtr_0v85_hf",
+    "C4": "gtr_1v8_bulk",
+    "C5": "gtr_1v8_hf",
+    "U3": "ldo_1v8_gtr",
+    "U4": "ldo_0v85_gtr",
+    "C7": "u5_cin",
+    "C10": "u4_cin",
+    "R6": "u4_fb_top",
+    "R7": "u4_fb_bot",
+    "C11": "ac_couple",
+    "C12": "ac_couple",
+    "C13": "ac_couple",
+    "C14": "ac_couple",
+    "C15": "ac_couple",
+    "C16": "ac_couple",
+    "C17": "ac_couple",
+    "C18": "ac_couple"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "members": [
+        "R1"
+      ],
+      "max_mm": 8.0,
+      "same_side": true,
+      "basis": "UG583 499R 1% PS_MGTRREF resistor close to Bank 505 ball F22 (4.8mm BGA inset)|judgment:8.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "members": [
+        "C1",
+        "C2"
+      ],
+      "max_mm": 6.0,
+      "basis": "UG583 +0V85_GTR PS_MGTRAVCC decoupling near B22/D22 (B.Cu allowed)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "members": [
+        "C4",
+        "C5"
+      ],
+      "max_mm": 6.0,
+      "basis": "UG583 +1V8_GTR PS_MGTRAVTT decoupling near A23/C23/D25/E23 (B.Cu allowed)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U4",
+      "anchor_pins": [
+        "6"
+      ],
+      "members": [
+        "C10"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "SBVS345 TPS74501 input bypass tight to IN pin 6|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U4",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "R6",
+        "R7"
+      ],
+      "max_mm": 4.0,
+      "same_side": true,
+      "basis": "SBVS345 TPS74501 FB divider close to FB pin 2|judgment:4.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "anchor_pins": [
+        "1"
+      ],
+      "members": [
+        "C7"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "SBVS389 TPS7A2018 input bypass tight to IN pin 1|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "members": [
+        "U4"
+      ],
+      "max_mm": 10.0,
+      "same_side": true,
+      "basis": "PS-GTR LDOs U1 (+1V8_GTR) and U2 (+0V85_GTR) paired compactly (<=1.0mm B.Cu eligible)|judgment:10.0"
+    }
+  ],
+  "stage_order": [
+    "U3"
+  ]
+}

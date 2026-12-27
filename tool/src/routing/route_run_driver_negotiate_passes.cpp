@@ -6,15 +6,23 @@
 
 namespace schgen::route::run_detail {
 
-constexpr NamedConstant relax_width_pass{"relax_width_pass", 2, "round", "policy",
+constexpr NamedConstant relax_width_pass{"relax_width_pass", 1, "round", "policy",
     "zero-based PathFinder negotiation round at which firm_by_rule width-locking relaxes for non-resumed tracks so narrow open nets can negotiate past wider tracks before endgame"};
 constexpr NamedConstant endgame_max_open_links{"endgame_max_open_links", 32, "links", "policy",
     "maximum remaining open connections eligible for per-net endgame rip-up passes so orders with a broken high-fanout net do not stall"};
-[[maybe_unused]] constexpr std::array route_run_driver_negotiate_passes_local_registry{relax_width_pass, endgame_max_open_links};
+constexpr NamedConstant rip_cap_escalate_min_opens{"rip_cap_escalate_min_opens", 20, "nets", "policy",
+    "minimum open net count in a PathFinder negotiation round above which the per-exchange rip cap escalates progressively with round index"};
+constexpr NamedConstant rip_cap_step{"rip_cap_step", 4, "nets", "policy",
+    "per-round increment added to the base rip cap when open net count exceeds rip_cap_escalate_min_opens"};
+constexpr NamedConstant rip_cap_max{"rip_cap_max", 16, "nets", "policy",
+    "maximum per-exchange rip cap reached by progressive escalation during high-open-count PathFinder negotiation rounds"};
+[[maybe_unused]] constexpr std::array route_run_driver_negotiate_passes_local_registry{
+    relax_width_pass, endgame_max_open_links, rip_cap_escalate_min_opens, rip_cap_step, rip_cap_max};
 
 void init_negotiation_talks(DriverContext& ctx, RunSetup& talks) {
     talks = ctx.setup;
     talks.negotiate = true;
+    talks.search.guide = nullptr;
     if (!ctx.loaded_ckpt || !ctx.loaded_ckpt->has_congestion) {
         for (const State& st : ctx.states)
             if (st.planned_rail) ctx.tolls[static_cast<std::size_t>(st.job.net)] += constants::rail_negotiate_toll.value;
@@ -42,6 +50,50 @@ void retry_open_nets_non_regressive(DriverContext& ctx, const RunSetup& talks) {
             ctx.world.rollback(mark);
             st = plain;
             ctx.lanes_dirty = true;
+        }
+    }
+}
+
+static bool moved_overlaps_since(const NegotiationState& neg, std::size_t since_clock, const Box& box) {
+    return std::any_of(neg.moved_log.begin(), neg.moved_log.end(), [&](const Moved& entry) {
+        return entry.when > since_clock && layout::overlaps(entry.box, box);
+    });
+}
+
+static std::optional<Box> open_net_retry_box(const DriverContext& ctx, const State& st, Nm margin) {
+    std::optional<Box> box;
+    for (const Terminal& term : st.job.terminals) bound_items(ctx.world, term.items, box);
+    bound_items(ctx.world, st.items, box);
+    bound_items(ctx.world, st.wall_items, box);
+    if (box) box = layout::grown(*box, margin);
+    return box;
+}
+
+static void retry_open_nets_tracked(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
+                                    std::size_t since_clock, bool use_settled) {
+    if (neg.clock == since_clock) return;
+    for (std::size_t idx = 0; idx < ctx.states.size(); ++idx) {
+        State& st = ctx.states[idx];
+        if (!open_state(st)) continue;
+        if (use_settled) {
+            const auto settled = neg.settled_fail.find(idx);
+            if (settled != neg.settled_fail.end() && !moved_overlaps_since(neg, settled->second.when, settled->second.box))
+                continue;
+        } else {
+            const std::optional<Box> box = open_net_retry_box(ctx, st, talks.search.margin);
+            if (box && !moved_overlaps_since(neg, since_clock, *box)) continue;
+        }
+        const std::size_t mark = ctx.world.mark();
+        const State plain = st;
+        route_with_lanes(ctx, talks, st, false);
+        if (st.outcome.joined < plain.outcome.joined) {
+            ctx.world.rollback(mark);
+            st = plain;
+            ctx.lanes_dirty = true;
+        } else if (st.outcome.joined > plain.outcome.joined) {
+            std::optional<Box> changed;
+            bound_items(ctx.world, st.items, changed);
+            if (changed) neg.moved_log.push_back({++neg.clock, *changed});
         }
     }
 }
@@ -180,9 +232,15 @@ static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, con
         for (const std::size_t idx : open_now) queued[idx] = 1;
         std::vector<std::size_t> requeues(ctx.states.size(), 0);
         std::size_t pass_ripped = 0;
-        if (!run_negotiate_queue(ctx, neg, talks, round, rip_most_cap, max_requeue, true, relax_width, queue, queued, requeues, pass_ripped))
+        const std::size_t round_clock = neg.clock;
+        const std::size_t escalate_min = static_cast<std::size_t>(rip_cap_escalate_min_opens.value);
+        const std::size_t round_rip_cap = open_now.size() > escalate_min
+            ? std::min(static_cast<std::size_t>(rip_cap_max.value),
+                       rip_most_cap + round * static_cast<std::size_t>(rip_cap_step.value))
+            : rip_most_cap;
+        if (!run_negotiate_queue(ctx, neg, talks, round, round_rip_cap, max_requeue, true, relax_width, queue, queued, requeues, pass_ripped))
             return false;
-        retry_open_nets_non_regressive(ctx, talks);
+        retry_open_nets_tracked(ctx, neg, talks, round_clock, true);
         if (!evaluate_pathfinder_pass(ctx, round, pass_mark, pass_had, pass_faults, pass_states, pass_ripped, stalled_passes))
             break;
     }
@@ -213,9 +271,10 @@ static bool run_endgame_passes(DriverContext& ctx, NegotiationState& neg, const 
             queued[failed] = 1;
             std::vector<std::size_t> requeues(ctx.states.size(), 0);
             std::size_t local_ripped = 0;
+            const std::size_t attempt_clock = neg.clock;
             if (!run_negotiate_queue(ctx, neg, talks, ctx.setup.passes + end_round, end_cap, end_requeue, false, true, queue, queued, requeues, local_ripped))
                 return false;
-            retry_open_nets_non_regressive(ctx, talks);
+            retry_open_nets_tracked(ctx, neg, talks, attempt_clock, false);
             if (accept_or_rollback_monotonic(ctx, snap, total_links, local_ripped, "endgame round " + std::to_string(end_round + 1), failed))
                 ++round_gained;
         }
@@ -252,11 +311,12 @@ static bool run_relaxed_dam_endgame(DriverContext& ctx, NegotiationState& neg, R
             std::vector<char> queued(ctx.states.size(), 0);
             queued[failed] = 1;
             std::vector<std::size_t> requeues(ctx.states.size(), 0);
+            const std::size_t attempt_clock = neg.clock;
             if (!run_negotiate_queue(ctx, neg, talks, ctx.setup.passes + end_rounds, end_cap, end_requeue, false, true, queue, queued, requeues, local_ripped)) {
                 talks.search.strict_dam = prev_strict;
                 return false;
             }
-            retry_open_nets_non_regressive(ctx, talks);
+            retry_open_nets_tracked(ctx, neg, talks, attempt_clock, false);
         } else {
             RunSetup relaxed = ctx.setup;
             relaxed.search.strict_dam = false;
@@ -292,6 +352,7 @@ bool run_negotiation_stage(DriverContext& ctx, RunSetup& talks) {
             if (!run_endgame_passes(ctx, neg, talks, is_doomed_net)) return false;
             if (!run_relaxed_dam_endgame(ctx, neg, talks, is_doomed_net)) return false;
             if (!run_caged_recovery_stage(ctx, neg, talks, is_doomed_net)) return false;
+            if (!run_local_neighborhood_stage(ctx, neg, talks, is_doomed_net)) return false;
         }
     }
     record_stage(ctx, "negotiation rounds", joined_now(ctx));

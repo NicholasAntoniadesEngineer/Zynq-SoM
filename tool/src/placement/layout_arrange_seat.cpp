@@ -132,22 +132,26 @@ bool seat_less(const Seat& a, const Seat& b) {
 bool try_seat_direct(Kernel& kernel, const std::vector<Block>& blocks,
                      const std::vector<std::pair<std::size_t, Option>>& options, std::vector<Seat> seats,
                      std::size_t tries, std::string* why) {
-    const auto moves_at = [&](const Seat& seat) {
-        return moves_of(blocks[options[seat.option].first], options[seat.option].second, seat.by);
+    std::vector<Move> moves_buf;
+    const auto fill_moves = [&](const Seat& seat) -> const std::vector<Move>& {
+        moves_into(blocks[options[seat.option].first], options[seat.option].second, seat.by, moves_buf);
+        return moves_buf;
     };
     const std::size_t limit = std::min(seats.size(), tries);
     sort_top_seats(seats, limit);
     for (std::size_t index = 0; index < limit; ++index)
-        if (kernel.move_many(moves_at(seats[index]))) return true;
-    if (why) *why = seats.empty() ? "no room" : refusal(kernel, moves_at(seats.front()));
+        if (kernel.move_many(fill_moves(seats[index]))) return true;
+    if (why) *why = seats.empty() ? "no room" : refusal(kernel, fill_moves(seats.front()));
     return false;
 }
 
 bool try_seat_by_turn(Kernel& kernel, const std::vector<Block>& blocks,
                       const std::vector<std::pair<std::size_t, Option>>& options, std::vector<Seat> seats,
                       std::size_t tries, std::string* why) {
-    const auto moves_at = [&](const Seat& seat) {
-        return moves_of(blocks[options[seat.option].first], options[seat.option].second, seat.by);
+    std::vector<Move> moves_buf;
+    const auto fill_moves = [&](const Seat& seat) -> const std::vector<Move>& {
+        moves_into(blocks[options[seat.option].first], options[seat.option].second, seat.by, moves_buf);
+        return moves_buf;
     };
     std::array<std::vector<Seat>, turn_count> by_turn;
     for (const Seat& seat : seats) by_turn[seat.option % static_cast<std::size_t>(turn_count)].push_back(seat);
@@ -161,7 +165,7 @@ bool try_seat_by_turn(Kernel& kernel, const std::vector<Block>& blocks,
     std::array<std::size_t, turn_count> cursor{};
     const auto evaluate = [&](const Seat& seat) {
         ++tried;
-        if (!kernel.move_many(moves_at(seat))) return false;
+        if (!kernel.move_many(fill_moves(seat))) return false;
         ++legal;
         const Nm pulled = kernel.pulled_length(), routed = kernel.routed_length();
         if (!best || std::tie(pulled, routed) < std::tie(best_pulled, best_routed)) {
@@ -186,13 +190,13 @@ bool try_seat_by_turn(Kernel& kernel, const std::vector<Block>& blocks,
         if (!pick) break;
         evaluate(by_turn[*pick][cursor[*pick]++]);
     }
-    if (best && kernel.move_many(moves_at(*best))) return true;
+    if (best && kernel.move_many(fill_moves(*best))) return true;
     kernel.restore(before);
     if (why) {
         std::optional<Seat> first_seat;
         for (const auto& bucket : by_turn)
             if (!bucket.empty() && (!first_seat || seat_less(bucket.front(), *first_seat))) first_seat = bucket.front();
-        *why = !first_seat ? "no room" : refusal(kernel, moves_at(*first_seat));
+        *why = !first_seat ? "no room" : refusal(kernel, fill_moves(*first_seat));
     }
     return false;
 }

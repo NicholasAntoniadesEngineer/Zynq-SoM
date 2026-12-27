@@ -1,6 +1,7 @@
 #pragma once
 
 #include "route_run_internal.hpp"
+#include "route_run_state_internal.hpp"
 
 #include "schgen/route_checkpoint.hpp"
 #include "schgen/route_global.hpp"
@@ -123,6 +124,7 @@ struct AttemptCtx {
     std::map<std::size_t, std::size_t> term_attempts;
     std::map<std::size_t, std::size_t> term_self_pierce;
     std::optional<std::size_t> prev_plane_pin;
+    ClearDeadCache clear_dead{};
 };
 
 struct DriverContext {
@@ -159,6 +161,7 @@ struct DriverContext {
     std::map<std::string, std::size_t> lifts;
     std::map<int, std::size_t> index_of;
     std::vector<PairReturnRecord> pair_returns;
+    std::size_t lanes_epoch = 0;
 };
 
 struct DriverSnapshot {
@@ -187,7 +190,8 @@ const std::string& net_name(const DriverContext& ctx, std::size_t index);
 void init_active_lanes(DriverContext& ctx, const std::vector<Lane>& source_lanes);
 void rebuild_active_lanes(DriverContext& ctx);
 void refresh_lanes_for(DriverContext& ctx, std::size_t s_idx);
-void route_with_lanes(DriverContext& ctx, const RunSetup& base, State& state, bool senses_only, bool multi_via_only = false);
+void route_with_lanes(DriverContext& ctx, const RunSetup& base, State& state, bool senses_only,
+                      bool multi_via_only = false, ClearDeadCache* clear_dead = nullptr);
 std::string first_hard_fault(const CheckReport& judged);
 std::pair<std::size_t, std::size_t> faults_now(DriverContext& ctx);
 std::pair<std::size_t, std::size_t> faults_at_start(DriverContext& ctx);
@@ -244,6 +248,8 @@ bool run_negotiation_stage(DriverContext& ctx, RunSetup& talks);
 
 bool run_caged_recovery_stage(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
                               const std::function<bool(const State&)>& doomed_fixed_only);
+bool run_local_neighborhood_stage(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
+                                  const std::function<bool(const State&)>& doomed_fixed_only);
 void collect_caged_probes(const SearchResult& sr, std::vector<Item>& collected_pour_probes);
 bool try_saturated_pour_reinforcement(DriverContext& ctx, const RunSetup& talks, std::size_t caged_round, std::size_t failed,
                                       std::optional<std::size_t> target_term, const std::vector<std::size_t>& hard_firm,

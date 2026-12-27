@@ -1,3 +1,4 @@
+#include "schgen/perf_config.hpp"
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_board.hpp"
 #include "schgen/route_branch.hpp"
@@ -11,6 +12,7 @@
 #include "schgen/route_search.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <future>
 #include <iomanip>
 #include <iostream>
@@ -2330,6 +2332,140 @@ void pour_guard_unwinds_saturated_feed_to_new_stitch_via() {
             "after reland adds same-net stitch via to saturated feed pin, PourGuard::admits unwinds begin > 0 paths to stitch via and admits foreign via");
 }
 
+Board make_global_parity_board() {
+    using namespace fixture;
+    const Nm outer_cu = 35000, inner_cu = 17500, core = 100000, bulk_gap = 500000;
+    const Nm void_x0 = 231 * unit / 10, void_x1 = 357 * unit / 10;
+    const int rail_a = 4, gnd = 5, wall_net = 6;
+    Board board = board_of(4, false);
+    board.outline = {0, 0, 60 * unit, 40 * unit};
+    board.nets = {
+        {"WIDE", 0, false}, {"BOUND", 0, true}, {"VOID_OK", 0, true}, {"WIDE_BOUND", 0, true},
+        {"RAIL_A", 0, false}, {"GND", 0, false}, {"WALL", 0, false},
+    };
+    board.references = {gnd};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, core},
+        {"In1.Cu", LayerKind::plane, rail_a,
+         {{rail_a, {{unit, unit}, {59 * unit, unit}, {59 * unit, 39 * unit}, {unit, 39 * unit}}, 0, clearance, track_width, 0}},
+         {{void_x0, unit, void_x1, 27 * unit}}, inner_cu, bulk_gap},
+        {"In2.Cu", LayerKind::plane, gnd,
+         {{gnd, {{0, 0}, {60 * unit, 0}, {60 * unit, 40 * unit}, {0, 40 * unit}}, 0, clearance, track_width, 0}},
+         {}, inner_cu, core},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+    };
+    board.fixed = {
+        pad(0, {6 * unit, 32 * unit}, "W.1", 0, 0), pad(0, {54 * unit, 32 * unit}, "W.2", 0, 0),
+        pad(0, {30 * unit, 35 * unit}, "W.3", 0, 0), pad(0, {44 * unit, 36 * unit}, "W.4", 0, 0),
+        pad(1, {6 * unit, 10 * unit}, "B.1", 0, 0), pad(1, {54 * unit, 10 * unit}, "B.2", 0, 0),
+        pad(1, {54 * unit, 14 * unit}, "B.3", 0, 0),
+        pad(2, {6 * unit, 14 * unit}, "V.1", 0, 0), pad(2, {30 * unit, 14 * unit}, "V.2", 0, 0),
+        pad(2, {54 * unit, 14 * unit}, "V.3", 0, 0),
+        pad(3, {6 * unit, 18 * unit}, "WB.1", 0, 0), pad(3, {54 * unit, 18 * unit}, "WB.2", 0, 0),
+        pad(3, {46 * unit, 20 * unit}, "WB.3", 0, 0),
+    };
+    for (Nm y = 28 * unit; y <= 39 * unit; y += wall_step)
+        if (y < 32 * unit || y > 33 * unit)
+            board.fixed.push_back(pad(wall_net, {20 * unit, y}, "FW." + std::to_string(y / wall_step), 0, 0));
+    board.validate();
+    return board;
+}
+
+void global_plan_wide_multivia_bound_and_void_parity() {
+    using namespace fixture;
+    const Board board = make_global_parity_board();
+    const World world(board);
+    const std::vector<GlobalNet> nets{
+        {0, false, {{{6 * unit, 32 * unit}, 0, 0}, {{54 * unit, 32 * unit}, 0, 0}, {{30 * unit, 35 * unit}, 0, 0}, {{44 * unit, 36 * unit}, 0, 0}}, 3 * track_width, 2 * clearance, 3, false},
+        {1, false, {{{6 * unit, 10 * unit}, 0, 0}, {{54 * unit, 10 * unit}, 0, 0}, {{54 * unit, 14 * unit}, 0, 0}}, track_width, clearance, 1, true},
+        {2, false, {{{6 * unit, 14 * unit}, 0, 0}, {{30 * unit, 14 * unit}, 0, 0}, {{54 * unit, 14 * unit}, 0, 0}}, track_width, clearance, 1, true},
+        {3, false, {{{6 * unit, 18 * unit}, 0, 0}, {{54 * unit, 18 * unit}, 0, 0}, {{46 * unit, 20 * unit}, 0, 0}}, 2 * track_width, clearance, 2, true},
+    };
+    GlobalPlan seq_plan;
+    {
+        schgen::ScopedThreadBudget one(1);
+        seq_plan = plan_global(world, nets, via_length);
+    }
+    GlobalPlan par_plan;
+    {
+        schgen::ScopedThreadBudget four(4);
+        par_plan = plan_global(world, nets, via_length);
+    }
+    require(seq_plan.report.text == par_plan.report.text, "parallel global measure matches single-threaded report text identically");
+    require(seq_plan.report.overuse == par_plan.report.overuse, "parallel global measure matches single-threaded overuse history identically");
+    require(seq_plan.report.vias == par_plan.report.vias, "parallel global measure matches single-threaded via count identically");
+    require(seq_plan.guide.nodes == par_plan.guide.nodes, "parallel global measure matches single-threaded guide nodes identically");
+    for (const GlobalNet& net : nets)
+        for (const GlobalPin& pin : net.pins)
+            require(par_plan.guide.holds(net.net, pin.at, 0), "global plan holds every pin for wide, multi-via, bound, and void nets");
+    const Point bound_void_pt{30 * unit, 10 * unit};
+    require(!par_plan.guide.holds(1, bound_void_pt, 0) && par_plan.guide.holds(1, bound_void_pt, 3),
+            "bound net detours onto solid-reference B.Cu instead of crossing unowned plane void on F.Cu");
+    require(par_plan.guide.holds(2, {26 * unit, 14 * unit}, 0) && par_plan.guide.holds(2, {34 * unit, 14 * unit}, 0),
+            "bound net owning pad inside plane void stays on F.Cu across its void");
+    const Point wide_void_pt{30 * unit, 18 * unit};
+    require(!par_plan.guide.holds(3, wide_void_pt, 0) && par_plan.guide.holds(3, wide_void_pt, 3),
+            "wide multi-via bound net detours onto solid-reference B.Cu across unowned plane void");
+}
+
+void plane_grid_concurrent_region_and_cell_uniform_stress() {
+    using namespace fixture;
+    Layer plane{"In1.Cu", LayerKind::plane, 0};
+    plane.regions = {
+        {0, {{2 * unit, 2 * unit}, {20 * unit, 2 * unit}, {24 * unit, 28 * unit}, {2 * unit, 28 * unit}}, 0},
+        {1, {{20 * unit, 2 * unit}, {38 * unit, 2 * unit}, {38 * unit, 28 * unit}, {24 * unit, 28 * unit}}, 0},
+        {2, {{10 * unit, 10 * unit}, {26 * unit, 10 * unit}, {26 * unit, 18 * unit}, {10 * unit, 18 * unit}}, 2},
+    };
+    const PlaneGrid ref(plane, outline);
+    std::vector<Point> pts;
+    for (Nm y = unit; y < outline.y1; y += unit / 2)
+        for (Nm x = unit; x < outline.x1; x += unit / 2) pts.push_back({x, y});
+    std::vector<std::optional<std::size_t>> ref_regions;
+    ref_regions.reserve(pts.size());
+    for (const Point& pt : pts) ref_regions.push_back(ref.region_at(plane, pt));
+    const Nm cols = ref.columns(), rows = ref.rows();
+    std::vector<std::pair<bool, std::int32_t>> ref_cells;
+    ref_cells.reserve(static_cast<std::size_t>(cols * rows));
+    for (Nm r = 0; r < rows; ++r)
+        for (Nm c = 0; c < cols; ++c) {
+            std::int32_t rid = 0;
+            const bool ok = ref.cell_uniform(plane, c, r, rid);
+            ref_cells.emplace_back(ok, rid);
+        }
+    constexpr std::size_t threads = 8, rounds = 4;
+    for (std::size_t round = 0; round < rounds; ++round) {
+        const PlaneGrid shared(plane, outline);
+        std::atomic<std::size_t> ready{0};
+        std::vector<std::future<bool>> futures;
+        futures.reserve(threads);
+        for (std::size_t t = 0; t < threads; ++t) {
+            futures.push_back(std::async(std::launch::async, [&, t]() {
+                ready.fetch_add(1, std::memory_order_acq_rel);
+                while (ready.load(std::memory_order_acquire) < threads) {}
+                const std::size_t total_pts = pts.size();
+                for (std::size_t k = 0; k < total_pts; ++k) {
+                    const std::size_t idx = (t % 2 == 0) ? ((k + t * 17) % total_pts) : (total_pts - 1 - ((k + t * 13) % total_pts));
+                    if (shared.region_at(plane, pts[idx]) != ref_regions[idx]) return false;
+                }
+                const std::size_t total_cells = ref_cells.size();
+                for (std::size_t k = 0; k < total_cells; ++k) {
+                    const std::size_t idx = (t % 2 == 0) ? ((k + t * 19) % total_cells) : (total_cells - 1 - ((k + t * 11) % total_cells));
+                    std::int32_t rid = 0;
+                    const bool ok = shared.cell_uniform(plane, static_cast<Nm>(idx % static_cast<std::size_t>(cols)),
+                                                        static_cast<Nm>(idx / static_cast<std::size_t>(cols)), rid);
+                    if (ok != ref_cells[idx].first || rid != ref_cells[idx].second) return false;
+                }
+                return true;
+            }));
+        }
+        for (std::future<bool>& fut : futures)
+            require(fut.get(), "concurrent PlaneGrid::region_at and cell_uniform match sequential reference exactly");
+        PlaneGrid copied = shared;
+        for (std::size_t i = 0; i < pts.size(); ++i)
+            require(copied.region_at(plane, pts[i]) == ref_regions[i], "copied PlaneGrid preserves populated AtomicCell regions");
+    }
+}
+
 }
 
 int main() {
@@ -2375,6 +2511,8 @@ int main() {
         held_corridors_protects_single_layer_net_and_accumulates_witnesses();
         pour_rails_moves_poured_rail_on_planned_only_sense_refusal();
         pour_guard_unwinds_saturated_feed_to_new_stitch_via();
+        global_plan_wide_multivia_bound_and_void_parity();
+        plane_grid_concurrent_region_and_cell_uniform_stress();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

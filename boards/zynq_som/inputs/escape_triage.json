@@ -1,0 +1,80 @@
+{
+  "schema": "schgen.escape_triage/1",
+  "rules": [
+    {
+      "pattern": "DDR4_(CK0|DQS[0-3])_[TC]",
+      "class": "GENUINE",
+      "note": "DDR4-2400 differential clock and byte-lane strobes (80 ohm diff, tight intra-pair skew)"
+    },
+    {
+      "pattern": "GTR_CLK[0-3](_AC)?_[PN]",
+      "class": "GENUINE",
+      "note": "PS-GTR reference clock pairs from CDCI6214 to Bank 505 (100 ohm diff)"
+    },
+    {
+      "pattern": "ETH_PHY_MDI[0-3]_[PN]",
+      "class": "GENUINE",
+      "note": "1000BASE-T Gigabit Ethernet MDI pairs from RTL8211FI to DF40C J1 (100 ohm diff)"
+    },
+    {
+      "pattern": "USB_D[+-]",
+      "class": "GENUINE",
+      "note": "USB 2.0 HS 480 Mbps pair from USB3320C to DF40C J1 (90 ohm diff)"
+    },
+    {
+      "pattern": "STM32_USB_D_[PN]",
+      "class": "MODERATE",
+      "note": "STM32G431 USB 2.0 FS 12 Mbps device pair to DF40C J1 (90 ohm diff)"
+    },
+    {
+      "pattern": "DDR4_(DQ\\d+|DM[0-3]_N|A\\d+(_[A-Z]+_N)?|BA[01]|BG0|ACT_N|CS0_N|CKE0|ODT0)",
+      "class": "MODERATE",
+      "note": "DDR4-2400 40 ohm single-ended data and fly-by address/command/control lines"
+    },
+    {
+      "pattern": "RGMII_(TX|RX)(D[0-3]|_CLK|_CTL)",
+      "class": "MODERATE",
+      "note": "RGMII 125 MHz DDR 1.8 V bus between Zynq PS Bank 502 and RTL8211FI (50 ohm SE)"
+    },
+    {
+      "pattern": "ULPI_(CLK|DIR|NXT|STP|D[0-7])",
+      "class": "MODERATE",
+      "note": "ULPI 60 MHz 1.8 V bus between Zynq PS Bank 502 and USB3320C (50 ohm SE)"
+    },
+    {
+      "pattern": "EMMC_(CLK|CMD|DATA[0-7])",
+      "class": "MODERATE",
+      "note": "eMMC 5.1 HS200 1.8 V 8-bit bus between Zynq PS Bank 500 and KLM8G1GETF (50 ohm SE)"
+    },
+    {
+      "pattern": "QSPI_(SCLK|FBCLK|IO[0-3]|CS_B)",
+      "class": "MODERATE",
+      "note": "Quad-SPI 1.8 V boot flash bus between Zynq PS Bank 500 and W25Q256JWEIQ"
+    },
+    {
+      "pattern": "HD(24|25|26|44)_IO\\d+",
+      "class": "LOW",
+      "note": "PL HD 3.3 V general-purpose I/O routed to DF40C J2/J3"
+    },
+    {
+      "pattern": "HP(64|65)_IO\\d+",
+      "class": "LOW",
+      "note": "PL HP 1.8 V general-purpose/differential-capable I/O routed to DF40C J1/J3"
+    },
+    {
+      "pattern": "(JTAG|UART0|PS_JTAG|PS_UART0|PS_MIO|PS_I2C|PS_SPI0|PS_MODE|PS_POR|PS_SRST|PS_REF_CLK|ZYNQ_PS_MIO[78][/\\\\]VM[01]).*",
+      "class": "LOW",
+      "note": "PS JTAG, UART0, MIO, I2C, SPI0, boot mode, reset, 33.333 MHz reference clock, and do-not-load J1 boot-strap pins"
+    },
+    {
+      "pattern": "(SC_|PG_|STM32_|SDIO_|ETH_(LED|MDC|MDIO|RST|INT)|USB_(ID|RST)|VBUS_OUT_EN|BMI323_|CDCI_|DDR4_(VTT_PG|RESET_N|ALERT_N)).*",
+      "class": "LOW",
+      "note": "System-controller control, power-good, SDIO, management, interrupt, and reset lines"
+    },
+    {
+      "pattern": "\\+.*",
+      "class": "LOW",
+      "note": "Power and sense rails carried on planes/pours"
+    }
+  ]
+}

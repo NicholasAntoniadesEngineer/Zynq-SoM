@@ -123,17 +123,19 @@ std::vector<std::optional<Box>> pad_lands(const PcbCheckFootprint& footprint) {
     return lands;
 }
 
-PcbCheckFootprintPtr mirrored_document(const PcbCheckFootprintPtr& source) {
-    Sexpr mirrored = mirrored_footprint(source->document);
+PcbCheckFootprintPtr flipped_document(const PcbCheckFootprintPtr& source, bool to_mirror) {
+    Sexpr flipped = mirrored_footprint(source->document);
     const std::filesystem::path origin(source->source);
     std::string library = origin.parent_path().filename().string();
     const std::string suffix = ".pretty";
     if (library.size() >= suffix.size() &&
         library.compare(library.size() - suffix.size(), suffix.size(), suffix) == 0)
         library.resize(library.size() - suffix.size());
+    const std::string stem = to_mirror ? (library + "__" + origin.stem().string() + ".kicad_mod")
+                                       : origin.filename().string();
     const std::string path =
-        (std::filesystem::path(".mirrored_fp") / (library + "__" + origin.stem().string() + ".kicad_mod")).string();
-    return pcb_check_footprint(path, sexpr_dumps(mirrored) + "\n", std::move(mirrored));
+        (std::filesystem::path(to_mirror ? ".mirrored_fp" : ".unmirrored_fp") / stem).string();
+    return pcb_check_footprint(path, sexpr_dumps(flipped) + "\n", std::move(flipped));
 }
 
 }
@@ -215,10 +217,18 @@ std::map<std::string, Twins> twins_by_name(const PcbModel& model) {
 }
 
 PcbCheckFootprintPtr opposite_document(const PcbCheckInstance& instance, const Twins& twins) {
-    if (instance.side == "bottom") return instance.mirror ? twins.plain : instance.mod;
+    if (instance.side == "bottom") {
+        if (!instance.mirror) return instance.mod;
+        if (twins.plain) return twins.plain;
+        try {
+            return flipped_document(instance.mod, false);
+        } catch (const MirrorUnsupported&) {
+            return nullptr;
+        }
+    }
     if (twins.mirrored) return twins.mirrored;
     try {
-        return mirrored_document(instance.mod);
+        return flipped_document(instance.mod, true);
     } catch (const MirrorUnsupported&) {
         return nullptr;
     }

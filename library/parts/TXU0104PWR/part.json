@@ -1,0 +1,91 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TXU0104PWR",
+  "safe_name": "TXU0104PWR",
+  "lcsc": "C2938871",
+  "description": "TXU0104PWR (TSSOP-14_L5.0-W4.4-P0.65-LS6.4-BL)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "TSSOP-14_L5.0-W4.4-P0.65-LS6.4-BL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2938871.pdf",
+  "product_url": "",
+  "lib_id": "TXU0104PWR:TXU0104PWR",
+  "footprint": "TXU0104PWR:TXU0104PWR",
+  "models_3d": [
+    "TXU0104PWR.wrl",
+    "TXU0104PWR.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "VCCA",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "A1",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "A2",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "A3",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "A4",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "OE",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "B4Y",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "B3Y",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "B2Y",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "B1Y",
+      "etype": "passive"
+    },
+    {
+      "num": "14",
+      "name": "VCCB",
+      "etype": "passive"
+    }
+  ]
+}

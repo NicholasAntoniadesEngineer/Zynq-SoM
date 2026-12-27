@@ -68,12 +68,13 @@ void fan_multi_rail_run(Engine& e, const std::vector<RailPin>& run, const Circui
     struct Candidate { bool clear; double end_y; int rotation; double x; };
     std::optional<Candidate> best, fallback;
     const bool ground = n.net_class == "ground";
+    const int k_limit = e.sp.refine ? SEAT_SEARCH_STEPS : 40;
     for (const bool top : {!ground, ground}) {
         const double end_y = top ? ys.front() : ys.back();
         const int rot = ground != top ? 0 : 180;
         bool seated = false;
         double jxc = jx;
-        for (int k = 0; k < 40; ++k) {
+        for (int k = 0; k < k_limit; ++k) {
             jxc = py_round(jx + sign * k * 2 * U, 3);
             const auto vp = value_anchor(symbol, jxc, end_y, rot);
             const auto vbox = centered_box(n.name, vp.first, vp.second);
@@ -83,7 +84,8 @@ void fan_multi_rail_run(Engine& e, const std::vector<RailPin>& run, const Circui
                 if (!own.count(row) && ((vbox.y0 - 1e-6 < row && row < vbox.y1 + 1e-6)
                                         || (body.y0 - 1e-6 < row && row < body.y1 + 1e-6)))
                     rows_clear = false;
-            bool ok = e._spot_free(vbox) && e._spot_free(body) && rows_clear
+            const Box4 vbox_pad{vbox.x0 - PIN_CLEAR, vbox.y0 - PIN_CLEAR, vbox.x1 + PIN_CLEAR, vbox.y1 + PIN_CLEAR};
+            bool ok = e._spot_free(vbox_pad) && e._spot_free(body) && rows_clear
                 && e._spot_free({jxc - 0.1, ys.front() + 0.1, jxc + 0.1, ys.back() - 0.1}, 0.0);
             if (ok) for (const auto y : ys)
                 if (!e._corridor_free(y, run.front().point.first + sign * 0.01, jxc, {n.name})) { ok = false; break; }
@@ -93,13 +95,189 @@ void fan_multi_rail_run(Engine& e, const std::vector<RailPin>& run, const Circui
             seated = true;
             break;
         }
-        if (!seated) fallback = Candidate{false, end_y, rot, jxc};
+        if (!seated && (!e.sp.refine || !fallback)) fallback = Candidate{false, end_y, rot, jxc};
         if (best && best->clear) break;
     }
     const auto choice = best ? *best : *fallback;
     for (const auto& item : run) e.pl.plan(n.name, {item.point, {choice.x, item.point.second}});
     for (std::size_t i = 1; i < ys.size(); ++i) e.pl.plan(n.name, {{choice.x, ys[i - 1]}, {choice.x, ys[i]}});
     e.power(n.name, choice.x, choice.end_y, choice.rotation);
+}
+
+bool crosses_sibling_pin(const Engine& e, const std::string& name, Point pt, double end_x) {
+    const double lo = std::min(pt.first, end_x), hi = std::max(pt.first, end_x);
+    for (const auto& placed : e.pl.parts) {
+        for (const auto& ppin : symbol_unit_pins(e.lib.get(placed.lib_id), placed.unit)) {
+            if (ppin.hidden) continue;
+            const auto* n = e.net_of(placed.ref, ppin.number);
+            if (n && n->name == name) continue;
+            const auto tip = pin_page_position(ppin, placed.x, placed.y, placed.rotation);
+            if (std::fabs(tip.second - pt.second) > PIN_CLEAR) continue;
+            if (std::fabs(tip.first - pt.first) <= PIN_CLEAR) continue;
+            if (lo - PIN_CLEAR <= tip.first && tip.first <= hi + PIN_CLEAR) return true;
+        }
+    }
+    return false;
+}
+
+bool seals_sandwiched_pin(const Engine& e, const std::string& name, Point pt, const Box4& vbox) {
+    for (const auto& placed : e.pl.parts) {
+        const auto pins = symbol_unit_pins(e.lib.get(placed.lib_id), placed.unit);
+        for (const auto& ppin : pins) {
+            if (ppin.hidden) continue;
+            const auto tip = pin_page_position(ppin, placed.x, placed.y, placed.rotation);
+            if (std::fabs(tip.second - pt.second) > PIN_CLEAR) continue;
+            const double dx = tip.first - pt.first;
+            if (std::fabs(dx) <= PIN_CLEAR || std::fabs(dx) > GRAFT_STEP + PIN_CLEAR) continue;
+            const auto* n = e.net_of(placed.ref, ppin.number);
+            if (!n || n->name == name || rail(*n)) continue;
+            const double far_x = tip.first + dx;
+            bool has_far_foreign = false;
+            for (const auto& other : pins) {
+                if (other.hidden) continue;
+                const auto otip = pin_page_position(other, placed.x, placed.y, placed.rotation);
+                if (std::fabs(otip.second - pt.second) > PIN_CLEAR || std::fabs(otip.first - far_x) > PIN_CLEAR) continue;
+                const auto* on = e.net_of(placed.ref, other.number);
+                if (!on || on->name != n->name) { has_far_foreign = true; break; }
+            }
+            if (has_far_foreign && vbox.x0 - TAP_STUB_MARGIN <= tip.first - U
+                && tip.first + U <= vbox.x1 + TAP_STUB_MARGIN)
+                return true;
+        }
+    }
+    return false;
+}
+
+bool try_rail_stub_same_net_tap(Engine& e, const std::string& name, Point pt, double sgn) {
+    const double probe = HOOK_PROBE.value;
+    for (const int jog_u : {1, 2, 3, 4}) {
+        const double jog_y = py_round(pt.second + sgn * jog_u * U, 3);
+        const double lo = std::min(pt.second, jog_y), hi = std::max(pt.second, jog_y);
+        if (!e._corridor_clear_vert(pt.first, pt.second, jog_y, name)) break;
+        if (hi - lo > 2 * probe && !e._vband_stem_free(pt.first, lo + probe, hi - probe, {name})) break;
+        for (const auto& [planned, paths] : e.pl.plans) {
+            if (planned != name) continue;
+            for (const auto& path : paths) {
+                for (std::size_t i = 1; i < path.size(); ++i) {
+                    const auto a = path[i - 1], b = path[i];
+                    if (std::fabs(a.second - jog_y) > PIN_CLEAR || std::fabs(b.second - jog_y) > PIN_CLEAR) continue;
+                    if (std::min(a.first, b.first) - PIN_CLEAR <= pt.first && pt.first <= std::max(a.first, b.first) + PIN_CLEAR) {
+                        e.pl.plan(name, {pt, {pt.first, jog_y}});
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool try_rail_stub_jog(Engine& e, const std::string& name, Point pt, const SymbolDef& symbol,
+                       int rot, double sgn, bool avoid_siblings, bool avoid_sealing = false) {
+    const double probe = HOOK_PROBE.value;
+    const int max_step = SEAT_SEARCH_STEPS;
+    const int max_rise = TAP_STUB_STEPS;
+    for (const int jog_u : {1, 2, 3, 4, 5, 6, 8, 10, 12, 16}) {
+        const double jog_y = py_round(pt.second + sgn * jog_u * U, 3);
+        const double lo0 = std::min(pt.second, jog_y), hi0 = std::max(pt.second, jog_y);
+        if (!e._cell_free(pt.first, jog_y, name)
+            || !e._corridor_clear_vert(pt.first, pt.second, jog_y, name))
+            break;
+        if (hi0 - lo0 > 2 * probe) {
+            if (!e._vband_stem_free(pt.first, lo0 + probe, hi0 - probe, {name})
+                || !e._spot_free({pt.first - probe, lo0 + probe, pt.first + probe, hi0 - probe}, 0.0))
+                break;
+        }
+        for (int step = 0; step <= max_step; ++step) {
+            const std::array<int, 2> dirs = step == 0 ? std::array<int, 2>{1, 0} : std::array<int, 2>{1, -1};
+            for (const int dir : dirs) {
+                if (dir == 0) continue;
+                const double end_x = py_round(pt.first + dir * step * U, 3);
+                if (step > 0) {
+                    if (avoid_siblings && crosses_sibling_pin(e, name, pt, end_x)) continue;
+                    if (!e._cell_free(end_x, jog_y, name)
+                        || !e._corridor_free(jog_y, pt.first + dir * PIN_CLEAR, end_x, {name}))
+                        continue;
+                    const double from = pt.first + dir * probe;
+                    if (!e._spot_free({std::min(from, end_x), jog_y - probe,
+                                       std::max(from, end_x), jog_y + probe}, 0.0))
+                        continue;
+                }
+                for (int rise = 0; rise <= max_rise; ++rise) {
+                    const double end_y = py_round(jog_y + sgn * rise * GRAFT_STEP, 3);
+                    if (rise > 0) {
+                        const double lo1 = std::min(jog_y, end_y), hi1 = std::max(jog_y, end_y);
+                        if (!e._cell_free(end_x, end_y, name)
+                            || !e._corridor_clear_vert(end_x, jog_y, end_y, name)
+                            || !e._vband_stem_free(end_x, lo1 + probe, hi1 - probe, {name})
+                            || !e._spot_free({end_x - probe, lo1 + probe, end_x + probe, hi1 - probe}, 0.0))
+                            break;
+                    }
+                    const auto vp = value_anchor(symbol, end_x, end_y, rot);
+                    const auto vbox = centered_box(name, vp.first, vp.second);
+                    const auto body = body_box_page(symbol, end_x, end_y, rot, "body", "?");
+                    if (avoid_sealing && seals_sandwiched_pin(e, name, pt, vbox)) continue;
+                    if (!e._spot_free(vbox) || !e._spot_free(body.bounds()))
+                        continue;
+                    std::vector<Point> path{pt, {pt.first, jog_y}};
+                    if (step > 0) path.push_back({end_x, jog_y});
+                    if (rise > 0) path.push_back({end_x, end_y});
+                    e.pl.plan(name, path);
+                    e.power(name, end_x, end_y, rot);
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+std::optional<Point> try_upright_seat_extended(Engine& e, const std::string& name, Point end,
+                                               bool show_value, const SymbolDef& symbol,
+                                               const std::array<int, 2>& sides, double way) {
+    const double probe = HOOK_PROBE.value;
+    const int reach = static_cast<int>(HOOK_REACH.value) * 2;
+    const int rises = static_cast<int>(HOOK_RISE.value) * 2;
+    const auto beside = [&](const Box4& box) { return box.x1 < end.first - probe || box.x0 > end.first + probe; };
+    for (int step = 1; step <= reach; ++step) {
+        for (const int side : sides) {
+            const double seat_x = py_round(end.first + side * step * GRAFT_STEP, 3);
+            if (!e._cell_free(seat_x, end.second, name)
+                || !e._corridor_free(end.second, end.first + side * PIN_CLEAR, seat_x, {name}))
+                continue;
+            const double from = end.first + side * probe;
+            if (!e._spot_free({std::min(from, seat_x), end.second - probe,
+                               std::max(from, seat_x), end.second + probe}, 0.0))
+                continue;
+            for (const double vdir : {way, -way}) {
+                for (int rise = 0; rise <= rises; ++rise) {
+                    const double seat_y = py_round(end.second + rise * vdir, 3);
+                    if (rise > 0) {
+                        const double near = end.second + (vdir < 0 ? -probe : probe);
+                        const double lo = std::min(near, seat_y), hi = std::max(near, seat_y);
+                        if (!e._cell_free(seat_x, seat_y, name)
+                            || !e._corridor_clear_vert(seat_x, end.second, seat_y, name)
+                            || !e._vband_stem_free(seat_x, lo, hi, {name})
+                            || !e._spot_free({seat_x - probe, lo, seat_x + probe, hi}, 0.0))
+                            break;
+                    }
+                    const Point seat{seat_x, seat_y};
+                    const Box4 body = body_box_page(symbol, seat.first, seat.second, 0, "body", "?").bounds();
+                    if (!beside(body) || !e._spot_free(body)) continue;
+                    if (show_value) {
+                        const auto value = value_anchor(symbol, seat.first, seat.second, 0);
+                        const Box4 text = centered_box(name, value.first, value.second);
+                        if (!beside(text) || !e._spot_free(text)) continue;
+                    }
+                    std::vector<Point> path{end, {seat_x, end.second}};
+                    if (rise > 0) path.push_back(seat);
+                    e.pl.plan(name, path);
+                    return seat;
+                }
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 }
@@ -119,10 +297,13 @@ void Engine::_rail_stub(const std::string& name, Point pt, const std::string& si
     for (const int k : {1, 2, 3, 4, 5, 6, 8})
         for (const double dx : {0.0, 5.08, -5.08, 10.16, -10.16, 15.24, -15.24, 20.32, -20.32, 25.4, -25.4}) {
             const Point end{py_round(pt.first + dx, 3), py_round(pt.second + dy * k, 3)};
+            if (sp.refine && dx != 0 && crosses_sibling_pin(*this, name, pt, end.first)) continue;
             const auto vp = value_anchor(symbol, end.first, end.second, rot);
+            const auto vbox = centered_box(name, vp.first, vp.second);
+            if (sp.refine && seals_sandwiched_pin(*this, name, pt, vbox)) continue;
             const auto body = body_box_page(symbol, end.first, end.second, rot, "body", "?");
             const double lo = std::min(pt.second, end.second), hi = std::max(pt.second, end.second);
-            bool ok = _spot_free(centered_box(name, vp.first, vp.second)) && _spot_free(body.bounds())
+            bool ok = _spot_free(vbox) && _spot_free(body.bounds())
                 && _vband_stem_free(pt.first, lo + 0.2, hi - 0.2, {name})
                 && _spot_free({pt.first - 0.15, lo + 0.2, pt.first + 0.15, hi - 0.2}, 0.0);
             if (ok && dx != 0) ok = _spot_free({std::min(pt.first, end.first), end.second - 0.5,
@@ -133,6 +314,11 @@ void Engine::_rail_stub(const std::string& name, Point pt, const std::string& si
             power(name, end.first, end.second, rot);
             return;
         }
+    const double sgn = side == "top" ? -1.0 : 1.0;
+    if (sp.refine && try_rail_stub_same_net_tap(*this, name, pt, sgn)) return;
+    if (sp.refine && try_rail_stub_jog(*this, name, pt, symbol, rot, sgn, true, true)) return;
+    if (try_rail_stub_jog(*this, name, pt, symbol, rot, sgn, sp.refine, false)) return;
+    if (sp.refine && try_rail_stub_jog(*this, name, pt, symbol, rot, sgn, false, false)) return;
     throw SchematicPlaceError(name + ": no clear rail-stub spot off " + point_text(pt));
 }
 
@@ -179,7 +365,22 @@ Point Engine::_upright_seat(const std::string& name, Point end, bool show_value)
         ++open;
     }
     const int back = _back_side(name, end);
-    const std::array<int, 2> sides = back > 0 ? std::array<int, 2>{-1, 1} : std::array<int, 2>{1, -1};
+    int prefer_back = back;
+    if (sp.refine && prefer_back == 0) {
+        bool right_sibling = false, left_sibling = false;
+        for (const auto& placed : pl.parts) {
+            for (const auto& ppin : symbol_unit_pins(lib.get(placed.lib_id), placed.unit)) {
+                if (ppin.hidden) continue;
+                const auto tip = pin_page_position(ppin, placed.x, placed.y, placed.rotation);
+                if (std::fabs(tip.second - end.second) > GRAFT_STEP + PIN_CLEAR) continue;
+                const double dx = tip.first - end.first;
+                if (dx > PIN_CLEAR && dx <= 2 * GRAFT_STEP + PIN_CLEAR) right_sibling = true;
+                if (dx < -PIN_CLEAR && dx >= -2 * GRAFT_STEP - PIN_CLEAR) left_sibling = true;
+            }
+        }
+        if (right_sibling && !left_sibling) prefer_back = 1;
+    }
+    const std::array<int, 2> sides = prefer_back > 0 ? std::array<int, 2>{-1, 1} : std::array<int, 2>{1, -1};
     const auto beside = [&](const Box4& box) { return box.x1 < end.first - probe || box.x0 > end.first + probe; };
     for (int total = 1; total <= open + reach; ++total)
         for (int rise = 0; rise <= std::min(open, total - 1); ++rise) {
@@ -207,6 +408,9 @@ Point Engine::_upright_seat(const std::string& name, Point end, bool show_value)
                 return seat;
             }
         }
+    if (const auto seat = try_upright_seat_extended(*this, name, end, show_value, symbol, sides, way)) {
+        return *seat;
+    }
     throw RailSeatError(name + ": no spot to draw the rail symbol upright off " + point_text(end));
 }
 
@@ -297,9 +501,49 @@ void Engine::_top_port_rise(const std::string& name, const SymbolPin& ppin, Poin
 }
 
 void Engine::_signal_islet_drop(const std::string& name, Point pt, const std::string& side) {
-    const Point end{pt.first, py_round(pt.second + (side == "top" ? -1 : 1) * sp.port_run, 3)};
-    pl.plan(name, {pt, end});
-    llabel(name, end.first, end.second, 0);
+    const double sgn = side == "top" ? -1.0 : 1.0;
+    Point end{pt.first, py_round(pt.second + sgn * sp.port_run, 3)};
+    std::vector<Point> stub_path{pt, end};
+    int rot = 0;
+    if (sp.refine) {
+        bool right_sibling = false, left_sibling = false, left_half = false;
+        for (const auto& placed : pl.parts) {
+            for (const auto& ppin : symbol_unit_pins(lib.get(placed.lib_id), placed.unit)) {
+                if (ppin.hidden) continue;
+                const auto tip = pin_page_position(ppin, placed.x, placed.y, placed.rotation);
+                if (std::fabs(tip.second - pt.second) > PIN_CLEAR) continue;
+                const double dx = tip.first - pt.first;
+                if (std::fabs(dx) < PIN_CLEAR) {
+                    const auto b = body_box_page(lib.get(placed.lib_id), placed.x, placed.y, placed.rotation, "body", placed.ref, placed.unit);
+                    if (pt.first < (b.x0 + b.x1) / 2) left_half = true;
+                }
+                if (dx > PIN_CLEAR && dx <= 2 * GRAFT_STEP + PIN_CLEAR) right_sibling = true;
+                if (dx < -PIN_CLEAR && dx >= -2 * GRAFT_STEP - PIN_CLEAR) left_sibling = true;
+            }
+        }
+        const int left_rot = static_cast<int>(LABEL_LEFT.value);
+        if (left_half || (right_sibling && !left_sibling)) rot = left_rot;
+        const std::array<int, 2> rots{rot, rot == 0 ? left_rot : 0};
+        bool seated = false;
+        for (int step = 0; step < TAP_STUB_STEPS && !seated; ++step) {
+            const double cy = py_round(pt.second + sgn * (sp.port_run + step * GRAFT_STEP), 3);
+            if (!_corridor_clear_vert(pt.first, pt.second, cy, name)) break;
+            if (!_cell_free(pt.first, cy, name)) continue;
+            for (const int cand_rot : rots) {
+                if (!_spot_free(llabel_box(name, pt.first, cy, cand_rot))) continue;
+                end = {pt.first, cy};
+                rot = cand_rot;
+                stub_path = {pt, end};
+                seated = true;
+                break;
+            }
+        }
+        if (!seated)
+            find_vert_l_stub_label(*this, name, pt, static_cast<int>(sgn), rot != 0 ? -1 : 1,
+                                   TAP_STUB_MARGIN, end, rot, stub_path);
+    }
+    pl.plan(name, stub_path);
+    llabel(name, end.first, end.second, rot);
     _bridge(name);
     const auto count = std::count_if(series.begin(), series.end(), [&](const auto& leg) { return touches(leg, name); });
     if (count == 1 && get(hang, name).size() + get(pull, name).size() == 1) _pin_islets.insert(name);
@@ -331,7 +575,22 @@ void Engine::_chain_mid_features(const FloatChain& chain, const std::string& nam
         power(far, pt.first, pt.second);
     }
     if (n.net_class == "port") {
-        const double x = gceil(nodes.back() + (nodes.size() > 1 ? 5.08 : 2.54));
+        double x = gceil(nodes.back() + (nodes.size() > 1 ? 5.08 : 2.54));
+        if (sp.refine) {
+            double col_reach = 0.0;
+            for (const auto& leg : chain.legs) {
+                const auto& pt = part(leg.ref);
+                double half = 0.0;
+                for (const auto v : symbol_unit_body(lib.get(pt.lib_id), pt.unit)) half = std::max(half, std::fabs(v));
+                const double tw = std::max(text_wh(leg.ref).first, text_wh(pt.value).first);
+                col_reach = std::max(col_reach, half + TEXT_GAP + tw);
+            }
+            x = std::max(x, gceil(at.first + col_reach + U));
+            for (int step = 0; step < TAP_STUB_STEPS; ++step) {
+                if (_spot_free(glabel_box(name, x, at.second, 0))) break;
+                x = py_round(x + GRAFT_STEP, 3);
+            }
+        }
         nodes.push_back(x);
         label(name, x, at.second, 0);
     } else if (nodes.size() == 1) return;

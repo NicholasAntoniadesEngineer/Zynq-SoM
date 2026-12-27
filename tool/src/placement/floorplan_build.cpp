@@ -1,4 +1,5 @@
 #include "floorplan_internal.hpp"
+#include "schgen/perf_config.hpp"
 #include "schgen/precision_ops.hpp"
 #include "multiscale_outline_internal.hpp"
 
@@ -51,6 +52,243 @@ std::string outline_text(double w,double h) { return number(w)+"x"+number(h); }
 void add_weight(std::vector<std::pair<std::string,double>>& rows,const std::string& key,double w) {
     for (auto& row:rows) if (row.first==key) { row.second+=w; return; }
     rows.emplace_back(key,w);
+}
+
+void merge_engine_branch(Engine& dst, Engine& src) {
+    checked_quantization_merge(dst.plan.accounting.quantization_engagements,
+                               src.plan.accounting.quantization_engagements);
+    dst.plan.accounting.fallback_events.insert(dst.plan.accounting.fallback_events.end(),
+        src.plan.accounting.fallback_events.begin(), src.plan.accounting.fallback_events.end());
+    dst.plan.accounting.decisions.insert(dst.plan.accounting.decisions.end(),
+        src.plan.accounting.decisions.begin(), src.plan.accounting.decisions.end());
+    dst.rejected_subjects.insert(src.rejected_subjects.begin(), src.rejected_subjects.end());
+    for (const auto& [reason, count] : src.rejection_reasons) {
+        dst.rejection_reasons[reason] += count;
+    }
+}
+
+template <class Result>
+struct DualPolicyResult {
+    std::optional<Result> conservative;
+    std::optional<Result> free_result;
+    std::optional<FloorplanPlan> conservative_plan;
+    std::map<std::string, SideOffer> conservative_offers;
+    std::optional<FloorplanPlan> free_plan;
+    std::map<std::string, SideOffer> free_offers;
+    bool parallel_ran = false;
+};
+
+template <class Result, class ResetFn, class RunFn>
+void run_conservative_caught(Engine& eng, const FloorplanPlan& entry,
+                             const std::map<std::string, SideOffer>& entry_offers,
+                             const ResetFn& reset_on, const RunFn& run_on,
+                             std::optional<Result>& out_res) {
+    reset_on(eng);
+    try { out_res = run_on(eng, false); }
+    catch (const FloorplanPackingInfeasible& error) {
+        eng.rejected_subjects.insert(error.rejected_subjects.begin(), error.rejected_subjects.end());
+        auto accounting = std::move(eng.plan.accounting);
+        eng.plan = entry;
+        eng.plan.accounting = std::move(accounting);
+        eng.side_offers = entry_offers;
+    }
+    catch (const FloorplanReservationExcluded&) {
+        auto accounting = std::move(eng.plan.accounting);
+        eng.plan = entry;
+        eng.plan.accounting = std::move(accounting);
+        eng.side_offers = entry_offers;
+    }
+}
+
+template <class Result, class ResetFn, class RunFn>
+DualPolicyResult<Result> run_dual_policy_parallel(
+    Engine& eng, ScopedWorkerSlot free_slot, const FloorplanPlan& entry,
+    const std::map<std::string, SideOffer>& entry_offers,
+    const ResetFn& reset_on, const RunFn& run_on) {
+    DualPolicyResult<Result> out;
+    out.parallel_ran = true;
+    Engine free_eng(eng);
+    free_eng.plan.accounting = {};
+    free_eng.rejected_subjects.clear();
+    free_eng.rejection_reasons.clear();
+    std::exception_ptr free_err;
+    std::exception_ptr cons_err;
+    detail::FutureJoiner joiner;
+    joiner.futures.push_back(std::async(
+        std::launch::async,
+        [slot = std::move(free_slot), &free_eng, &reset_on, &run_on, &out, &free_err]() mutable {
+            ScopedWorkerSlot owned = std::move(slot);
+            reset_on(free_eng);
+            try { out.free_result = run_on(free_eng, true); }
+            catch (const FloorplanPackingInfeasible& error) {
+                free_eng.rejected_subjects.insert(error.rejected_subjects.begin(), error.rejected_subjects.end());
+            }
+            catch (const FloorplanReservationExcluded&) {}
+            catch (...) { free_err = std::current_exception(); }
+        }));
+    try { run_conservative_caught(eng, entry, entry_offers, reset_on, run_on, out.conservative); }
+    catch (...) { cons_err = std::current_exception(); }
+    joiner.futures.front().get();
+    if (cons_err) std::rethrow_exception(cons_err);
+    merge_engine_branch(eng, free_eng);
+    if (free_err) std::rethrow_exception(free_err);
+    out.free_plan = std::move(free_eng.plan);
+    out.free_offers = std::move(free_eng.side_offers);
+    return out;
+}
+
+template <class Result, class ResetFn, class RunFn>
+DualPolicyResult<Result> run_dual_policy(
+    Engine& eng, const ResetFn& reset_on, const RunFn& run_on) {
+    const auto entry = eng.plan;
+    const auto entry_offers = eng.side_offers;
+    const bool allow_parallel =
+        eng.in.worker_threads > 1 && !eng.in.experiment && !eng.shape_replay_trace;
+    ScopedWorkerSlot free_slot = allow_parallel ? try_acquire_worker_slot() : ScopedWorkerSlot{};
+    if (free_slot) {
+        return run_dual_policy_parallel<Result>(eng, std::move(free_slot), entry, entry_offers, reset_on, run_on);
+    }
+    DualPolicyResult<Result> out;
+    run_conservative_caught(eng, entry, entry_offers, reset_on, run_on, out.conservative);
+    out.conservative_plan = eng.plan;
+    out.conservative_offers = eng.side_offers;
+    reset_on(eng);
+    try { out.free_result = run_on(eng, true); }
+    catch (const FloorplanPackingInfeasible& error) {
+        eng.rejected_subjects.insert(error.rejected_subjects.begin(), error.rejected_subjects.end());
+    }
+    catch (const FloorplanReservationExcluded&) {}
+    return out;
+}
+
+double run_fixed_branch(Engine& eng, bool free) {
+    eng.plan.punch_free = free;
+    if (!eng.attempt_pack(true)) {
+        throw FloorplanPackingInfeasible(
+            "floorplan: bounded placement search found no valid layout for the requested fixed outline "
+            + outline_text(eng.plan.board_w, eng.plan.board_h)
+            + "; this does not prove geometric infeasibility. Reconsider group shapes, poses or allocation; a larger outline is one option, not a demonstrated requirement.",
+            eng.rejected_subjects);
+    }
+    eng.choose_connector_shapes();
+    const double value = eng.estimate();
+    if (!std::isfinite(value) || value < 0) {
+        throw FloorplanError("floorplan: invalid fixed-outline estimate");
+    }
+    return value;
+}
+
+struct SearchBranchState {
+    std::map<std::string, int> tally{
+        {"generated", 0}, {"reject_aspect", 0}, {"reject_min_area", 0},
+        {"reject_not_smaller", 0}, {"reject_pack", 0}, {"reject_law5_budget", 0}, {"accepted", 0}};
+    std::optional<Winner> best;
+    bool fit_seen = false;
+    std::optional<FloorplanPlan> best_plan;
+    std::map<std::string, SideOffer> best_offers;
+    double min_area = 0.0;
+};
+
+std::optional<Winner> evaluate_search_outline(Engine& eng, SearchBranchState& st,
+                                              const BuildPrecision& precision, double w, double h) {
+    eng.board_size(w, h);
+    if (!eng.attempt_pack(false)) { ++st.tally["reject_pack"]; return std::nullopt; }
+    st.fit_seen = true;
+    const double budget = cross_budget(w, h, eng.n_sub, eng.in.cross_budget_k);
+    const double est = eng.estimate();
+    if (!std::isfinite(est) || est < 0)
+        throw FloorplanError("floorplan: invalid airwire estimate; cannot rank candidate");
+    ++st.tally["accepted"];
+    const Winner candidate{precision.area(w * h), w, h, est, budget};
+    if (!st.best || prefer_outline(candidate, *st.best)) {
+        st.best_plan = eng.plan;
+        st.best_offers = eng.side_offers;
+    }
+    return candidate;
+}
+
+void search_coarse_and_fine(Engine& eng, SearchBranchState& st, const BuildPrecision& precision,
+                            double sw, double sh, double seed_aspect, const std::set<double>& aspects) {
+    const auto seed = eng.in.experiment ? eng.in.experiment->initial_outline : std::nullopt;
+    if (seed) {
+        const auto [w, h] = *seed;
+        ++st.tally["generated"];
+        if (w < h) ++st.tally["reject_aspect"];
+        else if (w * h < st.min_area) ++st.tally["reject_min_area"];
+        else st.best = evaluate_search_outline(eng, st, precision, w, h);
+    }
+    for (double aspect : aspects) for (int k = 0; k < 80; ++k) {
+        checked_quantization_add(eng.plan.accounting.quantization_engagements, "outline_grow_step");
+        const double grow = outline_grow(k);
+        const double w = eng.quantize("outline_snap_up", sw + grow * (aspect / seed_aspect));
+        const double h = eng.quantize("outline_snap_up", sh + grow);
+        ++st.tally["generated"];
+        if (st.best && precision.area(w * h) > std::get<0>(*st.best)) { ++st.tally["reject_not_smaller"]; break; }
+        if (w < h) { ++st.tally["reject_aspect"]; continue; }
+        if (w * h < st.min_area) { ++st.tally["reject_min_area"]; continue; }
+        if (auto candidate = evaluate_search_outline(eng, st, precision, w, h)) {
+            if (!st.best || prefer_outline(*candidate, *st.best)) st.best = candidate;
+            break;
+        }
+    }
+    if (!st.best) return;
+    const double w0 = std::get<1>(*st.best), h0 = std::get<2>(*st.best);
+    std::vector<double> ws, hs;
+    for (int k = 0; k <= refine_span; ++k) {
+        checked_quantization_add(eng.plan.accounting.quantization_engagements, "outline_fine_grid");
+        ws.push_back(fine_shrink(w0, k));
+        checked_quantization_add(eng.plan.accounting.quantization_engagements, "outline_fine_grid");
+        hs.push_back(fine_shrink(h0, k));
+    }
+    auto visit = [&](int i, int j) {
+        const double w = ws[static_cast<std::size_t>(i)], h = hs[static_cast<std::size_t>(j)];
+        ++st.tally["generated"];
+        if (w <= 0 || h <= 0 || w < h) { ++st.tally["reject_aspect"]; return false; }
+        if (w * h >= std::get<1>(*st.best) * std::get<2>(*st.best) - 1e-6) { ++st.tally["reject_not_smaller"]; return false; }
+        if (w * h < st.min_area) { ++st.tally["reject_min_area"]; return false; }
+        if (auto candidate = evaluate_search_outline(eng, st, precision, w, h)) { st.best = candidate; return true; }
+        return false;
+    };
+    if (eng.in.experiment && eng.in.experiment->multiscale_outline) multiscale_outline_indices(refine_span, visit);
+    else for (int i = 0; i <= refine_span; ++i) for (int j = 0; j <= refine_span; ++j) visit(i, j);
+}
+
+Winner run_search_branch(Engine& eng, bool free, double sw, double sh,
+                         double seed_aspect, const std::set<double>& aspects) {
+    const BuildPrecision precision{eng.plan.accounting.quantization_engagements};
+    eng.plan.punch_free = free;
+    eng.ledger_pass(free);
+    SearchBranchState st;
+    st.min_area = eng.packing_area_bound(free);
+    const auto record_tally = [&] {
+        Inputs ti;
+        for (const auto* key : {"generated", "reject_aspect", "reject_min_area",
+                                "reject_not_smaller", "reject_pack", "reject_law5_budget", "accepted"})
+            ti.emplace_back(key, jvalue(st.tally.at(key)));
+        eng.calc("outline_candidates", jvalue(st.tally.at("generated")), std::move(ti), "sizing.pass");
+    };
+    search_coarse_and_fine(eng, st, precision, sw, sh, seed_aspect, aspects);
+    if (!st.best) {
+        record_tally();
+        throw FloorplanPackingInfeasible(
+            std::string("floorplan: no accepted candidate on searched outlines (blocks ")
+            + (st.fit_seen ? "did" : "never") + " fit; aggregate airwire is advisory)",
+            eng.rejected_subjects);
+    }
+    auto accounting = std::move(eng.plan.accounting);
+    eng.plan = std::move(*st.best_plan);
+    eng.plan.accounting = std::move(accounting);
+    eng.side_offers = std::move(st.best_offers);
+    std::get<3>(*st.best) = eng.refine_screened_incumbent(std::get<3>(*st.best));
+    if (!std::isfinite(std::get<3>(*st.best)) || std::get<3>(*st.best) < 0)
+        throw FloorplanError("floorplan: invalid final refined airwire estimate on "
+            + outline_text(eng.plan.board_w, eng.plan.board_h) + " — refusing to emit a stale screening estimate");
+    record_tally();
+    eng.calc("law5_airwire_budget", jvalue(precision.value(std::get<4>(*st.best))), {{"cross_k", jvalue(eng.in.cross_budget_k)},
+        {"board_w", jvalue(eng.plan.board_w)}, {"board_h", jvalue(eng.plan.board_h)}, {"n_subsystems", jvalue(eng.n_sub)}}, "sizing.pass");
+    eng.calc("pass_winner", jvalue(outline_text(eng.plan.board_w, eng.plan.board_h)),
+        winner_inputs(*st.best, eng.plan.accounting.quantization_engagements), "sizing.pass");
+    return *st.best;
 }
 }  // namespace
 
@@ -317,10 +555,10 @@ FloorplanPlan Engine::run() {
         {"impedance_classes",jvalue(impedance_classes)}});
     std::map<std::string,std::tuple<int,Halo,Halo>> pristine;
     for (auto* b:blocks()) pristine[b->name]={b->shape_idx,b->fanout_reach,b->fanout_inset};
-    auto reset_shapes=[&] { for (auto* b:blocks()) std::tie(b->shape_idx,b->fanout_reach,b->fanout_inset)=pristine.at(b->name); };
+    auto reset_on=[&](Engine& e) {
+        for (auto* b:e.blocks()) std::tie(b->shape_idx,b->fanout_reach,b->fanout_inset)=pristine.at(b->name);
+    };
     auto restore=[&](const FloorplanPlan& saved) {
-        // Decisions, quantization engagements and fallback events describe ALL
-        // executed work, including rejected candidates. Restore only layout.
         auto accounting=std::move(plan.accounting); plan=saved; plan.accounting=std::move(accounting);
     };
     const bool fixed_daughter = in.project.daughter_mode;
@@ -331,41 +569,28 @@ FloorplanPlan Engine::run() {
         const double fw = fixed_daughter ? plan.som.w : in.spec->outline->first;
         const double fh = fixed_daughter ? plan.som.h : in.spec->outline->second;
         board_size(fw, fh);
-        auto fixed=[&](bool free) {
-            plan.punch_free=free;
-            if (!attempt_pack(true)) throw FloorplanPackingInfeasible("floorplan: bounded placement search found no valid layout for the requested fixed outline "+
-                outline_text(plan.board_w,plan.board_h)+"; this does not prove geometric infeasibility. Reconsider group shapes, poses or allocation; a larger outline is one option, not a demonstrated requirement.",rejected_subjects);
-            choose_connector_shapes();
-            const double value=estimate();
-            if(!std::isfinite(value)||value<0)throw FloorplanError("floorplan: invalid fixed-outline estimate");
-            return value;
-        };
-        // A conservative reservation is a search policy, not a prerequisite
-        // for the face-aware policy. Failure must not suppress the latter.
-        const auto entry=plan;const auto entry_offers=side_offers;
-        reset_shapes();
-        std::optional<double> conservative_estimate;
-        try { conservative_estimate=fixed(false); }
-        catch (const FloorplanPackingInfeasible& error) {
-            rejected_subjects.insert(error.rejected_subjects.begin(),error.rejected_subjects.end());
-            restore(entry);side_offers=entry_offers;
-        }
-        catch (const FloorplanReservationExcluded&) { restore(entry);side_offers=entry_offers; }
-        const auto conservative=plan; const auto offers=side_offers;
-        reset_shapes();
-        std::optional<double> free_est;
-        try { free_est=fixed(true); }
-        catch (const FloorplanPackingInfeasible& error) {
-            rejected_subjects.insert(error.rejected_subjects.begin(),error.rejected_subjects.end());
-        }
-        catch (const FloorplanReservationExcluded&) {}
-        if(!conservative_estimate&&!free_est)
-            throw FloorplanPackingInfeasible("floorplan: bounded placement search found no valid layout for the requested fixed outline "+
-                outline_text(plan.board_w,plan.board_h)+" under either reservation policy; this does not prove geometric infeasibility."+rejection_text(),rejected_subjects);
-        double estimate_real=free_est.value_or(0.0);
-        if(conservative_estimate&&(!free_est||*free_est>=*conservative_estimate-1e-6)) {
-            estimate_real=*conservative_estimate;
-            restore(conservative); side_offers=offers; fallback("punch_free_plan_rejected");
+        auto dual = run_dual_policy<double>(*this, reset_on, [&](Engine& e, bool free) {
+            return run_fixed_branch(e, free);
+        });
+        const auto& conservative_estimate = dual.conservative;
+        const auto& free_est = dual.free_result;
+        if (!conservative_estimate && !free_est)
+            throw FloorplanPackingInfeasible("floorplan: bounded placement search found no valid layout for the requested fixed outline "
+                + outline_text(plan.board_w, plan.board_h)
+                + " under either reservation policy; this does not prove geometric infeasibility." + rejection_text(), rejected_subjects);
+        double estimate_real = free_est.value_or(0.0);
+        if (conservative_estimate && (!free_est || *free_est >= *conservative_estimate - 1e-6)) {
+            estimate_real = *conservative_estimate;
+            if (!dual.parallel_ran) {
+                restore(*dual.conservative_plan);
+                side_offers = std::move(dual.conservative_offers);
+            }
+            fallback("punch_free_plan_rejected");
+        } else if (dual.parallel_ran) {
+            auto accounting = std::move(plan.accounting);
+            plan = std::move(*dual.free_plan);
+            plan.accounting = std::move(accounting);
+            side_offers = std::move(dual.free_offers);
         }
         const double area=precision.area(plan.board_w*plan.board_h);
         const double budget=cross_budget(plan.board_w,plan.board_h,n_sub,in.cross_budget_k);
@@ -380,117 +605,30 @@ FloorplanPlan Engine::run() {
     }
     const double seed_aspect=precision.aspect(sw/sh);
     const std::set<double> aspects{seed_aspect,1,1.1,1.2,1.3,1.4};
-    auto search=[&](bool free) -> Winner {
-        plan.punch_free=free;
-        ledger_pass(free);
-        // Historical receipt field remains zero: aggregate airwire is advisory.
-        std::map<std::string,int> tally{{"generated",0},{"reject_aspect",0},{"reject_min_area",0},{"reject_not_smaller",0},{"reject_pack",0},{"reject_law5_budget",0},{"accepted",0}};
-        const auto record_tally=[&]{
-            Inputs ti;
-            for(const auto* key:{"generated","reject_aspect","reject_min_area","reject_not_smaller","reject_pack","reject_law5_budget","accepted"})
-                ti.emplace_back(key,jvalue(tally.at(key)));
-            calc("outline_candidates",jvalue(tally.at("generated")),std::move(ti),"sizing.pass");
-        };
-        std::optional<Winner> best; bool fit_seen=false;
-        std::optional<FloorplanPlan> best_plan;
-        std::map<std::string,SideOffer> best_offers;
-        const double min_area=packing_area_bound(free);
-        auto evaluate=[&](double w,double h) -> std::optional<Winner> {
-            board_size(w,h);
-            if (!attempt_pack(false)) { ++tally["reject_pack"]; return std::nullopt; }
-            fit_seen=true;
-            const double budget=cross_budget(w,h,n_sub,in.cross_budget_k), est=estimate();
-            if (!std::isfinite(est) || est<0)
-                throw FloorplanError("floorplan: invalid airwire estimate; cannot rank candidate");
-            ++tally["accepted"];
-            const Winner candidate{precision.area(w*h),w,h,est,budget};
-            if (!best || prefer_outline(candidate,*best)) { best_plan=plan; best_offers=side_offers; }
-            return candidate;
-        };
-        const auto seed=in.experiment?in.experiment->initial_outline:std::nullopt;
-        if(seed) {
-            const auto [w,h]=*seed;++tally["generated"];
-            if(w<h)++tally["reject_aspect"];
-            else if(w*h<min_area)++tally["reject_min_area"];
-            else best=evaluate(w,h);
+    auto dual = run_dual_policy<Winner>(*this, reset_on, [&](Engine& e, bool free) {
+        return run_search_branch(e, free, sw, sh, seed_aspect, aspects);
+    });
+    const auto& conservative_best = dual.conservative;
+    const auto& free_best = dual.free_result;
+    if (!conservative_best && !free_best)
+        throw FloorplanPackingInfeasible("floorplan: automatic sizing found no accepted layout under either reservation policy; bounded search exhaustion is not proof of geometric infeasibility" + rejection_text(), rejected_subjects);
+    Winner best = conservative_best ? *conservative_best : *free_best;
+    std::string choice = "conservative";
+    if (free_best && (!conservative_best || prefer_outline(*free_best, best))) {
+        best = *free_best;
+        choice = "free";
+        if (dual.parallel_ran) {
+            auto accounting = std::move(plan.accounting);
+            plan = std::move(*dual.free_plan);
+            plan.accounting = std::move(accounting);
+            side_offers = std::move(dual.free_offers);
         }
-        for (double aspect:aspects) for (int k=0;k<80;++k) {
-            checked_quantization_add(plan.accounting.quantization_engagements, "outline_grow_step");
-            const double grow=outline_grow(k);
-            const double w=quantize("outline_snap_up",sw+grow*(aspect/seed_aspect));
-            const double h=quantize("outline_snap_up",sh+grow);
-            ++tally["generated"];
-            // Growth and candidate-area quantization are monotonic. Once this
-            // aspect is strictly worse in the actual primary objective, later
-            // dimensions cannot win. Retain equal rounded areas: width/height
-            // and estimate remain meaningful tie-breaks, including seeded runs.
-            if(best&&precision.area(w*h)>std::get<0>(*best)) {
-                ++tally["reject_not_smaller"];break;
-            }
-            if (w<h) { ++tally["reject_aspect"]; continue; }
-            if (w*h<min_area) { ++tally["reject_min_area"]; continue; }
-            if (auto candidate=evaluate(w,h)) { if (!best || prefer_outline(*candidate,*best)) best=candidate; break; }
-        }
-        if (!best) {
-            record_tally();
-            throw FloorplanPackingInfeasible(std::string("floorplan: no accepted candidate on searched outlines (blocks ")+(fit_seen ? "did":"never")+" fit; aggregate airwire is advisory)",rejected_subjects);
-        }
-        const double w0=std::get<1>(*best),h0=std::get<2>(*best);
-        std::vector<double> ws,hs;
-        for (int k=0;k<=refine_span;++k) {
-            checked_quantization_add(plan.accounting.quantization_engagements, "outline_fine_grid");
-            ws.push_back(fine_shrink(w0,k));
-            checked_quantization_add(plan.accounting.quantization_engagements, "outline_fine_grid");
-            hs.push_back(fine_shrink(h0,k));
-        }
-        auto visit=[&](int i,int j) {
-            const double w=ws[static_cast<std::size_t>(i)],h=hs[static_cast<std::size_t>(j)];
-            ++tally["generated"];
-            if (w<=0 || h<=0 || w<h) { ++tally["reject_aspect"]; return false; }
-            if (w*h>=std::get<1>(*best)*std::get<2>(*best)-1e-6) { ++tally["reject_not_smaller"]; return false; }
-            if (w*h<min_area) { ++tally["reject_min_area"]; return false; }
-            if (auto candidate=evaluate(w,h)) { best=candidate;return true; }
-            return false;
-        };
-        if(in.experiment&&in.experiment->multiscale_outline)
-            multiscale_outline_indices(refine_span,visit);
-        else for(int i=0;i<=refine_span;++i)for(int j=0;j<=refine_span;++j)visit(i,j);
-        // Keep the screened layout, not just its dimensions. A later failed
-        // candidate must not become the starting state for final refinement.
-        restore(*best_plan); side_offers=std::move(best_offers);
-        std::get<3>(*best)=refine_screened_incumbent(std::get<3>(*best));
-        if (!std::isfinite(std::get<3>(*best)) || std::get<3>(*best)<0)
-            throw FloorplanError("floorplan: invalid final refined airwire estimate on "+
-                outline_text(plan.board_w,plan.board_h)+" — refusing to emit a stale screening estimate");
-        record_tally();
-        calc("law5_airwire_budget",jvalue(precision.value(std::get<4>(*best))),{{"cross_k",jvalue(in.cross_budget_k)},
-            {"board_w",jvalue(plan.board_w)},{"board_h",jvalue(plan.board_h)},{"n_subsystems",jvalue(n_sub)}},"sizing.pass");
-        calc("pass_winner",jvalue(outline_text(plan.board_w,plan.board_h)),winner_inputs(*best,plan.accounting.quantization_engagements),"sizing.pass");
-        return *best;
-    };
-    const auto entry=plan;const auto entry_offers=side_offers;
-    reset_shapes();std::optional<Winner> conservative_best;
-    try { conservative_best=search(false); }
-    catch (const FloorplanPackingInfeasible& error) {
-        rejected_subjects.insert(error.rejected_subjects.begin(),error.rejected_subjects.end());
-        restore(entry);side_offers=entry_offers;
-    }
-    catch (const FloorplanReservationExcluded&) { restore(entry);side_offers=entry_offers; }
-    const auto conservative=plan; const auto offers=side_offers;
-    reset_shapes();
-    std::optional<Winner> free_best;
-    try { free_best=search(true); }
-    catch (const FloorplanPackingInfeasible& error) {
-        rejected_subjects.insert(error.rejected_subjects.begin(),error.rejected_subjects.end());
-    }
-    catch (const FloorplanReservationExcluded&) {}
-    if(!conservative_best&&!free_best)
-        throw FloorplanPackingInfeasible("floorplan: automatic sizing found no accepted layout under either reservation policy; bounded search exhaustion is not proof of geometric infeasibility"+rejection_text(),rejected_subjects);
-    Winner best=conservative_best?*conservative_best:*free_best; std::string choice="conservative";
-    if (free_best && (!conservative_best || prefer_outline(*free_best,best))) {
-        best=*free_best; choice="free";
     } else {
-        restore(conservative); side_offers=offers; fallback("punch_free_plan_rejected");
+        if (!dual.parallel_ran) {
+            restore(*dual.conservative_plan);
+            side_offers = std::move(dual.conservative_offers);
+        }
+        fallback("punch_free_plan_rejected");
     }
     calc("plan_choice",jvalue(choice),{{"conservative_area",conservative_best?jvalue(std::get<0>(*conservative_best)):jvalue("unavailable")},
         {"conservative_est",conservative_best?jvalue(precision.value(std::get<3>(*conservative_best))):jvalue("unavailable")},

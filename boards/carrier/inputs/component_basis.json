@@ -1843,6 +1843,69 @@
       "type": "Device:R"
     },
     {
+      "sheet": "lcd_shifters",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_DISP_HOST_PULLDOWN",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
       "sheet": "lcd",
       "target": "R7",
       "attribute": "value",
@@ -1977,6 +2040,13 @@
     },
     {
       "sheet": "pd_input",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.PD_INPUT_PGTH_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "pd_input",
       "target": "C3",
       "attribute": "value",
       "declaration": "subsystems.PD_INPUT_DVDT_CAP",
@@ -1985,6 +2055,13 @@
     {
       "sheet": "pd_input",
       "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.PD_INPUT_FAULT_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "pd_input",
+      "target": "R9",
       "attribute": "value",
       "declaration": "subsystems.PD_INPUT_FAULT_PULL",
       "type": "Device:R"
@@ -2343,14 +2420,14 @@
       "sheet": "power",
       "target": "C8",
       "attribute": "value",
-      "declaration": "subsystems.POWER_5V_BULK",
+      "declaration": "subsystems.POWER_VIN_BULK",
       "type": "Device:C"
     },
     {
       "sheet": "power",
       "target": "C30",
       "attribute": "value",
-      "declaration": "subsystems.POWER_5V_BULK",
+      "declaration": "subsystems.POWER_VIN_BULK",
       "type": "Device:C"
     },
     {
@@ -2882,6 +2959,7 @@
     "hdmi_rx_term",
     "hdmi_tx",
     "lcd",
+    "lcd_shifters",
     "mechanical",
     "microsd",
     "pd_input",

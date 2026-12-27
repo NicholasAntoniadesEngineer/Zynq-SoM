@@ -92,7 +92,8 @@ bool KernelDetail::scan_via_and_cohesion_breaches(const Kernel& kernel, std::siz
     if (!shape.via_sites.empty()) {
         const std::vector<Point>& sites = shape.via_sites;
         const Box& field = shape.via_field;
-        if (kernel.has_obstacles_ && !gap_at_least(field, kernel.obstacles_bound_, kernel.problem().rules.via_pad)) {
+        if (kernel.index_->has_obstacles &&
+            !gap_at_least(field, kernel.index_->obstacles_bound, kernel.problem().rules.via_pad)) {
             for (const auto& obstacle : kernel.problem().obstacles)
                 if (obstacle.disc && !gap_at_least(field, obstacle.box, kernel.problem().rules.via_pad))
                     for (const Point& at : sites)
@@ -237,30 +238,34 @@ bool KernelDetail::scan_face_order_group_breaches(const Kernel& kernel, std::siz
 }
 
 bool KernelDetail::scan_iso_bridge_breaches(const Kernel& kernel, std::size_t part, const Shape& shape, bool owned,
-                                            detail::ViolationSink sink) {
+                                            detail::ViolationSink sink, bool sorted) {
     if (kernel.index_->iso_bridges.empty()) return false;
     const Part& item = kernel.problem().parts[part];
+    const bool part_has_court = !shape.courts.empty() || !shape.discs.empty();
     for (const auto& br : kernel.index_->iso_bridges) {
         if ((kernel.absent_[br.a] && br.a != part) || (kernel.absent_[br.b] && br.b != part)) continue;
+        if (part != br.a && part != br.b) {
+            if (owned || br.allowed[part] || item.fixed || item.isolated || !part_has_court) continue;
+            const std::optional<Box> corr =
+                iso_bridge_corridor(kernel.shapes_[br.a].body, kernel.shapes_[br.b].body);
+            if (corr && overlaps(shape.court_bound, *corr) && sink(Violation{Breach::overlap, part, br.a}))
+                return true;
+            continue;
+        }
+        if (owned && part != br.a) continue;
         const Box& ba = (part == br.a) ? shape.body : kernel.shapes_[br.a].body;
         const Box& bb = (part == br.b) ? shape.body : kernel.shapes_[br.b].body;
         const std::optional<Box> corr = iso_bridge_corridor(ba, bb);
         if (!corr) continue;
-        if (part != br.a && part != br.b) {
-            if (!owned && br.allowed.count(part) == 0 && !item.fixed && !item.isolated &&
-                (!shape.courts.empty() || !shape.discs.empty()) &&
-                overlaps(shape.court_bound, *corr) && sink(Violation{Breach::overlap, part, br.a}))
+        kernel.neighbours_into(*corr, part, kernel.scratch_peers_, kernel.index_->max_court_overhang, sorted);
+        for (const std::size_t other : kernel.scratch_peers_) {
+            if (br.allowed[other]) continue;
+            const Part& peer = kernel.problem().parts[other];
+            if (peer.fixed || peer.isolated) continue;
+            const Shape& other_shape = kernel.shapes_[other];
+            if ((!other_shape.courts.empty() || !other_shape.discs.empty()) &&
+                overlaps(other_shape.court_bound, *corr) && sink(Violation{Breach::overlap, part, other}))
                 return true;
-        } else if (!owned || part == br.a) {
-            for (std::size_t other = 0; other < kernel.placement_.size(); ++other) {
-                if (kernel.absent_[other] || br.allowed.count(other) != 0) continue;
-                const Part& peer = kernel.problem().parts[other];
-                if (peer.fixed || peer.isolated) continue;
-                if ((!kernel.shapes_[other].courts.empty() || !kernel.shapes_[other].discs.empty()) &&
-                    overlaps(kernel.shapes_[other].court_bound, *corr) &&
-                    sink(Violation{Breach::overlap, part, other}))
-                    return true;
-            }
         }
     }
     return false;
@@ -273,7 +278,7 @@ bool KernelDetail::scan_rule_breaches(const Kernel& kernel, std::size_t part, co
            scan_plug_and_connector_breaches(kernel, part, shape, pose, guard, owned, sink, sorted) ||
            scan_pad_nearest_tap_breaches(kernel, part, shape, pose, guard, moved, owned, sink) ||
            scan_face_order_group_breaches(kernel, part, shape, pose, guard, owned, sink) ||
-           scan_iso_bridge_breaches(kernel, part, shape, owned, sink);
+           scan_iso_bridge_breaches(kernel, part, shape, owned, sink, sorted);
 }
 
 std::optional<Violation> Kernel::first_breach(std::size_t part, const Shape& shape, const Pose& pose, Nm guard,

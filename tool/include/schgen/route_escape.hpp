@@ -14,7 +14,21 @@ inline constexpr NamedConstant stitch_steps{"stitch_steps", 2, "pins", "source",
     "pins along a crowded row, or across to its facing row, within which a ground pin gives a signal contact its return: K = 2 of the return-path gate, 'K=2 admits a ground at ~2 contact-steps' (docs/T2_ESCAPE_SPEC.md, the return_stitch gate). A carrier's connector rows and their facing rows mate pin for pin with the module's, so steps counted on the carrier's own rows are the same measure as steps on the module's pinout"};
 inline constexpr NamedConstant stitch_reach{"stitch_reach", 2000000, "nm", "source",
     "farthest a ground via may stand from a signal contact with no ground pin within stitch_steps: RETURN_VIA_RADIUS_MM = 2.0, 'K=2 admits a ground at ~2 contact-steps; channel geometry bounds the equivalent carrier-side spur at sqrt(1.47^2+1.355^2) = 2.0 | judgment:2.0' (docs/T2_ESCAPE_SPEC.md, the return_stitch gate); every ground via on the planned board counts"};
-inline constexpr std::array route_escape_registry{diagonal_ratio, stitch_steps, stitch_reach};
+inline constexpr NamedConstant bga_min_grid_axis{"bga_min_grid_axis", 4, "pads", "geometry",
+    "minimum distinct pad rows and columns along both X and Y axes to classify a component footprint as a 2D BGA grid rather than a 1D or dual-row connector"};
+inline constexpr NamedConstant bga_axis_snap_tol{"bga_axis_snap_tol", 50000, "nm", "geometry",
+    "maximum coordinate tolerance (0.05 mm) when clustering BGA pad centers into discrete grid rows and columns"};
+inline constexpr NamedConstant bga_outer_escape_rings{"bga_outer_escape_rings", 2, "rings", "policy",
+    "number of outermost concentric BGA rings (ring 0 and ring 1) assigned to outer-layer fanout before inner-ring VIPPO drops begin"};
+inline constexpr NamedConstant bga_min_pitch{"bga_min_pitch", 300000, "nm", "geometry",
+    "smallest supported BGA ball pitch (0.30 mm) for 2D concentric VIPPO escape planning"};
+inline constexpr NamedConstant bga_max_pitch{"bga_max_pitch", 2000000, "nm", "geometry",
+    "largest supported BGA ball pitch (2.00 mm) for 2D concentric VIPPO escape planning"};
+inline constexpr NamedConstant bga_aspect_tolerance{"bga_aspect_tolerance", 1.25, "ratio", "geometry",
+    "maximum pad bounding-box aspect ratio for a pad to qualify as a circular or square BGA ball land"};
+inline constexpr std::array route_escape_registry{diagonal_ratio, stitch_steps, stitch_reach,
+    bga_min_grid_axis, bga_axis_snap_tol, bga_outer_escape_rings,
+    bga_min_pitch, bga_max_pitch, bga_aspect_tolerance};
 }
 
 inline constexpr const char* planned_escape = "planned escape";
@@ -87,5 +101,45 @@ struct Escape {
 };
 
 Escape plan_escape(const Board& board, const std::string& rail_class);
+
+enum class BgaEscapeMode : std::uint8_t { unused, outer_fanout, vippo_signal, vippo_plane };
+
+struct BgaPadPlan {
+    std::size_t pad_id = 0;
+    std::string pin;
+    int net = no_net;
+    std::size_t row = 0, col = 0, ring = 0;
+    BgaEscapeMode mode = BgaEscapeMode::unused;
+    std::size_t target_layer = 0;
+    Point center{};
+};
+
+struct BgaRingSummary {
+    std::size_t ring = 0;
+    std::size_t total_pads = 0;
+    std::size_t signal_pads = 0;
+    std::size_t plane_pads = 0;
+    std::size_t assigned_layer = 0;
+    std::size_t channel_capacity = 0;
+    bool feasible = true;
+};
+
+struct BgaEscapePlan {
+    std::string part;
+    bool is_bga = false;
+    bool feasible = false;
+    std::size_t rows = 0, cols = 0, ring_count = 0;
+    Nm pitch_x = 0, pitch_y = 0, pad_diameter = 0;
+    Nm vippo_pad = 0, vippo_drill = 0, channel_width = 0;
+    std::size_t tracks_per_channel = 0;
+    std::size_t inner_signal_layers = 0;
+    std::size_t outer_layer = 0;
+    std::vector<BgaPadPlan> pads;
+    std::vector<BgaRingSummary> rings;
+    std::vector<std::string> diagnostics;
+    std::string report() const;
+};
+
+BgaEscapePlan plan_bga_escape(const Board& board, const std::string& part_ref);
 
 }

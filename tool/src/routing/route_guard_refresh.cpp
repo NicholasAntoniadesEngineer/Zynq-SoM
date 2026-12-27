@@ -249,6 +249,12 @@ void mark_moved_from_flows(const Pour& pour, const std::vector<Flow>& before, st
 
 }
 
+void PourGuard::refresh_all() {
+    std::lock_guard<std::mutex> lock(query_mu_);
+    discover();
+    for (Pour& pour : pours_) refresh(pour);
+}
+
 void PourGuard::discover() const {
     for (; seen_ < world_.size(); ++seen_) {
         const Item& item = world_.item(seen_);

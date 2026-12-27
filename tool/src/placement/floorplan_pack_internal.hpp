@@ -71,6 +71,21 @@ struct StitchWindowGuard {
     }
 };
 
+struct FaceBoxGuard {
+    Occupancy& occ;
+    std::vector<std::tuple<Box4, int>> boxes;
+    QuantizationCounts* counts;
+    FaceBoxGuard(Occupancy& o, std::vector<std::tuple<Box4, int>> b, QuantizationCounts* c)
+        : occ(o), boxes(std::move(b)), counts(c) {
+        for (const auto& [r, m] : boxes)
+            occ.add(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, {}, {}, m, {}, counts);
+    }
+    ~FaceBoxGuard() {
+        for (const auto& [r, m] : boxes)
+            occ.remove(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, {}, {}, m, {}, counts);
+    }
+};
+
 struct PackContext {
     Engine& engine;
     bool compact;
@@ -80,8 +95,11 @@ struct PackContext {
     bool incoming_shapes;
     bool daughter_area_first;
     int daughter_edge_align;
+    bool daughter_balance_faces;
     QuantizationCounts* counts;
     double bw, bh;
+    double daughter_top_load = 0.0;
+    double daughter_bot_load = 0.0;
     int policy;
     const std::map<FloorplanShapeKey, std::vector<Comp>>& co;
     const std::map<std::string, std::vector<Shape>>& shapes;
@@ -101,6 +119,13 @@ struct PackContext {
     std::set<std::string> initial_shape_choices;
     int evict_budget = reseat_evict_budget;
     bool first_recovery = true;
+    const std::atomic<std::size_t>* cancel_winner = nullptr;
+    std::size_t trial_index = 0;
+
+    bool is_cancelled() const {
+        return cancel_winner != nullptr
+            && trial_index > cancel_winner->load(std::memory_order_relaxed);
+    }
 
     void rejected(const std::string& stage, const std::string& subject, bool phase_compact,
                   const std::vector<std::string>& diagnostics = {}) const;
@@ -127,5 +152,6 @@ bool seat_and_refine_interior(
     const std::optional<FloorplanPoint>& second_anchor,
     const std::optional<FloorplanPoint>& third_anchor);
 bool legalize_and_verify_pack(PackContext& ctx);
+double daughter_plan_conflict(const Engine& eng);
 
 }

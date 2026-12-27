@@ -441,6 +441,7 @@ void PourGuard::record_parallel_reject_core(std::vector<std::size_t> pours, std:
 }
 
 bool PourGuard::admits_group(const std::vector<Item>& holes) const {
+    std::lock_guard<std::mutex> lock(query_mu_);
     if (holes.empty()) return true;
     if (holes.size() == 1) return admits_single(holes.front());
     const GroupEnvelope group_env = compute_group_envelope(holes);

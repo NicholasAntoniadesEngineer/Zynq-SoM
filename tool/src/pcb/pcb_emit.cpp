@@ -27,9 +27,16 @@ constexpr NamedConstant iso_bridge_passes{"iso_bridge_passes", 3, "passes", "pol
     "fixed-point propagation passes over small corridor components for isolation bridge net collection"};
 constexpr NamedConstant iso_bridge_max_net_pins{"iso_bridge_max_net_pins", 12, "pins", "policy",
     "maximum pin degree of a private secondary-side termination net eligible for Ethernet isolation bridge propagation"};
+constexpr NamedConstant fine_pitch_via_max_mm{"fine_pitch_via_max_mm", 0.35, "mm", "policy",
+    "maximum signal via diameter for fine-pitch high-density multilayer plane web and anti-pad geometry"};
+constexpr NamedConstant fine_pitch_pour_clearance_mm{"fine_pitch_pour_clearance_mm", 0.125, "mm", "policy",
+    "minimum inner-plane anti-pad clearance for fine-pitch vias preserving standard hole-to-copper spacing"};
+constexpr NamedConstant fine_pitch_zone_min_thickness_mm{"fine_pitch_zone_min_thickness_mm", 0.10, "mm", "policy",
+    "minimum inner-plane zone copper web thickness for fine-pitch via arrays exceeding fabricator minimum feature width"};
 [[maybe_unused]] constexpr std::array pcb_emit_local_registry{
     iso_bridge_max_span_mm, iso_bridge_pad_reach_mm, iso_bridge_face_depth_mm,
-    iso_bridge_non_iso_clear_mm, iso_bridge_small_part_pins, iso_bridge_passes, iso_bridge_max_net_pins};
+    iso_bridge_non_iso_clear_mm, iso_bridge_small_part_pins, iso_bridge_passes, iso_bridge_max_net_pins,
+    fine_pitch_via_max_mm, fine_pitch_pour_clearance_mm, fine_pitch_zone_min_thickness_mm};
 bool box_inside_any(const Box4& pb, const std::array<Box4, 3>& regions) {
     return std::any_of(regions.begin(), regions.end(), [&](const Box4& v) {
         return pb.x0 >= v.x0 && pb.x1 <= v.x1 && pb.y0 >= v.y0 && pb.y1 <= v.y1;
@@ -61,6 +68,16 @@ void trim_sec_box_against_pad(Box4& box, const Box4& keep, const Box4& pb, const
     };
     if (!try_cut(inflated, true) && !try_cut(pb, true) && !try_cut(inflated, false))
         try_cut(pb, false);
+}
+Sexpr emit_setup_node(const PcbModel &m, const PcbEmitPolicy &p) {
+    SexprList items{sym("setup"), emit_stackup_node(), node("pad_to_mask_clearance", {num(0)}),
+                    node("allow_soldermask_bridges_in_footprints", {sym("yes")})};
+    if (p.capped_vias) {
+        items.push_back(node("capping", {sym("yes")}));
+        items.push_back(node("filling", {sym("yes")}));
+    }
+    items.push_back(node("aux_axis_origin", {num(m.origin_x), num(m.origin_y)}));
+    return Sexpr{std::move(items)};
 }
 }
 const PcbEmitPolicy &default_pcb_emit_policy() {
@@ -103,16 +120,26 @@ PcbEmitPolicy pcb_emit_policy(const ProjectConfig &c) {
     auto p = default_pcb_emit_policy();
     const auto &fabrication = board_fabrication();
     p.drc_floors = drc_floors_of(fabrication);
+    p.capped_vias = static_cast<double>(board_stackup().copper.size()) >=
+        fabrication.profile.number(fabricator_key::via_capped_layers);
+    if (c.signal_via_drill_mm)
+        p.signal_via_drill = std::max(*c.signal_via_drill_mm, fabrication.profile.number(fabricator_key::via_hole_min));
     p.signal_via_size = layout::to_mm(layout::to_nm(p.signal_via_drill) + layout::to_nm(fabrication.profile.number(fabricator_key::via_over_hole_preferred)));
     const double mask_dam = route::constants::pad_mask_dam.value / layout::constants::nano_scale.value;
     p.hole_samenet_pad = std::max(p.hole_samenet_pad, (p.thermal_via_size - p.thermal_via_drill) / 2.0 + mask_dam);
     const double fab_trace = fabrication.outer_value(fabricator_key::trace);
     const double fab_space = fabrication.outer_value(fabricator_key::space);
-    p.default_track = std::max(0.10, fab_trace);
-    p.default_clearance = std::max(0.10, fab_space);
-    p.power_clearance = std::max(0.15, fab_space);
-    p.pour_clearance = std::max(0.15, fab_space);
-    p.gnd_plane_clearance = p.pour_clearance;
+    p.default_track = c.default_track_mm ? std::max(*c.default_track_mm, fab_trace) : std::max(0.10, fab_trace);
+    p.default_clearance = c.default_clearance_mm ? std::max(*c.default_clearance_mm, fab_space) : std::max(0.10, fab_space);
+    p.power_clearance = c.power_clearance_mm ? std::max(*c.power_clearance_mm, fab_space) : std::max(0.15, fab_space);
+    if (p.signal_via_size <= fine_pitch_via_max_mm.value) {
+        p.pour_clearance = std::max(fine_pitch_pour_clearance_mm.value, fab_space);
+        p.gnd_plane_clearance = p.pour_clearance;
+        p.zone_min_thickness = std::max(fine_pitch_zone_min_thickness_mm.value, fab_trace);
+    } else {
+        p.pour_clearance = std::max(0.15, fab_space);
+        p.gnd_plane_clearance = p.pour_clearance;
+    }
     p.silk_to_floor = true;
     p.title_inside = true;
     p.interface_reference_labels_only = true;
@@ -197,9 +224,7 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                          "NOT routed — schgen-generated (do not hand-edit).")})}),
          emit_layers_node()});
     auto &root = std::get<SexprList>(doc.v);
-    root.push_back(node("setup", {emit_stackup_node(), node("pad_to_mask_clearance", {num(0)}),
-                                  node("allow_soldermask_bridges_in_footprints", {sym("yes")}),
-                                  node("aux_axis_origin", {num(m.origin_x), num(m.origin_y)})}));
+    root.push_back(emit_setup_node(m, p));
     std::vector<std::pair<std::string, int>> nets(m.net_numbers.begin(), m.net_numbers.end());
     std::stable_sort(nets.begin(), nets.end(),
                      [](const auto &a, const auto &b) { return a.second < b.second; });

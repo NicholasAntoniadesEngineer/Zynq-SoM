@@ -60,7 +60,7 @@ ResolvedCircuit resolve(const CircuitSheetIr& circuit, SymbolLibrary& library) {
             // Include hidden pins and all units/styles. If several symbol pins
             // share a number, Python's etype_of dict uses the last traversal
             // record's type; retain that behavior exactly.
-            for (const auto& pin : library.get(part.lib_id).pins) {
+            for (const auto& pin : symbol_unit_pins(library.get(part.lib_id), part.unit)) {
                 if (pin.number.empty()) throw ValidationError("symbol has an empty pin number");
                 resolved.etypes[pin.number] = pin.etype;
             }

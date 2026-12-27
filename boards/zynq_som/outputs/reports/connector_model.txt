@@ -1,0 +1,5 @@
+LAW-6 CONNECTOR-MODEL ORIENTATION GATE: PASS
+  off-board connectors inspected: 0
+  non-zero model-Z (flipped opening): 0
+  geometry-cross-checked (through-shell): 0 -> 0 conflict(s)
+  reviewed geometry exceptions: 7

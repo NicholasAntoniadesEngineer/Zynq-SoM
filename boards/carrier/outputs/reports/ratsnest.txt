@@ -1,36 +1,37 @@
-LAW-5 RATSNEST GATE: PASS (board 134 x 98.25 mm)
+LAW-5 RATSNEST GATE: PASS (board 99.5 x 124.75 mm)
   off-board parts: 0
   dispersed subsystems: 0 (threshold 9x)
-  cross-subsystem airwire: 9449 mm (advisory reference 10671 mm, OK; 528 edges; 9449/13943.9 mm = 67.8% of total)
+  cross-subsystem airwire: 12230.7 mm (advisory reference 10696 mm, OVER; 570 edges; 12230.7/17381.8 mm = 70.4% of total)
   per-subsystem clusters (n, bbox mm, dispersion):
-    bringup_modules        n=71  bbox_area=    8471 disp= 24.8
-    uart_bridge            n=16  bbox_area=    1517 disp= 22.1
-    bringup_en             n=15  bbox_area=    1592 disp= 20.9
-    power                  n=50  bbox_area=    6914 disp= 16.1
-    bringup_rails          n=20  bbox_area=    4371 disp= 11.3
-    hdmi_tx                n=12  bbox_area=    2092 disp=  6.3
-    user_io                n=17  bbox_area=     506 disp=  6.2
-    bringup_en_modules     n=54  bbox_area=    1667 disp=  6.0
-    lcd                    n=20  bbox_area=    1963 disp=  6.0
-    debug_boot             n=10  bbox_area=    1810 disp=  5.5
-    microsd                n=17  bbox_area=    1798 disp=  4.9
-    power_mon              n=12  bbox_area=     544 disp=  4.7
-    camera                 n=10  bbox_area=     956 disp=  4.5
-    usbc_otg               n=14  bbox_area=    1054 disp=  4.5
-    power_som              n=20  bbox_area=     706 disp=  3.6
-    board_services         n=13  bbox_area=    1374 disp=  3.3
-    fan                    n=12  bbox_area=     269 disp=  2.9
-    fmc                    n=8   bbox_area=    1027 disp=  2.9
-    board_aux              n=18  bbox_area=     405 disp=  2.9
-    pmod_expansion         n=15  bbox_area=    1074 disp=  2.8
-    pd_input               n=16  bbox_area=     663 disp=  2.6
-    usb_jtag               n=19  bbox_area=     650 disp=  2.4
-    pmod                   n=26  bbox_area=    1477 disp=  2.3
-    usb_pd                 n=6   bbox_area=      75 disp=  2.3
-    rj45_connector         n=3   bbox_area=     648 disp=  1.9
-    ethernet               n=11  bbox_area=     613 disp=  1.8
-    usb_jtag_connector     n=6   bbox_area=     212 disp=  1.6
+    bringup_modules        n=71  bbox_area=    7708 disp= 22.6
+    camera                 n=10  bbox_area=    3677 disp= 17.6
+    power                  n=50  bbox_area=    7465 disp= 16.9
+    bringup_rails          n=20  bbox_area=    6398 disp= 16.5
+    uart_bridge            n=16  bbox_area=     859 disp= 12.5
+    usb_jtag               n=19  bbox_area=    3250 disp= 11.9
+    lcd_shifters           n=13  bbox_area=    2379 disp=  8.3
+    microsd                n=17  bbox_area=    2528 disp=  6.9
+    lcd                    n=20  bbox_area=    2145 disp=  6.6
+    fan                    n=12  bbox_area=     581 disp=  6.3
+    board_aux              n=18  bbox_area=     886 disp=  6.2
+    bringup_en             n=15  bbox_area=     473 disp=  6.2
+    usbc_otg               n=14  bbox_area=    1450 disp=  6.2
+    bringup_en_modules     n=54  bbox_area=    1704 disp=  6.2
+    pd_input               n=17  bbox_area=     932 disp=  4.5
+    board_services         n=13  bbox_area=    1648 disp=  4.0
+    user_io                n=17  bbox_area=     316 disp=  3.9
+    power_mon              n=12  bbox_area=     419 disp=  3.6
+    hdmi_tx                n=12  bbox_area=    1097 disp=  3.3
+    fmc                    n=8   bbox_area=     948 disp=  2.7
+    usb_pd                 n=6   bbox_area=      86 disp=  2.6
+    hdmi_rx_term           n=2   bbox_area=      14 disp=  2.4
+    debug_boot             n=10  bbox_area=     753 disp=  2.3
+    power_som              n=20  bbox_area=     405 disp=  2.1
+    pmod_expansion         n=15  bbox_area=     736 disp=  1.9
+    ethernet               n=11  bbox_area=     579 disp=  1.7
+    usb_jtag_connector     n=6   bbox_area=     220 disp=  1.7
+    hdmi_rx                n=10  bbox_area=     482 disp=  1.6
+    pmod                   n=26  bbox_area=    1007 disp=  1.6
     board_qwiic            n=3   bbox_area=      83 disp=  1.6
-    hdmi_rx                n=10  bbox_area=     452 disp=  1.5
-    usb_uart_connector     n=5   bbox_area=     173 disp=  1.4
-    hdmi_rx_term           n=2   bbox_area=       7 disp=  1.2
+    usb_uart_connector     n=5   bbox_area=     169 disp=  1.3
+    rj45_connector         n=3   bbox_area=     361 disp=  1.0

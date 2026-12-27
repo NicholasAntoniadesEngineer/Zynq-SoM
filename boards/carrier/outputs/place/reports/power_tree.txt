@@ -1,0 +1,125 @@
+schgen power-tree budget gate
+================================================================
+
+sources:
+  +VBUS_IN    20.0 V  limit 3.00 A  load 1.231 A  (41%)  — USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS259474 eFuse)
+  +3V3_SC      3.3 V  limit 0.30 A  load 0.021 A  (7%)  — SoM TPS7A20 always-on SC LDO U13 (J1.37); 300 mA class — the SoM power_architecture sheet says '3V3 (300mA)'. Envelope shared with the SoM-side SC (STM32G431 ~50 mA); carrier tally only here
+  +5V_DBG      5.0 V  limit 0.50 A  load 0.045 A  (9%)  — debug USB-C VBUS (usb_jtag_connector J1) — host-supplied 5 V / 0.5 A USB2 default; feeds the usb_jtag AP2112K-3.3 debug-island LDO; isolated from carrier +5V
+
+regulators (20) — numbered as in carrier/docs/power_tree.svg:
+  ( 1) board_aux:U1   SY6280AAC           +3V3 -> +3V3_AUX       load 0.211 A / limit 0.523 A (40%)  in 0.211 A [load_switch] ILIM = 6800/13000R = 523 mA
+  ( 2) bringup_modules:U1   SY6280AAC           +3V3 -> +3V3_HDMI_TX   load 0.006 A / limit 0.523 A (1%)  in 0.006 A [load_switch] ILIM = 6800/13000R = 523 mA
+  ( 3) bringup_modules:U10  SY6280AAC            +5V -> +5V_LCD        load 0.453 A / limit 1.000 A (45%)  in 0.453 A [load_switch] ILIM = 6800/6800R = 1000 mA
+  ( 4) bringup_modules:U2   SY6280AAC           +3V3 -> +3V3_HDMI_RX   load 0.005 A / limit 0.523 A (1%)  in 0.005 A [load_switch] ILIM = 6800/13000R = 523 mA
+  ( 5) bringup_modules:U3   SY6280AAC           +3V3 -> +3V3_LCD       load 0.109 A / limit 1.000 A (11%)  in 0.109 A [load_switch] ILIM = 6800/6800R = 1000 mA
+  ( 6) bringup_modules:U4   SY6280AAC           +3V3 -> +3V3_CAM       load 0.304 A / limit 0.523 A (58%)  in 0.304 A [load_switch] ILIM = 6800/13000R = 523 mA
+  ( 7) bringup_modules:U5   SY6280AAC           +3V3 -> +3V3_SD        load 0.254 A / limit 1.000 A (25%)  in 0.254 A [load_switch] ILIM = 6800/6800R = 1000 mA
+  ( 8) bringup_modules:U6   SY6280AAC            +5V -> +5V_USB        load 0.503 A / limit 1.000 A (50%)  in 0.503 A [load_switch] ILIM = 6800/6800R = 1000 mA
+  ( 9) bringup_modules:U7   SY6280AAC           +3V3 -> +3V3_PMOD      load 0.204 A / limit 0.523 A (39%)  in 0.204 A [load_switch] ILIM = 6800/13000R = 523 mA
+  (10) bringup_modules:U8   SY6280AAC           +3V3 -> +3V3_USER_LED  load 0.016 A / limit 0.523 A (3%)  in 0.016 A [load_switch] ILIM = 6800/13000R = 523 mA
+  (11) bringup_modules:U9   SY6280AAC            +5V -> +5V_HDMI_TX    load 0.058 A / limit 0.523 A (11%)  in 0.058 A [load_switch] ILIM = 6800/13000R = 523 mA
+  (12) fan:U1   SY6280AAC            +5V -> +5V_FAN        load 0.200 A / limit 0.523 A (38%)  in 0.200 A [load_switch] ILIM = 6800/13000R = 523 mA
+  (13) fmc:U1   TLV75718PDYDR       +3V3 -> +1V8_VADJ      load 0.350 A / limit 0.400 A (88%)  in 0.350 A [ldo] 1 A 1.8 V LDO held to 0.4 A continuous (DYD thermal-pad, RthJA ~92.5 C/W EP-to-GND, Tj ~98.6 C at 0.35 A / Ta=50 C)
+  (14) pd_input:U1   TPS259474LRPWR  +VBUS_IN -> +VIN           load 1.231 A / limit 3.334 A (37%)  in 1.231 A [efuse] ILIM = 3334/1000R = 3334 mA
+  (15) pmod_expansion:U1   SY6280AAC           +3V3 -> +3V3_PMODX     load 0.104 A / limit 0.523 A (20%)  in 0.104 A [load_switch] ILIM = 6800/13000R = 523 mA
+  (16) power:U1   LM61460AANRJRR  +VIN_SYS -> +5V_REG        load 1.218 A / limit 6.000 A (20%)  in 0.338 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
+  (17) power:U2   LM61460AANRJRR  +VIN_SYS -> +3V3_REG       load 2.255 A / limit 6.000 A (38%)  in 0.413 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
+  (18) power:U3   AP2112K-1.8         +3V3 -> +1V8_REG       load 0.071 A / limit 0.600 A (12%)  in 0.071 A [ldo] 600 mA LDO
+  (19) power_som:U4   LM61460AANRJRR  +VIN_SYS -> +5V_SOM        load 1.854 A / limit 6.000 A (31%)  in 0.479 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
+  (20) usb_jtag:U4   AP2112K-3.3TRG1   +5V_DBG -> +3V3_DBG       load 0.045 A / limit 0.600 A (8%)  in 0.045 A [ldo] 600 mA LDO
+
+shunt bridges (series R rail->rail, power_mon):
+  power_mon:RS1 +VIN -> +VIN_SYS
+  power_mon:RS2 +5V_REG -> +5V
+  power_mon:RS3 +3V3_REG -> +3V3
+  power_mon:RS4 +1V8_REG -> +1V8
+
+declared draws (c.draws — every number cites its source):
+  +1V8                  5.0 mA  lcd_shifters       4x SN74AXC8T245 VCCA (1.8 V Bank 34 side)
+  +1V8                  5.0 mA  microsd            TXS02612 VCCA (SoM-side level)
+  +1V8                  1.0 mA  power              PG FET gate divider 10k+100k (16 uA), rounded up
+  +1V8                 50.0 mA  som_j3             Zynq bank 35 VCCO (1.8 V HP-compatible MIPI/FMC)
+  +1V8                 10.0 mA  som_j3             Zynq bank 34 VCCO (1.8 V LCD bus via SN74AXC8T245 level shifters)
+  +1V8_VADJ           350.0 mA  fmc                VADJ bank-35 mezzanine budget (TLV75718 DYD 0.40 A thermal envelope, 1.8 V HP-compatible)
+  +3V3                  1.0 mA  bringup_rails      2x user-button 10k pull-ups when pressed
+  +3V3                  2.0 mA  debug_boot         JTAG TMS/TDI 4k7 insurance pulls when driven
+  +3V3                500.0 mA  fmc                bank-35 IO header +3V3 add-on allowance
+  +3V3                 64.0 mA  hdmi_rx_term       8x TMDS sink termination 49.9R to AVCC (~8 mA/line driven low)
+  +3V3                  9.0 mA  power              PG LED (330R ~3.9 mA) + 1V8 PG sense LED chain (330R ~3.9 mA) + FB divider 27 uA
+  +3V3                  8.0 mA  rj45_connector     RJ45 housing LEDs (2x 330R port-present indicator)
+  +3V3                 20.0 mA  som_j2             Zynq banks 13+33 VCCO (LVCMOS33 static + PL output drive) + on-SoM BMI323 VDDIO rider
+  +3V3                 15.0 mA  uart_bridge        CP2102N active ~14 mA typ + RST 1k pull-up
+  +3V3                  2.0 mA  user_io            4x button 10k pull-ups when pressed
+  +3V3_AUX              6.0 mA  board_aux          status LED 3.9mA + 2x4k7 AUX-bus pull-ups
+  +3V3_AUX            200.0 mA  board_qwiic        QWIIC external module budget (200 mA)
+  +3V3_AUX              5.0 mA  board_services     ID-EEPROM ~1mA + RV-3028 <0.1mA + TPS3823 15uA + INT# 10k pull
+  +3V3_CAM              4.0 mA  bringup_modules    status LED (330R) on the gated output
+  +3V3_CAM            300.0 mA  camera             RPi camera module budget (camera_csi.md: V2 typ ~250 mA)
+  +3V3_DBG             45.0 mA  usb_jtag           CH347 ~38 mA typ (DS) + SN74LVC125 + RST/mode/OE pull network
+  +3V3_HDMI_RX          4.0 mA  bringup_modules    status LED (330R) on the gated output
+  +3V3_HDMI_RX          1.0 mA  hdmi_rx            CEC 27k pull-up (EEPROM + EDID WC# are cable-5V-fed)
+  +3V3_HDMI_TX          4.0 mA  bringup_modules    status LED (330R) on the gated output
+  +3V3_HDMI_TX          2.0 mA  hdmi_tx            TPD12S016 ICCA + LS_OE/CT_HPD straps
+  +3V3_LCD              4.0 mA  bringup_modules    status LED (330R) on the gated output
+  +3V3_LCD            100.0 mA  lcd                panel logic 25-75 mA + touch <= 25 mA (lcd_backlight.md)
+  +3V3_LCD              5.0 mA  lcd_shifters       4x SN74AXC8T245 VCCB (3.3 V panel side)
+  +3V3_PMOD             4.0 mA  bringup_modules    status LED (330R) on the gated output
+  +3V3_PMOD           200.0 mA  pmod               2x Pmod module budget ~100 mA each
+  +3V3_PMODX          104.0 mA  pmod_expansion     1x Pmod module budget ~100 mA (Digilent spec) + status LED
+  +3V3_SC               2.0 mA  bringup_en         3x SN74LVC1G08 + 100k pull networks
+  +3V3_SC               5.0 mA  bringup_en_modules 11x SN74LVC1G08 + 100k pull networks
+  +3V3_SC               5.0 mA  bringup_rails      TCA9535 + DIP/I2C/INT pull networks (dossier R3 < 5 mA)
+  +3V3_SC               4.0 mA  debug_boot         BOOT0 strap ~2 mA closed + BOOTSEL pulls
+  +3V3_SC               2.0 mA  power_mon          2x INA3221 ~0.7 mA + ALERT pull-up
+  +3V3_SC               2.0 mA  usb_pd             FUSB302B VDD (<1 mA); SC_INT_N pulled on bringup_rails (G2 wire-OR, single 10k)
+  +3V3_SC               0.5 mA  usbc_otg           USBOTG_FLT# 100k pull-up (G4 re-rail)
+  +3V3_SD               4.0 mA  bringup_modules    status LED (330R) on the gated output
+  +3V3_SD             250.0 mA  microsd            SD card write burst ~200 mA + pull-ups + TXS02612 VCCB
+  +3V3_USER_LED         4.0 mA  bringup_modules    status LED (330R) on the gated output
+  +3V3_USER_LED        12.0 mA  user_io            red ~1.3 mA (1k) + green/blue/white up to ~3.5 mA each (200R)
+  +5V                   4.0 mA  power              PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA
+  +5V_FAN             200.0 mA  fan                fan allowance (ILIM 523 mA)
+  +5V_HDMI_TX           3.0 mA  bringup_modules    status LED (1k) on the gated output
+  +5V_HDMI_TX          55.0 mA  hdmi_tx            HDMI source +5V to cable — TPD12S016 switch limit 55 mA (DS 7.3.10)
+  +5V_LCD               3.0 mA  bringup_modules    status LED (1k) on the gated output
+  +5V_LCD             450.0 mA  lcd                SY7201 boost input @133 mA LED string (lcd_backlight.md operating point + margin)
+  +5V_SOM               4.0 mA  power_som          PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA (SoM module load declared on som_j1)
+  +5V_SOM            1850.0 mA  som_j1             SoM worst case 8.35 W at the 4.65 V input (1.80 A), 1.85 A at the -3 % 4.51 V set-point: XC7Z020-1CLG484 from NXP AN4991 Rev 2.0 worst-case XPE (Fig 6, process max, +5 % rails) plus hot static (Fig 5); DDR3L IDD7 147 mA (Micron 4Gb DDR3L Rev Q Table 22); eMMC, USB3318, W25Q128JV, oscillator and STM32G431 datasheet maxima; RTL8211F 240 mA at 3.3 V (Realtek Rev 1.1 9.1.4 plus RTL8214FC per-port figure, +50 % allowance); through the TPSM82864A, MPM3822C and MPM3834C efficiency curves at 5 V input. Typical 2.96 W (0.64 A)
+  +5V_USB               3.0 mA  bringup_modules    status LED (1k) on the gated output
+  +5V_USB             500.0 mA  usbc_otg           downstream USB device budget, TPS2051C current-limited
+
+rail totals (declared + child regulator inputs):
+  +1V8               0.071 A  @ 1.8 V
+  +1V8_REG           0.071 A  @ 1.8 V
+  +1V8_VADJ          0.350 A  @ 1.8 V
+  +3V3               2.255 A  @ 3.3 V
+  +3V3_AUX           0.211 A  @ 3.3 V
+  +3V3_CAM           0.304 A  @ 3.3 V
+  +3V3_DBG           0.045 A  @ 3.3 V
+  +3V3_HDMI_RX       0.005 A  @ 3.3 V
+  +3V3_HDMI_TX       0.006 A  @ 3.3 V
+  +3V3_LCD           0.109 A  @ 3.3 V
+  +3V3_PMOD          0.204 A  @ 3.3 V
+  +3V3_PMODX         0.104 A  @ 3.3 V
+  +3V3_REG           2.255 A  @ 3.3 V
+  +3V3_SC            0.021 A  @ 3.3 V
+  +3V3_SD            0.254 A  @ 3.3 V
+  +3V3_USER_LED      0.016 A  @ 3.3 V
+  +5V                1.218 A  @ 5.0 V
+  +5V_DBG            0.045 A  @ 5.0 V
+  +5V_FAN            0.200 A  @ 5.0 V
+  +5V_HDMI_TX        0.058 A  @ 5.0 V
+  +5V_LCD            0.453 A  @ 5.0 V
+  +5V_REG            1.218 A  @ 5.0 V
+  +5V_SOM            1.854 A  @ 4.7 V
+  +5V_USB            0.503 A  @ 5.0 V
+  +VBUS_IN           1.231 A  @ 20.0 V
+  +VIN               1.231 A  @ 20.0 V
+  +VIN_SYS           1.231 A  @ 20.0 V
+
+notes — resolved audits, recomputed every run (1):
+  + VBUS pre-contract audit (round-4 flag, RESOLVED round 5): source sees 0.20 uF at the receptacle (+VBUS_IN) — within the ~10 uF cSnkBulk guidance; 10.0 uF board bulk sits behind the pd_input:U1 TPS259474LRPWR eFuse.
+
+errors: none
+
+POWER TREE: PASS (0 errors, 0 findings, 0 warnings)

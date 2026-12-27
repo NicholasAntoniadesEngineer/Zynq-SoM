@@ -1,0 +1,501 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "MT40A512M16LY-062E:E",
+  "safe_name": "MT40A512M16LY-062E_E",
+  "lcsc": "C1352320",
+  "description": "MT40A512M16LY-062E:E (FBGA-96_L13.5-W7.5-R16-C6-P0.80-TL)",
+  "manufacturer": "micron(美光)",
+  "package": "FBGA-96_L13.5-W7.5-R16-C6-P0.80-TL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C1352320.pdf",
+  "product_url": "",
+  "lib_id": "MT40A512M16LY-062E_E:MT40A512M16LY-062E_E",
+  "footprint": "MT40A512M16LY-062E_E:MT40A512M16LY-062E_E",
+  "models_3d": [
+    "MT40A512M16LY-062E_E.wrl",
+    "MT40A512M16LY-062E_E.step"
+  ],
+  "pins": [
+    {
+      "num": "P3",
+      "name": "A0",
+      "etype": "passive"
+    },
+    {
+      "num": "P7",
+      "name": "A1",
+      "etype": "passive"
+    },
+    {
+      "num": "M3",
+      "name": "A10/AP",
+      "etype": "passive"
+    },
+    {
+      "num": "T2",
+      "name": "A11",
+      "etype": "passive"
+    },
+    {
+      "num": "M7",
+      "name": "A12/BC_n",
+      "etype": "passive"
+    },
+    {
+      "num": "T8",
+      "name": "A13",
+      "etype": "passive"
+    },
+    {
+      "num": "R3",
+      "name": "A2",
+      "etype": "passive"
+    },
+    {
+      "num": "N7",
+      "name": "A3",
+      "etype": "passive"
+    },
+    {
+      "num": "N3",
+      "name": "A4",
+      "etype": "passive"
+    },
+    {
+      "num": "P8",
+      "name": "A5",
+      "etype": "passive"
+    },
+    {
+      "num": "P2",
+      "name": "A6",
+      "etype": "passive"
+    },
+    {
+      "num": "R8",
+      "name": "A7",
+      "etype": "passive"
+    },
+    {
+      "num": "R2",
+      "name": "A8",
+      "etype": "passive"
+    },
+    {
+      "num": "R7",
+      "name": "A9",
+      "etype": "passive"
+    },
+    {
+      "num": "G2",
+      "name": "DQ0",
+      "etype": "passive"
+    },
+    {
+      "num": "F7",
+      "name": "DQ1",
+      "etype": "passive"
+    },
+    {
+      "num": "C3",
+      "name": "DQ10",
+      "etype": "passive"
+    },
+    {
+      "num": "C7",
+      "name": "DQ11",
+      "etype": "passive"
+    },
+    {
+      "num": "C2",
+      "name": "DQ12",
+      "etype": "passive"
+    },
+    {
+      "num": "C8",
+      "name": "DQ13",
+      "etype": "passive"
+    },
+    {
+      "num": "D3",
+      "name": "DQ14",
+      "etype": "passive"
+    },
+    {
+      "num": "D7",
+      "name": "DQ15",
+      "etype": "passive"
+    },
+    {
+      "num": "H3",
+      "name": "DQ2",
+      "etype": "passive"
+    },
+    {
+      "num": "H7",
+      "name": "DQ3",
+      "etype": "passive"
+    },
+    {
+      "num": "H2",
+      "name": "DQ4",
+      "etype": "passive"
+    },
+    {
+      "num": "H8",
+      "name": "DQ5",
+      "etype": "passive"
+    },
+    {
+      "num": "J3",
+      "name": "DQ6",
+      "etype": "passive"
+    },
+    {
+      "num": "J7",
+      "name": "DQ7",
+      "etype": "passive"
+    },
+    {
+      "num": "A3",
+      "name": "DQ8",
+      "etype": "passive"
+    },
+    {
+      "num": "B8",
+      "name": "DQ9",
+      "etype": "passive"
+    },
+    {
+      "num": "F3",
+      "name": "LDQS_c",
+      "etype": "passive"
+    },
+    {
+      "num": "G3",
+      "name": "LDQS_t",
+      "etype": "passive"
+    },
+    {
+      "num": "E7",
+      "name": "NF/LDM_n/LDBI_n",
+      "etype": "passive"
+    },
+    {
+      "num": "T7",
+      "name": "NF/NC",
+      "etype": "passive"
+    },
+    {
+      "num": "E2",
+      "name": "NF/UDM_n/UDBI_n",
+      "etype": "passive"
+    },
+    {
+      "num": "K3",
+      "name": "ODT",
+      "etype": "passive"
+    },
+    {
+      "num": "T3",
+      "name": "PAR",
+      "etype": "passive"
+    },
+    {
+      "num": "L8",
+      "name": "RAS_n/A16",
+      "etype": "passive"
+    },
+    {
+      "num": "P1",
+      "name": "RESET_n",
+      "etype": "passive"
+    },
+    {
+      "num": "N9",
+      "name": "TEN",
+      "etype": "passive"
+    },
+    {
+      "num": "A7",
+      "name": "UDQS_c",
+      "etype": "passive"
+    },
+    {
+      "num": "B7",
+      "name": "UDQS_t",
+      "etype": "passive"
+    },
+    {
+      "num": "L3",
+      "name": "ACT_n",
+      "etype": "passive"
+    },
+    {
+      "num": "P9",
+      "name": "ALERT_n",
+      "etype": "passive"
+    },
+    {
+      "num": "N2",
+      "name": "BA0",
+      "etype": "passive"
+    },
+    {
+      "num": "N8",
+      "name": "BA1",
+      "etype": "passive"
+    },
+    {
+      "num": "M2",
+      "name": "BG0",
+      "etype": "passive"
+    },
+    {
+      "num": "M8",
+      "name": "CAS-n/A15",
+      "etype": "passive"
+    },
+    {
+      "num": "K8",
+      "name": "CK_c",
+      "etype": "passive"
+    },
+    {
+      "num": "K7",
+      "name": "CK_t",
+      "etype": "passive"
+    },
+    {
+      "num": "K2",
+      "name": "CKE",
+      "etype": "passive"
+    },
+    {
+      "num": "L7",
+      "name": "CS_n",
+      "etype": "passive"
+    },
+    {
+      "num": "L2",
+      "name": "WE_n/A14",
+      "etype": "passive"
+    },
+    {
+      "num": "F9",
+      "name": "ZQ",
+      "etype": "passive"
+    },
+    {
+      "num": "T9",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "R1",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "L9",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "L1",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "J9",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "J1",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "G7",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "D1",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "B9",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "B3",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "J8",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "J2",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "G9",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "G1",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "F8",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "F2",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "D9",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "C1",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "A9",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "A1",
+      "name": "VDDQ",
+      "etype": "passive"
+    },
+    {
+      "num": "R9",
+      "name": "VPP",
+      "etype": "passive"
+    },
+    {
+      "num": "B1",
+      "name": "VPP",
+      "etype": "passive"
+    },
+    {
+      "num": "M1",
+      "name": "VREFCA",
+      "etype": "passive"
+    },
+    {
+      "num": "T1",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "N1",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "M9",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "K9",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "K1",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "G8",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "E9",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "E1",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "B2",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "H9",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "H1",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "F1",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "E8",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "E3",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "D8",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "D2",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "C9",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "A8",
+      "name": "VSSQ",
+      "etype": "passive"
+    },
+    {
+      "num": "A2",
+      "name": "VSSQ",
+      "etype": "passive"
+    }
+  ]
+}

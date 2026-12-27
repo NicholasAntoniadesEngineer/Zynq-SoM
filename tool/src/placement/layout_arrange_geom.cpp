@@ -216,13 +216,19 @@ std::vector<Option> options_of(const Kernel& kernel, const Block& block, Nm pitc
     return options;
 }
 
-std::vector<Move> moves_of(const Block& block, const Option& option, Point by) {
-    std::vector<Move> moves;
+void moves_into(const Block& block, const Option& option, Point by, std::vector<Move>& out) {
+    out.clear();
+    out.reserve(block.members.size());
     for (std::size_t index = 0; index < block.members.size(); ++index) {
         Pose pose = option.poses[index];
         pose.at = shifted(pose.at, by);
-        moves.push_back({block.members[index], pose});
+        out.push_back({block.members[index], pose});
     }
+}
+
+std::vector<Move> moves_of(const Block& block, const Option& option, Point by) {
+    std::vector<Move> moves;
+    moves_into(block, option, by, moves);
     return moves;
 }
 

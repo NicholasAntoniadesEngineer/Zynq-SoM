@@ -1,0 +1,118 @@
+BOARD PLAN
+  airwire between blocks: 10441.2 of 11492.0 mm (90.9%); weighted by net kind 10927.4 of 11556.1 (94.6%)
+  block links: 84; pairs of links that cross between block centres: 264
+  blocks, most spread first (parts, own area mm2, hull mm2, hull over own area; edge parts, fixed parts and test points left out of the areas):
+    us_gtr_bank505: 19, 44, 395, 9.0
+    us_zynq_ps_pwr: 17, 40, 359, 8.9
+    us_pl_core_pwr: 11, 29, 259, 8.9
+    us_power_por: 11, 25, 221, 8.7
+    us_jtag_uart_shifters: 7, 26, 210, 7.9
+    us_pl_banks_hp: 12, 45, 251, 5.6
+    us_shifters_i2c_spi: 11, 32, 143, 4.5
+    us_ddr4_ctrl: 12, 33, 148, 4.5
+    us_power_buck_1v2: 12, 41, 169, 4.1
+    us_shifters_ctrl: 17, 39, 128, 3.3
+    us_gtr_clkgen: 6, 40, 130, 3.3
+    us_usb_phy: 16, 67, 210, 3.1
+    us_pl_banks_hd: 14, 33, 71, 2.2
+    us_power_core_0v85: 14, 47, 102, 2.1
+    us_power_buck_1v8: 10, 27, 55, 2.0
+    us_eth_phy: 21, 81, 153, 1.9
+    us_ddr4_term: 19, 44, 83, 1.9
+    us_ddr4_hi: 25, 154, 283, 1.8
+    us_ddr4_lo: 8, 123, 219, 1.8
+    us_stm32_sc: 17, 93, 130, 1.4
+    us_qspi_boot: 5, 68, 91, 1.3
+    us_imu: 3, 14, 17, 1.3
+    us_emmc: 10, 178, 223, 1.3
+    us_zynq_ps_mio: 1, 557, 557, 1.0
+    mechanical: 3, 0, 0, 0.0
+    som_j1 (module): 1, 0, 0, 0.0
+    som_j2 (module): 1, 0, 0, 0.0
+    som_j3 (module): 1, 0, 0, 0.0
+  links, heaviest first (weighted mm, mm, nets):
+    som_j3 - us_zynq_ps_mio: 2690.1, 2690.1, 74
+    us_ddr4_lo - us_zynq_ps_mio: 1161.7, 1161.7, 35
+    som_j2 - us_zynq_ps_mio: 1136.5, 1163.3, 74
+    us_ddr4_hi - us_zynq_ps_mio: 1027.5, 1027.5, 28
+    som_j1 - us_zynq_ps_mio: 1027.4, 561.3, 19
+    us_eth_phy - som_j1: 482.5, 143.4, 10
+    us_stm32_sc - som_j1: 340.5, 242.8, 19
+    us_usb_phy - som_j1: 245.7, 102.6, 5
+    us_usb_phy - us_zynq_ps_mio: 211.5, 211.5, 13
+    us_eth_phy - us_zynq_ps_mio: 211.0, 211.0, 16
+    us_ddr4_term - us_zynq_ps_mio: 209.5, 209.5, 9
+    us_pl_banks_hp - us_zynq_ps_mio: 189.7, 121.5, 5
+    us_shifters_i2c_spi - us_zynq_ps_mio: 185.2, 185.2, 6
+    us_zynq_ps_pwr - us_zynq_ps_mio: 171.8, 171.8, 8
+    us_shifters_ctrl - us_zynq_ps_mio: 145.1, 190.8, 7
+    us_ddr4_lo - us_ddr4_hi: 144.4, 181.6, 30
+    us_gtr_clkgen - us_gtr_bank505: 143.8, 143.8, 8
+    us_stm32_sc - us_shifters_ctrl: 130.2, 130.2, 11
+    us_emmc - us_zynq_ps_mio: 127.3, 146.1, 12
+    us_jtag_uart_shifters - us_zynq_ps_mio: 120.6, 125.1, 7
+    us_qspi_boot - us_zynq_ps_mio: 105.0, 105.0, 7
+    us_gtr_bank505 - us_zynq_ps_mio: 90.2, 75.8, 11
+    us_ddr4_lo - us_ddr4_term: 72.9, 77.8, 15
+    us_gtr_clkgen - us_zynq_ps_mio: 69.8, 69.8, 3
+    us_stm32_sc - us_shifters_i2c_spi: 54.8, 56.9, 7
+    us_jtag_uart_shifters - som_j1: 52.5, 52.5, 6
+    us_shifters_ctrl - som_j3: 51.3, 25.7, 2
+    us_imu - us_zynq_ps_mio: 44.2, 44.2, 3
+    us_stm32_sc - us_pl_banks_hp: 38.6, 38.6, 2
+    us_power_buck_1v2 - us_ddr4_ctrl: 31.1, 31.1, 1
+    us_power_por - us_stm32_sc: 30.7, 30.7, 1
+    us_stm32_sc - us_power_core_0v85: 26.5, 26.5, 1
+    us_gtr_clkgen - us_zynq_ps_pwr: 19.9, 27.7, 3
+    us_ddr4_term - us_power_buck_1v2: 18.7, 18.7, 1
+    us_shifters_ctrl - us_zynq_ps_pwr: 18.6, 22.9, 5
+    us_shifters_ctrl - us_ddr4_ctrl: 17.2, 17.2, 1
+    us_gtr_bank505 - us_power_buck_1v8: 16.6, 20.7, 3
+    us_power_por - us_zynq_ps_mio: 13.5, 13.5, 1
+    us_ddr4_hi - us_ddr4_term: 9.5, 18.2, 3
+    us_gtr_bank505 - us_power_buck_1v2: 8.4, 9.9, 2
+    us_gtr_bank505 - us_power_core_0v85: 8.2, 8.2, 1
+    us_power_por - som_j1: 8.1, 4.0, 1
+    us_pl_banks_hd - us_ddr4_ctrl: 7.5, 7.5, 1
+    us_ddr4_ctrl - us_zynq_ps_mio: 7.0, 22.1, 2
+    us_power_por - us_pl_banks_hd: 4.4, 13.3, 3
+    us_ddr4_lo - us_power_buck_1v2: 0.0, 14.6, 1
+    us_power_por - us_qspi_boot: 0.0, 2.6, 1
+    us_power_por - us_pl_core_pwr: 0.0, 7.1, 1
+    us_power_por - us_ddr4_ctrl: 0.0, 2.3, 1
+    us_ddr4_hi - us_ddr4_ctrl: 0.0, 36.0, 1
+    us_ddr4_term - us_power_core_0v85: 0.0, 12.7, 1
+    us_ddr4_term - us_ddr4_ctrl: 0.0, 52.7, 2
+    us_ddr4_term - som_j1: 0.0, 1.0, 1
+    us_emmc - us_qspi_boot: 0.0, 2.5, 1
+    us_emmc - us_gtr_bank505: 0.0, 12.9, 1
+    us_emmc - us_eth_phy: 0.0, 6.4, 1
+    us_emmc - us_usb_phy: 0.0, 10.0, 1
+    us_emmc - us_pl_core_pwr: 0.0, 3.4, 1
+    us_qspi_boot - us_usb_phy: 0.0, 2.3, 1
+    us_gtr_clkgen - us_shifters_ctrl: 0.0, 3.4, 1
+    us_gtr_clkgen - us_pl_banks_hp: 0.0, 2.0, 1
+    us_gtr_clkgen - us_jtag_uart_shifters: 0.0, 5.0, 1
+    us_gtr_bank505 - us_imu: 0.0, 12.4, 1
+    us_eth_phy - us_shifters_i2c_spi: 0.0, 5.4, 1
+    us_eth_phy - us_jtag_uart_shifters: 0.0, 4.3, 1
+    us_usb_phy - us_pl_banks_hd: 0.0, 13.9, 1
+    us_usb_phy - us_pl_banks_hp: 0.0, 5.6, 1
+    us_usb_phy - us_zynq_ps_pwr: 0.0, 8.4, 1
+    us_stm32_sc - us_pl_core_pwr: 0.0, 40.1, 2
+    us_stm32_sc - us_jtag_uart_shifters: 0.0, 11.8, 1
+    us_imu - us_power_buck_1v8: 0.0, 3.0, 1
+    us_power_core_0v85 - us_power_buck_1v2: 0.0, 9.0, 1
+    us_power_core_0v85 - us_jtag_uart_shifters: 0.0, 16.9, 1
+    us_power_core_0v85 - us_zynq_ps_mio: 0.0, 11.4, 1
+    us_shifters_ctrl - us_shifters_i2c_spi: 0.0, 5.3, 1
+    us_pl_banks_hd - us_pl_core_pwr: 0.0, 2.7, 1
+    us_pl_banks_hd - som_j2: 0.0, 25.1, 2
+    us_pl_banks_hp - us_ddr4_ctrl: 0.0, 5.0, 1
+    us_pl_core_pwr - us_zynq_ps_pwr: 0.0, 44.7, 2
+    us_pl_core_pwr - us_zynq_ps_mio: 0.0, 28.9, 2
+    us_power_buck_1v8 - us_power_buck_1v2: 0.0, 7.8, 1
+    us_power_buck_1v2 - us_zynq_ps_mio: 0.0, 28.0, 3
+    us_shifters_i2c_spi - us_jtag_uart_shifters: 0.0, 9.6, 1
+    us_shifters_i2c_spi - us_zynq_ps_pwr: 0.0, 5.7, 1
+

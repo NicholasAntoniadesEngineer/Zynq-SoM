@@ -26,7 +26,7 @@ PinCompletenessResult check_pin_completeness(const std::vector<ProjectCircuit>& 
         for(const auto& p:sheet.circuit.nc)nc[p.ref].insert(p.pin);
         for(const auto* part:ordered_parts(sheet.circuit)) {
             const auto& symbol=resolve(part->lib_id);std::set<std::string> pins;std::map<std::string,std::string> names;
-            for(const auto& pin:symbol.pins){pins.insert(pin.number);names[pin.number]=pin.name;}
+            for(const auto& pin:symbol_unit_pins(symbol,part->unit)){pins.insert(pin.number);names[pin.number]=pin.name;}
             if(pins.size()<2)continue;++out.parts_checked;
             std::vector<std::string> floats;
             for(const auto& p:pins)if(!netted[part->ref].count(p)&&!nc[part->ref].count(p))floats.push_back(p);

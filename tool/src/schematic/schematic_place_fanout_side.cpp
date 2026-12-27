@@ -246,6 +246,21 @@ bool try_place_hung_line(Engine& e, const Line& line, int sign, int hang_sign, d
         ? static_cast<double>(line.chain->legs.size()) * PASSIVE_SPAN + RAIL_SYMBOL_SPAN + e.sp.hang_stub : 12 * U;
     const double b0 = line.attach_div ? py - depth : hang_sign < 0 ? rank_y - depth : std::min(py, rank_y);
     const double b1 = line.attach_div ? py + depth : hang_sign < 0 ? std::max(py, rank_y) : rank_y + depth;
+    if (e.sp.refine && line.attach_div) {
+        bool crosses_row = false;
+        for (const double row : e._sig_rows) {
+            if (std::fabs(row - py) > PIN_CLEAR && row >= b0 && row <= b1) crosses_row = true;
+        }
+        for (const auto& [row, _] : e._rail_row_net) {
+            if (std::fabs(row - py) > PIN_CLEAR && row >= b0 && row <= b1) crosses_row = true;
+        }
+        if (crosses_row) {
+            e._defer(attachments(line));
+            lx = plain_lx;
+            tap = {lx, py};
+            return false;
+        }
+    }
     double tx = is_labeled ? lx - sign * e.sp.label_tap_gap : lx;
     bool open = false;
     for (int k = 0; !open && k < SEAT_SEARCH_STEPS; ++k) {
@@ -273,6 +288,37 @@ bool try_place_hung_line(Engine& e, const Line& line, int sign, int hang_sign, d
     return true;
 }
 
+double clear_side_label_x(const Engine& e, const Line& line, int sign, int rot, double lx) {
+    const double py = line.pin_pt.second;
+    const auto label_box = [&](double x) {
+        return line.net_class == "port" ? glabel_box(line.net, x, py, rot)
+                                        : llabel_box(line.net, x, py, rot);
+    };
+    const double clearance = default_engine_config.visual_clearance_mm;
+    const Box4 init_box = label_box(lx);
+    const VisualBox init_vb{init_box.x0, init_box.y0, init_box.x1, init_box.y1, "label", "label:" + line.net};
+    bool hits_body = false;
+    for (const auto& b : e.pl.boxes) {
+        const bool pwr_val = e.sp.refine && b.kind == "value" && b.owner.rfind("#PWR", 0) == 0;
+        if (b.kind != "body" && !pwr_val) continue;
+        const bool tip_in = b.kind == "body" && b.x0 - PIN_CLEAR <= lx && lx <= b.x1 + PIN_CLEAR
+            && b.y0 - PIN_CLEAR <= py && py <= b.y1 + PIN_CLEAR;
+        if (tip_in || b.intersects(init_vb, clearance)) {
+            hits_body = true;
+            break;
+        }
+    }
+    if (!hits_body) return lx;
+    double cand = lx;
+    for (int step = 0; step < SEAT_SEARCH_STEPS; ++step) {
+        const Box4 tip{cand - TAP_STUB_MARGIN, py - TAP_STUB_MARGIN,
+                       cand + TAP_STUB_MARGIN, py + TAP_STUB_MARGIN};
+        if (e._spot_free(label_box(cand)) && e._spot_free(tip, 0.0)) return cand;
+        cand = py_round(cand + sign * 2 * U, 3);
+    }
+    return lx;
+}
+
 void place_side_line(Engine& e, const std::string& ref, const std::string& side, int sign, int hang_sign,
                      double rank_y, std::size_t i, const std::vector<Line>& lines,
                      const std::map<std::size_t, bool>& outer, double inner_length,
@@ -295,6 +341,11 @@ void place_side_line(Engine& e, const std::string& ref, const std::string& side,
     Point tap{lx, py};
     bool hung = line.attach || line.attach_div || line.chain;
     if (hung) hung = try_place_hung_line(e, line, sign, hang_sign, rank_y, is_labeled, lx, tap);
+    if (!hung && is_labeled) {
+        const int rot = side == "left" ? 180 : 0;
+        lx = clear_side_label_x(e, line, sign, rot, lx);
+        tap = {lx, py};
+    }
     if (!hung)
         for (const auto& [a, b] : e._escape_run_legs(line.net, px, py, tap.first)) e.pl.plan(line.net, {a, b});
     if (!is_labeled) {

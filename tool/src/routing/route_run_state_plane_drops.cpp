@@ -301,6 +301,7 @@ DropAttempt run_plane_drops_from(PlaneCtx& ctx, const std::vector<std::size_t>& 
                                  const SearchSetup& base_drop, bool use_narrowest, bool record_failure) {
     SearchSetup drop = base_drop;
     if (use_narrowest) drop.narrowest = true;
+    const bool pour_held_before = amps > 0.0 ? ctx.world.pour_holds(ctx.job.net) : true;
     const std::size_t mark = ctx.world.mark();
     DropAttempt res;
     for (std::size_t count = 0; count < desired; ++count) {
@@ -323,7 +324,7 @@ DropAttempt run_plane_drops_from(PlaneCtx& ctx, const std::vector<std::size_t>& 
             if (!add_single_plane_drop(ctx, base_sources, focus_pt, drop, res, false)) break;
         }
     }
-    if (amps > 0.0 && !ctx.world.pour_holds(ctx.job.net)) {
+    if (amps > 0.0 && pour_held_before && !ctx.world.pour_holds(ctx.job.net)) {
         ctx.world.rollback(mark);
         res.laid.clear();
         res.drilled = 0;

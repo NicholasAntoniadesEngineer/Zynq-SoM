@@ -193,11 +193,11 @@ void add_probe_row(Engine& eng, const CircuitSheetIr& c, const Refs& refs) {
             tp = {fx, row_y + stub}; rotation = 180;
         }
         const auto& symbol = eng.lib.get(p.lib_id);
-        const auto body = body_box_page(symbol, tp.first, tp.second, rotation, "body", ref);
+        const auto body = body_box_page(symbol, tp.first, tp.second, rotation, "body", ref, p.unit);
         const auto cy = (body.y0 + body.y1) / 2;
         const SchematicTextPosition rp{body.x1 + 0.42 + rw / 2, cy - 1.27, 0};
         const SchematicTextPosition vp{body.x1 + 0.42 + vw / 2, cy + 1.27, 0};
-        pl.parts.push_back({ref, p.lib_id, p.value, tp.first, tp.second, rotation, p.footprint, rp, vp});
+        pl.parts.push_back({ref, p.lib_id, p.value, tp.first, tp.second, rotation, p.footprint, rp, vp, p.unit});
         pl.boxes.push_back(body);
         pl.boxes.push_back(visual(centered_box(ref, rp.x, rp.y), "reference", ref));
         pl.boxes.push_back(visual(centered_box(p.value, vp.x, vp.y), "value", ref));
@@ -268,7 +268,8 @@ std::vector<std::set<std::string>> signal_blobs(const CircuitSheetIr& c, SymbolL
     for (const auto& p : c.parts) {
         const auto root = find(p.ref);
         groups[root].insert(p.ref); group_of.emplace(p.ref, root);
-        if (lib.pin_numbers(p.lib_id).size() > 2) multi.insert(p.ref);
+        const auto& sym = lib.get(p.lib_id);
+        if (sym.unit_count() > 1 || unit_pin_numbers(sym, p.unit).size() > 2) multi.insert(p.ref);
     }
     std::map<std::string, std::set<std::string>> rail_groups;
     for (const auto& n : c.nets) if (rail(n)) {

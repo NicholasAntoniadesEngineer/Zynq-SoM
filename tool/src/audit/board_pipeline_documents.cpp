@@ -11,6 +11,8 @@
 #include "schgen/assembly_parts.hpp"
 #include "schgen/fabricator.hpp"
 #include "schgen/order_files.hpp"
+#include <mutex>
+#include <sys/stat.h>
 
 namespace schgen::board_pipeline_detail {
 namespace {
@@ -18,6 +20,62 @@ fs::path resolved_render_pcb(const Context& c) {
     const auto filename = board_file_name(c.paths.file_stem, BoardFileKind::Pcb);
     const auto routed = c.out / "routed" / filename;
     return fs::is_regular_file(routed) ? routed : (c.out / filename);
+}
+std::string file_stat_stamp(const fs::path& path) {
+    struct stat st{};
+    if (::stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return {};
+#ifdef __APPLE__
+    const auto sec = static_cast<std::int64_t>(st.st_mtimespec.tv_sec);
+    const auto nsec = static_cast<std::int64_t>(st.st_mtimespec.tv_nsec);
+#else
+    const auto sec = static_cast<std::int64_t>(st.st_mtim.tv_sec);
+    const auto nsec = static_cast<std::int64_t>(st.st_mtim.tv_nsec);
+#endif
+    return std::to_string(static_cast<std::int64_t>(st.st_size)) + ":" + std::to_string(sec) + ":" + std::to_string(nsec);
+}
+std::string som_xml_cache_key(const fs::path& som_schematic, const SomExtractOptions& options) {
+    const std::string root_stamp = file_stat_stamp(som_schematic);
+    if (root_stamp.empty()) return {};
+    std::error_code ec;
+    const fs::path canonical = fs::weakly_canonical(som_schematic, ec);
+    const fs::path base = ec ? som_schematic : canonical;
+    std::string key = options.kicad_cli + "\n" + base.string() + "\n" + root_stamp;
+    const fs::path parent = base.parent_path();
+    if (!parent.empty() && fs::is_directory(parent, ec) && !ec) {
+        std::vector<std::string> entries;
+        for (const auto& entry : fs::directory_iterator(parent, ec)) {
+            if (ec) break;
+            if (entry.path().extension() == ".kicad_sch") {
+                entries.push_back(entry.path().filename().string() + "=" + file_stat_stamp(entry.path()));
+            }
+        }
+        std::sort(entries.begin(), entries.end());
+        for (const auto& item : entries) {
+            key += "\n";
+            key += item;
+        }
+    }
+    return key;
+}
+std::string cached_som_netlist_xml(const fs::path& som_schematic, const SomExtractOptions& options) {
+    struct SomXmlCache {
+        std::mutex mu;
+        std::string key;
+        std::string xml;
+    };
+    static SomXmlCache cache;
+    const std::string key = som_xml_cache_key(som_schematic, options);
+    if (!key.empty()) {
+        std::lock_guard<std::mutex> lock(cache.mu);
+        if (cache.key == key && !cache.xml.empty()) return cache.xml;
+    }
+    std::string xml = export_kicad_netlist_xml(som_schematic, options);
+    if (!key.empty()) {
+        std::lock_guard<std::mutex> lock(cache.mu);
+        cache.key = key;
+        cache.xml = xml;
+    }
+    return xml;
 }
 }
 void golden_stage(Context& c){
@@ -44,7 +102,8 @@ void manifest_stage(Context& c){
 void early_document_stages(Context& c){
     c.attempt("xdc",[&]{if(!c.som)throw ProjectError("module interface unavailable; the link stage did not run");
         const auto refs=som_interface_refs(*c.som);
-        const auto live=extract_som_zynq(c.paths.som_schematic,c.paths.module.fpga_ref,refs,c.options.extraction);c.fpga_live=live;
+        const auto xml=cached_som_netlist_xml(c.paths.som_schematic,c.options.extraction);
+        const auto live=parse_som_zynq_xml(xml,c.paths.som_schematic.string(),c.paths.module.fpga_ref,refs);c.fpga_live=live;
         XdcInput raw;raw.refs=refs;raw.pins_file=board_file_name(c.paths.file_stem,BoardFileKind::PinConstraints);apply_som_to_xdc(raw,live);
         const auto xi=load_project_xdc_input(c.paths.repository_root,c.paths.project_root,c.sheets,raw,c.paths.som_schematic,c.paths.som_interface_file);
         const auto xo=generate_xdc(xi);publish_text(c.out/"fpga"/xi.pins_file,xo.text);c.xdc_pins=xo.entries;
@@ -58,7 +117,8 @@ void early_document_stages(Context& c){
         auto errors=verify_i2c_inventory(inventory,c.circuits,facts);for(const auto& collision:i2c_address_collisions(inventory))errors.push_back(collision);
         c.gate("i2c_bus_map",errors.empty(),std::to_string(inventory.devices.size())+" devices on "+std::to_string(inventory.buses.size())+" buses; "+std::to_string(inventory.bridges.size())+" bridged lines; "+std::to_string(inventory.pullups.size())+" pull-ups"+(errors.empty()?"":"; "+join(errors,"; ")));});
     c.attempt("module_pin_map",[&]{if(!c.som||!c.link||!c.fpga_live||!c.xdc)throw ProjectError("module interface, link or constraints result unavailable");
-        c.controller=stm32_pin_map(extract_som_zynq(c.paths.som_schematic,c.paths.module.controller_ref,som_interface_refs(*c.som),c.options.extraction),*c.som);
+        const auto xml=cached_som_netlist_xml(c.paths.som_schematic,c.options.extraction);
+        c.controller=stm32_pin_map(parse_som_zynq_xml(xml,c.paths.som_schematic.string(),c.paths.module.controller_ref,som_interface_refs(*c.som)),*c.som);
         const auto module_sheets=sheet_module_connectors(c.require_roles());
         const ModulePinInputs inputs{*c.som,c.link->mapping,c.sheets,module_sheets,*c.fpga_live,*c.controller};
         const auto map=build_module_pin_map(inputs);publish_text(c.reports/"module_pin_map.txt",map.text());

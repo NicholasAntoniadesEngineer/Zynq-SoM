@@ -1,0 +1,76 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TPS51200DRCR",
+  "safe_name": "TPS51200DRCR",
+  "lcsc": "C34771",
+  "description": "TPS51200DRCR (WSON-10_L3.0-W3.0-P0.50-BL-EP)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "WSON-10_L3.0-W3.0-P0.50-BL-EP",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C34771.pdf",
+  "product_url": "https://lcsc.com/product-detail/PMIC-AC-DC-Converters_TI_TPS51200DRCR_TPS51200DRCR_C34771.html",
+  "lib_id": "TPS51200DRCR:TPS51200DRCR",
+  "footprint": "TPS51200DRCR:TPS51200DRCR",
+  "models_3d": [
+    "TPS51200DRCR.wrl",
+    "TPS51200DRCR.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "REFIN",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "VLDOIN",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "VO",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "PGND",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "VOSNS",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "REFOUT",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "EN",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "PGOOD",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "VIN",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "EPAD",
+      "etype": "passive"
+    }
+  ]
+}

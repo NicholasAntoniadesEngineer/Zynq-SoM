@@ -60,7 +60,7 @@ std::vector<SelftestMutation> selftest_sheet_mutations(const SelftestBuilt& b,Sy
             if(!targets.empty()){sl(*label)[1]=Sexpr{targets[0]->name};addtext("mutate_label_alias","label alias: label "+repr(old)+" rewritten to "+repr(targets[0]->name),doc);}}}
     {auto parts=b.page.placement.parts;std::stable_sort(parts.begin(),parts.end(),[](auto& a,auto& b){return a.ref<b.ref;});bool done=false;
         ModelSheetIndex idx(b.circuit);
-        for(const auto& p:parts){for(const auto& pin:lib.get(p.lib_id).pins){if(!idx.net(p.ref,pin.number))continue;
+        for(const auto& p:parts){for(const auto& pin:part_pins(lib.get(p.lib_id),p)){if(!idx.net(p.ref,pin.number))continue;
                 auto [x,y]=pin_page_position(pin,p.x,p.y,p.rotation);auto doc=sexpr_loads(b.text);
                 auto nc=node("no_connect",{node("at",{{x},{y}}),node("uuid",{{schematic_stable_uuid({b.circuit.name,"selftest-stray-nc"})}})});
                 sl(doc).insert(sl(doc).end()-1,std::move(nc));addtext("mutate_stray_nc","stray NC on netted pin "+p.ref+"."+pin.number+" @("+pf(x)+","+pf(y)+")",doc);done=true;break;}

@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <future>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -46,7 +48,15 @@ constexpr NamedConstant memo_beside_drop_margin{"memo_beside_drop_margin", 16000
     "bounding-box margin around a power layer's current-carrying rail pads within which beside-layer planned drops can interact with drop placement"};
 constexpr NamedConstant split_fallback_skip_ratio{"split_fallback_skip_ratio", 0.75, "ratio", "policy",
     "ratio of post-move missing copper to initial missing copper at or below which layer moves already improved the plan enough to skip pre-move split fallback"};
-[[maybe_unused]] constexpr std::array route_power_sweep_lay_local_registry{memo_beside_drop_margin, split_fallback_skip_ratio};
+constexpr NamedConstant power_pin_coloc_cell_nm{"power_pin_coloc_cell_nm", 2000000, "nm", "policy",
+    "coarse spatial cell size used to detect co-located power rail pin fields sharing the same high-pin-count component area"};
+constexpr NamedConstant power_pin_coloc_weight{"power_pin_coloc_weight", 2000.0, "mm2", "policy",
+    "equivalent overlap weight per shared coarse cell containing pins of two competing power rails"};
+constexpr NamedConstant power_heavy_amps_floor{"power_heavy_amps_floor", 0.5, "A", "policy",
+    "current threshold prioritizing primary supply rails during initial power-plane layer assignment"};
+[[maybe_unused]] constexpr std::array route_power_sweep_lay_local_registry{
+    memo_beside_drop_margin, split_fallback_skip_ratio,
+    power_pin_coloc_cell_nm, power_pin_coloc_weight, power_heavy_amps_floor};
 
 Box drop_bound_of(const PinDrop& drop) {
     const Nm half = (std::max(drop.width, drop.pad_stub_width) + 1) / 2;
@@ -101,18 +111,102 @@ std::size_t seated_plans(const std::vector<PowerPlan>& plans) {
     return sum;
 }
 
+struct RailMetrics {
+    std::map<int, double> amps;
+    std::map<int, std::size_t> pin_count;
+    std::map<int, std::vector<std::pair<Nm, Nm>>> cells;
+};
+
+Nm floor_div(Nm value, Nm step) {
+    return value >= 0 ? value / step : -(((-value) + step - 1) / step);
+}
+
+std::size_t shared_cell_count(const std::vector<std::pair<Nm, Nm>>& a,
+                              const std::vector<std::pair<Nm, Nm>>& b) {
+    std::size_t count = 0, ia = 0, ib = 0;
+    while (ia < a.size() && ib < b.size()) {
+        if (a[ia] < b[ib]) ++ia;
+        else if (b[ib] < a[ia]) ++ib;
+        else {
+            ++count;
+            ++ia;
+            ++ib;
+        }
+    }
+    return count;
+}
+
+RailMetrics collect_rail_metrics(const LayContext& ctx) {
+    RailMetrics out;
+    const Nm cell = static_cast<Nm>(power_pin_coloc_cell_nm.value);
+    std::map<int, std::map<std::string, double>> stated_pins;
+    for (const Item& item : ctx.board.fixed) {
+        if (item.kind != ItemKind::pad || ctx.pins.count(item.net) == 0 || ctx.board.taps.count(item.owner) != 0) continue;
+        ++out.pin_count[item.net];
+        const Box b = item.shape.bound();
+        out.cells[item.net].emplace_back(floor_div((b.x0 + b.x1) / 2, cell), floor_div((b.y0 + b.y1) / 2, cell));
+        const auto stated = ctx.board.pin_current.find(item.owner);
+        if (stated != ctx.board.pin_current.end()) stated_pins[item.net][item.owner] = stated->second;
+    }
+    for (auto& [net, pts] : out.cells) {
+        (void)net;
+        std::sort(pts.begin(), pts.end());
+        pts.erase(std::unique(pts.begin(), pts.end()), pts.end());
+    }
+    for (const auto& [net, pins] : stated_pins) {
+        double fed = 0.0, drawn = 0.0;
+        for (const auto& [pin, amps] : pins) {
+            (void)pin;
+            (amps > 0.0 ? fed : drawn) += std::abs(amps);
+        }
+        out.amps[net] = std::max(fed, drawn);
+    }
+    return out;
+}
+
 std::map<int, std::size_t> assign_initial_shares(const LayContext& ctx) {
     const std::size_t shares = ctx.layers.size();
+    const RailMetrics metrics = collect_rail_metrics(ctx);
+    const auto amps_of = [&](int rail) {
+        const auto it = metrics.amps.find(rail);
+        return it == metrics.amps.end() ? 0.0 : it->second;
+    };
+    const auto count_of = [&](int rail) {
+        const auto it = metrics.pin_count.find(rail);
+        return it == metrics.pin_count.end() ? std::size_t{0} : it->second;
+    };
     std::vector<int> widest;
     for (const auto& entry : ctx.pins) widest.push_back(entry.first);
-    std::stable_sort(widest.begin(), widest.end(), [&](int a, int b) { return span_of(ctx.pins, a) > span_of(ctx.pins, b); });
+    std::stable_sort(widest.begin(), widest.end(), [&](int a, int b) {
+        const double amps_a = amps_of(a), amps_b = amps_of(b);
+        const bool heavy_a = amps_a >= power_heavy_amps_floor.value;
+        const bool heavy_b = amps_b >= power_heavy_amps_floor.value;
+        if (heavy_a != heavy_b) return heavy_a;
+        const std::size_t pins_a = count_of(a), pins_b = count_of(b);
+        if (heavy_a && amps_a != amps_b) return amps_a > amps_b;
+        if (pins_a != pins_b) return pins_a > pins_b;
+        if (amps_a != amps_b) return amps_a > amps_b;
+        return span_of(ctx.pins, a) > span_of(ctx.pins, b);
+    });
     seed_shuffle(widest, ctx.variant.seed, constants::axis_offer.value, 0);
+    const double nm_per_mm = layout::constants::nano_scale.value;
+    const double coloc_weight = power_pin_coloc_weight.value * nm_per_mm * nm_per_mm;
+    const std::vector<std::pair<Nm, Nm>> empty_cells;
+    const auto cells_of = [&](int rail) -> const std::vector<std::pair<Nm, Nm>>& {
+        const auto it = metrics.cells.find(rail);
+        return it == metrics.cells.end() ? empty_cells : it->second;
+    };
     std::map<int, std::size_t> given;
-    std::vector<double> held(shares, 0);
+    std::vector<double> held(shares, 0.0);
     for (const int rail : widest) {
         const Box& own = ctx.pins.at(rail);
-        std::vector<double> shared(shares, 0);
-        for (const auto& other : given) shared[other.second] += overlap_of(ctx.pins, rail, other.first);
+        const auto& own_cells = cells_of(rail);
+        std::vector<double> shared(shares, 0.0);
+        for (const auto& other : given) {
+            const std::size_t coloc = shared_cell_count(own_cells, cells_of(other.first));
+            shared[other.second] += overlap_of(ctx.pins, rail, other.first) +
+                                    static_cast<double>(coloc) * coloc_weight;
+        }
         std::size_t best = 0;
         for (std::size_t other = 1; other < shares; ++other)
             if (shared[other] < shared[best] || (shared[other] == shared[best] && held[other] < held[best])) best = other;
@@ -146,6 +240,8 @@ bool evaluate_layer_move_pairs(const LayContext& ctx, const std::map<int, std::s
                                std::optional<std::pair<int, std::size_t>>& pick, std::vector<PowerPlan>& best) {
     const Nm before = lacking_plans(plans);
     const std::size_t held_before = seated_plans(plans);
+    Nm best_lacking = before;
+    std::size_t best_seated = held_before;
     const std::size_t batch = std::max<std::size_t>(1, ctx.workers);
     for (std::size_t offset = 0; offset < pairs.size(); offset += batch) {
         const std::size_t end = std::min(pairs.size(), offset + batch);
@@ -168,50 +264,97 @@ bool evaluate_layer_move_pairs(const LayContext& ctx, const std::map<int, std::s
         }
         for (std::size_t index = offset; index < end; ++index) {
             std::vector<PowerPlan>& trial = trials[index - offset];
-            if (seated_plans(trial) < held_before || lacking_plans(trial) >= (pick ? lacking_plans(best) : before)) continue;
+            const Nm trial_lacking = lacking_plans(trial);
+            const std::size_t trial_seated = seated_plans(trial);
+            if (trial_seated < held_before) continue;
+            const bool improves = trial_lacking < best_lacking ||
+                                  (trial_lacking <= best_lacking && trial_seated > best_seated);
+            if (!improves) continue;
             pick = pairs[index];
             best = std::move(trial);
+            best_lacking = trial_lacking;
+            best_seated = trial_seated;
         }
     }
     return pick.has_value();
+}
+
+struct MoveCandidate {
+    int net = no_net;
+    std::size_t from = 0;
+    bool stranded = false;
+    std::size_t stranded_count = 0;
+};
+
+std::vector<MoveCandidate> layer_move_candidates(const std::vector<PowerPlan>& plans) {
+    std::vector<MoveCandidate> out;
+    int tight = no_net;
+    Nm worst = 0;
+    std::size_t from = 0;
+    for (std::size_t share = 0; share < plans.size(); ++share)
+        for (const RailReport& rail : plans[share].rails)
+            if (rail.needed - rail.corridor > worst) {
+                worst = rail.needed - rail.corridor;
+                tight = rail.net;
+                from = share;
+            }
+    if (tight != no_net) out.push_back({tight, from, false, 0});
+    std::vector<MoveCandidate> stranded;
+    for (std::size_t share = 0; share < plans.size(); ++share) {
+        if (plans[share].rails.size() <= 1) continue;
+        for (const RailReport& rail : plans[share].rails) {
+            if (rail.stranded.empty()) continue;
+            if (rail.net == tight && share == from) continue;
+            stranded.push_back({rail.net, share, true, rail.stranded.size()});
+        }
+    }
+    std::stable_sort(stranded.begin(), stranded.end(), [](const MoveCandidate& a, const MoveCandidate& b) {
+        return a.stranded_count > b.stranded_count;
+    });
+    out.insert(out.end(), stranded.begin(), stranded.end());
+    return out;
 }
 
 void run_layer_move_rounds(const LayContext& ctx, std::map<int, std::size_t>& given,
                            std::vector<PowerPlan>& plans, std::string& moves_out) {
     const std::size_t shares = ctx.layers.size();
     for (std::size_t round = 0; shares > 1 && round < static_cast<std::size_t>(constants::share_rounds.value); ++round) {
-        int tight = no_net;
-        Nm worst = 0;
-        std::size_t from = 0;
-        for (std::size_t share = 0; share < shares; ++share)
-            for (const RailReport& rail : plans[share].rails)
-                if (rail.needed - rail.corridor > worst) {
-                    worst = rail.needed - rail.corridor;
-                    tight = rail.net;
-                    from = share;
-                }
-        if (tight == no_net) break;
-        std::vector<int> movers{tight};
-        for (const auto& entry : given)
-            if (entry.first != tight && entry.second == from && overlap_of(ctx.pins, tight, entry.first) > 0) movers.push_back(entry.first);
-        seed_shuffle(movers, ctx.variant.seed, constants::axis_offer.value, 2 * round + 1);
-        std::vector<std::size_t> targets;
-        for (std::size_t to = 0; to < shares; ++to)
-            if (to != from) targets.push_back(to);
-        seed_shuffle(targets, ctx.variant.seed, constants::axis_offer.value, 2 * round + 2);
-        std::vector<std::pair<int, std::size_t>> pairs;
-        for (const int mover : movers)
-            for (const std::size_t to : targets) pairs.emplace_back(mover, to);
-        const Nm before = lacking_plans(plans);
-        std::optional<std::pair<int, std::size_t>> pick;
-        std::vector<PowerPlan> best;
-        if (!evaluate_layer_move_pairs(ctx, given, plans, from, pairs, pick, best)) break;
-        moves_out += "  " + ctx.board.nets[static_cast<std::size_t>(pick->first)].name + " moved from " + ctx.layer_names[from] +
-                     " to " + ctx.layer_names[pick->second] + " because " + ctx.board.nets[static_cast<std::size_t>(tight)].name +
-                     " was too narrow on " + ctx.layer_names[from] + ": copper short by " + std::to_string(layout::to_mm(before)) +
-                     " mm in all before, " + std::to_string(layout::to_mm(lacking_plans(best))) + " mm after, with no fewer pins over their copper\n";
-        given[pick->first] = pick->second;
-        plans = std::move(best);
+        const std::vector<MoveCandidate> candidates = layer_move_candidates(plans);
+        if (candidates.empty()) break;
+        bool moved = false;
+        std::set<std::pair<int, std::size_t>> tried_pairs;
+        for (const MoveCandidate& cand : candidates) {
+            std::vector<int> movers{cand.net};
+            for (const auto& entry : given)
+                if (entry.first != cand.net && entry.second == cand.from && overlap_of(ctx.pins, cand.net, entry.first) > 0)
+                    movers.push_back(entry.first);
+            seed_shuffle(movers, ctx.variant.seed, constants::axis_offer.value, 2 * round + 1);
+            std::vector<std::size_t> targets;
+            for (std::size_t to = 0; to < shares; ++to)
+                if (to != cand.from) targets.push_back(to);
+            seed_shuffle(targets, ctx.variant.seed, constants::axis_offer.value, 2 * round + 2);
+            std::vector<std::pair<int, std::size_t>> pairs;
+            for (const int mover : movers)
+                for (const std::size_t to : targets)
+                    if (tried_pairs.emplace(mover, to).second) pairs.emplace_back(mover, to);
+            if (pairs.empty()) continue;
+            const Nm before = lacking_plans(plans);
+            const std::size_t held_before = seated_plans(plans);
+            std::optional<std::pair<int, std::size_t>> pick;
+            std::vector<PowerPlan> best;
+            if (!evaluate_layer_move_pairs(ctx, given, plans, cand.from, pairs, pick, best)) continue;
+            moves_out += "  " + ctx.board.nets[static_cast<std::size_t>(pick->first)].name + " moved from " + ctx.layer_names[cand.from] +
+                         " to " + ctx.layer_names[pick->second] + " because " + ctx.board.nets[static_cast<std::size_t>(cand.net)].name +
+                         (cand.stranded ? " had stranded pins on " : " was too narrow on ") + ctx.layer_names[cand.from] +
+                         ": copper short by " + std::to_string(layout::to_mm(before)) + " mm in all before, " +
+                         std::to_string(layout::to_mm(lacking_plans(best))) + " mm after, " +
+                         std::to_string(held_before) + " seated pins before, " + std::to_string(seated_plans(best)) + " after\n";
+            given[pick->first] = pick->second;
+            plans = std::move(best);
+            moved = true;
+            break;
+        }
+        if (!moved) break;
     }
 }
 

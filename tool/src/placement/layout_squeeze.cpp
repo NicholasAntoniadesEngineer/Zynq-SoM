@@ -13,6 +13,49 @@ double report_area(const SqueezeReport& report) {
     return to_mm(report.after.width) * to_mm(report.after.height);
 }
 
+bool same_squeeze_options(const SqueezeOptions& a, const SqueezeOptions& b) {
+    return a.pitch == b.pitch && a.part_reach == b.part_reach && a.unit_reach == b.unit_reach &&
+           a.first_step == b.first_step && a.last_step == b.last_step && a.rounds == b.rounds && a.order == b.order;
+}
+
+bool same_board(const Board& a, const Board& b) {
+    return a.origin == b.origin && a.width == b.width && a.height == b.height &&
+           a.module_core == b.module_core && a.module_body == b.module_body && a.fixed_outline == b.fixed_outline;
+}
+
+bool is_empty_field_state(const FieldState& state, std::size_t part_count) {
+    if (state.fields.size() != part_count || state.freed.size() != part_count) return false;
+    for (std::size_t i = 0; i < part_count; ++i)
+        if (!state.fields[i].empty() || !state.freed[i].empty()) return false;
+    return true;
+}
+
+bool same_field_state(const std::shared_ptr<const FieldState>& a, const std::shared_ptr<const FieldState>& b,
+                      std::size_t part_count) {
+    if (a == b) return true;
+    if (!a) return is_empty_field_state(*b, part_count);
+    if (!b) return is_empty_field_state(*a, part_count);
+    return a->fields == b->fields && a->freed == b->freed;
+}
+
+bool same_pad_limits(const Kernel& kernel, const std::shared_ptr<const std::vector<Nm>>& a,
+                     const std::shared_ptr<const std::vector<Nm>>& b) {
+    if (a == b) return true;
+    const auto& gaps = kernel.problem().constraints.pad_gaps;
+    for (std::size_t i = 0; i < gaps.size(); ++i) {
+        const Nm la = a ? (*a)[i] : gaps[i].limit;
+        const Nm lb = b ? (*b)[i] : gaps[i].limit;
+        if (la != lb) return false;
+    }
+    return true;
+}
+
+bool same_kernel_state(const Kernel& kernel, const Snapshot& a, const Snapshot& b) {
+    return a.placement == b.placement && same_board(a.board, b.board) && a.reserves == b.reserves &&
+           a.absent == b.absent && same_field_state(a.field_state, b.field_state, a.placement.size()) &&
+           same_pad_limits(kernel, a.pad_limits, b.pad_limits);
+}
+
 std::vector<SqueezeOptions> build_order_variants(const SqueezeOptions& options) {
     std::vector<SqueezeOptions> variants;
     variants.reserve(edge_count * 2);
@@ -31,27 +74,16 @@ std::vector<SqueezeOptions> build_order_variants(const SqueezeOptions& options) 
 
 std::vector<TrialOutcome> run_squeeze_batch(Kernel& kernel, const Snapshot& start,
                                             const std::vector<SqueezeOptions>& variants,
-                                            std::size_t cursor, std::size_t batch) {
-    std::vector<TrialOutcome> outcomes;
-    if (batch == 1) {
-        kernel.restore(start);
-        SqueezeReport report = squeeze(kernel, variants[cursor]);
-        outcomes.push_back({std::move(report), kernel.snapshot()});
-        return outcomes;
-    }
+                                            std::size_t cursor, std::size_t batch, std::size_t max_workers) {
+    std::vector<TrialOutcome> outcomes(batch);
     kernel.restore(start);
-    std::vector<std::future<TrialOutcome>> futures;
-    futures.reserve(batch);
-    for (std::size_t j = 0; j < batch; ++j) {
-        Kernel worker(kernel);
-        const SqueezeOptions variant = variants[cursor + j];
-        futures.push_back(std::async(std::launch::async, [w = std::move(worker), variant]() mutable -> TrialOutcome {
-            SqueezeReport report = squeeze(w, variant);
-            return {std::move(report), w.snapshot()};
-        }));
-    }
-    outcomes.reserve(batch);
-    for (auto& fut : futures) outcomes.push_back(fut.get());
+    run_parallel_indexed(
+        batch, max_workers, kernel, [&]() { return Kernel(kernel); },
+        [&](std::size_t j, Kernel& worker) {
+            worker.restore(start);
+            SqueezeReport report = squeeze(worker, variants[cursor + j]);
+            outcomes[j] = {std::move(report), worker.snapshot()};
+        });
     return outcomes;
 }
 
@@ -210,7 +242,7 @@ bool open_side(Kernel& kernel, const SqueezeOptions& options, Side side, Nm by) 
     return squeeze_detail::Squeezer(kernel, options).open(side, by);
 }
 
-SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options) {
+SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options, const SqueezeSeed* order0_seed) {
     (void)kernel.routed_length();
     const Snapshot start = kernel.snapshot();
     const std::vector<SqueezeOptions> variants = squeeze_detail::build_order_variants(options);
@@ -221,11 +253,19 @@ SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options) {
     Snapshot kept = start;
     std::vector<double> tried;
     std::size_t idle = 0;
-    for (std::size_t cursor = 0; cursor < variants.size() && idle < patience;) {
+    std::size_t cursor = 0;
+    if (order0_seed && squeeze_detail::same_squeeze_options(variants[0], order0_seed->options) &&
+        squeeze_detail::same_kernel_state(kernel, start, order0_seed->start_state)) {
+        best = order0_seed->report;
+        kept = order0_seed->end_state;
+        tried.push_back(squeeze_detail::report_area(*best));
+        cursor = 1;
+    }
+    for (; cursor < variants.size() && idle < patience;) {
         const std::size_t needed = best ? patience - idle : patience + 1;
         const std::size_t batch = std::min({max_workers, variants.size() - cursor, needed});
         std::vector<squeeze_detail::TrialOutcome> outcomes =
-            squeeze_detail::run_squeeze_batch(kernel, start, variants, cursor, batch);
+            squeeze_detail::run_squeeze_batch(kernel, start, variants, cursor, batch, max_workers);
         for (std::size_t j = 0; j < outcomes.size() && idle < patience; ++j) {
             SqueezeReport& report = outcomes[j].report;
             const double area = squeeze_detail::report_area(report);

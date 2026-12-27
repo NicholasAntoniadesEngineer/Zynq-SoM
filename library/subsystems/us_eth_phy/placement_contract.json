@@ -1,0 +1,162 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_eth_phy",
+  "sheet": "us_eth_phy",
+  "citations": [
+    "Realtek RTL8211FI-CG Gigabit Ethernet PHY Datasheet & Layout Guide"
+  ],
+  "roles": {
+    "U1": "gbe_phy",
+    "Y1": "eth_25m_osc",
+    "L1": "eth_reg_inductor",
+    "R2": "eth_rset",
+    "R3": "eth_mdio_pu",
+    "R4": "eth_rst_pu",
+    "R5": "eth_int_pu",
+    "R6": "eth_cfg",
+    "R7": "eth_cfg",
+    "R8": "eth_cfg",
+    "R9": "eth_cfg",
+    "R10": "eth_cfg",
+    "R11": "eth_cfg",
+    "C1": "eth_3v3_bulk",
+    "C2": "eth_3v3_hf",
+    "C7": "eth_1v8_hf",
+    "C8": "eth_1v0_bulk",
+    "C9": "eth_1v0_hf",
+    "C13": "eth_rst_cap",
+    "C14": "xtal_cl1",
+    "C15": "xtal_cl2"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "35",
+        "36"
+      ],
+      "members": [
+        "Y1"
+      ],
+      "max_mm": 6.5,
+      "same_side": true,
+      "basis": "RTL8211FI-CG 25 MHz crystal close to XTAL_IN/OUT pins 35/36|judgment:6.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "Y1",
+      "anchor_pins": [
+        "1",
+        "3"
+      ],
+      "members": [
+        "C14",
+        "C15"
+      ],
+      "max_mm": 4.0,
+      "same_side": true,
+      "basis": "RTL8211FI-CG 16pF crystal load caps tight to Y1 pins 1/3|judgment:4.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "30"
+      ],
+      "members": [
+        "L1"
+      ],
+      "max_mm": 5.5,
+      "same_side": true,
+      "min_from": [
+        {
+          "part": "Y1",
+          "min_mm": 2.5
+        },
+        {
+          "part": "C14",
+          "min_mm": 2.5
+        },
+        {
+          "part": "C15",
+          "min_mm": 2.5
+        }
+      ],
+      "basis": "RTL8211FI-CG internal buck 2.2uH inductor close to REG_OUT pin 30 away from 25 MHz crystal|judgment:5.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "L1",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "C8",
+        "C9"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "RTL8211FI-CG internal buck VDD10 output caps adjacent to L1 output pin 2|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "C1",
+        "C2",
+        "C7",
+        "C13",
+        "R2"
+      ],
+      "max_mm": 7.5,
+      "same_side": true,
+      "basis": "RTL8211FI-CG AVDD33/DVDD_RG bypass caps and RSET close to U1|judgment:7.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+        "R11"
+      ],
+      "max_mm": 10.0,
+      "same_side": true,
+      "basis": "RTL8211FI-CG MDIO/strap/LED pull resistors co-located on same side as U1|judgment:10.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ],
+  "external": {
+    "far": [
+      {
+        "what": "us_power_core_0v85",
+        "min_mm": 5.0,
+        "basis": "judgment:5.0 \u2014 Ethernet MDI & 25 MHz PHY clock separated from 4A core buck"
+      },
+      {
+        "what": "us_power_buck_1v8",
+        "min_mm": 4.0,
+        "basis": "judgment:4.0 \u2014 Ethernet MDI & 25 MHz PHY clock separated from +1V8 buck"
+      },
+      {
+        "what": "us_power_buck_1v2",
+        "min_mm": 4.0,
+        "basis": "judgment:4.0 \u2014 Ethernet MDI & 25 MHz PHY clock separated from +1V2 buck"
+      },
+      {
+        "what": "us_pl_banks_hd",
+        "min_mm": 4.0,
+        "basis": "judgment:4.0 \u2014 Ethernet MDI & 25 MHz PHY clock separated from +3V3 buck"
+      }
+    ]
+  }
+}

@@ -6,26 +6,6 @@
 namespace schgen::route {
 namespace {
 
-Shape mask_dam_shape(const Shape& shape) {
-    if (shape.count != core_limit || shape.radius <= 0) return shape;
-    const Point c0 = shape.core[0], c1 = shape.core[1], c2 = shape.core[2], c3 = shape.core[core_limit - 1];
-    const double ux = static_cast<double>(c1.x - c0.x), uy = static_cast<double>(c1.y - c0.y);
-    const double vx = static_cast<double>(c3.x - c0.x), vy = static_cast<double>(c3.y - c0.y);
-    const double lu = std::hypot(ux, uy), lv = std::hypot(vx, vy);
-    if (lu <= 0.0 || lv <= 0.0) return shape;
-    const double rad = static_cast<double>(shape.radius);
-    const double dux = ux / lu * rad, duy = uy / lu * rad;
-    const double dvx = vx / lv * rad, dvy = vy / lv * rad;
-    Shape sharp;
-    sharp.core[0] = {c0.x + static_cast<Nm>(std::llround(-dux - dvx)), c0.y + static_cast<Nm>(std::llround(-duy - dvy))};
-    sharp.core[1] = {c1.x + static_cast<Nm>(std::llround(dux - dvx)), c1.y + static_cast<Nm>(std::llround(duy - dvy))};
-    sharp.core[2] = {c2.x + static_cast<Nm>(std::llround(dux + dvx)), c2.y + static_cast<Nm>(std::llround(duy + dvy))};
-    sharp.core[core_limit - 1] = {c3.x + static_cast<Nm>(std::llround(-dux + dvx)), c3.y + static_cast<Nm>(std::llround(-duy + dvy))};
-    sharp.count = core_limit;
-    sharp.radius = 0;
-    return sharp;
-}
-
 void exterior_of_box(const Shape& shape, const Box& box, std::vector<Shape>& out) {
     if (shape.count == 0) return;
     if (shape.count == 1) {
@@ -123,6 +103,36 @@ std::uint8_t xtalk_axis_bit(Point a, Point b) {
                                  : static_cast<std::uint8_t>(std::uint8_t{1} << (1 + 2));
 }
 
+bool box_apart_by(const Box& a, const Box& b, Nm need) {
+    return need >= 0 && (a.x1 + need <= b.x0 || b.x1 + need <= a.x0 || a.y1 + need <= b.y0 || b.y1 + need <= a.y0);
+}
+
+bool boxes_disjoint(const Box& a, const Box& b) {
+    return a.x1 < b.x0 || b.x1 < a.x0 || a.y1 < b.y0 || b.y1 < a.y0;
+}
+
+bool discs_closer(Point p, Point q, Nm reach) {
+    if (reach <= 0) return false;
+    const Nm dx = q.x - p.x;
+    const Nm dy = q.y - p.y;
+    if (dx >= reach || -dx >= reach || dy >= reach || -dy >= reach) return false;
+    return static_cast<__int128>(dx) * static_cast<__int128>(dx) +
+               static_cast<__int128>(dy) * static_cast<__int128>(dy) <
+           static_cast<__int128>(reach) * static_cast<__int128>(reach);
+}
+
+bool drill_clashes_shape(const Item& drilled, const Item& other, const Box& other_bound, Nm hole_cl) {
+    if (drilled.drill <= 0) return false;
+    const Point c = drill_center(drilled);
+    const Nm reach = drilled.drill / 2 + hole_cl;
+    if (c.x + reach <= other_bound.x0 || other_bound.x1 + reach <= c.x ||
+        c.y + reach <= other_bound.y0 || other_bound.y1 + reach <= c.y)
+        return false;
+    if (other.shape.count == 1)
+        return discs_closer(c, other.shape.core[0], reach + other.shape.radius);
+    return !apart(disc(c, drilled.drill / 2), other.shape, hole_cl);
+}
+
 }
 
 bool World::kept_apart(const Item& candidate, const Item& other) const {
@@ -136,9 +146,9 @@ bool World::kept_apart(const Item& candidate, const Item& other) const {
     return tap == board_.taps.end() || tap->second != met.owner;
 }
 
-bool World::clash(const Item& candidate, const Item& other) const {
+bool World::clash_with_bound(const Item& candidate, const Box& cand_bound, const Item& other, const Box& other_bound) const {
     if (candidate.kind == ItemKind::keepout || other.kind == ItemKind::keepout) {
-        if (candidate.kind == other.kind) return false;
+        if (candidate.kind == other.kind || boxes_disjoint(cand_bound, other_bound)) return false;
         if (!touching(candidate.shape, other.shape)) return false;
         const Item& ko = candidate.kind == ItemKind::keepout ? candidate : other;
         const Item& cu = candidate.kind == ItemKind::keepout ? other : candidate;
@@ -147,30 +157,50 @@ bool World::clash(const Item& candidate, const Item& other) const {
                                           ko.owner.rfind("inductor_opp_keepout_", 0) == 0;
         return !((board_.iso_allows(ko.owner, cu.net) && !inductor_sense_block) || inductor_opp_ref_via);
     }
-    if (candidate.kind == ItemKind::via || other.kind == ItemKind::via) {
+    const bool same_net = candidate.net != no_net && candidate.net == other.net;
+    if (same_net && ((candidate.kind == ItemKind::via && other.kind == ItemKind::pad) ||
+                     (other.kind == ItemKind::via && candidate.kind == ItemKind::pad))) {
         if (!board_.rules.pad_vias && (in_own_pad(candidate, other) || in_own_pad(other, candidate))) return true;
         if (straddles_own_pad(candidate, other) || straddles_own_pad(other, candidate)) return true;
     }
-    const bool same = candidate.net != no_net && candidate.net == other.net && !kept_apart(candidate, other);
-    if (candidate.drill > 0 && other.drill > 0 && !(same && drill_center(candidate) == drill_center(other))) {
-        const Shape first = disc(drill_center(candidate), candidate.drill / 2);
-        const Shape second = disc(drill_center(other), other.drill / 2);
-        if (!apart(first, second, board_.rules.hole_spacing)) return true;
+    const bool same = same_net && !kept_apart(candidate, other);
+    if (candidate.drill > 0 && other.drill > 0) {
+        const Point dc = drill_center(candidate), oc = drill_center(other);
+        if (!(same && dc == oc) && discs_closer(dc, oc, candidate.drill / 2 + other.drill / 2 + board_.rules.hole_spacing))
+            return true;
     }
     if (same) return false;
-    if (const std::optional<bool> clipped = tap_clipped_clash(board_, items_, tap_pads_, candidate, other)) return *clipped;
-    if (candidate.drill > 0 && other.guard > 0 && !apart(candidate.shape, other.shape, other.guard)) return true;
-    if (other.drill > 0 && candidate.guard > 0 && !apart(candidate.shape, other.shape, candidate.guard)) return true;
-    if (!apart(candidate.shape, other.shape, board_.rules.between(candidate, other, board_.nets))) return true;
-    if (candidate.drill > 0 && !apart(disc(drill_center(candidate), candidate.drill / 2), other.shape, board_.rules.hole_clearance))
+    if (same_net && candidate.sense != other.sense) {
+        if (const std::optional<bool> clipped = tap_clipped_clash(board_, items_, tap_pads_, candidate, other)) return *clipped;
+    }
+    if (candidate.drill > 0 && other.guard > 0 && !box_apart_by(cand_bound, other_bound, other.guard) &&
+        !apart(candidate.shape, other.shape, other.guard))
         return true;
-    return other.drill > 0 && !apart(disc(drill_center(other), other.drill / 2), candidate.shape, board_.rules.hole_clearance);
+    if (other.drill > 0 && candidate.guard > 0 && !box_apart_by(cand_bound, other_bound, candidate.guard) &&
+        !apart(candidate.shape, other.shape, candidate.guard))
+        return true;
+    const Nm gap = board_.rules.between(candidate, other, board_.nets);
+    if (!box_apart_by(cand_bound, other_bound, gap)) {
+        if (candidate.shape.count == 1 && other.shape.count == 1) {
+            if (discs_closer(candidate.shape.core[0], other.shape.core[0], gap + candidate.shape.radius + other.shape.radius))
+                return true;
+        } else if (!apart(candidate.shape, other.shape, gap)) {
+            return true;
+        }
+    }
+    return drill_clashes_shape(candidate, other, other_bound, board_.rules.hole_clearance) ||
+           drill_clashes_shape(other, candidate, cand_bound, board_.rules.hole_clearance);
+}
+
+bool World::clash(const Item& candidate, const Item& other) const {
+    return clash_with_bound(candidate, candidate.shape.bound(), other, other.shape.bound());
 }
 
 void World::conflicts_into(const Item& candidate, std::vector<std::size_t>& out, int ignore_net) const {
     out.clear();
+    const Box cand_bound = candidate.shape.bound();
     each_near_filtered(candidate, ignore_net, [&](std::size_t id) {
-        if (clash(candidate, items_[id])) out.push_back(id);
+        if (clash_with_bound(candidate, cand_bound, items_[id], bounds_[id])) out.push_back(id);
         return true;
     });
     if (out.size() > 1) std::sort(out.begin(), out.end());
@@ -178,8 +208,9 @@ void World::conflicts_into(const Item& candidate, std::vector<std::size_t>& out,
 
 bool World::first_conflict_ignoring(const Item& candidate, int ignore_net, std::size_t* first_blocker) const {
     bool hit = false;
+    const Box cand_bound = candidate.shape.bound();
     each_near_filtered(candidate, ignore_net, [&](std::size_t id) {
-        if (clash(candidate, items_[id])) {
+        if (clash_with_bound(candidate, cand_bound, items_[id], bounds_[id])) {
             if (first_blocker != nullptr) *first_blocker = id;
             hit = true;
             return false;
@@ -192,9 +223,10 @@ bool World::first_conflict_ignoring(const Item& candidate, int ignore_net, std::
 bool World::first_conflict_ignoring(const Item& candidate, const std::vector<std::size_t>& ignored,
                                     std::size_t* first_blocker) const {
     bool hit = false;
+    const Box cand_bound = candidate.shape.bound();
     each_near(candidate, [&](std::size_t id) {
         if (!ignored.empty() && std::find(ignored.begin(), ignored.end(), id) != ignored.end()) return true;
-        if (clash(candidate, items_[id])) {
+        if (clash_with_bound(candidate, cand_bound, items_[id], bounds_[id])) {
             if (first_blocker != nullptr) *first_blocker = id;
             hit = true;
             return false;
@@ -227,6 +259,33 @@ int World::ground_under(std::size_t layer, Point at) const {
     return board_detail::ground_region_under(board_.rules.layers[plane], at, &planes_[plane]);
 }
 
+int World::ground_under_uniform(std::size_t layer, Point at, bool& uniform_void_free) const {
+    uniform_void_free = false;
+    if (layer >= ref_layer_.size() || !ref_layer_[layer]) return 0;
+    const std::size_t plane = *ref_layer_[layer];
+    const Layer& under = board_.rules.layers[plane];
+    if (under.regions.empty()) return 0;
+    if (board_detail::point_in_voids(at, under.voids)) return 0;
+    bool cell_uniform = false;
+    const std::optional<std::size_t> region = planes_[plane].region_at_uniform(under, at, cell_uniform);
+    if (!region) return -1;
+    if (cell_uniform) {
+        const std::vector<std::uint64_t>& vbits = plane_cell_void_bits_[plane];
+        if (vbits.empty()) {
+            uniform_void_free = true;
+        } else {
+            const Nm step = static_cast<Nm>(constants::plane_cell.value);
+            const Nm cols = planes_[plane].columns();
+            const Nm c = (at.x - board_.outline.x0) / step;
+            const Nm r = (at.y - board_.outline.y0) / step;
+            const std::size_t idx = static_cast<std::size_t>(r * cols + c);
+            constexpr std::size_t word_bits = std::numeric_limits<std::uint64_t>::digits;
+            uniform_void_free = ((vbits[idx / word_bits] >> (idx % word_bits)) & 1u) == 0;
+        }
+    }
+    return static_cast<int>(*region) + 1;
+}
+
 bool World::plane_box_uniform(std::size_t layer, Box box, int region_id) const {
     if (layer >= ref_layer_.size() || !ref_layer_[layer]) return region_id == 0;
     const std::size_t plane = *ref_layer_[layer];
@@ -254,18 +313,26 @@ std::optional<Conflict> World::conflict(const Item& candidate) const {
     if (candidate.kind != ItemKind::keepout && !within(candidate.shape, board_.outline, board_.rules.edge_clearance))
         return Conflict{0, true};
     std::optional<std::size_t> least;
+    const Box cand_bound = candidate.shape.bound();
     each_near(candidate, [&](std::size_t id) {
-        if ((!least || id < *least) && clash(candidate, items_[id])) least = id;
+        if ((!least || id < *least) && clash_with_bound(candidate, cand_bound, items_[id], bounds_[id])) least = id;
         return true;
     });
     if (!least) return std::nullopt;
     return Conflict{*least, false};
 }
 
+bool World::has_conflict(const Item& candidate) const {
+    if (candidate.kind != ItemKind::keepout && !within(candidate.shape, board_.outline, board_.rules.edge_clearance))
+        return true;
+    return !clear_of(candidate);
+}
+
 bool World::clear_of(const Item& candidate) const {
     bool clear = true;
+    const Box cand_bound = candidate.shape.bound();
     each_near(candidate, [&](std::size_t id) {
-        clear = !clash(candidate, items_[id]);
+        clear = !clash_with_bound(candidate, cand_bound, items_[id], bounds_[id]);
         return clear;
     });
     return clear;
@@ -289,23 +356,21 @@ bool World::has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset) const {
         for (Nm column = low_column; column <= high_column; ++column)
             for (Nm row = low_row; row <= high_row; ++row) {
                 const std::size_t cell_idx = base + static_cast<std::size_t>(column * grid_rows_ + row);
-                for (const std::size_t id : smd_pad_grid_[cell_idx]) {
+                for (const std::size_t e_idx : smd_pad_grid_[cell_idx]) {
+                    const SmdPadEntry& entry = smd_pads_[e_idx];
+                    const std::size_t id = entry.id;
                     const Item& other = items_[id];
                     if (other.net != drilled.net) {
                         if (other.net == no_net || !board_detail::within_reach(box, bounds_[id])) continue;
-                        const Nm foreign_dam = (drilled_power || board_detail::wide_power_item(board_.rules, board_.nets, other))
+                        const Nm foreign_dam = (drilled_power || entry.wide_power)
                                                    ? std::max(dam, power_dam)
                                                    : std::max(dam, general_dam);
                         if (!apart(drilled.shape, other.shape, foreign_dam)) return false;
                         continue;
                     }
-                    const Box pad_box = other.shape.count == core_limit && other.shape.radius > 0
-                                            ? layout::grown(bounds_[id], other.shape.radius + 1)
-                                            : bounds_[id];
-                    if (!board_detail::within_reach(box, pad_box)) continue;
-                    const Shape dam_shape = mask_dam_shape(other.shape);
-                    if (!board_detail::within_reach(box, dam_shape.bound())) continue;
-                    if (!apart(drilled.shape, dam_shape, dam) &&
+                    if (!board_detail::within_reach(box, entry.pad_box)) continue;
+                    if (!board_detail::within_reach(box, entry.dam_bound)) continue;
+                    if (!apart(drilled.shape, entry.dam_shape, dam) &&
                         !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset))
                         return false;
                 }

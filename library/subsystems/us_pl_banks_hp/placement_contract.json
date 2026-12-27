@@ -1,0 +1,78 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_pl_banks_hp",
+  "sheet": "us_pl_banks_hp",
+  "citations": [
+    "AMD/Xilinx UG583 HP Bank DCI VRP Calibration Resistor Placement",
+    "TI TPS22918 Load Switch Datasheet SLVSD21"
+  ],
+  "roles": {
+    "R1": "hp64_vrp_r",
+    "R2": "hp65_vrp_r",
+    "R3": "hp66_vrp_r",
+    "U2": "sw_hp64",
+    "R4": "en_pd",
+    "C1": "in_cap",
+    "C3": "out_cap",
+    "C4": "hf_cap",
+    "U3": "sw_hp65",
+    "R5": "en_pd",
+    "C7": "out_cap",
+    "C8": "hf_cap"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "R1"
+      ],
+      "max_mm": 6.0,
+      "basis": "UG583 HP64 DCI 240R 1% VRP resistor close to ball AD6 (4.0mm BGA inset, B.Cu allowed)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "R2"
+      ],
+      "max_mm": 9.0,
+      "basis": "UG583 HP65 DCI 240R 1% VRP resistor close to inner ball W9 (7.2mm BGA inset, B.Cu allowed)|judgment:9.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "R3"
+      ],
+      "max_mm": 6.0,
+      "basis": "UG583 HP66 DCI 240R 1% VRP resistor close to ball G4 (3.2mm BGA inset, B.Cu allowed)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "R4",
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "max_mm": 4.0,
+      "basis": "TPS22918 HP64 caps & EN pull-down adjacent to switch|judgment:4.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "members": [
+        "R5",
+        "C7",
+        "C8"
+      ],
+      "max_mm": 4.0,
+      "basis": "TPS22918 HP65 caps & EN pull-down adjacent to switch|judgment:4.0"
+    }
+  ],
+  "stage_order": [
+    "U2"
+  ]
+}

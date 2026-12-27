@@ -1,13 +1,13 @@
 schgen link report
 ============================================================
-sheets (36): board_aux, board_qwiic, board_services, bringup_en, bringup_en_modules, bringup_modules, bringup_rails, camera, debug_boot, ethernet, fan, fmc, hdmi_rx, hdmi_rx_term, hdmi_tx, lcd, mechanical, microsd, pd_input, pmod, pmod_expansion, power, power_mon, power_som, rj45_connector, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_jtag, usb_jtag_connector, usb_pd, usb_uart_connector, usbc_otg, user_io
+sheets (37): board_aux, board_qwiic, board_services, bringup_en, bringup_en_modules, bringup_modules, bringup_rails, camera, debug_boot, ethernet, fan, fmc, hdmi_rx, hdmi_rx_term, hdmi_tx, lcd, lcd_shifters, mechanical, microsd, pd_input, pmod, pmod_expansion, power, power_mon, power_som, rj45_connector, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_jtag, usb_jtag_connector, usb_pd, usb_uart_connector, usbc_otg, user_io
 
 alias map (rails only, exact, enumerated):
   (no pure spelling aliases)
   carrier '+5V_SOM' == SoM 'VIN'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
   (identity rails +3V3 / +1V8 / GND need no entry; signals are never aliased)
 
-bound ports (518):
+bound ports (580):
   board_aux:STM32_I2C2_SCL [i2c] -> sheet bringup_rails:STM32_I2C2_SCL; sheet power_mon:STM32_I2C2_SCL; sheet som_j1:STM32_I2C2_SCL; sheet usb_pd:STM32_I2C2_SCL
   board_aux:STM32_I2C2_SDA [i2c] -> sheet bringup_rails:STM32_I2C2_SDA; sheet power_mon:STM32_I2C2_SDA; sheet som_j1:STM32_I2C2_SDA; sheet usb_pd:STM32_I2C2_SDA
   board_aux:AUX_I2C_SCL [i2c] -> sheet board_qwiic:AUX_I2C_SCL; sheet board_services:AUX_I2C_SCL
@@ -22,10 +22,10 @@ bound ports (518):
   bringup_en:STM32_RAIL_EN_5V0 -> sheet som_j1:STM32_RAIL_EN_5V0
   bringup_en:EN_5V0 -> sheet power:EN_5V0
   bringup_en:BU_DIP_3V3 -> sheet bringup_rails:BU_DIP_3V3
-  bringup_en:STM32_RAIL_EN_3V3 -> sheet som_j1:STM32_RAIL_EN_3V3
+  bringup_en:STM32_RAIL_EN_3V3 -> sheet power:STM32_RAIL_EN_3V3; sheet som_j1:STM32_RAIL_EN_3V3
   bringup_en:EN_3V3 -> sheet power:EN_3V3
   bringup_en:BU_DIP_1V8 -> sheet bringup_rails:BU_DIP_1V8
-  bringup_en:STM32_RAIL_EN_1V8 -> sheet som_j1:STM32_RAIL_EN_1V8
+  bringup_en:STM32_RAIL_EN_1V8 -> sheet power:STM32_RAIL_EN_1V8; sheet som_j1:STM32_RAIL_EN_1V8
   bringup_en:EN_1V8 -> sheet power:EN_1V8
   bringup_en_modules:BU_DIP_HDMI_TX -> sheet bringup_rails:BU_DIP_HDMI_TX
   bringup_en_modules:BU_OVR_HDMI_TX -> sheet bringup_rails:BU_OVR_HDMI_TX
@@ -199,40 +199,100 @@ bound ports (518):
   hdmi_tx:ZYNQ_HDMI_TX_SCL [i2c] -> sheet som_j2:ZYNQ_HDMI_TX_SCL
   hdmi_tx:ZYNQ_HDMI_TX_SDA [i2c] -> sheet som_j2:ZYNQ_HDMI_TX_SDA
   hdmi_tx:ZYNQ_HDMI_TX_HPD -> sheet som_j2:ZYNQ_HDMI_TX_HPD
-  lcd:LCD_R0 -> sheet som_j3:LCD_R0
-  lcd:LCD_R1 -> sheet som_j3:LCD_R1
-  lcd:LCD_R2 -> sheet som_j3:LCD_R2
-  lcd:LCD_R3 -> sheet som_j3:LCD_R3
-  lcd:LCD_R4 -> sheet som_j3:LCD_R4
-  lcd:LCD_R5 -> sheet som_j3:LCD_R5
-  lcd:LCD_R6 -> sheet som_j3:LCD_R6
-  lcd:LCD_R7 -> sheet som_j3:LCD_R7
-  lcd:LCD_G0 -> sheet som_j3:LCD_G0
-  lcd:LCD_G1 -> sheet som_j3:LCD_G1
-  lcd:LCD_G2 -> sheet som_j3:LCD_G2
-  lcd:LCD_G3 -> sheet som_j3:LCD_G3
-  lcd:LCD_G4 -> sheet som_j3:LCD_G4
-  lcd:LCD_G5 -> sheet som_j3:LCD_G5
-  lcd:LCD_G6 -> sheet som_j3:LCD_G6
-  lcd:LCD_G7 -> sheet som_j3:LCD_G7
-  lcd:LCD_B0 -> sheet som_j3:LCD_B0
-  lcd:LCD_B1 -> sheet som_j3:LCD_B1
-  lcd:LCD_B2 -> sheet som_j3:LCD_B2
-  lcd:LCD_B3 -> sheet som_j3:LCD_B3
-  lcd:LCD_B4 -> sheet som_j3:LCD_B4
-  lcd:LCD_B5 -> sheet som_j3:LCD_B5
-  lcd:LCD_B6 -> sheet som_j3:LCD_B6
-  lcd:LCD_B7 -> sheet som_j3:LCD_B7
-  lcd:LCD_DISP -> sheet som_j3:LCD_DISP
-  lcd:LCD_HSYNC -> sheet som_j3:LCD_HSYNC
-  lcd:LCD_VSYNC -> sheet som_j3:LCD_VSYNC
-  lcd:LCD_DE -> sheet som_j3:LCD_DE
+  lcd:LCD_R0_3V3 -> sheet lcd_shifters:LCD_R0_3V3
+  lcd:LCD_R1_3V3 -> sheet lcd_shifters:LCD_R1_3V3
+  lcd:LCD_R2_3V3 -> sheet lcd_shifters:LCD_R2_3V3
+  lcd:LCD_R3_3V3 -> sheet lcd_shifters:LCD_R3_3V3
+  lcd:LCD_R4_3V3 -> sheet lcd_shifters:LCD_R4_3V3
+  lcd:LCD_R5_3V3 -> sheet lcd_shifters:LCD_R5_3V3
+  lcd:LCD_R6_3V3 -> sheet lcd_shifters:LCD_R6_3V3
+  lcd:LCD_R7_3V3 -> sheet lcd_shifters:LCD_R7_3V3
+  lcd:LCD_G0_3V3 -> sheet lcd_shifters:LCD_G0_3V3
+  lcd:LCD_G1_3V3 -> sheet lcd_shifters:LCD_G1_3V3
+  lcd:LCD_G2_3V3 -> sheet lcd_shifters:LCD_G2_3V3
+  lcd:LCD_G3_3V3 -> sheet lcd_shifters:LCD_G3_3V3
+  lcd:LCD_G4_3V3 -> sheet lcd_shifters:LCD_G4_3V3
+  lcd:LCD_G5_3V3 -> sheet lcd_shifters:LCD_G5_3V3
+  lcd:LCD_G6_3V3 -> sheet lcd_shifters:LCD_G6_3V3
+  lcd:LCD_G7_3V3 -> sheet lcd_shifters:LCD_G7_3V3
+  lcd:LCD_B0_3V3 -> sheet lcd_shifters:LCD_B0_3V3
+  lcd:LCD_B1_3V3 -> sheet lcd_shifters:LCD_B1_3V3
+  lcd:LCD_B2_3V3 -> sheet lcd_shifters:LCD_B2_3V3
+  lcd:LCD_B3_3V3 -> sheet lcd_shifters:LCD_B3_3V3
+  lcd:LCD_B4_3V3 -> sheet lcd_shifters:LCD_B4_3V3
+  lcd:LCD_B5_3V3 -> sheet lcd_shifters:LCD_B5_3V3
+  lcd:LCD_B6_3V3 -> sheet lcd_shifters:LCD_B6_3V3
+  lcd:LCD_B7_3V3 -> sheet lcd_shifters:LCD_B7_3V3
+  lcd:LCD_DISP_3V3 -> sheet lcd_shifters:LCD_DISP_3V3
+  lcd:LCD_HSYNC_3V3 -> sheet lcd_shifters:LCD_HSYNC_3V3
+  lcd:LCD_VSYNC_3V3 -> sheet lcd_shifters:LCD_VSYNC_3V3
+  lcd:LCD_DE_3V3 -> sheet lcd_shifters:LCD_DE_3V3
   lcd:LCD_CTP_SDA [i2c] -> sheet som_j2:LCD_CTP_SDA
   lcd:LCD_CTP_SCL [i2c] -> sheet som_j2:LCD_CTP_SCL
   lcd:LCD_CTP_RST -> sheet som_j2:LCD_CTP_RST
   lcd:LCD_CTP_INT -> sheet som_j2:LCD_CTP_INT
-  lcd:LCD_PCLK -> sheet som_j3:LCD_PCLK
-  lcd:LCD_BL_PWM -> sheet som_j3:LCD_BL_PWM
+  lcd:LCD_PCLK_3V3 -> sheet lcd_shifters:LCD_PCLK_3V3
+  lcd:LCD_BL_PWM_3V3 -> sheet lcd_shifters:LCD_BL_PWM_3V3
+  lcd_shifters:LCD_R0 -> sheet som_j3:LCD_R0
+  lcd_shifters:LCD_R1 -> sheet som_j3:LCD_R1
+  lcd_shifters:LCD_R2 -> sheet som_j3:LCD_R2
+  lcd_shifters:LCD_R3 -> sheet som_j3:LCD_R3
+  lcd_shifters:LCD_R4 -> sheet som_j3:LCD_R4
+  lcd_shifters:LCD_R5 -> sheet som_j3:LCD_R5
+  lcd_shifters:LCD_R6 -> sheet som_j3:LCD_R6
+  lcd_shifters:LCD_R7 -> sheet som_j3:LCD_R7
+  lcd_shifters:LCD_R0_3V3 -> sheet lcd:LCD_R0_3V3
+  lcd_shifters:LCD_R1_3V3 -> sheet lcd:LCD_R1_3V3
+  lcd_shifters:LCD_R2_3V3 -> sheet lcd:LCD_R2_3V3
+  lcd_shifters:LCD_R3_3V3 -> sheet lcd:LCD_R3_3V3
+  lcd_shifters:LCD_R4_3V3 -> sheet lcd:LCD_R4_3V3
+  lcd_shifters:LCD_R5_3V3 -> sheet lcd:LCD_R5_3V3
+  lcd_shifters:LCD_R6_3V3 -> sheet lcd:LCD_R6_3V3
+  lcd_shifters:LCD_R7_3V3 -> sheet lcd:LCD_R7_3V3
+  lcd_shifters:LCD_G0 -> sheet som_j3:LCD_G0
+  lcd_shifters:LCD_G1 -> sheet som_j3:LCD_G1
+  lcd_shifters:LCD_G2 -> sheet som_j3:LCD_G2
+  lcd_shifters:LCD_G3 -> sheet som_j3:LCD_G3
+  lcd_shifters:LCD_G4 -> sheet som_j3:LCD_G4
+  lcd_shifters:LCD_G5 -> sheet som_j3:LCD_G5
+  lcd_shifters:LCD_G6 -> sheet som_j3:LCD_G6
+  lcd_shifters:LCD_G7 -> sheet som_j3:LCD_G7
+  lcd_shifters:LCD_G0_3V3 -> sheet lcd:LCD_G0_3V3
+  lcd_shifters:LCD_G1_3V3 -> sheet lcd:LCD_G1_3V3
+  lcd_shifters:LCD_G2_3V3 -> sheet lcd:LCD_G2_3V3
+  lcd_shifters:LCD_G3_3V3 -> sheet lcd:LCD_G3_3V3
+  lcd_shifters:LCD_G4_3V3 -> sheet lcd:LCD_G4_3V3
+  lcd_shifters:LCD_G5_3V3 -> sheet lcd:LCD_G5_3V3
+  lcd_shifters:LCD_G6_3V3 -> sheet lcd:LCD_G6_3V3
+  lcd_shifters:LCD_G7_3V3 -> sheet lcd:LCD_G7_3V3
+  lcd_shifters:LCD_B0 -> sheet som_j3:LCD_B0
+  lcd_shifters:LCD_B1 -> sheet som_j3:LCD_B1
+  lcd_shifters:LCD_B2 -> sheet som_j3:LCD_B2
+  lcd_shifters:LCD_B3 -> sheet som_j3:LCD_B3
+  lcd_shifters:LCD_B4 -> sheet som_j3:LCD_B4
+  lcd_shifters:LCD_B5 -> sheet som_j3:LCD_B5
+  lcd_shifters:LCD_B6 -> sheet som_j3:LCD_B6
+  lcd_shifters:LCD_B7 -> sheet som_j3:LCD_B7
+  lcd_shifters:LCD_B0_3V3 -> sheet lcd:LCD_B0_3V3
+  lcd_shifters:LCD_B1_3V3 -> sheet lcd:LCD_B1_3V3
+  lcd_shifters:LCD_B2_3V3 -> sheet lcd:LCD_B2_3V3
+  lcd_shifters:LCD_B3_3V3 -> sheet lcd:LCD_B3_3V3
+  lcd_shifters:LCD_B4_3V3 -> sheet lcd:LCD_B4_3V3
+  lcd_shifters:LCD_B5_3V3 -> sheet lcd:LCD_B5_3V3
+  lcd_shifters:LCD_B6_3V3 -> sheet lcd:LCD_B6_3V3
+  lcd_shifters:LCD_B7_3V3 -> sheet lcd:LCD_B7_3V3
+  lcd_shifters:LCD_PCLK -> sheet som_j3:LCD_PCLK
+  lcd_shifters:LCD_HSYNC -> sheet som_j3:LCD_HSYNC
+  lcd_shifters:LCD_VSYNC -> sheet som_j3:LCD_VSYNC
+  lcd_shifters:LCD_DE -> sheet som_j3:LCD_DE
+  lcd_shifters:LCD_DISP -> sheet som_j3:LCD_DISP
+  lcd_shifters:LCD_BL_PWM -> sheet som_j3:LCD_BL_PWM
+  lcd_shifters:LCD_PCLK_3V3 -> sheet lcd:LCD_PCLK_3V3
+  lcd_shifters:LCD_HSYNC_3V3 -> sheet lcd:LCD_HSYNC_3V3
+  lcd_shifters:LCD_VSYNC_3V3 -> sheet lcd:LCD_VSYNC_3V3
+  lcd_shifters:LCD_DE_3V3 -> sheet lcd:LCD_DE_3V3
+  lcd_shifters:LCD_DISP_3V3 -> sheet lcd:LCD_DISP_3V3
+  lcd_shifters:LCD_BL_PWM_3V3 -> sheet lcd:LCD_BL_PWM_3V3
   microsd:SDIO_CLK [sd_bus] -> sheet som_j1:SDIO_CLK; SoM SDIO_CLK (J1.67)
   microsd:SDIO_CMD [sd_bus] -> sheet som_j1:SDIO_CMD; SoM SDIO_CMD (J1.69)
   microsd:SDIO_D0 [sd_bus] -> sheet som_j1:SDIO_D0; SoM SDIO_D0 (J1.65)
@@ -270,6 +330,8 @@ bound ports (518):
   pmod_expansion:PMODX_IO7 -> sheet som_j2:PMODX_IO7
   pmod_expansion:PMODX_IO8 -> sheet som_j2:PMODX_IO8
   power:EN_5V0 -> sheet bringup_en:EN_5V0
+  power:STM32_RAIL_EN_3V3 -> sheet bringup_en:STM32_RAIL_EN_3V3; sheet som_j1:STM32_RAIL_EN_3V3
+  power:STM32_RAIL_EN_1V8 -> sheet bringup_en:STM32_RAIL_EN_1V8; sheet som_j1:STM32_RAIL_EN_1V8
   power:EN_3V3 -> sheet bringup_en:EN_3V3
   power:EN_1V8 -> sheet bringup_en:EN_1V8
   power_mon:STM32_I2C2_SDA [i2c] -> sheet board_aux:STM32_I2C2_SDA; sheet bringup_rails:STM32_I2C2_SDA; sheet som_j1:STM32_I2C2_SDA; sheet usb_pd:STM32_I2C2_SDA
@@ -292,13 +354,13 @@ bound ports (518):
   som_j1:STM32_USB_CC2 -> sheet pd_input:STM32_USB_CC2; sheet usb_pd:STM32_USB_CC2; SoM STM32_USB_CC2 (J1.31)
   som_j1:USB_D+ [usb_hs_pair] -> sheet usbc_otg:USB_D+; SoM USB_D+ (J1.32)
   som_j1:STM32_RAIL_EN_5V0 -> sheet bringup_en:STM32_RAIL_EN_5V0
-  som_j1:STM32_RAIL_EN_3V3 -> sheet bringup_en:STM32_RAIL_EN_3V3
+  som_j1:STM32_RAIL_EN_3V3 -> sheet bringup_en:STM32_RAIL_EN_3V3; sheet power:STM32_RAIL_EN_3V3
   som_j1:ZYNQ_PS_MIO8\VM1 -> SoM ZYNQ_PS_MIO8\VM1 (J1.36)
   som_j1:VBUS_OUT_EN -> sheet usbc_otg:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
   som_j1:ZYNQ_PS_MIO7/VM0 -> SoM ZYNQ_PS_MIO7/VM0 (J1.40)
   som_j1:SC_INT_N -> sheet bringup_rails:SC_INT_N; sheet usb_pd:SC_INT_N
   som_j1:ZYNQ_PS_UART0_RXD -> sheet uart_bridge:ZYNQ_PS_UART0_RXD
-  som_j1:STM32_RAIL_EN_1V8 -> sheet bringup_en:STM32_RAIL_EN_1V8
+  som_j1:STM32_RAIL_EN_1V8 -> sheet bringup_en:STM32_RAIL_EN_1V8; sheet power:STM32_RAIL_EN_1V8
   som_j1:STM32_GPIO6 -> sheet debug_boot:STM32_GPIO6; SoM STM32_GPIO6 (J1.45)
   som_j1:ZYNQ_PS_MIO12 -> SoM ZYNQ_PS_MIO12 (J1.46)
   som_j1:STM32_NRST -> sheet debug_boot:STM32_NRST; SoM STM32_NRST (J1.47)
@@ -423,57 +485,57 @@ bound ports (518):
   som_j3:CAM_D1_N [diff_pair] -> sheet camera:CAM_D1_N
   som_j3:FMC_CLK0_M2C_N [diff_pair] -> sheet fmc:FMC_CLK0_M2C_N
   som_j3:CAM_D1_P [diff_pair] -> sheet camera:CAM_D1_P
-  som_j3:LCD_R0 -> sheet lcd:LCD_R0
+  som_j3:LCD_R0 -> sheet lcd_shifters:LCD_R0
   som_j3:FMC_LA00_CC_N [diff_pair] -> sheet fmc:FMC_LA00_CC_N
-  som_j3:LCD_R1 -> sheet lcd:LCD_R1
+  som_j3:LCD_R1 -> sheet lcd_shifters:LCD_R1
   som_j3:FMC_LA00_CC_P [diff_pair] -> sheet fmc:FMC_LA00_CC_P
   som_j3:FMC_LA01_CC_P [diff_pair] -> sheet fmc:FMC_LA01_CC_P
   som_j3:IO_L18_N_35 -> SoM IO_L18_N_35 (J3.25)
   som_j3:FMC_LA01_CC_N [diff_pair] -> sheet fmc:FMC_LA01_CC_N
   som_j3:IO_L18_P_35 -> SoM IO_L18_P_35 (J3.27)
   som_j3:FMC_LA08_N [diff_pair] -> sheet fmc:FMC_LA08_N
-  som_j3:LCD_R2 -> sheet lcd:LCD_R2
+  som_j3:LCD_R2 -> sheet lcd_shifters:LCD_R2
   som_j3:FMC_LA08_P [diff_pair] -> sheet fmc:FMC_LA08_P
   som_j3:FMC_LA03_N [diff_pair] -> sheet fmc:FMC_LA03_N
   som_j3:FMC_LA03_P [diff_pair] -> sheet fmc:FMC_LA03_P
   som_j3:FMC_LA02_N [diff_pair] -> sheet fmc:FMC_LA02_N
-  som_j3:LCD_R3 -> sheet lcd:LCD_R3
+  som_j3:LCD_R3 -> sheet lcd_shifters:LCD_R3
   som_j3:FMC_LA02_P [diff_pair] -> sheet fmc:FMC_LA02_P
   som_j3:PUDC_34 -> sheet bringup_rails:PUDC_34
-  som_j3:LCD_R4 -> sheet lcd:LCD_R4
-  som_j3:LCD_R5 -> sheet lcd:LCD_R5
+  som_j3:LCD_R4 -> sheet lcd_shifters:LCD_R4
+  som_j3:LCD_R5 -> sheet lcd_shifters:LCD_R5
   som_j3:FMC_LA04_P [diff_pair] -> sheet fmc:FMC_LA04_P
   som_j3:FMC_LA04_N [diff_pair] -> sheet fmc:FMC_LA04_N
   som_j3:FMC_LA05_N [diff_pair] -> sheet fmc:FMC_LA05_N
-  som_j3:LCD_R6 -> sheet lcd:LCD_R6
+  som_j3:LCD_R6 -> sheet lcd_shifters:LCD_R6
   som_j3:FMC_LA05_P [diff_pair] -> sheet fmc:FMC_LA05_P
   som_j3:FMC_LA06_N [diff_pair] -> sheet fmc:FMC_LA06_N
   som_j3:FMC_LA07_P [diff_pair] -> sheet fmc:FMC_LA07_P
   som_j3:FMC_LA06_P [diff_pair] -> sheet fmc:FMC_LA06_P
   som_j3:FMC_LA07_N [diff_pair] -> sheet fmc:FMC_LA07_N
-  som_j3:LCD_R7 -> sheet lcd:LCD_R7
-  som_j3:LCD_G0 -> sheet lcd:LCD_G0
-  som_j3:LCD_G1 -> sheet lcd:LCD_G1
-  som_j3:LCD_G2 -> sheet lcd:LCD_G2
-  som_j3:LCD_G3 -> sheet lcd:LCD_G3
-  som_j3:LCD_G4 -> sheet lcd:LCD_G4
-  som_j3:LCD_G5 -> sheet lcd:LCD_G5
-  som_j3:LCD_G6 -> sheet lcd:LCD_G6
-  som_j3:LCD_G7 -> sheet lcd:LCD_G7
-  som_j3:LCD_B0 -> sheet lcd:LCD_B0
-  som_j3:LCD_B1 -> sheet lcd:LCD_B1
-  som_j3:LCD_B2 -> sheet lcd:LCD_B2
-  som_j3:LCD_B3 -> sheet lcd:LCD_B3
-  som_j3:LCD_B4 -> sheet lcd:LCD_B4
-  som_j3:LCD_B5 -> sheet lcd:LCD_B5
-  som_j3:LCD_B6 -> sheet lcd:LCD_B6
-  som_j3:LCD_B7 -> sheet lcd:LCD_B7
-  som_j3:LCD_PCLK -> sheet lcd:LCD_PCLK
-  som_j3:LCD_HSYNC -> sheet lcd:LCD_HSYNC
-  som_j3:LCD_VSYNC -> sheet lcd:LCD_VSYNC
-  som_j3:LCD_DE -> sheet lcd:LCD_DE
-  som_j3:LCD_DISP -> sheet lcd:LCD_DISP
-  som_j3:LCD_BL_PWM -> sheet lcd:LCD_BL_PWM
+  som_j3:LCD_R7 -> sheet lcd_shifters:LCD_R7
+  som_j3:LCD_G0 -> sheet lcd_shifters:LCD_G0
+  som_j3:LCD_G1 -> sheet lcd_shifters:LCD_G1
+  som_j3:LCD_G2 -> sheet lcd_shifters:LCD_G2
+  som_j3:LCD_G3 -> sheet lcd_shifters:LCD_G3
+  som_j3:LCD_G4 -> sheet lcd_shifters:LCD_G4
+  som_j3:LCD_G5 -> sheet lcd_shifters:LCD_G5
+  som_j3:LCD_G6 -> sheet lcd_shifters:LCD_G6
+  som_j3:LCD_G7 -> sheet lcd_shifters:LCD_G7
+  som_j3:LCD_B0 -> sheet lcd_shifters:LCD_B0
+  som_j3:LCD_B1 -> sheet lcd_shifters:LCD_B1
+  som_j3:LCD_B2 -> sheet lcd_shifters:LCD_B2
+  som_j3:LCD_B3 -> sheet lcd_shifters:LCD_B3
+  som_j3:LCD_B4 -> sheet lcd_shifters:LCD_B4
+  som_j3:LCD_B5 -> sheet lcd_shifters:LCD_B5
+  som_j3:LCD_B6 -> sheet lcd_shifters:LCD_B6
+  som_j3:LCD_B7 -> sheet lcd_shifters:LCD_B7
+  som_j3:LCD_PCLK -> sheet lcd_shifters:LCD_PCLK
+  som_j3:LCD_HSYNC -> sheet lcd_shifters:LCD_HSYNC
+  som_j3:LCD_VSYNC -> sheet lcd_shifters:LCD_VSYNC
+  som_j3:LCD_DE -> sheet lcd_shifters:LCD_DE
+  som_j3:LCD_DISP -> sheet lcd_shifters:LCD_DISP
+  som_j3:LCD_BL_PWM -> sheet lcd_shifters:LCD_BL_PWM
   som_j3:IO_L24_P_34 -> SoM IO_L24_P_34 (J3.82)
   som_j3:IO_L22_N_34 -> SoM IO_L22_N_34 (J3.84)
   som_j3:CAM_EN -> sheet camera:CAM_EN
@@ -528,16 +590,16 @@ bound ports (518):
   user_io:IO_L22_P_13 -> sheet som_j2:IO_L22_P_13; SoM IO_L22_P_13 (J2.19)
 
 rails (28):
-  +1V8 — ISOLATED from SoM '+1V8' pins (round-5 decision: SoM MPM3834 1V8 output on J1.56/58/60 — carrier AP2112K (power:U3) is the only +1V8 source; pins author-NC on the J1 sheet); carrier-local rail (sheets: microsd, power, power_mon)
+  +1V8 — ISOLATED from SoM '+1V8' pins (round-5 decision: SoM MPM3834 1V8 output on J1.56/58/60 — carrier AP2112K (power:U3) is the only +1V8 source; pins author-NC on the J1 sheet); carrier-local rail (sheets: lcd_shifters, microsd, power, power_mon, som_j3)
   +1V8_REG — carrier-local rail (sheets: power, power_mon)
-  +2V5_VADJ — carrier-local rail (sheets: fmc, som_j3)
-  +3V3 — ISOLATED from SoM '+3V3' pins (round-5 decision: SoM MPM3834 3V3 output on J1.24-27 — carrier LM61460 (power:U2) is the only +3V3 source; pins author-NC on the J1 sheet); carrier-local rail (sheets: board_aux, board_qwiic, bringup_modules, bringup_rails, debug_boot, fan, fmc, hdmi_rx_term, lcd, pmod_expansion, power, power_mon, rj45_connector, som_decoupling, som_j2, som_j3, uart_bridge, user_io)
+  +1V8_VADJ — carrier-local rail (sheets: fmc)
+  +3V3 — ISOLATED from SoM '+3V3' pins (round-5 decision: SoM MPM3834 3V3 output on J1.24-27 — carrier LM61460 (power:U2) is the only +3V3 source; pins author-NC on the J1 sheet); carrier-local rail (sheets: board_aux, board_qwiic, bringup_modules, bringup_rails, debug_boot, fan, fmc, hdmi_rx_term, lcd, pmod_expansion, power, power_mon, rj45_connector, som_decoupling, som_j2, uart_bridge, user_io)
   +3V3_AUX — carrier-local rail (sheets: board_aux, board_qwiic, board_services)
   +3V3_CAM — carrier-local rail (sheets: bringup_modules, camera)
   +3V3_DBG — carrier-local rail (sheets: usb_jtag)
   +3V3_HDMI_RX — carrier-local rail (sheets: bringup_modules, hdmi_rx)
   +3V3_HDMI_TX — carrier-local rail (sheets: bringup_modules, hdmi_tx)
-  +3V3_LCD — carrier-local rail (sheets: bringup_modules, lcd)
+  +3V3_LCD — carrier-local rail (sheets: bringup_modules, lcd, lcd_shifters)
   +3V3_PMOD — carrier-local rail (sheets: bringup_modules, pmod)
   +3V3_PMODX — carrier-local rail (sheets: pmod_expansion)
   +3V3_REG — carrier-local rail (sheets: power, power_mon)
@@ -555,7 +617,7 @@ rails (28):
   +VBUS_IN — carrier-local rail (sheets: pd_input, usb_pd)
   +VIN — carrier-local rail (sheets: pd_input, power_mon)
   +VIN_SYS — carrier-local rail (sheets: power, power_mon, power_som)
-  GND <- sheets: board_aux, board_qwiic, board_services, bringup_en, bringup_en_modules, bringup_modules, bringup_rails, camera, debug_boot, ethernet, fan, fmc, hdmi_rx, hdmi_rx_term, hdmi_tx, lcd, mechanical, microsd, pd_input, pmod, pmod_expansion, power, power_mon, power_som, rj45_connector, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_jtag, usb_jtag_connector, usb_pd, usb_uart_connector, usbc_otg, user_io -> SoM 63 pins
+  GND <- sheets: board_aux, board_qwiic, board_services, bringup_en, bringup_en_modules, bringup_modules, bringup_rails, camera, debug_boot, ethernet, fan, fmc, hdmi_rx, hdmi_rx_term, hdmi_tx, lcd, lcd_shifters, mechanical, microsd, pd_input, pmod, pmod_expansion, power, power_mon, power_som, rj45_connector, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_jtag, usb_jtag_connector, usb_pd, usb_uart_connector, usbc_otg, user_io -> SoM 63 pins
 
 deferred ports — author-declared, awaiting later waves (1) [WARNING]:
   bringup_en_modules:EN_LCD_BL — awaiting RESERVED gated-EN hook (EN_LCD_BL -> testpoint; backlight is PWM-direct)

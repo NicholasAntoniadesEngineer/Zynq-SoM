@@ -57,9 +57,11 @@ JsonNode circuit_json(const CircuitSheetIr& c) {
         auto fields = obj(), names = obj();
         for (const auto& v : p.fields) fields.object_value.emplace_back(v.key, j(v.value));
         for (const auto& v : p.pin_names) names.object_value.emplace_back(v.name, strings(v.numbers));
-        parts.array_value.push_back(obj({{"ref", j(p.ref)}, {"lib_id", j(p.lib_id)},
+        auto row = obj({{"ref", j(p.ref)}, {"lib_id", j(p.lib_id)},
             {"value", j(p.value)}, {"footprint", j(p.footprint)}, {"fields", fields},
-            {"pin_names", names}, {"pin_numbers", strings(p.pin_numbers)}}));
+            {"pin_names", names}, {"pin_numbers", strings(p.pin_numbers)}});
+        if (p.unit != 1) row.object_value.emplace_back("unit", j(double(p.unit)));
+        parts.array_value.push_back(std::move(row));
     }
     for (const auto& n : c.nets)
         nets.array_value.push_back(obj({{"name", j(n.name)}, {"net_class", j(n.net_class)}, {"pins", pins(n.pins)}}));

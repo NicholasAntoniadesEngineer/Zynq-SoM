@@ -8,7 +8,7 @@ CONTRACT COVERAGE: 21 wired(gated) / 0 inert-met / 0 inert-VIOLATED  (authored S
   hdmi_tx                WIRED-gated     10 chk  0 viol  
   lcd                    WIRED-gated     14 chk  0 viol  
   microsd                WIRED-gated      9 chk  0 viol  
-  pd_input               WIRED-gated      9 chk  0 viol  
+  pd_input               WIRED-gated     10 chk  0 viol  
   pmod                   WIRED-gated      8 chk  0 viol  
   pmod_expansion         WIRED-gated      9 chk  0 viol  
   power                  WIRED-gated     20 chk  0 viol  

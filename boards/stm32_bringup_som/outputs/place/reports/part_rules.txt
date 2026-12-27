@@ -17,7 +17,7 @@ UNSPEC — reported, NOT failing (20):
   ? stm32_debug_io:SW1 (NRST, LCSC C318878) — no ratings row
   ? stm32_h7_clock:C20 (16p) — cap rail unresolved
   ? stm32_h7_clock:C21 (16p) — cap rail unresolved
-  ? stm32_h7_clock:Y1 (24MHz, LCSC C2965581) — no ratings row
+  ? stm32_h7_clock:Y1 (16MHz, LCSC C2682778) — no ratings row
   ? stm32_rail_sense:C1 (100n) — cap rail unresolved
   ? stm32_rail_sense:C2 (100n) — cap rail unresolved
   ? stm32_rail_sense:C3 (100n) — cap rail unresolved

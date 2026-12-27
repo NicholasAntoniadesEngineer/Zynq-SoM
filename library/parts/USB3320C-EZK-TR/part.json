@@ -1,0 +1,186 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "USB3320C-EZK-TR",
+  "safe_name": "USB3320C-EZK-TR",
+  "lcsc": "C132156",
+  "description": "USB3320C-EZK-TR (QFN-32_L5.0-W5.0-P0.50-BL-EP3.4)",
+  "manufacturer": "MICROCHIP(美国微芯)",
+  "package": "QFN-32_L5.0-W5.0-P0.50-BL-EP3.4",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C132156.pdf",
+  "product_url": "https://lcsc.com/product-detail/USB_MICROCHIP_USB3320C-EZK-TR_USB3320C-EZK-TR_C132156.html",
+  "lib_id": "USB3320C-EZK-TR:USB3320C-EZK-TR",
+  "footprint": "USB3320C-EZK-TR:USB3320C-EZK-TR",
+  "models_3d": [
+    "USB3320C-EZK-TR.wrl",
+    "USB3320C-EZK-TR.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "CLKOUT",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "NXT",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "DATA0",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "DATA1",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "DATA2",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "DATA3",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "DATA4",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "REFSEL0",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "DATA5",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "DATA6",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "REFSEL1",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "N/C",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "DATA7",
+      "etype": "passive"
+    },
+    {
+      "num": "14",
+      "name": "REFSEL2",
+      "etype": "passive"
+    },
+    {
+      "num": "15",
+      "name": "SPK_L",
+      "etype": "passive"
+    },
+    {
+      "num": "16",
+      "name": "SPK_R",
+      "etype": "passive"
+    },
+    {
+      "num": "17",
+      "name": "CPEN",
+      "etype": "passive"
+    },
+    {
+      "num": "18",
+      "name": "DP",
+      "etype": "passive"
+    },
+    {
+      "num": "19",
+      "name": "DM",
+      "etype": "passive"
+    },
+    {
+      "num": "20",
+      "name": "VDD33",
+      "etype": "passive"
+    },
+    {
+      "num": "21",
+      "name": "VBAT",
+      "etype": "passive"
+    },
+    {
+      "num": "22",
+      "name": "VBUS",
+      "etype": "passive"
+    },
+    {
+      "num": "23",
+      "name": "ID",
+      "etype": "passive"
+    },
+    {
+      "num": "24",
+      "name": "RBIAS",
+      "etype": "passive"
+    },
+    {
+      "num": "25",
+      "name": "XO",
+      "etype": "passive"
+    },
+    {
+      "num": "26",
+      "name": "REFCLK",
+      "etype": "passive"
+    },
+    {
+      "num": "27",
+      "name": "RESETB",
+      "etype": "passive"
+    },
+    {
+      "num": "28",
+      "name": "VDD18",
+      "etype": "passive"
+    },
+    {
+      "num": "29",
+      "name": "STP",
+      "etype": "passive"
+    },
+    {
+      "num": "30",
+      "name": "VDD18",
+      "etype": "passive"
+    },
+    {
+      "num": "31",
+      "name": "DIR",
+      "etype": "passive"
+    },
+    {
+      "num": "32",
+      "name": "VDDIO",
+      "etype": "passive"
+    },
+    {
+      "num": "33",
+      "name": "EXP",
+      "etype": "passive"
+    }
+  ]
+}

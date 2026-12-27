@@ -7,7 +7,7 @@
   "root_readme": false,
   "owned_groups": [],
   "module": {
-    "folder": "boards/zynq_som",
+    "folder": "boards/zynq_som_archive",
     "pairs": [],
     "loads": [
       {
@@ -18,9 +18,9 @@
       },
       {
         "connector": "J3",
-        "rail": "+3V3",
+        "rail": "+1V8",
         "amps": 0.02,
-        "note": "Zynq banks 34+35 VCCO static (both +3V3 on this board; bank 35 unused, no LVDS load)"
+        "note": "Zynq banks 34+35 VCCO static (both +1V8 HP-compatible on this board)"
       }
     ]
   },
@@ -30,7 +30,7 @@
         "rail": "+VBUS_IN",
         "volts": 20.0,
         "amps": 3.0,
-        "basis": "USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS26631 eFuse, round 5)"
+        "basis": "USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS259474 eFuse)"
       },
       {
         "rail": "+3V3_SC",
@@ -181,7 +181,12 @@
               "J3.1",
               "J4.1",
               "J4.2",
-              "J5.1",
+              "J5.1"
+            ]
+          },
+          {
+            "name": "+1V8",
+            "pins": [
               "J5.2"
             ]
           },
@@ -807,12 +812,16 @@
           "GND": "GND",
           "EN_VOUT_5V": "EN_5V0",
           "EN_VOUT_3V3": "EN_3V3",
-          "EN_VOUT_1V8": "EN_1V8"
+          "EN_VOUT_1V8": "EN_1V8",
+          "PG_VOUT_5V": "PGOOD_5V0",
+          "PG_VOUT_3V3": "PGOOD_3V3"
         },
         "expects": {
-          "EN_VOUT_5V": "bringup (wave 2 rail-enable cells, dossier section 3.1)",
-          "EN_VOUT_3V3": "bringup (wave 2 rail-enable cells, dossier section 3.1)",
-          "EN_VOUT_1V8": "bringup (wave 2 rail-enable cells, dossier section 3.1)"
+          "EN_VOUT_5V": "power additions (R101 100k PU to +VIN_SYS)",
+          "EN_VOUT_3V3": "power additions (R102 100k PU to +5V, gated by U1.PG via R104)",
+          "EN_VOUT_1V8": "power additions (R103 100k PU to +3V3, gated by U2.PG via R105)",
+          "PG_VOUT_5V": "power additions (R104 1k PG->EN cascade into EN_3V3)",
+          "PG_VOUT_3V3": "power additions (R105 1k PG->EN cascade into EN_1V8)"
         },
         "notes": {
           "draws_5v": "PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA",
@@ -847,6 +856,24 @@
             "footprint": "Resistor_SMD:R_0402_1005Metric",
             "fields": {
               "LCSC": "C25741"
+            }
+          },
+          {
+            "ref": "R104",
+            "symbol": "Device:R",
+            "value": "1k",
+            "footprint": "Resistor_SMD:R_0402_1005Metric",
+            "fields": {
+              "LCSC": "C11702"
+            }
+          },
+          {
+            "ref": "R105",
+            "symbol": "Device:R",
+            "value": "1k",
+            "footprint": "Resistor_SMD:R_0402_1005Metric",
+            "fields": {
+              "LCSC": "C11702"
             }
           },
           {
@@ -909,7 +936,8 @@
             "class": "port",
             "pins": [
               "TP6.1",
-              "R102.2"
+              "R102.2",
+              "R104.2"
             ]
           },
           {
@@ -917,7 +945,22 @@
             "class": "port",
             "pins": [
               "TP7.1",
-              "R103.2"
+              "R103.2",
+              "R105.2"
+            ]
+          },
+          {
+            "name": "PGOOD_5V0",
+            "class": "port",
+            "pins": [
+              "R104.1"
+            ]
+          },
+          {
+            "name": "PGOOD_3V3",
+            "class": "port",
+            "pins": [
+              "R105.1"
             ]
           }
         ],
@@ -936,6 +979,16 @@
             "part": "R103",
             "role": "pull",
             "pin": "U3.3"
+          },
+          {
+            "part": "R104",
+            "role": "series",
+            "pin": "U1.5"
+          },
+          {
+            "part": "R105",
+            "role": "series",
+            "pin": "U2.5"
           }
         ],
         "free": [

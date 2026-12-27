@@ -72,39 +72,54 @@ const std::vector<std::size_t>* KernelDetail::find_flat_or_map_bucket(
     return cell == map.end() ? nullptr : &cell->second;
 }
 
-void KernelDetail::rebuild_obstacle_grid(Kernel& kernel) {
-    kernel.has_obstacles_ = !kernel.problem_.obstacles.empty();
-    if (!kernel.has_obstacles_) {
-        kernel.obstacle_cells_.clear();
-        kernel.obstacle_flat_cells_.clear();
-        kernel.seen_obstacle_.clear();
-        kernel.obstacle_epoch_ = 0;
-        kernel.obstacles_bound_ = {};
-        kernel.obstacle_grid_ready_ = false;
+void KernelDetail::build_obstacle_grid(const Problem& problem, StaticIndex& table) {
+    table.has_obstacles = !problem.obstacles.empty();
+    table.obstacle_csr_ready = false;
+    if (!table.has_obstacles) return;
+    table.obstacles_bound = problem.obstacles.front().box;
+    for (std::size_t index = 1; index < problem.obstacles.size(); ++index)
+        table.obstacles_bound = united(table.obstacles_bound, problem.obstacles[index].box);
+    const Nm c0 = detail::cell_of(table.obstacles_bound.x0);
+    const Nm c1 = detail::cell_of(table.obstacles_bound.x1);
+    const Nm r0 = detail::cell_of(table.obstacles_bound.y0);
+    const Nm r1 = detail::cell_of(table.obstacles_bound.y1);
+    const Nm cols = std::max<Nm>(1, c1 - c0 + 1);
+    const Nm rows = std::max<Nm>(1, r1 - r0 + 1);
+    if (problem.obstacles.size() > std::numeric_limits<std::uint32_t>::max() ||
+        cols > 262144 || rows > 262144 || cols > 262144 / rows)
         return;
+    table.obstacle_col0 = c0;
+    table.obstacle_row0 = r0;
+    table.obstacle_cols = cols;
+    table.obstacle_rows = rows;
+    const std::size_t cell_count = static_cast<std::size_t>(cols * rows);
+    table.obstacle_offsets.assign(cell_count + 1, 0);
+    for (const Obstacle& obstacle : problem.obstacles) {
+        const Nm bx0 = detail::cell_of(obstacle.box.x0), bx1 = detail::cell_of(obstacle.box.x1);
+        const Nm by0 = detail::cell_of(obstacle.box.y0), by1 = detail::cell_of(obstacle.box.y1);
+        for (Nm col = bx0; col <= bx1; ++col) {
+            const std::size_t col_base = static_cast<std::size_t>((col - c0) * rows);
+            for (Nm row = by0; row <= by1; ++row)
+                ++table.obstacle_offsets[col_base + static_cast<std::size_t>(row - r0) + 1];
+        }
     }
-    const bool same_obstacle_grid = kernel.obstacle_grid_ready_ && kernel.obstacle_col0_ == kernel.flat_col0_ &&
-                                    kernel.obstacle_row0_ == kernel.flat_row0_ &&
-                                    kernel.obstacle_cols_ == kernel.flat_cols_ &&
-                                    kernel.obstacle_rows_ == kernel.flat_rows_;
-    if (same_obstacle_grid) return;
-    kernel.obstacle_cells_.clear();
-    kernel.obstacle_flat_cells_.assign(static_cast<std::size_t>(kernel.flat_cols_ * kernel.flat_rows_), {});
-    kernel.seen_obstacle_.assign(kernel.problem_.obstacles.size(), 0);
-    kernel.obstacle_epoch_ = 0;
-    kernel.obstacles_bound_ = kernel.problem_.obstacles.front().box;
-    for (std::size_t index = 0; index < kernel.problem_.obstacles.size(); ++index) {
-        const Box& box = kernel.problem_.obstacles[index].box;
-        kernel.obstacles_bound_ = united(kernel.obstacles_bound_, box);
-        for (Nm column = detail::cell_of(box.x0); column <= detail::cell_of(box.x1); ++column)
-            for (Nm row = detail::cell_of(box.y0); row <= detail::cell_of(box.y1); ++row)
-                kernel.obstacle_cell_bucket(column, row)->push_back(index);
+    for (std::size_t cell = 0; cell < cell_count; ++cell)
+        table.obstacle_offsets[cell + 1] += table.obstacle_offsets[cell];
+    table.obstacle_indices.resize(table.obstacle_offsets.back());
+    std::vector<std::uint32_t> write_pos = table.obstacle_offsets;
+    for (std::size_t index = 0; index < problem.obstacles.size(); ++index) {
+        const Box& box = problem.obstacles[index].box;
+        const Nm bx0 = detail::cell_of(box.x0), bx1 = detail::cell_of(box.x1);
+        const Nm by0 = detail::cell_of(box.y0), by1 = detail::cell_of(box.y1);
+        for (Nm col = bx0; col <= bx1; ++col) {
+            const std::size_t col_base = static_cast<std::size_t>((col - c0) * rows);
+            for (Nm row = by0; row <= by1; ++row) {
+                const std::size_t cell = col_base + static_cast<std::size_t>(row - r0);
+                table.obstacle_indices[write_pos[cell]++] = static_cast<std::uint32_t>(index);
+            }
+        }
     }
-    kernel.obstacle_col0_ = kernel.flat_col0_;
-    kernel.obstacle_row0_ = kernel.flat_row0_;
-    kernel.obstacle_cols_ = kernel.flat_cols_;
-    kernel.obstacle_rows_ = kernel.flat_rows_;
-    kernel.obstacle_grid_ready_ = true;
+    table.obstacle_csr_ready = true;
 }
 
 void Kernel::rebind_where() {
@@ -132,7 +147,6 @@ void Kernel::rebuild() {
     } else {
         flat_cells_.assign(cell_count, {});
     }
-    KernelDetail::rebuild_obstacle_grid(*this);
     where_.resize(placement_.size());
     for (auto& list : where_) list.clear();
     spares_.resize(placement_.size());
@@ -162,16 +176,6 @@ std::vector<std::size_t>* Kernel::cell_bucket(Nm column, Nm row) {
 
 const std::vector<std::size_t>* Kernel::find_bucket(Nm column, Nm row) const {
     return KernelDetail::find_flat_or_map_bucket(flat_cells_, cells_, column, row,
-                                                  flat_col0_, flat_row0_, flat_cols_, flat_rows_);
-}
-
-std::vector<std::size_t>* Kernel::obstacle_cell_bucket(Nm column, Nm row) {
-    return KernelDetail::flat_or_map_bucket(obstacle_flat_cells_, obstacle_cells_, column, row,
-                                             flat_col0_, flat_row0_, flat_cols_, flat_rows_);
-}
-
-const std::vector<std::size_t>* Kernel::find_obstacle_bucket(Nm column, Nm row) const {
-    return KernelDetail::find_flat_or_map_bucket(obstacle_flat_cells_, obstacle_cells_, column, row,
                                                   flat_col0_, flat_row0_, flat_cols_, flat_rows_);
 }
 

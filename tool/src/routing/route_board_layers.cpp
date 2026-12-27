@@ -122,7 +122,7 @@ PlaneGrid::PlaneGrid(const Layer& layer, Box outline) : box_(outline) {
     const Nm plane_step = static_cast<Nm>(constants::plane_cell.value);
     columns_ = (outline.x1 - outline.x0) / plane_step + 1;
     rows_ = (outline.y1 - outline.y0) / plane_step + 1;
-    cells_.assign(static_cast<std::size_t>(columns_ * rows_), unseen);
+    cells_.assign(static_cast<std::size_t>(columns_ * rows_), AtomicCell(unseen));
     const auto column_of = [&](Nm x) { return std::clamp<Nm>((x - box_.x0) / plane_step - (x < box_.x0 ? 1 : 0), 0, columns_ - 1); };
     const auto row_of = [&](Nm y) { return std::clamp<Nm>((y - box_.y0) / plane_step - (y < box_.y0 ? 1 : 0), 0, rows_ - 1); };
     bands_.resize(layer.regions.size());
@@ -140,7 +140,7 @@ PlaneGrid::PlaneGrid(const Layer& layer, Box outline) : box_(outline) {
                 bands_[which][static_cast<std::size_t>(row)].push_back(static_cast<std::uint32_t>(index));
             for (Nm column = column_of(std::min(a.x, b.x) - 1); column <= column_of(std::max(a.x, b.x) + 1); ++column)
                 for (Nm row = row_of(std::min(a.y, b.y) - 1); row <= row_of(std::max(a.y, b.y) + 1); ++row)
-                    cells_[static_cast<std::size_t>(row * columns_ + column)] = crossed;
+                    cells_[static_cast<std::size_t>(row * columns_ + column)].v.store(crossed, std::memory_order_relaxed);
         }
         bounds_.push_back(bound);
     }
@@ -174,12 +174,39 @@ std::optional<std::size_t> PlaneGrid::region_at(const Layer& layer, Point at) co
     if (columns_ == 0 || at.x < box_.x0 || at.y < box_.y0 || at.x >= box_.x0 + columns_ * plane_step ||
         at.y >= box_.y0 + rows_ * plane_step)
         return layer.region_at(at);
-    std::int32_t& known = cells_[static_cast<std::size_t>((at.y - box_.y0) / plane_step * columns_ + (at.x - box_.x0) / plane_step)];
+    std::atomic<std::int32_t>& cell =
+        cells_[static_cast<std::size_t>((at.y - box_.y0) / plane_step * columns_ + (at.x - box_.x0) / plane_step)].v;
+    std::int32_t known = cell.load(std::memory_order_relaxed);
     if (known == crossed) return exact(layer, at);
     if (known == unseen) {
         const std::optional<std::size_t> found = exact(layer, at);
         known = found ? static_cast<std::int32_t>(*found) : bare;
+        cell.store(known, std::memory_order_relaxed);
     }
+    if (known == bare) return std::nullopt;
+    return static_cast<std::size_t>(known);
+}
+
+std::optional<std::size_t> PlaneGrid::region_at_uniform(const Layer& layer, Point at, bool& cell_uniform_out) const {
+    const Nm plane_step = static_cast<Nm>(constants::plane_cell.value);
+    if (columns_ == 0 || at.x < box_.x0 || at.y < box_.y0 || at.x >= box_.x0 + columns_ * plane_step ||
+        at.y >= box_.y0 + rows_ * plane_step) {
+        cell_uniform_out = false;
+        return layer.region_at(at);
+    }
+    std::atomic<std::int32_t>& cell =
+        cells_[static_cast<std::size_t>((at.y - box_.y0) / plane_step * columns_ + (at.x - box_.x0) / plane_step)].v;
+    std::int32_t known = cell.load(std::memory_order_relaxed);
+    if (known == crossed) {
+        cell_uniform_out = false;
+        return exact(layer, at);
+    }
+    if (known == unseen) {
+        const std::optional<std::size_t> found = exact(layer, at);
+        known = found ? static_cast<std::int32_t>(*found) : bare;
+        cell.store(known, std::memory_order_relaxed);
+    }
+    cell_uniform_out = (known != crossed && known != bare);
     if (known == bare) return std::nullopt;
     return static_cast<std::size_t>(known);
 }
@@ -203,13 +230,15 @@ bool PlaneGrid::uniform(const Layer& layer, Box box, std::int32_t* region_out) c
 
 bool PlaneGrid::cell_uniform(const Layer& layer, Nm column, Nm row, std::int32_t& region_out) const {
     if (column < 0 || row < 0 || column >= columns_ || row >= rows_) return false;
-    std::int32_t& known = cells_[static_cast<std::size_t>(row * columns_ + column)];
+    std::atomic<std::int32_t>& cell = cells_[static_cast<std::size_t>(row * columns_ + column)].v;
+    std::int32_t known = cell.load(std::memory_order_relaxed);
     if (known == crossed) return false;
     if (known == unseen) {
         const Nm plane_step = static_cast<Nm>(constants::plane_cell.value);
         const std::optional<std::size_t> found =
             exact(layer, {box_.x0 + column * plane_step + plane_step / 2, box_.y0 + row * plane_step + plane_step / 2});
         known = found ? static_cast<std::int32_t>(*found) : bare;
+        cell.store(known, std::memory_order_relaxed);
     }
     region_out = known;
     return true;

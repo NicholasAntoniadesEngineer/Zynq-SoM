@@ -3,7 +3,7 @@ schgen per-part rule engine (ratings vs netlist usage)
 
 enforced: CAP_VOLTAGE (MLCC 2x / C0G 1.5x / elec 1.5x rail), IC_VIN (abs-max >= input rail). advisory: RES_POWER (2x).
 enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x continuous x re-rating at 50 C ambient), FUSE_VOLTAGE (rating >= highest rail on its pins).
-165 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
+173 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
 
 author waivers, verbatim (1):
   lcd:C2                 MLCC 50V on LCD_VLED_P: the 30V is the rare open-LED OVP-clamp transient, not continuous (string ~9.6V); 50V/X7R dossier-sized for it (lcd_backlight.md). 2x derate targets continuous DC bias, not a fault clamp
@@ -11,7 +11,7 @@ author waivers, verbatim (1):
 notes / advisory (1):
   + WAIVED CAP_V lcd:C2 (2.2u, LCSC C125847): 50V X7R on a 30V rail — needs >= 2x = 60V (margin 1.7x). Pick a higher-V part or c.waive_part_rule('C2', reason) [MLCC 50V on LCD_VLED_P: the 30V is the rare open-LED OVP-clamp transient, not continuous (string ~9.6V); 50V/X7R dossier-sized for it (lcd_backlight.md). 2x derate targets continuous DC bias, not a fault clamp]
 
-UNSPEC — reported, NOT failing (66):
+UNSPEC — reported, NOT failing (65):
   ? board_aux:C5 (100p) — cap rail unresolved
   ? board_aux:SW1 (DSHP04TSGER, LCSC C3293144) — no ratings row
   ? board_qwiic:J1 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
@@ -24,7 +24,6 @@ UNSPEC — reported, NOT failing (66):
   ? bringup_rails:SW3 (TS-2030-2-C, LCSC C318878) — no ratings row
   ? bringup_rails:SW4 (TS-2030-2-C, LCSC C318878) — no ratings row
   ? bringup_rails:SW6 (DSHP04TSGER, LCSC C3293144) — no ratings row
-  ? camera:J1 (SFW15R-1STE1LF, LCSC C3168538) — no ratings row
   ? debug_boot:J1 (878311420, LCSC C240854) — no ratings row
   ? debug_boot:J2 (HX_JN1.27-2x5, LCSC C42372555) — no ratings row
   ? debug_boot:SW1 (DIP-4, LCSC C3293144) — no ratings row
@@ -81,4 +80,4 @@ UNSPEC — reported, NOT failing (66):
 
 errors: none
 
-PART RULES: PASS (165 checks, 0 findings, 66 unspeced, 1 waived)
+PART RULES: PASS (173 checks, 0 findings, 65 unspeced, 1 waived)

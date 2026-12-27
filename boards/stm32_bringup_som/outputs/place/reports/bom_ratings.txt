@@ -5,12 +5,12 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 3	100n	Capacitor_SMD:C_0402_1005Metric	C307331	17	mlcc	50.000	-	-	125.000	-	±10%	X7R	8	5.000	10.000	>=2.000	stm32_power_or:C1	-	-	-	-	0	0	0	pass	LCSC CL05B104KB54PNC 100nF 50V X7R 0402
 4	10k	Resistor_SMD:R_0402_1005Metric	C25744	17	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1002TCE 10k 62.5mW 50V
 5	10u	Capacitor_SMD:C_0603_1608Metric	C962136	4	mlcc	16.000	-	-	85.000	-	±10%	X5R	4	5.000	3.200	>=2.000	stm32_usb_port:C1	-	-	-	-	0	0	0	pass	LCSC CL10A106KO8NQNC 10uF 16V X5R 0603, Samsung thickness code 8 = 0.80 mm
-6	16p	Capacitor_SMD:C_0402_1005Metric	C77590	2	mlcc	50.000	-	-	125.000	-	±5%	C0G	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CC0402JRNPO9BN160 16pF 50V NP0 0402
-7	180R	Resistor_SMD:R_1206_3216Metric	C606183	1	res	200.000	-	0.500	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	YAGEO RC1206FR-7W180RL 180R 0.5W 200V 1206
-8	1k	Resistor_SMD:R_0402_1005Metric	C11702	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
-9	2.2u	Capacitor_SMD:C_0402_1005Metric	C12530	2	cap	6.300	-	-	85.000	-	±20%	X5R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Samsung CL05A225MQ5NSNC 2.2uF 6.3V X5R 0402
-10	24MHz	XL7EL89CMI-111YLC-24M:XL7EL89CMI-111YLC-24M	C2965581	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-11	330R	Resistor_SMD:R_0402_1005Metric	C25104	8	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF3300TCE 330R 62.5mW 50V
+6	16MHz	X201616MOB4SI:X201616MOB4SI	C2682778	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+7	16p	Capacitor_SMD:C_0402_1005Metric	C77590	2	mlcc	50.000	-	-	125.000	-	±5%	C0G	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC CC0402JRNPO9BN160 16pF 50V NP0 0402
+8	180R	Resistor_SMD:R_1206_3216Metric	C606183	1	res	200.000	-	0.500	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	YAGEO RC1206FR-7W180RL 180R 0.5W 200V 1206
+9	1k	Resistor_SMD:R_0402_1005Metric	C11702	1	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
+10	2.2u	Capacitor_SMD:C_0402_1005Metric	C12530	2	cap	6.300	-	-	85.000	-	±20%	X5R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Samsung CL05A225MQ5NSNC 2.2uF 6.3V X5R 0402
+11	330R	Resistor_SMD:R_0402_1005Metric	C25104	9	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF3300TCE 330R 62.5mW 50V
 12	4k7	Resistor_SMD:R_0402_1005Metric	C25900	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF4701TCE 4.7k 62.5mW 50V
 13	5.1k	Resistor_SMD:R_0402_1005Metric	C25905	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	UNI-ROYAL 0402WGF5101TCE 5.1k 62.5mW 50V 0402
 14	AO3400A	Package_TO_SOT_SMD:SOT-23	C20917	2	other	30.000	5.700	1.400	150.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	AO3400A N-ch 30V Vds 5.7A SOT-23

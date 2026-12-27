@@ -94,7 +94,7 @@ bool shares_a_net(const PcbCheckInstance& first, const PcbCheckInstance& second,
 
 }
 
-RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground, const PinNameMap* pin_names) {
+RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground, const PinNameMap* pin_names, const BoardPhysicalPackages* packages) {
     RailPinCurrents out;
     std::map<const PcbCheckInstance*, double> balance;
     std::ostringstream text;
@@ -104,7 +104,8 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
     const auto placed = [&](const std::string& sheet, const std::string& reference) -> const PcbCheckInstance* {
         const auto found = band.find(sheet);
         if (found == band.end()) return nullptr;
-        const std::string name = board_renamed_ref(reference, found->second, sheet);
+        const std::string raw = board_renamed_ref(reference, found->second, sheet);
+        const std::string name = packages ? packages->ref_of(sheet, reference, raw) : raw;
         const auto part = std::find_if(parts.begin(), parts.end(), [&](const PcbCheckInstance& candidate) { return candidate.ref == name; });
         return part == parts.end() ? nullptr : &*part;
     };
@@ -206,7 +207,9 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                 std::vector<const PcbCheckInstance*> loads;
                 std::size_t pads = 0;
                 for (const PcbCheckInstance& candidate : parts) {
-                    if (candidate.sheet != draw.sheet || taken.count(&candidate) != 0) continue;
+                    const bool on_sheet = candidate.sheet == draw.sheet ||
+                                          (packages && packages->owns_or_merges_sheet(candidate.ref, draw.sheet));
+                    if (!on_sheet || taken.count(&candidate) != 0) continue;
                     const PartClass kind = part_class_of(candidate);
                     if (kind == PartClass::capacitor || kind == PartClass::test_point) continue;
                     const std::size_t here = pads_on(candidate, rail).size();

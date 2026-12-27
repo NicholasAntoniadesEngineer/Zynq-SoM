@@ -1,0 +1,41 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "OT201625MJBA4SL",
+  "safe_name": "OT201625MJBA4SL",
+  "lcsc": "C669080",
+  "description": "OT201625MJBA4SL (OSC-SMD_4P-L2.0-W1.6-BL)",
+  "manufacturer": "YXC(扬兴晶振)",
+  "package": "OSC-SMD_4P-L2.0-W1.6-BL",
+  "jlc_class": "Extended Part",
+  "prefix": "X",
+  "datasheet": "https://www.lcsc.com/datasheet/C669080.pdf",
+  "product_url": "https://lcsc.com/product-detail/SMD-Oscillators-XO_Yangxing-Tech-OT201625MJBA4SL_C669080.html",
+  "lib_id": "OT201625MJBA4SL:OT201625MJBA4SL",
+  "footprint": "OT201625MJBA4SL:OT201625MJBA4SL",
+  "models_3d": [
+    "OT201625MJBA4SL.wrl",
+    "OT201625MJBA4SL.step"
+  ],
+  "pins": [
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "EN#",
+      "etype": "passive"
+    }
+  ]
+}

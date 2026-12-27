@@ -209,13 +209,13 @@ void init_floor_occupancy(
     auto pad_obstacles = collect_pad_obstacles(doc);
     for (const PadObstacle &obs : pad_obstacles[0]) {
         const Box4 grown = grow_rect(obs.box, silk_pad_gap + clip_guard);
-        add_dual_occupied(occ.occupied, occ.compact_occupied, m.daughter_mode, grown, counts);
+        add_dual_occupied(occ.occupied, occ.compact_occupied, true, grown, counts);
     }
     for (const PcbCheckCopper &c : m.copper) {
         if (c.kind != "via")
             continue;
         double rad = std::max(c.size, c.drill) / 2 + silk_pad_gap + clip_guard;
-        add_dual_occupied(occ.occupied, occ.compact_occupied, m.daughter_mode,
+        add_dual_occupied(occ.occupied, occ.compact_occupied, true,
                           Box4{c.x - rad, c.y - rad, c.x + rad, c.y + rad}, counts);
     }
 }
@@ -225,8 +225,7 @@ void populate_descriptor_occupancy(
     QuantizationCounts *counts, const labels::LabelSeating *seats, DescriptorOccupancy &occ) {
     if (p.silk_to_floor) {
         add_module_mating_obstacles(m, occ.occupied, counts);
-        if (m.daughter_mode)
-            add_module_mating_obstacles(m, occ.compact_occupied, counts);
+        add_module_mating_obstacles(m, occ.compact_occupied, counts);
     }
     for (const auto &i : m.insts) {
         if (p.silk_to_floor && i.side != "top")
@@ -238,10 +237,10 @@ void populate_descriptor_occupancy(
         Box4 body = c;
         if (i.mod && i.mod->body) {
             const Box4 b = body_box(i);
-            add_dual_occupied(occ.occupied, occ.compact_occupied, m.daughter_mode, b, counts);
+            add_dual_occupied(occ.occupied, occ.compact_occupied, true, b, counts);
             body = {std::min(body.x0, b.x0), std::min(body.y0, b.y0),
                     std::max(body.x1, b.x1), std::max(body.y1, b.y1)};
-        } else if (m.daughter_mode) {
+        } else {
             occ.compact_occupied.add(c, counts);
         }
         const bool class_major = i.part_class.has_value() &&
@@ -255,13 +254,13 @@ void populate_descriptor_occupancy(
         occ.part_bodies.push_back({i.ref, body, is_major});
     }
     for (auto b : collect_emitted_text_boxes(doc, true, 1))
-        add_dual_occupied(occ.occupied, occ.compact_occupied, m.daughter_mode, b, counts);
+        add_dual_occupied(occ.occupied, occ.compact_occupied, p.silk_to_floor, b, counts);
     if (seats) {
         for (const auto &seat : seats->seats) {
             if (seat.seat != labels::Seat::hidden && seat.face == layout::Face::top) {
                 const Box4 sb{layout::to_mm(seat.box.x0), layout::to_mm(seat.box.y0),
                               layout::to_mm(seat.box.x1), layout::to_mm(seat.box.y1)};
-                add_dual_occupied(occ.occupied, occ.compact_occupied, m.daughter_mode, sb, counts);
+                add_dual_occupied(occ.occupied, occ.compact_occupied, p.silk_to_floor, sb, counts);
             }
         }
     }

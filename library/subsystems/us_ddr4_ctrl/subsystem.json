@@ -1,0 +1,1403 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_ddr4_ctrl",
+  "title": "Zynq US+ DDR4 Bank 504 Controller & TPS51200 VTT/VREF",
+  "interface": [
+    "+1V2_DDR",
+    "GND",
+    "DDR4_DQ0",
+    "DDR4_DQ16",
+    "DDR4_DQ1",
+    "DDR4_DQ17",
+    "DDR4_DQ2",
+    "DDR4_DQ18",
+    "DDR4_DQ3",
+    "DDR4_DQ19",
+    "DDR4_DQ4",
+    "DDR4_DQ20",
+    "DDR4_DQ5",
+    "DDR4_DQ21",
+    "DDR4_DQ6",
+    "DDR4_DQ22",
+    "DDR4_DQ7",
+    "DDR4_DQ23",
+    "DDR4_DQ8",
+    "DDR4_DQ24",
+    "DDR4_DQ9",
+    "DDR4_DQ25",
+    "DDR4_DQ10",
+    "DDR4_DQ26",
+    "DDR4_DQ11",
+    "DDR4_DQ27",
+    "DDR4_DQ12",
+    "DDR4_DQ28",
+    "DDR4_DQ13",
+    "DDR4_DQ29",
+    "DDR4_DQ14",
+    "DDR4_DQ30",
+    "DDR4_DQ15",
+    "DDR4_DQ31",
+    "DDR4_DQS0_T",
+    "DDR4_DQS0_C",
+    "DDR4_DM0_N",
+    "DDR4_DQS1_T",
+    "DDR4_DQS1_C",
+    "DDR4_DM1_N",
+    "DDR4_DQS2_T",
+    "DDR4_DQS2_C",
+    "DDR4_DM2_N",
+    "DDR4_DQS3_T",
+    "DDR4_DQS3_C",
+    "DDR4_DM3_N",
+    "DDR4_A0",
+    "DDR4_A1",
+    "DDR4_A2",
+    "DDR4_A3",
+    "DDR4_A4",
+    "DDR4_A5",
+    "DDR4_A6",
+    "DDR4_A7",
+    "DDR4_A8",
+    "DDR4_A9",
+    "DDR4_A10",
+    "DDR4_A11",
+    "DDR4_A12",
+    "DDR4_A13",
+    "DDR4_A14_WE_N",
+    "DDR4_A15_CAS_N",
+    "DDR4_A16_RAS_N",
+    "DDR4_BA0",
+    "DDR4_BA1",
+    "DDR4_BG0",
+    "DDR4_ACT_N",
+    "DDR4_CS0_N",
+    "DDR4_CKE0",
+    "DDR4_ODT0",
+    "DDR4_CK0_T",
+    "DDR4_CK0_C",
+    "DDR4_RESET_N",
+    "DDR4_ALERT_N",
+    "+2V5_VPP",
+    "+0V6_VREF",
+    "+0V6_VTT",
+    "PG_1V2",
+    "DDR4_VTT_PG",
+    "+1V8"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "XCZU2CG-1SFVC784E",
+      "unit": 3
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "240R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25094"
+      }
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "U2",
+      "part": "TPS51200DRCR"
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C9",
+      "symbol": "Device:C",
+      "value": "22u",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C361061"
+      }
+    },
+    {
+      "ref": "C10",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+1V2_DDR",
+      "pins": [
+        "C1.1",
+        "C3.1",
+        "U2.2",
+        "R3.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "R1.2",
+        "C1.2",
+        "C3.2",
+        "U2.4",
+        "U2.8",
+        "U2.11",
+        "C5.2",
+        "R4.2",
+        "C6.2",
+        "C8.2",
+        "C9.2",
+        "C10.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "DDR4_DQ0",
+      "pins": [
+        "U1.AD21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ16",
+      "pins": [
+        "U1.AC26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ1",
+      "pins": [
+        "U1.AE20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ17",
+      "pins": [
+        "U1.AD26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ2",
+      "pins": [
+        "U1.AD20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ18",
+      "pins": [
+        "U1.AD25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ3",
+      "pins": [
+        "U1.AF20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ19",
+      "pins": [
+        "U1.AD24"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ4",
+      "pins": [
+        "U1.AH21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ20",
+      "pins": [
+        "U1.AG26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ5",
+      "pins": [
+        "U1.AH20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ21",
+      "pins": [
+        "U1.AH25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ6",
+      "pins": [
+        "U1.AH19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ22",
+      "pins": [
+        "U1.AH26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ7",
+      "pins": [
+        "U1.AG19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ23",
+      "pins": [
+        "U1.AG25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ8",
+      "pins": [
+        "U1.AF22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ24",
+      "pins": [
+        "U1.AH27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ9",
+      "pins": [
+        "U1.AH22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ25",
+      "pins": [
+        "U1.AH28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ10",
+      "pins": [
+        "U1.AE22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ26",
+      "pins": [
+        "U1.AF28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ11",
+      "pins": [
+        "U1.AD22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ27",
+      "pins": [
+        "U1.AG28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ12",
+      "pins": [
+        "U1.AH23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ28",
+      "pins": [
+        "U1.AC27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ13",
+      "pins": [
+        "U1.AH24"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ29",
+      "pins": [
+        "U1.AD27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ14",
+      "pins": [
+        "U1.AE24"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ30",
+      "pins": [
+        "U1.AD28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ15",
+      "pins": [
+        "U1.AG24"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQ31",
+      "pins": [
+        "U1.AC28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQS0_T",
+      "pins": [
+        "U1.AF21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQS0_C",
+      "pins": [
+        "U1.AG21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DM0_N",
+      "pins": [
+        "U1.AG20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQS1_T",
+      "pins": [
+        "U1.AF23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQS1_C",
+      "pins": [
+        "U1.AG23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DM1_N",
+      "pins": [
+        "U1.AE23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQS2_T",
+      "pins": [
+        "U1.AF25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQS2_C",
+      "pins": [
+        "U1.AF26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DM2_N",
+      "pins": [
+        "U1.AE25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQS3_T",
+      "pins": [
+        "U1.AE27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DQS3_C",
+      "pins": [
+        "U1.AF27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_DM3_N",
+      "pins": [
+        "U1.AE28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A0",
+      "pins": [
+        "U1.W28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A1",
+      "pins": [
+        "U1.Y28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A2",
+      "pins": [
+        "U1.AB28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A3",
+      "pins": [
+        "U1.AA28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A4",
+      "pins": [
+        "U1.Y27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A5",
+      "pins": [
+        "U1.AA27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A6",
+      "pins": [
+        "U1.Y22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A7",
+      "pins": [
+        "U1.AA23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A8",
+      "pins": [
+        "U1.AA22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A9",
+      "pins": [
+        "U1.AB23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A10",
+      "pins": [
+        "U1.AA25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A11",
+      "pins": [
+        "U1.AA26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A12",
+      "pins": [
+        "U1.AB25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A13",
+      "pins": [
+        "U1.AB26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A14_WE_N",
+      "pins": [
+        "U1.AB24"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A15_CAS_N",
+      "pins": [
+        "U1.AC24"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_A16_RAS_N",
+      "pins": [
+        "U1.AC23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_BA0",
+      "pins": [
+        "U1.V23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_BA1",
+      "pins": [
+        "U1.W22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_BG0",
+      "pins": [
+        "U1.W24"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_ACT_N",
+      "pins": [
+        "U1.Y23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_CS0_N",
+      "pins": [
+        "U1.W27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_CKE0",
+      "pins": [
+        "U1.V28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_ODT0",
+      "pins": [
+        "U1.U28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_CK0_T",
+      "pins": [
+        "U1.W25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_CK0_C",
+      "pins": [
+        "U1.W26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_SOC_ZQ",
+      "pins": [
+        "U1.U24",
+        "R1.1"
+      ]
+    },
+    {
+      "name": "DDR4_RESET_N",
+      "pins": [
+        "U1.U23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_ALERT_N",
+      "pins": [
+        "U1.U25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+2V5_VPP",
+      "pins": [
+        "U2.10",
+        "C8.1"
+      ]
+    },
+    {
+      "name": "+0V6_VREF",
+      "pins": [
+        "U2.6",
+        "C10.1"
+      ]
+    },
+    {
+      "name": "+0V6_VTT",
+      "pins": [
+        "U2.3",
+        "U2.5",
+        "C9.1"
+      ]
+    },
+    {
+      "name": "PG_1V2",
+      "pins": [
+        "U2.7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "DDR4_VTT_PG",
+      "pins": [
+        "U2.9",
+        "R2.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "R2.1",
+        "C5.1"
+      ]
+    },
+    {
+      "name": "DDR4_VTT_REFIN",
+      "pins": [
+        "U2.1",
+        "R3.2",
+        "R4.1",
+        "C6.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "U1.AC22",
+    "U1.V22",
+    "U1.Y24",
+    "U1.V27",
+    "U1.Y25",
+    "U1.V26",
+    "U1.R23",
+    "U1.H23",
+    "U1.L27",
+    "U1.H26",
+    "U1.T26",
+    "U1.T22",
+    "U1.R22",
+    "U1.P22",
+    "U1.N22",
+    "U1.T23",
+    "U1.P24",
+    "U1.R24",
+    "U1.N24",
+    "U1.H24",
+    "U1.J24",
+    "U1.M24",
+    "U1.K24",
+    "U1.J22",
+    "U1.H22",
+    "U1.K22",
+    "U1.L22",
+    "U1.M25",
+    "U1.M26",
+    "U1.L25",
+    "U1.L26",
+    "U1.K28",
+    "U1.L28",
+    "U1.M28",
+    "U1.N28",
+    "U1.J28",
+    "U1.K27",
+    "U1.H28",
+    "U1.H27",
+    "U1.G26",
+    "U1.G25",
+    "U1.K25",
+    "U1.J25",
+    "U1.T28",
+    "U1.R28",
+    "U1.P28",
+    "U1.P27",
+    "U1.P26",
+    "U1.R25",
+    "U1.P25",
+    "U1.T25",
+    "U1.M23",
+    "U1.K23",
+    "U1.N27",
+    "U1.J27",
+    "U1.T27",
+    "U1.N23",
+    "U1.L23",
+    "U1.N26",
+    "U1.J26",
+    "U1.R27",
+    "U1.U26",
+    "U1.V24"
+  ],
+  "ports": [
+    {
+      "net": "DDR4_DQ0",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ16",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ1",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ17",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ2",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ18",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ3",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ19",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ4",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ20",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ5",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ21",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ6",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ22",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ7",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ23",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ8",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ24",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ9",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ25",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ10",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ26",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ11",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ27",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ12",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ28",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ13",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ29",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ14",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ30",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQ15",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQ31",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQS0_T",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQS0_C",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DM0_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQS1_T",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQS1_C",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DM1_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_lo"
+    },
+    {
+      "net": "DDR4_DQS2_T",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQS2_C",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DM2_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQS3_T",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DQS3_C",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_DM3_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A0",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A1",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A2",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A3",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A4",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A5",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A6",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A7",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A8",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A9",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A10",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A11",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A12",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A13",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A14_WE_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A15_CAS_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_A16_RAS_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_BA0",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_BA1",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_BG0",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_ACT_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_CS0_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_CKE0",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_ODT0",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_CK0_T",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_CK0_C",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_RESET_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "DDR4_ALERT_N",
+      "kind": "single",
+      "level_v": 1.2,
+      "expect": "us_ddr4_hi"
+    },
+    {
+      "net": "PG_1V2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_power_buck_1v8_1v2"
+    },
+    {
+      "net": "DDR4_VTT_PG",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_ctrl"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+1V2_DDR",
+      "amps": 0.2,
+      "note": "XCZU2CG Bank 504 VCCO_PSDDR_504 DDR4-2400 I/O XPE worst-case"
+    },
+    {
+      "rail": "+2V5_VPP",
+      "amps": 0.01,
+      "note": "TPS51200DRCR VIN bias (2.5V > 2.375V UVLO)"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.005,
+      "note": "TPS51200DRCR PGOOD pull-up"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "+0V6_VREF",
+      "reason": "High-Z DDR4 VREFCA tracking +0V6_VTT; compact 50x42mm SoM; direct probing risks noise injection"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "+0V6_VTT",
+      "reason": "DDR4 VTT tracking rail on compact 50x42mm SoM; probeable at TPS51200 output cap C6"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "R1",
+      "role": "set",
+      "pin": "U1.U24"
+    },
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U2.2"
+    },
+    {
+      "part": "C3",
+      "role": "bypass",
+      "pin": "U2.2"
+    },
+    {
+      "part": "R2",
+      "role": "pull",
+      "pin": "U2.9"
+    },
+    {
+      "part": "C5",
+      "role": "bypass",
+      "pin": "R2.1"
+    },
+    {
+      "part": "R3",
+      "role": "set",
+      "pin": "U2.1"
+    },
+    {
+      "part": "R4",
+      "role": "set",
+      "pin": "U2.1"
+    },
+    {
+      "part": "C6",
+      "role": "filter",
+      "pin": "U2.1"
+    },
+    {
+      "part": "C8",
+      "role": "bypass",
+      "pin": "U2.10"
+    },
+    {
+      "part": "C9",
+      "role": "reservoir",
+      "pin": "U2.3"
+    },
+    {
+      "part": "C10",
+      "role": "bypass",
+      "pin": "U2.6"
+    }
+  ],
+  "free": []
+}

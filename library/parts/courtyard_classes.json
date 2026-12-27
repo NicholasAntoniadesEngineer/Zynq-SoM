@@ -255,6 +255,102 @@
     },
     "HDR_2X10_254_SMD": {
       "kind": "connector"
+    },
+    "XCZU2CG-1SFVC784E": {
+      "kind": "grid_array"
+    },
+    "MT40A512M16LY-062E_E": {
+      "kind": "grid_array"
+    },
+    "KLM8G1GETF-B041": {
+      "kind": "grid_array"
+    },
+    "MP2147GD-Z": {
+      "kind": "general"
+    },
+    "TPS62826DMQR": {
+      "kind": "general"
+    },
+    "TPS51200DRCR": {
+      "kind": "general"
+    },
+    "TPS3808G01DBVR": {
+      "kind": "general"
+    },
+    "TPS7A2018PDBVR": {
+      "kind": "general"
+    },
+    "TPS7A2033PDBVR": {
+      "kind": "general"
+    },
+    "TPS7A2012PDBVR": {
+      "kind": "general"
+    },
+    "TLV75725PDBVR": {
+      "kind": "general"
+    },
+    "TPS74501PDRVR": {
+      "kind": "general"
+    },
+    "TPS22918DBVR": {
+      "kind": "general"
+    },
+    "W25Q256JWEIQ": {
+      "kind": "general"
+    },
+    "X1G0041710120": {
+      "kind": "crystal"
+    },
+    "CDCI6214RGER": {
+      "kind": "general"
+    },
+    "STM32G431CBU6": {
+      "kind": "general"
+    },
+    "RTL8211FI-CG": {
+      "kind": "general"
+    },
+    "USB3320C-EZK-TR": {
+      "kind": "general"
+    },
+    "BMI323": {
+      "kind": "general"
+    },
+    "TXU0304PWR": {
+      "kind": "general"
+    },
+    "TXU0304RUTR": {
+      "kind": "general"
+    },
+    "TXU0202DCUR": {
+      "kind": "general"
+    },
+    "TXU0104PWR": {
+      "kind": "general"
+    },
+    "SN74LVC1T45DBVR": {
+      "kind": "general"
+    },
+    "OT201625MJBA4SL": {
+      "kind": "crystal"
+    },
+    "X201624MOB4SI": {
+      "kind": "crystal"
+    },
+    "TPS259474LRPWR": {
+      "kind": "general"
+    },
+    "1.0-15P": {
+      "kind": "connector"
+    },
+    "TLV75718PDYDR": {
+      "kind": "general"
+    },
+    "SN74AXC8T245PWR": {
+      "kind": "general"
+    },
+    "BAT54S": {
+      "kind": "general"
     }
   }
 }

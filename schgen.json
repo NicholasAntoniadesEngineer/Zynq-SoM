@@ -1,6 +1,6 @@
 {
   "schema": "schgen.run/1",
-  "boards": ["carrier", "devkit_mini", "motor_carrier", "stm32_bringup_som"],
+  "boards": ["carrier", "devkit_mini", "motor_carrier", "stm32_bringup_som", "zynq_som"],
   "output": "boards/{board}/outputs",
   "squeeze": true,
   "arrange": true,
@@ -17,19 +17,22 @@
     "carrier": "JLC10161H-2116",
     "devkit_mini": "JLC06161H-3313",
     "motor_carrier": "JLC08161H-3313",
-    "stm32_bringup_som": "JLC06161H-3313"
+    "stm32_bringup_som": "JLC06161H-3313",
+    "zynq_som": "JLC12161H-3313"
   },
   "density": {
     "carrier": 10,
     "devkit_mini": 10,
     "motor_carrier": 10,
-    "stm32_bringup_som": 10
+    "stm32_bringup_som": 10,
+    "zynq_som": 10
   },
   "overmold_parts": {
     "carrier": ["HDMI-019S"],
     "devkit_mini": [],
     "motor_carrier": [],
-    "stm32_bringup_som": []
+    "stm32_bringup_som": [],
+    "zynq_som": []
   },
   "search": {
     "mode": "quick",
@@ -71,9 +74,16 @@
       "finish": "ENIG",
       "assembly_service": "standard",
       "build_count": 5
+    },
+    "zynq_som": {
+      "fabricator": "jlcpcb",
+      "copper": {"outer_oz": 1, "inner_oz": 0.5},
+      "finish": "ENIG",
+      "assembly_service": "standard",
+      "build_count": 5
     }
   },
   "study": {
-    "stackups": ["JLC04161H-3313", "JLC06161H-3313", "JLC08161H-3313", "JLC10161H-2116"]
+    "stackups": ["JLC04161H-3313", "JLC06161H-3313", "JLC08161H-3313", "JLC10161H-2116", "JLC12161H-3313"]
   }
 }

@@ -77,6 +77,7 @@ inline constexpr std::array<int, 8> compass_x{1, 1, 0, -1, -1, -1, 0, 1};
 inline constexpr std::array<int, 8> compass_y{0, 1, 1, 1, 0, -1, -1, -1};
 
 bool crosses_split(const Board& board, const Item& item);
+bool crosses_split(const World& world, const Item& item);
 Point centre_of(const Item& item);
 Spot unit(Point from, Point to);
 double side_of(Spot heading, Point first, Point second);

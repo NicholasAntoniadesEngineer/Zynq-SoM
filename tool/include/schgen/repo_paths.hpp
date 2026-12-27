@@ -88,7 +88,7 @@ inline std::filesystem::path repo_symbols_file(const std::filesystem::path& repo
 
 inline std::filesystem::path repo_som_dir(const std::filesystem::path& repo) {
     return repo_preferred_path(
-        repo / "boards" / "zynq_som",
+        repo / "boards" / "zynq_som_archive",
         repo_preferred_path(repo / "library" / "modules" / "zynq_som", repo / "som"));
 }
 

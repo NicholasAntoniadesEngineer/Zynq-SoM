@@ -1,7 +1,84 @@
 #include "layout_stage_internal.hpp"
+#include "schgen/perf_config.hpp"
 
 namespace schgen::layout {
+namespace detail {
+bool variant_is_true_2d_bga(const Variant& variant);
+}
 namespace {
+
+Nm nearest_lattice(Nm value, Nm modulus) {
+    const Nm half = modulus / 2;
+    const Nm rem = value % modulus;
+    if (rem >= 0) return rem >= half ? value + (modulus - rem) : value - rem;
+    return -rem >= half ? value - (modulus + rem) : value - rem;
+}
+
+std::vector<Point> bga_phase_candidates(Point from, Nm modulus) {
+    const Nm sx = nearest_lattice(from.x, modulus);
+    const Nm sy = nearest_lattice(from.y, modulus);
+    std::vector<Point> cands;
+    cands.reserve(9);
+    for (const Nm ox : {-modulus, Nm{0}, modulus})
+        for (const Nm oy : {-modulus, Nm{0}, modulus}) cands.push_back(Point{sx + ox, sy + oy});
+    std::sort(cands.begin(), cands.end(), [&](const Point& a, const Point& b) {
+        const Nm adx = a.x - from.x, ady = a.y - from.y;
+        const Nm bdx = b.x - from.x, bdy = b.y - from.y;
+        const Nm ad2 = adx * adx + ady * ady;
+        const Nm bd2 = bdx * bdx + bdy * bdy;
+        return std::tie(ad2, a.x, a.y) < std::tie(bd2, b.x, b.y);
+    });
+    return cands;
+}
+
+bool snap_bga_part(Kernel& kernel, const Bundles& clusters, std::size_t part, Nm modulus) {
+    const Problem& problem = kernel.problem();
+    const Pose pose = kernel.placement()[part];
+    if (pose.at.x % modulus == 0 && pose.at.y % modulus == 0) return false;
+    const std::vector<Point> cands = bga_phase_candidates(pose.at, modulus);
+    for (const Point target : cands) {
+        if (kernel.move(part, Pose{target, pose.turn, pose.face})) return true;
+    }
+    const std::vector<std::size_t>& unit = clusters.units[clusters.unit_of[part]];
+    if (unit.size() <= 1) return false;
+    for (const std::size_t member : unit) {
+        if (kernel.parked(member)) return false;
+        const Part& m = problem.parts[member];
+        if (m.fixed || m.edge || m.corner) return false;
+    }
+    std::vector<Move> moves;
+    moves.reserve(unit.size());
+    for (const Point target : cands) {
+        const Point delta{target.x - pose.at.x, target.y - pose.at.y};
+        moves.clear();
+        for (const std::size_t member : unit) {
+            Pose mp = kernel.placement()[member];
+            mp.at = shifted(mp.at, delta);
+            moves.push_back({member, mp});
+        }
+        if (kernel.move_many(moves)) return true;
+    }
+    return false;
+}
+
+bool snap_bga_phase(Kernel& kernel) {
+    const Problem& problem = kernel.problem();
+    if (!problem.board.fixed_outline) return false;
+    const Nm modulus = static_cast<Nm>(constants::bga_phase_snap_nm.value);
+    if (modulus <= 0) return false;
+    const Bundles clusters = bundle(problem);
+    bool moved = false;
+    for (std::size_t part = 0; part < problem.parts.size(); ++part) {
+        if (kernel.parked(part)) continue;
+        const Part& item = problem.parts[part];
+        if (item.fixed || item.edge || item.corner) continue;
+        const Pose pose = kernel.placement()[part];
+        const Variant& variant = problem.footprints[item.footprint].on(pose.face);
+        if (!detail::variant_is_true_2d_bga(variant)) continue;
+        if (snap_bga_part(kernel, clusters, part, modulus)) moved = true;
+    }
+    return moved;
+}
 
 double squeeze_area(const SqueezeReport& report) {
     return to_mm(report.after.width) * to_mm(report.after.height);
@@ -165,6 +242,17 @@ bool evict_for_owner_pull(Kernel& kernel, const Problem& held, std::size_t part,
                           const std::vector<const std::vector<Point>*>& rings, const std::vector<Point>& aside) {
     const std::size_t evict_budget = static_cast<std::size_t>(constants::evict_tries.value);
     const std::size_t probe_cap = static_cast<std::size_t>(constants::evict_probe_scans.value);
+    struct EvictCtx {
+        const Problem* held;
+        std::size_t owner;
+        int small_pins;
+    } ctx{&held, owner, static_cast<int>(constants::small_pins.value)};
+    const BlockerPolicy policy{&ctx, [](const void* raw, std::size_t blocker) -> bool {
+        const auto* c = static_cast<const EvictCtx*>(raw);
+        const Part& b = c->held->parts[blocker];
+        return blocker != c->owner && !b.fixed && !b.connector && b.fanout_pins <= c->small_pins;
+    }, nullptr, 0};
+    std::vector<Move> moves_buf(1);
     for (const Face target_face : faces) {
         for (const std::vector<Point>* ring : rings) {
             std::size_t tries = 0, probe_scans = 0;
@@ -174,15 +262,9 @@ bool evict_for_owner_pull(Kernel& kernel, const Problem& held, std::size_t part,
                     const Pose pose{shifted(owner_pose.at, by), static_cast<Turn>(turn), target_face};
                     if (target_face == Face::bottom && kernel.crowds_escape(part, pose)) continue;
                     ++probe_scans;
-                    const Probe probe = kernel.probe({{part, pose}});
+                    moves_buf[0] = {part, pose};
+                    const Probe probe = kernel.probe(moves_buf, &policy);
                     if (!probe.placeable || probe.blockers.empty()) continue;
-                    const bool evictable = std::all_of(
-                        probe.blockers.begin(), probe.blockers.end(), [&](std::size_t blocker) {
-                            const Part& b = held.parts[blocker];
-                            return blocker != owner && !b.fixed && !b.connector &&
-                                   b.fanout_pins <= static_cast<int>(constants::small_pins.value);
-                        });
-                    if (!evictable) continue;
                     ++tries;
                     if (takes_seat(kernel, part, pose, aside) && !kernel.breach(part)) return true;
                 }
@@ -329,15 +411,16 @@ DrawReport run_draw_in_safe(Kernel& kernel, const SqueezeOptions& settings) {
     return report;
 }
 
-ArrangeReport run_arrange_safe(Kernel& kernel, const SqueezeOptions& settings) {
+ArrangeReport run_arrange_safe(Kernel& kernel, const SqueezeOptions& settings,
+                               std::optional<SqueezeSeed>* best_squeeze = nullptr) {
     return arrange(kernel, settings, [&] {
         seat_taps(kernel, settings);
         return stage_detail::stranded_taps(kernel).empty();
-    });
+    }, best_squeeze);
 }
 
 void run_lay_plan_and_arrange(Kernel& kernel, const SqueezeOptions& settings, const LayFlags& flags,
-                              StageResult& result) {
+                              StageResult& result, std::optional<SqueezeSeed>& plain_seed) {
     if (flags.plan) {
         const Snapshot unplanned = kernel.snapshot();
         result.lay = lay_out(kernel);
@@ -349,7 +432,7 @@ void run_lay_plan_and_arrange(Kernel& kernel, const SqueezeOptions& settings, co
         }
         result.draw = run_draw_in_safe(kernel, settings);
     }
-    if (flags.arrange) result.arrange = run_arrange_safe(kernel, settings);
+    if (flags.arrange) result.arrange = run_arrange_safe(kernel, settings, &plain_seed);
 }
 
 struct ParallelJob {
@@ -358,6 +441,7 @@ struct ParallelJob {
     Snapshot start_state;
     bool needs_draw = false;
     bool needs_arrange = false;
+    std::optional<SqueezeSeed> cached_squeeze;
 };
 
 struct ParallelOutcome {
@@ -368,24 +452,29 @@ struct ParallelOutcome {
 
 ParallelOutcome run_balance_job(Kernel& worker, const SqueezeOptions& job_opts, const ParallelJob& job) {
     ParallelOutcome out;
+    std::optional<SqueezeSeed> cached = job.cached_squeeze;
     if (job.needs_draw) (void)run_draw_in_safe(worker, job_opts);
-    if (job.needs_arrange) (void)run_arrange_safe(worker, job_opts);
+    if (job.needs_arrange) {
+        cached.reset();
+        (void)run_arrange_safe(worker, job_opts, &cached);
+    }
     if (job.trial_index) {
         out.tap_repairs = require_taps_seated(worker, job_opts);
         (void)worker.routed_length();
     }
-    out.report = squeeze_best(worker, job_opts);
+    out.report = squeeze_best(worker, job_opts, cached ? &*cached : nullptr);
     out.state = worker.snapshot();
     return out;
 }
 
 std::vector<ParallelJob> collect_balance_jobs(Kernel& kernel, const SqueezeOptions& settings, const LayFlags& flags,
-                                              const Snapshot& seated, StageResult& result) {
+                                              const Snapshot& seated, StageResult& result,
+                                              std::optional<SqueezeSeed> plain_seed) {
     const Nm sink_reach = static_cast<Nm>(constants::sink_reach.value);
     std::vector<RepairRow> plain_taps = require_taps_seated(kernel, settings);
     (void)kernel.routed_length();
     std::vector<ParallelJob> jobs;
-    jobs.push_back({std::nullopt, std::move(plain_taps), kernel.snapshot(), false, false});
+    jobs.push_back({std::nullopt, std::move(plain_taps), kernel.snapshot(), false, false, std::move(plain_seed)});
     const bool should_arrange = flags.arrange && result.arrange.plans.size() > 1;
     std::vector<Placement> starts;
     for (const BalanceScope scope : {BalanceScope::mirrored, BalanceScope::anywhere}) {
@@ -396,7 +485,7 @@ std::vector<ParallelJob> collect_balance_jobs(Kernel& kernel, const SqueezeOptio
         result.trials.push_back(std::move(trial));
         if (result.trials.back().balance.flipped != 0 && !repeats) {
             starts.push_back(kernel.placement());
-            jobs.push_back({tidx, {}, kernel.snapshot(), flags.plan, should_arrange});
+            jobs.push_back({tidx, {}, kernel.snapshot(), flags.plan, should_arrange, std::nullopt});
         }
     }
     return jobs;
@@ -404,38 +493,18 @@ std::vector<ParallelJob> collect_balance_jobs(Kernel& kernel, const SqueezeOptio
 
 std::vector<ParallelOutcome> execute_balance_jobs(Kernel& kernel, const SqueezeOptions& settings,
                                                   const std::vector<ParallelJob>& jobs) {
-    std::vector<ParallelOutcome> outcomes;
+    std::vector<ParallelOutcome> outcomes(jobs.size());
     const std::size_t max_workers = std::max<std::size_t>(
         1, settings.workers > 0 ? settings.workers : static_cast<std::size_t>(constants::squeeze_workers.value));
-    if (jobs.size() == 1 || max_workers == 1) {
-        outcomes.reserve(jobs.size());
-        for (const ParallelJob& job : jobs) {
-            kernel.restore(job.start_state);
-            SqueezeOptions job_opts = settings;
-            job_opts.diagnose_blockers = false;
-            outcomes.push_back(run_balance_job(kernel, job_opts, job));
-        }
-        return outcomes;
-    }
-    outcomes.resize(jobs.size());
     SqueezeOptions job_opts = settings;
     job_opts.diagnose_blockers = false;
-    const std::size_t concurrency = std::max<std::size_t>(1, std::min(max_workers, jobs.size()));
-    job_opts.workers = std::max<std::size_t>(1, max_workers / concurrency);
-    for (std::size_t at = 0; at < jobs.size(); at += concurrency) {
-        const std::size_t batch = std::min(concurrency, jobs.size() - at);
-        std::vector<std::future<ParallelOutcome>> futures;
-        futures.reserve(batch);
-        for (std::size_t offset = 0; offset < batch; ++offset) {
-            const ParallelJob& job = jobs[at + offset];
-            kernel.restore(job.start_state);
-            Kernel worker(kernel);
-            futures.push_back(std::async(std::launch::async, [w = std::move(worker), job_opts, &job]() mutable {
-                return run_balance_job(w, job_opts, job);
-            }));
-        }
-        for (std::size_t offset = 0; offset < batch; ++offset) outcomes[at + offset] = futures[offset].get();
-    }
+    job_opts.workers = max_workers;
+    run_parallel_indexed(
+        jobs.size(), max_workers, kernel, [&]() { return Kernel(kernel); },
+        [&](std::size_t idx, Kernel& worker) {
+            worker.restore(jobs[idx].start_state);
+            outcomes[idx] = run_balance_job(worker, job_opts, jobs[idx]);
+        });
     return outcomes;
 }
 
@@ -522,6 +591,7 @@ void finalize_lay_problem(Kernel& kernel, const SqueezeOptions& settings, StageR
     result.reseat = attract(kernel, settings.pitch, static_cast<Nm>(constants::sink_reach.value));
     result.rear_after = stage_detail::count_rear_parts(kernel.placement());
     std::tie(result.turned, result.turned_gain) = stage_detail::turn_about(kernel, settings.pitch);
+    if (kernel.problem().board.fixed_outline) (void)snap_bga_phase(kernel);
     const std::vector<RepairRow> settled = seat_taps(kernel, settings);
     result.repairs.insert(result.repairs.end(), settled.begin(), settled.end());
     stage_detail::follow_taps(kernel, settings, {});
@@ -545,6 +615,7 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
     StageResult result;
     result.rear_before = stage_detail::count_rear_parts(handed);
     SqueezeOptions settings = default_squeeze();
+    if (stated.board.fixed_outline) settings.pitch = static_cast<Nm>(constants::daughter_search_pitch.value);
     settings.order = choice.order;
     settings.plan_skip = choice.plan_skip;
     settings.workers = choice.workers > 0 ? choice.workers : static_cast<std::size_t>(constants::squeeze_workers.value);
@@ -560,9 +631,11 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
     kernel.set_board(attracted.board());
     open_spacing(kernel, settings, result.spread);
     clear_module_core_crowding(kernel, held, settings, result, bundle(held));
-    run_lay_plan_and_arrange(kernel, settings, flags, result);
+    std::optional<SqueezeSeed> plain_seed;
+    run_lay_plan_and_arrange(kernel, settings, flags, result, plain_seed);
+    if (held.board.fixed_outline && snap_bga_phase(kernel)) plain_seed.reset();
     const Snapshot seated = kernel.snapshot();
-    std::vector<ParallelJob> jobs = collect_balance_jobs(kernel, settings, flags, seated, result);
+    std::vector<ParallelJob> jobs = collect_balance_jobs(kernel, settings, flags, seated, result, std::move(plain_seed));
     std::vector<ParallelOutcome> outcomes = execute_balance_jobs(kernel, settings, jobs);
     apply_best_balance_outcome(kernel, jobs, outcomes, result);
     run_rebalance_passes(kernel, settings, result);

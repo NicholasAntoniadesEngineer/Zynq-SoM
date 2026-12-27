@@ -310,6 +310,7 @@ double role_reach(const std::string& role) { return rules::role_rule(role).reach
 AuthoredIntent authored_intent(const PcbPlacementInput& inputs) {
     std::map<std::string, std::int64_t> bands;
     for (const auto& [sheet, band] : inputs.floorplan.sheet_index) bands.emplace(sheet, band);
+    const BoardPhysicalPackages packages = board_physical_packages(inputs.floorplan.sheets, bands);
     AuthoredIntent intent;
     for (const auto& sheet : inputs.floorplan.sheets)
         for (const auto& net : sheet.nets)
@@ -319,7 +320,7 @@ AuthoredIntent authored_intent(const PcbPlacementInput& inputs) {
         const auto band = bands.find(sheet.name);
         if (band == bands.end()) throw LayoutError("layout: sheet " + sheet.name + " has layout intent but no band");
         const auto renamed = [&](const std::string& reference) {
-            return board_renamed_ref(reference, band->second, sheet.name);
+            return packages.ref_of(sheet.name, reference, board_renamed_ref(reference, band->second, sheet.name));
         };
         for (const auto& service : sheet.layout.serves) {
             ServiceInput entry{renamed(service.part), service.role, {}, {}, {}, sheet.name, service.target == "module"};

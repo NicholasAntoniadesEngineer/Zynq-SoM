@@ -1,0 +1,11 @@
+FAIL: search: no correct attempt in the stated budget
+  seed 0 (S1): floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+  seed 1 (S1): floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+  seed 2 (S1): floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+  seed 3 (S3): layout: the starting placement cannot be made legal: Y8001 overlap U19001
+  seed 4 (S1): floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+  seed 5 (S3): layout: the final state breaches staged rules; not emitted
+  seed 6 (S3): layout: the starting placement cannot be made legal: U14001 overlap U5001
+  seed 7 (S3): layout: the final state breaches staged rules; not emitted
+CLOSEST seed 3:
+layout: the starting placement cannot be made legal: Y8001 overlap U19001

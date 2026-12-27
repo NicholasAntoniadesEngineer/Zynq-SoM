@@ -1,0 +1,1 @@
+FAIL: GTR_CLK0_P: typed diff_pair but has no row in /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/zynq_som/inputs/research/si_spec.json — every pair's intra-pair skew is read per net from the researched table; there is no per-kind default to fall back to. Add the pair with its standard citation.

@@ -35,6 +35,8 @@ Report includes: Errors
 
 ***** Sheet /lcd/
 
+***** Sheet /lcd_shifters/
+
 ***** Sheet /mechanical/
 
 ***** Sheet /microsd/
@@ -45,7 +47,11 @@ Report includes: Errors
 
 ***** Sheet /pmod_expansion/
 
-***** Sheet /power/
+***** Sheet /power.1/
+
+***** Sheet /power.2/
+
+***** Sheet /power.3/
 
 ***** Sheet /power_mon/
 
@@ -73,9 +79,7 @@ Report includes: Errors
 
 ***** Sheet /usb_uart_connector/
 
-***** Sheet /usbc_otg.1/
-
-***** Sheet /usbc_otg.2/
+***** Sheet /usbc_otg/
 
 ***** Sheet /user_io/
 

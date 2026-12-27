@@ -1,0 +1,67 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_qspi_boot",
+  "sheet": "us_qspi_boot",
+  "citations": [
+    "Winbond W25Q256JWEIQ 1.8V 256Mb QSPI Flash Datasheet"
+  ],
+  "roles": {
+    "U1": "qspi_flash",
+    "C1": "vcc_bulk",
+    "C2": "vcc_hf",
+    "R1": "cs_pullup",
+    "R4": "sclk_fbclk_series"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "8"
+      ],
+      "members": [
+        "C1",
+        "C2"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "W25Q256JW VCC 100nF+2.2uF bypass tight to pin 8|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "6"
+      ],
+      "members": [
+        "R4"
+      ],
+      "max_mm": 3.5,
+      "same_side": true,
+      "basis": "QSPI SCLK/FBCLK 22R series damping tight to CLK pin 6|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "1"
+      ],
+      "members": [
+        "R1"
+      ],
+      "max_mm": 5.0,
+      "same_side": true,
+      "basis": "QSPI CS_B 10k pullup near pin 1|judgment:5.0"
+    },
+    {
+      "type": "same_side",
+      "ics": [
+        "U1"
+      ],
+      "basis": "W25Q256JW passives co-located on F.Cu"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ]
+}

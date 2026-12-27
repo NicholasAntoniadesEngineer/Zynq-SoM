@@ -1,0 +1,12 @@
+FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
+  multi-pin subjects: 33  starved: 0  baseline(ratchet): 0
+  intelligent need = pin-count tier; clearance = min courtyard gap to nearest FOREIGN part
+  cluster-aware: own-sheet 2-pin R/C/L excluded; DF40 plugs (som_j*, >=40-pin) excluded (no-inflate)
+  OFFENDERS (starved, worst slack first):
+    (none)
+  (tightest PASSING subjects:)
+    ok      U13001    us_emmc          153pin clr=2.000 need=2.00 slack=+0.000
+    ok      U5001     us_zynq_ps_mio   784pin clr=2.000 need=2.00 slack=+0.000
+    ok      U6002     us_shifters_i2c_spi  12pin clr=2.005 need=2.00 slack=+0.005
+    ok      U7002     us_jtag_uart_shifters   8pin clr=1.510 need=1.50 slack=+0.010
+    ok      U19001    us_stm32_sc       49pin clr=2.017 need=2.00 slack=+0.017

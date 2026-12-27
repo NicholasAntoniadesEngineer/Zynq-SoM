@@ -1,0 +1,37 @@
+ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures
+A. differential pairs whose two pins in a row of crowded pins are not neighbours: 0, of which 0 fail the board, being in different rows or with more than 1 pin between them, so the pair cannot leave the part coupled
+B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 20 of 1937 searched in 3.8 s
+  U5001.AB22 on +1V2_DDR: shut in on the planned board itself; met pad U5001.AC22 on no net, pad U5001.AA23 on DDR4_A7, pad U5001.AA24 on GND, pad U5001.Y24 on no net, pad U5001.AA21 on +0V85_CORE, pad U5001.AA22 on DDR4_A8
+  U5001.AD23 on +1V2_DDR: shut in on the planned board itself; met pad U5001.AE23 on DDR4_DM1_N, pad J26002.35 on GND, pad J26002.39 on HD25_IO01, pad U5001.AE22 on DDR4_DQ10, pad U5001.AC22 on no net, pad U5001.AE24 on DDR4_DQ14
+  U5001.G17 on +1V8: shut in on the planned board itself; met pad U13001.J10 on +3V3_SOM, pad U5001.L13 on HD26_IO23, pad U13001.H12 on no net, pad U5001.M12 on +0V85_CORE, pad U13001.K6 on no net, pad U13001.K10 on no net
+  U5001.L19 on +1V8: shut in on the planned board itself; met pad U5001.N18 on no net, pad U5001.N17 on no net, pad U5001.N19 on PS_SRST_B, pad U5001.N20 on GND, pad U5001.N21 on PS_JTAG_1V8_TMS, pad U5001.P19 on PS_MODE0
+  U5001.P12 on +1V8: shut in on the planned board itself; met pad U13001.M13 on no net, pad U13001.N14 on no net, pad U13001.M12 on no net, pad U5001.R12 on GND, pad U5001.P13 on GND, pad U13001.M14 on no net
+  U5001.P18 on +1V8: shut in on the planned board itself; met pad U13001.M2 on no net, pad U5001.N18 on no net, pad U5001.N19 on PS_SRST_B, pad U5001.N17 on no net, pad U5001.R18 on PS_JTAG_1V8_TDI, pad U5001.R19 on PS_JTAG_1V8_TCK
+  U5001.AE16 on +1V8: shut in on the planned board itself; met pad U5001.AF16 on QSPI_FBCLK, pad U5001.AF17 on USB_RST_N, pad U5001.AG16 on QSPI_IO1, pad U5001.AD15 on HD24_IO08, pad U5001.AD16 on QSPI_CS_B, pad U5001.AD17 on PS_I2C0_SCL
+  U5001.L4 on +1V8_HP65: shut in on the planned board itself; met pad U4001.1 on PG_1V8, pad U4001.2 on PG_1V2, pad U4001.4 on GND, pad U4001.5 on /us_power_buck_1v2/SW_1V2, pad U4001.6 on +5V_IN, pad U5001.K3 on HP65_IO21
+  U13001.C2 on /us_emmc/EMMC_VDDI: shut in on the planned board itself; met pad U13001.B1 on no net, pad U13001.B2 on EMMC_DATA3, pad U13001.B3 on EMMC_DATA4, pad U13001.C1 on no net, pad U13001.C3 on no net, pad U13001.D1 on no net
+  U13001.B2 on EMMC_DATA3: shut in on the planned board itself; met pad U13001.A1 on no net, pad U13001.A2 on no net, pad U13001.A3 on EMMC_DATA0, pad U13001.B1 on no net, pad U13001.B3 on EMMC_DATA4, pad U13001.C1 on no net
+  U5001.AF18 on EMMC_DATA3: the other pads of its net are shut in away from it on the planned board itself; met pad U13001.A1 on no net, pad U13001.A2 on no net, pad U13001.A3 on EMMC_DATA0, pad U13001.B1 on no net, pad U13001.B3 on EMMC_DATA4, pad U13001.C1 on no net
+  U13001.B3 on EMMC_DATA4: shut in on the planned board itself; met pad U13001.A2 on no net, pad U13001.A3 on EMMC_DATA0, pad U13001.A4 on EMMC_DATA1, pad U13001.B2 on EMMC_DATA3, pad U13001.B4 on EMMC_DATA5, pad U13001.C2 on /us_emmc/EMMC_VDDI
+  U5001.AC18 on EMMC_DATA4: the other pads of its net are shut in away from it on the planned board itself; met pad U13001.A2 on no net, pad U13001.A3 on EMMC_DATA0, pad U13001.A4 on EMMC_DATA1, pad U13001.B2 on EMMC_DATA3, pad U13001.B4 on EMMC_DATA5, pad U13001.C2 on /us_emmc/EMMC_VDDI
+  U13001.B4 on EMMC_DATA5: shut in on the planned board itself; met pad U13001.A3 on EMMC_DATA0, pad U13001.A4 on EMMC_DATA1, pad U13001.A5 on EMMC_DATA2, pad U13001.B3 on EMMC_DATA4, pad U13001.B5 on EMMC_DATA6, pad U13001.C3 on no net
+  U5001.AC19 on EMMC_DATA5: the other pads of its net are shut in away from it on the planned board itself; met pad U13001.A3 on EMMC_DATA0, pad U13001.A4 on EMMC_DATA1, pad U13001.A5 on EMMC_DATA2, pad U13001.B3 on EMMC_DATA4, pad U13001.B5 on EMMC_DATA6, pad U13001.C3 on no net
+  U13001.B5 on EMMC_DATA6: shut in on the planned board itself; met pad U13001.A4 on EMMC_DATA1, pad U13001.A5 on EMMC_DATA2, pad U13001.A6 on GND, pad U13001.B4 on EMMC_DATA5, pad U13001.B6 on EMMC_DATA7, pad U13001.C4 on GND
+  U5001.AE19 on EMMC_DATA6: the other pads of its net are shut in away from it on the planned board itself; met pad U13001.A4 on EMMC_DATA1, pad U13001.A5 on EMMC_DATA2, pad U13001.A6 on GND, pad U13001.B4 on EMMC_DATA5, pad U13001.B6 on EMMC_DATA7, pad U13001.C4 on GND
+  U13001.B6 on EMMC_DATA7: shut in on the planned board itself; met pad U13001.A5 on EMMC_DATA2, pad U13001.A6 on GND, pad U13001.A7 on no net, pad U13001.B5 on EMMC_DATA6, pad U13001.B7 on no net, pad U13001.C5 on no net
+  U5001.AD19 on EMMC_DATA7: the other pads of its net are shut in away from it on the planned board itself; met pad U13001.A5 on EMMC_DATA2, pad U13001.A6 on GND, pad U13001.A7 on no net, pad U13001.B5 on EMMC_DATA6, pad U13001.B7 on no net, pad U13001.C5 on no net
+  U13001.N2 on GND: shut in on the planned board itself; met pad U13001.N1 on no net, pad U13001.M2 on no net, pad U5001.P18 on +1V8, pad U13001.M1 on no net, pad U5001.N18 on no net, pad U13001.L1 on no net
+  pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: 0
+  not settled within the search budget either way: 0
+C. pairs coupled by the pairs stage alone: 0 of 6 in 0.0 s; global plan overuse left 0.0 track widths and via sites
+D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 2100.000 mm2 of the board's bounding box: 26 nets, 13.393 mm2 in all, 0.64 % of the board
+  Net-(L2001-Pad1): 1.500 A, 0.525 mm widest track, 13.104 mm between 3 pins, 6.272 mm2 charged branch by branch, 0.30 % of the board
+  /us_power_buck_1v2/SW_1V2: 1.500 A, 0.525 mm widest track, 6.517 mm between 2 pins, 3.425 mm2 charged branch by branch, 0.16 % of the board
+  /us_power_buck_1v8/SW_1V8: 1.500 A, 0.525 mm widest track, 2.264 mm between 2 pins, 1.190 mm2 charged branch by branch, 0.06 % of the board
+  /us_pl_banks_hd/SW_3V3: 1.500 A, 0.525 mm widest track, 1.655 mm between 2 pins, 0.870 mm2 charged branch by branch, 0.04 % of the board
+  +3V3_VCCO33: 0.150 A, 0.022 mm widest track, 44.389 mm between 7 pins, 0.656 mm2 charged branch by branch, 0.03 % of the board
+  +1V8_HP64: 0.050 A, 0.005 mm widest track, 43.656 mm between 5 pins, 0.189 mm2 charged branch by branch, 0.01 % of the board
+  +1V8_GTR: 0.080 A, 0.009 mm widest track, 26.496 mm between 6 pins, 0.188 mm2 charged branch by branch, 0.01 % of the board
+  +1V8_HP65: 0.050 A, 0.005 mm widest track, 38.494 mm between 5 pins, 0.172 mm2 charged branch by branch, 0.01 % of the board
+ROUTE READY: FAIL (20 findings)
+

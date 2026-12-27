@@ -110,12 +110,14 @@ std::string join_list(const std::vector<std::string>& items) {
 std::vector<BomRow> order_lines(const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index) {
     std::vector<BomEntry> entries;
     const std::map<std::string, std::int64_t> bands(index.begin(), index.end());
+    const BoardPhysicalPackages packages = board_physical_packages(sheets, bands);
     for (const CircuitSheetIr& sheet : sheets) {
         const auto band = bands.find(sheet.name);
         if (band == bands.end()) throw ProjectError("order files: sheet '" + sheet.name + "' has no sheet band");
         for (const CircuitPartIr& part : sheet.parts) {
-            if (field_of(part, "BOM") == "exclude") continue;
-            entries.push_back({board_renamed_ref(part.ref, band->second, sheet.name), part.value, part.footprint, field_of(part, "LCSC")});
+            if (field_of(part, "BOM") == "exclude" || packages.is_secondary(sheet.name, part.ref)) continue;
+            const std::string ref = packages.ref_of(sheet.name, part.ref, board_renamed_ref(part.ref, band->second, sheet.name));
+            entries.push_back({ref, part.value, part.footprint, field_of(part, "LCSC")});
         }
     }
     std::sort(entries.begin(), entries.end(), [](const BomEntry& a, const BomEntry& b) { return natural_less(a.designator, b.designator); });
@@ -141,12 +143,13 @@ OrderFiles build_order_files(const std::vector<CircuitSheetIr>& sheets, const Sh
         }
     std::set<std::string> bom_excluded;
     const std::map<std::string, std::int64_t> bands(index.begin(), index.end());
+    const BoardPhysicalPackages packages = board_physical_packages(sheets, bands);
     for (const CircuitSheetIr& sheet : sheets) {
         const auto band = bands.find(sheet.name);
         if (band == bands.end()) continue;
         for (const CircuitPartIr& part : sheet.parts)
-            if (field_of(part, "BOM") == "exclude")
-                bom_excluded.insert(board_renamed_ref(part.ref, band->second, sheet.name));
+            if (field_of(part, "BOM") == "exclude" && !packages.is_secondary(sheet.name, part.ref))
+                bom_excluded.insert(packages.ref_of(sheet.name, part.ref, board_renamed_ref(part.ref, band->second, sheet.name)));
     }
     std::vector<const PcbCheckInstance*> placed;
     for (const PcbCheckInstance& part : model.insts) {

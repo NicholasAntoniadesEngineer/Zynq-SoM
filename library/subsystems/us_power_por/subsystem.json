@@ -1,0 +1,298 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_power_por",
+  "title": "POR Reset Supervisor | TPS3808G01DBVR (PS_POR_B)",
+  "interface": [
+    "GND",
+    "PG_3V3_SOM",
+    "SC_POR_ALLOW",
+    "PS_POR_B",
+    "+3V3_SC",
+    "+1V8",
+    "+3V3_SOM"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "TPS3808G01DBVR"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "27k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25771",
+        "MPN": "0402WGF2702TCE"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900",
+        "MPN": "0402WGF4701TCE"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "TP1",
+      "symbol": "Connector:TestPoint",
+      "value": "PS_POR_B",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP2",
+      "symbol": "Connector:TestPoint",
+      "value": "GND",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "GND",
+      "pins": [
+        "U1.2",
+        "C1.2",
+        "C2.2",
+        "R2.2",
+        "R4.2",
+        "TP2.1"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "PG_3V3_SOM",
+      "pins": [
+        "U1.3",
+        "R3.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_POR_ALLOW",
+      "pins": [
+        "R3.1",
+        "R4.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_POR_B",
+      "pins": [
+        "U1.1",
+        "R5.2",
+        "TP1.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+3V3_SC",
+      "pins": [
+        "U1.6",
+        "C1.1"
+      ]
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "R5.1"
+      ]
+    },
+    {
+      "name": "+3V3_SOM",
+      "pins": [
+        "R1.1"
+      ]
+    },
+    {
+      "name": "POR_CT",
+      "pins": [
+        "U1.4",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "POR_SENSE",
+      "pins": [
+        "U1.5",
+        "R1.2",
+        "R2.1"
+      ]
+    }
+  ],
+  "unconnected": [],
+  "ports": [
+    {
+      "net": "PG_3V3_SOM",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_pl_banks_hd"
+    },
+    {
+      "net": "SC_POR_ALLOW",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    },
+    {
+      "net": "PS_POR_B",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.005,
+      "note": "TPS3808G01DBVR reset supervisor and PG pull-up logic"
+    },
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.001,
+      "note": "3.3 V side of SN74LVC1T45"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.002,
+      "note": "1.8 V side of SN74LVC1T45"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "reset_waivers",
+      "key": "POR_CT",
+      "reason": "TPS3808G01DBVR CT timing pin uses internal 220 nA current source into 100 nF cap C24 (~180 ms reset delay); no external pull resistor per TI SBVS050 datasheet"
+    },
+    {
+      "kind": "reset_waivers",
+      "key": "POR_SENSE",
+      "reason": "TPS3808G01DBVR SENSE input monitored by R4/R5 (56k/10k) voltage divider from +3V3_SOM; fast comparator input, no RC cap by design"
+    },
+    {
+      "kind": "reset_waivers",
+      "key": "PS_POR_B",
+      "reason": "TPS3808G01DBVR open-drain RESET# output with 10k pull-up R8 to +1V8; supervisor internal CT timer sets reset pulse width, no external cap by design"
+    },
+    {
+      "kind": "reset_waivers",
+      "key": "SC_POR_ALLOW",
+      "reason": "STM32G431 push-pull GPIO driving TPS3808G01DBVR MR# through R6/R7 pull network; active-driven reset gate, no RC cap by design"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.6"
+    },
+    {
+      "part": "C2",
+      "role": "timing",
+      "pin": "U1.4"
+    },
+    {
+      "part": "R1",
+      "role": "sense",
+      "pin": "U1.5"
+    },
+    {
+      "part": "R2",
+      "role": "sense",
+      "pin": "U1.5"
+    },
+    {
+      "part": "R3",
+      "role": "series",
+      "pin": "U1.3"
+    },
+    {
+      "part": "R4",
+      "role": "pull",
+      "net": "SC_POR_ALLOW"
+    },
+    {
+      "part": "R5",
+      "role": "pull",
+      "pin": "U1.1"
+    }
+  ],
+  "free": [
+    {
+      "part": "TP1",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP2",
+      "reason": "probe point; it follows its net"
+    }
+  ]
+}

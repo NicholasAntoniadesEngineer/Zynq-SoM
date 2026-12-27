@@ -86,4 +86,7 @@ schgen/*.so
 .conflict_captures/
 boards/*/outputs/precheck/
 boards/*/outputs/seeds/
+**/.schgen_sheet_cache/
+**/failed_seed_*.layout.json
+
 

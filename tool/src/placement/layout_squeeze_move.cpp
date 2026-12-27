@@ -40,7 +40,7 @@ std::vector<Point> tap_mate_centres(const Kernel& kernel, std::size_t part, cons
 
 }
 
-bool Squeezer::move_part(std::size_t part, const std::vector<Point>& offsets, bool try_turns) {
+bool Squeezer::move_part_from(std::size_t part, Point anchor, const std::vector<Point>& offsets, bool try_turns) {
     if (kernel_.parked(part) || problem_.parts[part].fixed) return false;
     const std::size_t limit = static_cast<std::size_t>(constants::relocate_choices.value);
     const Pose from = kernel_.placement()[part];
@@ -52,7 +52,7 @@ bool Squeezer::move_part(std::size_t part, const std::vector<Point>& offsets, bo
     const std::size_t turn_limit = try_turns ? static_cast<std::size_t>(turn_count) : std::size_t{1};
     for (std::size_t dt = 0; dt < turn_limit && !best; ++dt) {
         const Turn turn = combined(from.turn, static_cast<Turn>(dt));
-        if (dt > 0) {
+        if (dt > 0 && anchor == from.at) {
             Pose turned_pose = from;
             turned_pose.turn = turn;
             if (kernel_.move(part, turned_pose)) {
@@ -65,7 +65,7 @@ bool Squeezer::move_part(std::size_t part, const std::vector<Point>& offsets, bo
         for (const Point by : offsets) {
             Pose pose = from;
             pose.turn = turn;
-            pose.at = shifted(from.at, by);
+            pose.at = shifted(anchor, by);
             if (!kernel_.move(part, pose)) continue;
             at_before = false;
             const Nm pulled = kernel_.pulled_length();
@@ -84,6 +84,19 @@ bool Squeezer::move_part(std::size_t part, const std::vector<Point>& offsets, bo
     return kernel_.move(part, *best);
 }
 
+bool Squeezer::move_part_near_owner(std::size_t part, const std::vector<Point>& offsets) {
+    if (part >= problem_.ownership.size()) return false;
+    const std::optional<std::size_t> owner = problem_.ownership[part].owner;
+    if (!owner || *owner == part || kernel_.parked(*owner)) return false;
+    const Point raw = kernel_.placement()[*owner].at;
+    const Point anchor{raw.x - raw.x % options_.pitch, raw.y - raw.y % options_.pitch};
+    return move_part_from(part, anchor, offsets, true);
+}
+
+bool Squeezer::move_part(std::size_t part, const std::vector<Point>& offsets, bool try_turns) {
+    return move_part_from(part, kernel_.placement()[part].at, offsets, try_turns);
+}
+
 bool Squeezer::move_unit_translate(std::size_t unit, const std::vector<Point>& offsets) {
     const std::size_t limit = static_cast<std::size_t>(constants::relocate_choices.value);
     MoveCheckpoint guard(kernel_, unit_poses(unit), unit_reserve_free(unit));
@@ -91,8 +104,10 @@ bool Squeezer::move_unit_translate(std::size_t unit, const std::vector<Point>& o
     Nm best_pulled = 0;
     std::size_t found = 0;
     bool at_before = true;
+    std::vector<Move> moves_buf;
     for (const Point by : offsets) {
-        if (!kernel_.move_many(carried(unit, by))) continue;
+        carried_into(unit, by, moves_buf);
+        if (!kernel_.move_many(moves_buf)) continue;
         at_before = false;
         current = by;
         const Nm pulled = kernel_.pulled_length();
@@ -110,7 +125,8 @@ bool Squeezer::move_unit_translate(std::size_t unit, const std::vector<Point>& o
     }
     if (!at_before && current == best) return true;
     if (!at_before) guard.revert();
-    return kernel_.move_many(carried(unit, *best));
+    carried_into(unit, *best, moves_buf);
+    return kernel_.move_many(moves_buf);
 }
 
 bool Squeezer::move_unit_rotate(std::size_t unit, const std::vector<Point>& offsets) {
@@ -192,14 +208,20 @@ bool Squeezer::move_unit(std::size_t unit, const std::vector<Point>& raw_offsets
 std::optional<std::vector<std::size_t>> Squeezer::push_unit(std::size_t unit, const std::vector<Point>& raw_offsets) {
     if (waiting(unit)) return std::nullopt;
     const std::vector<Point>& offsets = effective_offsets(unit, raw_offsets);
+    struct PushUnitCtx {
+        const std::vector<std::size_t>* unit_of;
+        const std::vector<char>* settled;
+    } ctx{&bundles_.unit_of, &settled_};
+    const BlockerPolicy policy{&ctx, [](const void* raw, std::size_t blocker) -> bool {
+        const auto* c = static_cast<const PushUnitCtx*>(raw);
+        return (*c->settled)[(*c->unit_of)[blocker]] == 0;
+    }, nullptr, 0};
+    std::vector<Move> moves_buf;
     for (const Point by : offsets) {
-        const std::vector<Move> moves = carried(unit, by);
-        const Probe probe = kernel_.probe(moves);
+        carried_into(unit, by, moves_buf);
+        const Probe probe = kernel_.probe(moves_buf, &policy);
         if (!probe.placeable) continue;
-        if (std::any_of(probe.blockers.begin(), probe.blockers.end(),
-                        [&](std::size_t blocker) { return settled_[bundles_.unit_of[blocker]] != 0; }))
-            continue;
-        if (!kernel_.force(moves)) continue;
+        if (!kernel_.force(moves_buf)) continue;
         settled_[unit] = 1;
         return probe.blockers;
     }
@@ -215,17 +237,29 @@ bool Squeezer::eject(std::size_t unit, std::size_t depth, std::vector<char>& bus
     const std::vector<Point>& offsets = effective_offsets(unit, raw_offsets);
     std::size_t branches = 0;
     std::vector<std::size_t> blockers, pushed;
+    std::vector<Move> moves_buf;
+    struct EjectUnitCtx {
+        const std::vector<std::size_t>* unit_of;
+        const std::vector<char>* busy;
+    } ctx{&bundles_.unit_of, &busy};
+    const BlockerPolicy policy{&ctx, [](const void* raw, std::size_t blocker) -> bool {
+        const auto* c = static_cast<const EjectUnitCtx*>(raw);
+        return (*c->busy)[(*c->unit_of)[blocker]] == 0;
+    }, bundles_.unit_of.data(), static_cast<std::size_t>(constants::eject_width.value)};
     for (const Point by : offsets) {
         if (budget == 0) return false;
         --budget;
-        const std::vector<Move> moves = carried(unit, by);
-        if (!kernel_.move_or_probe(moves, blockers)) continue;
+        carried_into(unit, by, moves_buf);
+        if (depth == 0 || branches == static_cast<std::size_t>(constants::eject_branch.value)) {
+            if (kernel_.move_many(moves_buf)) return true;
+            continue;
+        }
+        if (!kernel_.move_or_probe(moves_buf, blockers, &policy)) continue;
         if (blockers.empty()) return true;
-        if (depth == 0 || branches == static_cast<std::size_t>(constants::eject_branch.value)) continue;
         if (!collect_unique_pushed(blockers, busy, &bundles_.unit_of, 0, pushed)) continue;
         ++branches;
         const Snapshot before = kernel_.snapshot();
-        if (!kernel_.force(moves)) continue;
+        if (!kernel_.force(moves_buf)) continue;
         busy[unit] = 1;
         bool sound = true;
         for (std::size_t index = 0; sound && index < pushed.size(); ++index)
@@ -244,19 +278,25 @@ std::optional<std::vector<std::size_t>> Squeezer::push_part(std::size_t part, co
     if (kernel_.parked(part) || problem_.parts[part].fixed) return std::nullopt;
     const Pose from = kernel_.placement()[part];
     const int turns = (try_turns && !problem_.parts[part].edge) ? turn_count : 1;
+    struct PushPartCtx {
+        std::size_t self;
+        const std::vector<char>* settled_parts;
+    } ctx{part, &settled_parts_};
+    const BlockerPolicy policy{&ctx, [](const void* raw, std::size_t blocker) -> bool {
+        const auto* c = static_cast<const PushPartCtx*>(raw);
+        return blocker != c->self && (*c->settled_parts)[blocker] == 0;
+    }, nullptr, 0};
+    std::vector<Move> moves_buf(1);
     for (int dt = 0; dt < turns; ++dt) {
         const Turn turn = combined(from.turn, static_cast<Turn>(dt));
         for (const Point by : offsets) {
             Pose pose = from;
             pose.turn = turn;
             pose.at = shifted(from.at, by);
-            const std::vector<Move> moves{{part, pose}};
-            const Probe probe = kernel_.probe(moves);
+            moves_buf[0] = {part, pose};
+            const Probe probe = kernel_.probe(moves_buf, &policy);
             if (!probe.placeable) continue;
-            if (std::any_of(probe.blockers.begin(), probe.blockers.end(),
-                            [&](std::size_t blocker) { return blocker == part || settled_parts_[blocker] != 0; }))
-                continue;
-            if (!kernel_.force(moves)) continue;
+            if (!kernel_.force(moves_buf)) continue;
             settled_parts_[part] = 1;
             return probe.blockers;
         }
@@ -264,12 +304,21 @@ std::optional<std::vector<std::size_t>> Squeezer::push_part(std::size_t part, co
     return std::nullopt;
 }
 
-bool Squeezer::eject_part(std::size_t part, std::size_t depth, std::vector<char>& busy,
-                          const std::vector<Point>& offsets, std::size_t& budget, bool try_turns) {
+bool Squeezer::eject_part_from(std::size_t part, Point anchor, std::size_t depth, std::vector<char>& busy,
+                               const std::vector<Point>& offsets, std::size_t& budget, bool try_turns) {
     if (kernel_.parked(part) || problem_.parts[part].fixed) return false;
     const Pose from = kernel_.placement()[part];
     std::size_t branches = 0;
     std::vector<std::size_t> blockers, pushed;
+    std::vector<Move> moves_buf(1);
+    struct EjectPartCtx {
+        std::size_t self;
+        const std::vector<char>* busy;
+    } ctx{part, &busy};
+    const BlockerPolicy policy{&ctx, [](const void* raw, std::size_t blocker) -> bool {
+        const auto* c = static_cast<const EjectPartCtx*>(raw);
+        return blocker != c->self && (*c->busy)[blocker] == 0;
+    }, nullptr, static_cast<std::size_t>(constants::eject_width.value)};
     const int turns = (try_turns && !problem_.parts[part].edge) ? turn_count : 1;
     for (int dt = 0; dt < turns; ++dt) {
         const Turn turn = combined(from.turn, static_cast<Turn>(dt));
@@ -278,15 +327,18 @@ bool Squeezer::eject_part(std::size_t part, std::size_t depth, std::vector<char>
             --budget;
             Pose pose = from;
             pose.turn = turn;
-            pose.at = shifted(from.at, by);
-            const std::vector<Move> moves{{part, pose}};
-            if (!kernel_.move_or_probe(moves, blockers)) continue;
+            pose.at = shifted(anchor, by);
+            if (depth == 0 || branches == static_cast<std::size_t>(constants::eject_branch.value)) {
+                if (kernel_.move(part, pose)) return true;
+                continue;
+            }
+            moves_buf[0] = {part, pose};
+            if (!kernel_.move_or_probe(moves_buf, blockers, &policy)) continue;
             if (blockers.empty()) return true;
-            if (depth == 0 || branches == static_cast<std::size_t>(constants::eject_branch.value)) continue;
             if (!collect_unique_pushed(blockers, busy, nullptr, part, pushed)) continue;
             ++branches;
             const Snapshot before = kernel_.snapshot();
-            if (!kernel_.force(moves)) continue;
+            if (!kernel_.force(moves_buf)) continue;
             busy[part] = 1;
             bool sound = true;
             for (std::size_t index = 0; sound && index < pushed.size(); ++index)
@@ -300,6 +352,24 @@ bool Squeezer::eject_part(std::size_t part, std::size_t depth, std::vector<char>
         }
     }
     return false;
+}
+
+bool Squeezer::eject_part_near_owner(std::size_t part, const std::vector<Point>& offsets) {
+    if (part >= problem_.ownership.size()) return false;
+    const std::optional<std::size_t> owner = problem_.ownership[part].owner;
+    if (!owner || *owner == part || kernel_.parked(*owner)) return false;
+    const Point raw = kernel_.placement()[*owner].at;
+    const Point anchor{raw.x - raw.x % options_.pitch, raw.y - raw.y % options_.pitch};
+    std::vector<char> busy(problem_.parts.size(), 0);
+    busy[*owner] = 1;
+    std::size_t budget = static_cast<std::size_t>(constants::eject_budget.value);
+    return eject_part_from(part, anchor, static_cast<std::size_t>(constants::eject_depth.value), busy, offsets, budget,
+                           true);
+}
+
+bool Squeezer::eject_part(std::size_t part, std::size_t depth, std::vector<char>& busy,
+                          const std::vector<Point>& offsets, std::size_t& budget, bool try_turns) {
+    return eject_part_from(part, kernel_.placement()[part].at, depth, busy, offsets, budget, try_turns);
 }
 
 bool Squeezer::reseat_tap(std::size_t part) {
@@ -332,9 +402,10 @@ bool Squeezer::reseat_tap(std::size_t part) {
 std::string Squeezer::pinned(std::size_t part, const std::vector<Point>& offsets) {
     const std::size_t unit = bundles_.unit_of[part];
     std::map<std::string, std::size_t> tally;
+    std::vector<Move> moves_buf;
     for (const Point by : offsets) {
-        const std::vector<Move> moves = carried(unit, by);
-        const Probe probe = kernel_.probe(moves);
+        carried_into(unit, by, moves_buf);
+        const Probe probe = kernel_.probe(moves_buf);
         if (probe.placeable) {
             ++tally[probe.blockers.empty() ? "free"
                                          : "free once " + problem_.parts[probe.blockers.front()].reference + " moves"];
@@ -342,9 +413,9 @@ std::string Squeezer::pinned(std::size_t part, const std::vector<Point>& offsets
         }
         const Snapshot before = kernel_.snapshot();
         std::string reason = "a reserved field cannot follow";
-        if (kernel_.force(moves)) {
+        if (kernel_.force(moves_buf)) {
             reason = "the cluster as a whole";
-            for (const Move& move : moves)
+            for (const Move& move : moves_buf)
                 if (const auto found = kernel_.breach(move.part)) {
                     const std::size_t other = found->part == move.part ? found->other : found->part;
                     reason = std::string(breach_name(found->kind)) + " against " +

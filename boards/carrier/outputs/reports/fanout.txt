@@ -1,12 +1,12 @@
 FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
-  multi-pin subjects: 95  starved: 0  baseline(ratchet): 0
+  multi-pin subjects: 99  starved: 0  baseline(ratchet): 0
   intelligent need = pin-count tier; clearance = min courtyard gap to nearest FOREIGN part
   cluster-aware: own-sheet 2-pin R/C/L excluded; DF40 plugs (som_j*, >=40-pin) excluded (no-inflate)
   OFFENDERS (starved, worst slack first):
     (none)
   (tightest PASSING subjects:)
-    ok      J9002     debug_boot        10pin clr=1.500 need=1.50 slack=+0.000
-    ok      U15001    lcd                6pin clr=1.500 need=1.50 slack=+0.000
-    ok      U5005     bringup_en_modules   5pin clr=1.500 need=1.50 slack=+0.000
-    ok      J12001    hdmi_rx           23pin clr=2.000 need=2.00 slack=+0.000
-    ok      U15002    lcd                6pin clr=1.502 need=1.50 slack=+0.002
+    ok      J11001    fmc               40pin clr=2.000 need=2.00 slack=+0.000
+    ok      U18003    pmod               6pin clr=1.500 need=1.50 slack=+0.000
+    ok      U18004    pmod               6pin clr=1.500 need=1.50 slack=+0.000
+    ok      U5003     bringup_en_modules   5pin clr=1.500 need=1.50 slack=+0.000
+    ok      U5007     bringup_en_modules   5pin clr=1.500 need=1.50 slack=+0.000

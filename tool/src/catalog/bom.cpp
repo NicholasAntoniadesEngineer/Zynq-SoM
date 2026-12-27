@@ -1,4 +1,5 @@
 #include "schgen/bom.hpp"
+#include "schgen/board_schematic.hpp"
 
 #include <algorithm>
 #include <map>
@@ -48,12 +49,13 @@ std::vector<BomRow> group_bom_entries(const std::vector<BomEntry>& entries, bool
 BomOutput generate_bom(const std::vector<CircuitSheetIr>& sheets, bool qualified_refs) {
     BomOutput out;
     std::vector<BomEntry> entries;
+    const BoardPhysicalPackages packages = board_physical_packages(sheets);
     for (const auto& sheet : sheets) {
         std::vector<const CircuitPartIr*> parts;
         for (const auto& part : sheet.parts) parts.push_back(&part);
         std::sort(parts.begin(), parts.end(), [](auto a, auto b) { return a->ref < b->ref; });
         for (auto part : parts) {
-            if (field(*part, "BOM") == "exclude") continue;
+            if (field(*part, "BOM") == "exclude" || packages.is_secondary(sheet.name, part->ref)) continue;
             const auto lcsc = field(*part, "LCSC");
             if (lcsc.empty()) out.missing_lcsc.push_back(
                 sheet.name + ":" + part->ref + " (" + part->value + ")");

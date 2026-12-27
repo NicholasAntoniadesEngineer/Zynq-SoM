@@ -52,7 +52,7 @@ SubsystemLocalResult check_subsystem_local(const SubsystemDefinition& definition
             }
             std::set<std::string> numbers;
             for (const auto& symbol : symbols) if (symbol.lib_id == part.lib_id)
-                for (const auto& pin : symbol.pins) numbers.insert(pin.number);
+                for (const auto& pin : symbol_unit_pins(symbol, part.unit)) numbers.insert(pin.number);
             pins.emplace_back(part.ref, std::vector<std::string>(numbers.begin(), numbers.end()));
         }
         CircuitAuthor(circuit, context).validate(pins);

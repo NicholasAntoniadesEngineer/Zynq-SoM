@@ -12,7 +12,7 @@ bool can_lay_sense_item(const World& world, const SearchSetup& spine_setup, Item
         blocked = " (outside board edge clearance)";
         return false;
     }
-    if (item.kind == ItemKind::track && crosses_split(board, item)) {
+    if (item.kind == ItemKind::track && crosses_split(world, item)) {
         blocked = " (track crosses a split in its reference plane)";
         return false;
     }
@@ -223,7 +223,7 @@ bool join_sense_single(World& world, const SearchSetup& own_base, int net, const
             stuck = owner + " (breakout outside board edge clearance)";
             return false;
         }
-        if (item.kind == ItemKind::track && crosses_split(board, item)) {
+        if (item.kind == ItemKind::track && crosses_split(world, item)) {
             stuck = owner + " (breakout crosses reference plane split)";
             return false;
         }

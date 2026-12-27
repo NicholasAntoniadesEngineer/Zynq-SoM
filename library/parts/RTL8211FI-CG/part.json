@@ -1,0 +1,226 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "RTL8211FI-CG",
+  "safe_name": "RTL8211FI-CG",
+  "lcsc": "C717681",
+  "description": "RTL8211FI-CG (QFN-40_L5.0-W5.0-P0.40-BL-EP3.7)",
+  "manufacturer": "REALTEK(瑞昱)",
+  "package": "QFN-40_L5.0-W5.0-P0.40-BL-EP3.7",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C717681.pdf",
+  "product_url": "",
+  "lib_id": "RTL8211FI-CG:RTL8211FI-CG",
+  "footprint": "RTL8211FI-CG:RTL8211FI-CG",
+  "models_3d": [
+    "RTL8211FI-CG.wrl",
+    "RTL8211FI-CG.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "MDIP0",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "MDIN0",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "AVDD10",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "MDIP1",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "MDIN1",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "MDIP2",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "MDIN2",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "AVDD10",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "MDIP3",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "MDIN3",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "AVDD33",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "PHYRSTB",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "MDC",
+      "etype": "passive"
+    },
+    {
+      "num": "14",
+      "name": "MDIO",
+      "etype": "passive"
+    },
+    {
+      "num": "15",
+      "name": "TXD3",
+      "etype": "passive"
+    },
+    {
+      "num": "16",
+      "name": "TXD2",
+      "etype": "passive"
+    },
+    {
+      "num": "17",
+      "name": "TXD1",
+      "etype": "passive"
+    },
+    {
+      "num": "18",
+      "name": "TXD0",
+      "etype": "passive"
+    },
+    {
+      "num": "19",
+      "name": "TXCTL",
+      "etype": "passive"
+    },
+    {
+      "num": "20",
+      "name": "TXC",
+      "etype": "passive"
+    },
+    {
+      "num": "21",
+      "name": "DVDD10",
+      "etype": "passive"
+    },
+    {
+      "num": "22",
+      "name": "PHYAD0",
+      "etype": "passive"
+    },
+    {
+      "num": "23",
+      "name": "PLLOFF",
+      "etype": "passive"
+    },
+    {
+      "num": "24",
+      "name": "TXDLY",
+      "etype": "passive"
+    },
+    {
+      "num": "25",
+      "name": "RXDLY",
+      "etype": "passive"
+    },
+    {
+      "num": "26",
+      "name": "PHYAD2",
+      "etype": "passive"
+    },
+    {
+      "num": "27",
+      "name": "PHYAD1",
+      "etype": "passive"
+    },
+    {
+      "num": "28",
+      "name": "DVDD_RG",
+      "etype": "passive"
+    },
+    {
+      "num": "29",
+      "name": "DVDD33",
+      "etype": "passive"
+    },
+    {
+      "num": "30",
+      "name": "REG_OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "31",
+      "name": "NTB/PMEB",
+      "etype": "passive"
+    },
+    {
+      "num": "32",
+      "name": "CFG_EXT",
+      "etype": "passive"
+    },
+    {
+      "num": "33",
+      "name": "CFG_LDO0",
+      "etype": "passive"
+    },
+    {
+      "num": "34",
+      "name": "CFG_LDO1",
+      "etype": "passive"
+    },
+    {
+      "num": "35",
+      "name": "CLKOUT",
+      "etype": "passive"
+    },
+    {
+      "num": "36",
+      "name": "XTAL_IN",
+      "etype": "passive"
+    },
+    {
+      "num": "37",
+      "name": "XTAL_OUT/EXT_CLK",
+      "etype": "passive"
+    },
+    {
+      "num": "38",
+      "name": "AVDD10",
+      "etype": "passive"
+    },
+    {
+      "num": "39",
+      "name": "RSET",
+      "etype": "passive"
+    },
+    {
+      "num": "40",
+      "name": "AVDD33",
+      "etype": "passive"
+    },
+    {
+      "num": "41",
+      "name": "GND",
+      "etype": "passive"
+    }
+  ]
+}

@@ -1,0 +1,254 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_power_buck_1v8",
+  "title": "Power Buck +1V8 | TPS62826DMQR (3A)",
+  "interface": [
+    "PG_0V85",
+    "PG_1V8",
+    "+5V_IN",
+    "GND",
+    "+1V8"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "TPS62826DMQR"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "L1",
+      "symbol": "Device:L",
+      "value": "0.47uH",
+      "footprint": "Inductor_SMD:L_Changjiang_FNR252012S",
+      "fields": {
+        "LCSC": "C88530"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "22u",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C361061"
+      }
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "20k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25765"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "16p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C77590"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "PG_0V85",
+      "pins": [
+        "U1.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PG_1V8",
+      "pins": [
+        "U1.2",
+        "R3.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+5V_IN",
+      "pins": [
+        "U1.6",
+        "C1.1",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.4",
+        "C1.2",
+        "C2.2",
+        "C3.2",
+        "C5.2",
+        "R2.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "FB_1V8",
+      "pins": [
+        "U1.3",
+        "R1.2",
+        "R2.1",
+        "C6.2"
+      ]
+    },
+    {
+      "name": "SW_1V8",
+      "pins": [
+        "U1.5",
+        "L1.1"
+      ]
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "L1.2",
+        "C3.1",
+        "C5.1",
+        "R1.1",
+        "C6.1",
+        "R3.1"
+      ]
+    }
+  ],
+  "unconnected": [],
+  "ports": [
+    {
+      "net": "PG_0V85",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_power_core_0v85"
+    },
+    {
+      "net": "PG_1V8",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_ddr4_term"
+    }
+  ],
+  "hints": [
+    {
+      "net": "SW_1V8",
+      "style": "label"
+    }
+  ],
+  "draws": [],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "+1V8",
+      "reason": "Primary +1V8 buck rail on compact 50x42mm SoM; probeable at TPS62826 output cap C3"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "reservoir",
+      "pin": "U1.6"
+    },
+    {
+      "part": "C2",
+      "role": "bypass",
+      "pin": "U1.6"
+    },
+    {
+      "part": "L1",
+      "role": "switching",
+      "pin": "U1.5"
+    },
+    {
+      "part": "C3",
+      "role": "reservoir",
+      "pin": "L1.2"
+    },
+    {
+      "part": "C5",
+      "role": "bypass",
+      "pin": "L1.2"
+    },
+    {
+      "part": "R1",
+      "role": "feedback",
+      "pin": "U1.3"
+    },
+    {
+      "part": "R2",
+      "role": "feedback",
+      "pin": "U1.3"
+    },
+    {
+      "part": "C6",
+      "role": "feedback",
+      "pin": "U1.3"
+    },
+    {
+      "part": "R3",
+      "role": "pull",
+      "pin": "U1.2"
+    }
+  ],
+  "free": []
+}

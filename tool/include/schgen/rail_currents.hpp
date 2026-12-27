@@ -18,6 +18,8 @@ struct RailPinCurrents {
 
 using PinNameMap = std::map<std::string, std::map<std::string, std::string>>;
 
-RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground, const PinNameMap* pin_names = nullptr);
+struct BoardPhysicalPackages;
+
+RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground, const PinNameMap* pin_names = nullptr, const BoardPhysicalPackages* packages = nullptr);
 
 }

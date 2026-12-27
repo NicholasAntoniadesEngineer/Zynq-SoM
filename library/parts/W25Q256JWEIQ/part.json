@@ -1,0 +1,66 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "W25Q256JWEIQ",
+  "safe_name": "W25Q256JWEIQ",
+  "lcsc": "C2940048",
+  "description": "W25Q256JWEIQ (WSON-8_L8.0-W6.0-P1.27-TL-EP)",
+  "manufacturer": "Winbond(华邦)",
+  "package": "WSON-8_L8.0-W6.0-P1.27-TL-EP",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2940048.pdf",
+  "product_url": "",
+  "lib_id": "W25Q256JWEIQ:W25Q256JWEIQ",
+  "footprint": "W25Q256JWEIQ:W25Q256JWEIQ",
+  "models_3d": [
+    "W25Q256JWEIQ.wrl",
+    "W25Q256JWEIQ.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "/CS",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "DO(IO1)",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "/WP(IO2)",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "DI(IO0)",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "CLK",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "/HOLDor/RESET(IO3)",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "VCC",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "EP",
+      "etype": "passive"
+    }
+  ]
+}

@@ -650,4 +650,274 @@ std::string Escape::report() const {
     return out.str();
 }
 
+namespace {
+
+std::vector<std::size_t> collect_bga_pads(const Board& board, const std::string& part_ref) {
+    std::vector<std::size_t> ids;
+    const double max_aspect = constants::bga_aspect_tolerance.value;
+    for (std::size_t id = 0; id < board.fixed.size(); ++id) {
+        const Item& item = board.fixed[id];
+        if (item.kind != ItemKind::pad || item.first != item.last) continue;
+        if (part_of(item.owner) != part_ref) continue;
+        const Box bound = item.shape.bound();
+        const Nm w = bound.x1 - bound.x0, h = bound.y1 - bound.y0;
+        const Nm lo = std::min(w, h), hi = std::max(w, h);
+        if (lo <= 0 || static_cast<double>(hi) > static_cast<double>(lo) * max_aspect) continue;
+        ids.push_back(id);
+    }
+    return ids;
+}
+
+std::vector<Nm> cluster_grid_axis(std::vector<Nm> coords, Nm tol) {
+    if (coords.empty()) return {};
+    std::sort(coords.begin(), coords.end());
+    std::vector<Nm> centers;
+    double sum = static_cast<double>(coords.front());
+    std::size_t count = 1;
+    Nm anchor = coords.front();
+    for (std::size_t i = 1; i < coords.size(); ++i) {
+        if (coords[i] - anchor <= tol) {
+            sum += static_cast<double>(coords[i]);
+            ++count;
+        } else {
+            centers.push_back(static_cast<Nm>(std::llround(sum / static_cast<double>(count))));
+            sum = static_cast<double>(coords[i]);
+            count = 1;
+            anchor = coords[i];
+        }
+    }
+    centers.push_back(static_cast<Nm>(std::llround(sum / static_cast<double>(count))));
+    return centers;
+}
+
+Nm min_axis_pitch(const std::vector<Nm>& axis) {
+    Nm pitch = 0;
+    for (std::size_t i = 1; i < axis.size(); ++i) {
+        const Nm step = axis[i] - axis[i - 1];
+        if (step > 0 && (pitch == 0 || step < pitch)) pitch = step;
+    }
+    return pitch;
+}
+
+std::vector<std::size_t> collect_inner_signal_layers(const Board& board, std::size_t outer_layer) {
+    std::vector<std::size_t> inner;
+    for (std::size_t layer = 1; layer + 1 < board.rules.layers.size(); ++layer) {
+        if (layer != outer_layer && board.rules.layers[layer].kind == LayerKind::signal)
+            inner.push_back(layer);
+    }
+    return inner;
+}
+
+void populate_bga_vippo_metrics(const Board& board, const std::vector<std::size_t>& pad_ids, BgaEscapePlan& plan) {
+    Nm min_track = board.rules.least_track;
+    Nm min_clear = 0;
+    bool have_via = false;
+    for (const std::size_t id : pad_ids) {
+        const Item& pad = board.fixed[id];
+        const Box bound = pad.shape.bound();
+        plan.pad_diameter = std::max(plan.pad_diameter, std::max(bound.x1 - bound.x0, bound.y1 - bound.y0));
+        if (board.rules.classes.empty()) continue;
+        const std::size_t cls_idx = pad.net == no_net ? 0 : board.nets.at(static_cast<std::size_t>(pad.net)).net_class;
+        const NetClass& cls = board.rules.classes.at(cls_idx);
+        if (cls.track > 0 && (min_track == 0 || cls.track < min_track)) min_track = cls.track;
+        if (cls.clearance > 0 && (min_clear == 0 || cls.clearance < min_clear)) min_clear = cls.clearance;
+        if (cls.via < board.rules.vias.size()) {
+            const ViaKind& vk = board.rules.vias[cls.via];
+            if (!have_via || vk.pad < plan.vippo_pad) {
+                plan.vippo_pad = vk.pad;
+                plan.vippo_drill = vk.drill;
+                have_via = true;
+            }
+        }
+    }
+    if (!have_via && !board.rules.vias.empty()) {
+        plan.vippo_pad = board.rules.vias.front().pad;
+        plan.vippo_drill = board.rules.vias.front().drill;
+    }
+    const Nm min_pitch = std::min(plan.pitch_x, plan.pitch_y);
+    plan.channel_width = std::max<Nm>(0, min_pitch - plan.vippo_pad);
+    const Nm trace_w = std::max(board.rules.least_track, min_track);
+    const Nm pitch_unit = trace_w + min_clear;
+    if (pitch_unit > 0 && plan.channel_width >= min_clear)
+        plan.tracks_per_channel = static_cast<std::size_t>((plan.channel_width - min_clear) / pitch_unit);
+    if (plan.vippo_drill > plan.pad_diameter && plan.pad_diameter > 0)
+        plan.diagnostics.push_back("VIPPO drill exceeds BGA pad diameter");
+}
+
+void classify_bga_pads(const Board& board, const std::vector<std::size_t>& pad_ids,
+                       const std::vector<std::size_t>& inner_layers, Nm x0, Nm y0, BgaEscapePlan& plan) {
+    std::map<int, std::size_t> pads_on;
+    for (const Item& item : board.fixed)
+        if (item.kind == ItemKind::pad && item.net != no_net) ++pads_on[item.net];
+    const auto is_planar = [&](int net) {
+        return std::any_of(board.rules.layers.begin(), board.rules.layers.end(),
+                           [&](const Layer& layer) { return layer.carries(net); });
+    };
+    const std::size_t outer_rings = static_cast<std::size_t>(constants::bga_outer_escape_rings.value);
+    plan.pads.reserve(pad_ids.size());
+    for (const std::size_t id : pad_ids) {
+        const Item& pad = board.fixed[id];
+        const Point at = centre(pad);
+        const std::size_t col = static_cast<std::size_t>(std::max<long long>(
+            0, std::llround(static_cast<double>(at.x - x0) / static_cast<double>(plan.pitch_x))));
+        const std::size_t row = static_cast<std::size_t>(std::max<long long>(
+            0, std::llround(static_cast<double>(at.y - y0) / static_cast<double>(plan.pitch_y))));
+        const std::size_t ring = std::min({row, plan.rows - 1 - row, col, plan.cols - 1 - col});
+        const std::size_t dot = pad.owner.find('.');
+        const std::string pin = dot == std::string::npos ? pad.owner : pad.owner.substr(dot + 1);
+        BgaPadPlan entry{id, pin, pad.net, row, col, ring, BgaEscapeMode::unused, plan.outer_layer, at};
+        if (pad.net != no_net && is_planar(pad.net)) {
+            entry.mode = BgaEscapeMode::vippo_plane;
+        } else if (pad.net != no_net && pads_on[pad.net] >= 2) {
+            if (ring < outer_rings) {
+                entry.mode = BgaEscapeMode::outer_fanout;
+            } else {
+                entry.mode = BgaEscapeMode::vippo_signal;
+                if (!inner_layers.empty())
+                    entry.target_layer = inner_layers[(ring - outer_rings) % inner_layers.size()];
+            }
+        }
+        plan.pads.push_back(std::move(entry));
+    }
+}
+
+void init_bga_ring_summaries(const std::vector<std::size_t>& inner_layers, std::size_t layer_cap,
+                             BgaEscapePlan& plan) {
+    const std::size_t outer_rings = static_cast<std::size_t>(constants::bga_outer_escape_rings.value);
+    plan.rings.resize(plan.ring_count);
+    for (std::size_t r = 0; r < plan.ring_count; ++r) {
+        plan.rings[r].ring = r;
+        if (r < outer_rings) {
+            plan.rings[r].assigned_layer = plan.outer_layer;
+            const std::size_t rr = plan.rows > 2 * r ? plan.rows - 2 * r : 1;
+            const std::size_t rc = plan.cols > 2 * r ? plan.cols - 2 * r : 1;
+            const std::size_t ring_perim = (rr == 1 && rc == 1) ? 1 : (rr == 1 ? rc : (rc == 1 ? rr : 2 * (rr - 1) + 2 * (rc - 1)));
+            plan.rings[r].channel_capacity = r == 0 ? ring_perim : layer_cap;
+        } else {
+            plan.rings[r].assigned_layer = inner_layers.empty() ? plan.outer_layer : inner_layers[(r - outer_rings) % inner_layers.size()];
+            plan.rings[r].channel_capacity = layer_cap;
+        }
+    }
+}
+
+void summarize_bga_rings(const Board& board, const std::vector<std::size_t>& inner_layers, BgaEscapePlan& plan) {
+    const std::size_t outer_rings = static_cast<std::size_t>(constants::bga_outer_escape_rings.value);
+    const std::size_t outer_perimeter = 2 * (plan.rows - 1) + 2 * (plan.cols - 1);
+    const std::size_t layer_cap = outer_perimeter * plan.tracks_per_channel;
+    init_bga_ring_summaries(inner_layers, layer_cap, plan);
+    std::map<std::size_t, std::size_t> inner_layer_demand;
+    bool has_inner_signals = false;
+    for (const BgaPadPlan& pad : plan.pads) {
+        BgaRingSummary& summary = plan.rings[pad.ring];
+        ++summary.total_pads;
+        if (pad.mode == BgaEscapeMode::vippo_plane) {
+            ++summary.plane_pads;
+        } else if (pad.mode == BgaEscapeMode::outer_fanout || pad.mode == BgaEscapeMode::vippo_signal) {
+            ++summary.signal_pads;
+            if (pad.mode == BgaEscapeMode::vippo_signal) {
+                has_inner_signals = true;
+                inner_layer_demand[pad.target_layer] += 1;
+            }
+        }
+    }
+    plan.feasible = plan.diagnostics.empty();
+    if (has_inner_signals && !board.rules.pad_vias) {
+        plan.diagnostics.push_back("inner BGA rings require VIPPO but pad_vias is disabled");
+        plan.feasible = false;
+    }
+    if (has_inner_signals && inner_layers.empty()) {
+        plan.diagnostics.push_back("inner BGA rings require inner signal layers but none exist");
+        plan.feasible = false;
+    }
+    if (has_inner_signals && plan.tracks_per_channel == 0) {
+        plan.diagnostics.push_back("VIPPO channel width cannot accommodate a single signal trace with clearance");
+        plan.feasible = false;
+    }
+    for (BgaRingSummary& summary : plan.rings) {
+        if (summary.ring >= outer_rings && summary.signal_pads > 0) {
+            const std::size_t demand = inner_layer_demand[summary.assigned_layer];
+            if (inner_layers.empty() || !board.rules.pad_vias || demand > layer_cap) {
+                summary.feasible = false;
+                plan.feasible = false;
+            }
+        } else if (summary.ring > 0 && summary.ring < outer_rings && summary.signal_pads > summary.channel_capacity) {
+            summary.feasible = false;
+            plan.feasible = false;
+        }
+    }
+    for (const auto& [layer, demand] : inner_layer_demand) {
+        if (demand > layer_cap) {
+            const std::string lname = layer < board.rules.layers.size() ? board.rules.layers[layer].name : std::to_string(layer);
+            plan.diagnostics.push_back("layer " + lname + " inner BGA escape demand (" + std::to_string(demand) +
+                                       ") exceeds channel capacity (" + std::to_string(layer_cap) + ")");
+        }
+    }
+}
+
+}
+
+BgaEscapePlan plan_bga_escape(const Board& board, const std::string& part_ref) {
+    BgaEscapePlan plan;
+    plan.part = part_ref;
+    const std::vector<std::size_t> pad_ids = collect_bga_pads(board, part_ref);
+    if (pad_ids.empty()) {
+        plan.diagnostics.push_back("no BGA-shaped SMD pads found for part " + part_ref);
+        return plan;
+    }
+    plan.outer_layer = board.fixed[pad_ids.front()].first;
+    std::vector<Nm> xs, ys;
+    xs.reserve(pad_ids.size());
+    ys.reserve(pad_ids.size());
+    for (const std::size_t id : pad_ids) {
+        const Point at = centre(board.fixed[id]);
+        xs.push_back(at.x);
+        ys.push_back(at.y);
+    }
+    const Nm tol = static_cast<Nm>(constants::bga_axis_snap_tol.value);
+    const std::vector<Nm> axis_x = cluster_grid_axis(std::move(xs), tol);
+    const std::vector<Nm> axis_y = cluster_grid_axis(std::move(ys), tol);
+    const std::size_t min_axis = static_cast<std::size_t>(constants::bga_min_grid_axis.value);
+    if (axis_x.size() < min_axis || axis_y.size() < min_axis) {
+        plan.diagnostics.push_back("pad grid too small for 2D BGA classification");
+        return plan;
+    }
+    plan.pitch_x = min_axis_pitch(axis_x);
+    plan.pitch_y = min_axis_pitch(axis_y);
+    const Nm min_p = static_cast<Nm>(constants::bga_min_pitch.value);
+    const Nm max_p = static_cast<Nm>(constants::bga_max_pitch.value);
+    if (plan.pitch_x < min_p || plan.pitch_x > max_p || plan.pitch_y < min_p || plan.pitch_y > max_p) {
+        plan.diagnostics.push_back("pad pitch outside supported BGA range");
+        return plan;
+    }
+    plan.is_bga = true;
+    plan.cols = static_cast<std::size_t>(std::llround(static_cast<double>(axis_x.back() - axis_x.front()) / static_cast<double>(plan.pitch_x))) + 1;
+    plan.rows = static_cast<std::size_t>(std::llround(static_cast<double>(axis_y.back() - axis_y.front()) / static_cast<double>(plan.pitch_y))) + 1;
+    plan.ring_count = (std::min(plan.rows, plan.cols) + 1) / 2;
+    const std::vector<std::size_t> inner_layers = collect_inner_signal_layers(board, plan.outer_layer);
+    plan.inner_signal_layers = inner_layers.size();
+    populate_bga_vippo_metrics(board, pad_ids, plan);
+    classify_bga_pads(board, pad_ids, inner_layers, axis_x.front(), axis_y.front(), plan);
+    summarize_bga_rings(board, inner_layers, plan);
+    return plan;
+}
+
+std::string BgaEscapePlan::report() const {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(3);
+    out << "BGA ESCAPE " << part << ": " << (is_bga ? "2D BGA" : "not BGA")
+        << " (" << rows << "x" << cols << ", pitch " << layout::to_mm(pitch_x) << "x" << layout::to_mm(pitch_y)
+        << " mm, " << pads.size() << " pads, " << ring_count << " rings)\n";
+    out << "  VIPPO: pad " << layout::to_mm(vippo_pad) << " mm / drill " << layout::to_mm(vippo_drill)
+        << " mm, channel " << layout::to_mm(channel_width) << " mm (" << tracks_per_channel
+        << " tracks/ch), " << inner_signal_layers << " inner signal layers, "
+        << (feasible ? "FEASIBLE" : "INFEASIBLE") << "\n";
+    for (const BgaRingSummary& ring : rings) {
+        out << "  ring " << ring.ring << ": total=" << ring.total_pads << " sig=" << ring.signal_pads
+            << " plane=" << ring.plane_pads << " layer=" << ring.assigned_layer
+            << " cap=" << ring.channel_capacity << (ring.feasible ? "" : " INFEASIBLE") << "\n";
+    }
+    for (const std::string& diag : diagnostics) out << "  DIAG: " << diag << "\n";
+    return out.str();
+}
+
 }

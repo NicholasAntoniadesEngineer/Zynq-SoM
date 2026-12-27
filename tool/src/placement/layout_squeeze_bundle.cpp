@@ -137,15 +137,21 @@ std::vector<Move> Squeezer::unit_poses(std::size_t unit) const {
     return orig;
 }
 
-std::vector<Move> Squeezer::carried(std::size_t unit, Point by) const {
-    std::vector<Move> moves;
-    moves.reserve(bundles_.units[unit].size());
-    for (const std::size_t member : bundles_.units[unit]) {
+void Squeezer::carried_into(std::size_t unit, Point by, std::vector<Move>& out) const {
+    out.clear();
+    const auto& members = bundles_.units[unit];
+    out.reserve(members.size());
+    for (const std::size_t member : members) {
         if (kernel_.parked(member)) continue;
         Pose pose = kernel_.placement()[member];
         pose.at = shifted(pose.at, by);
-        moves.push_back({member, pose});
+        out.push_back({member, pose});
     }
+}
+
+std::vector<Move> Squeezer::carried(std::size_t unit, Point by) const {
+    std::vector<Move> moves;
+    carried_into(unit, by, moves);
     return moves;
 }
 

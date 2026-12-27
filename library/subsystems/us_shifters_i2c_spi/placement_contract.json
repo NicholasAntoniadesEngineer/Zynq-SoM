@@ -1,0 +1,119 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_shifters_i2c_spi",
+  "sheet": "us_shifters_i2c_spi",
+  "citations": [
+    "TI SCPS165 (PCA9306 I2C voltage-level translator)",
+    "TI SCES941 (TXU0304 level shifter)",
+    "TI SCES941 (TXU0304) & SCES940 (TXU0202)"
+  ],
+  "roles": {
+    "U1": "i2c_shifter",
+    "C1": "u1_vref1_cap",
+    "R1": "u1_vref2_r",
+    "C2": "u1_vref2_cap",
+    "R2": "i2c_1v8_pu",
+    "R3": "i2c_1v8_pu",
+    "R4": "i2c_3v3_pu",
+    "R5": "i2c_3v3_pu",
+    "U2": "spi0_shifter",
+    "C4": "u2_vccb_cap",
+    "R6": "u2_oe_pu"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "PCA9306 VREF1 +1V8 bypass tight to pin 2|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "7",
+        "8"
+      ],
+      "members": [
+        "R1",
+        "C2"
+      ],
+      "max_mm": 3.5,
+      "same_side": true,
+      "basis": "PCA9306 VREF2/EN 100k+100pF filter close to pins 7/8|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "3",
+        "4"
+      ],
+      "members": [
+        "R2",
+        "R3"
+      ],
+      "max_mm": 4.5,
+      "basis": "PCA9306 1.8V I2C1 4k7 pullups near pins 3/4|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "5",
+        "6"
+      ],
+      "members": [
+        "R4",
+        "R5"
+      ],
+      "max_mm": 4.5,
+      "basis": "PCA9306 3.3V I2C1 4k7 pullups near pins 5/6|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "U2"
+      ],
+      "max_mm": 10.0,
+      "basis": "I2C (U1) and SPI0 (U2) level shifters paired for compact level-shifter zone|judgment:10.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "11"
+      ],
+      "members": [
+        "C4"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "TXU0304 VCCB +3V3_SC bypass tight to pin 11|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "12"
+      ],
+      "members": [
+        "R6"
+      ],
+      "max_mm": 4.5,
+      "basis": "TXU0304 OE 10k pullup near pin 12|judgment:4.5"
+    }
+  ],
+  "stage_order": [
+    "U1",
+    "U2"
+  ]
+}

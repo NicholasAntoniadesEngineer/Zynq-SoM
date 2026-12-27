@@ -344,7 +344,8 @@ std::set<std::string> pcb_contract_members(const PcbStageInput &in) {
     }
     for (const auto &lib : libs) {
         auto b = in.board_refs.find(lib);
-        if (b != in.board_refs.end() && in.footprints.count(b->second))
+        if (b != in.board_refs.end() && in.footprints.count(b->second) &&
+            (in.refs.empty() || std::find(in.refs.begin(), in.refs.end(), b->second) != in.refs.end()))
             out.insert(b->second);
     }
     return out;

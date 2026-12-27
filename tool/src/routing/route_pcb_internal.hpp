@@ -112,6 +112,7 @@ struct FootprintState {
     bool inductor_ref = false;
     bool diode_ref = false;
     bool fiducial_ref = false;
+    bool single_pad = false;
     std::map<std::string, PadSpan> smd_pads;
     std::optional<std::size_t> crystal_face;
     bool crystal_single_face = true;

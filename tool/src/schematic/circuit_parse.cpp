@@ -245,13 +245,25 @@ std::vector<CircuitWaiverIr> parse_waivers(const JsonNode& node,
     return out;
 }
 
+int parse_part_unit(const JsonNode& node, const std::string& prefix) {
+    const JsonNode* field = object_field(node, "unit");
+    if (field == nullptr) return 1;
+    if (field->kind != JsonKind::Number || !std::isfinite(field->number_value)
+        || std::trunc(field->number_value) != field->number_value
+        || field->number_value < 1.0
+        || field->number_value > static_cast<double>(std::numeric_limits<int>::max())) {
+        throw std::runtime_error(prefix + ": field 'unit' must be a positive integer");
+    }
+    return static_cast<int>(field->number_value);
+}
+
 std::vector<CircuitPartIr> parse_parts_ir(const JsonNode& root, const std::string& sheet_name) {
     const JsonNode* parts = object_field(root, "parts");
     if (parts == nullptr || parts->kind != JsonKind::Array) {
         throw std::runtime_error("circuit: field 'parts' must be an array");
     }
     static const std::set<std::string> part_keys = {
-        "ref", "lib_id", "value", "footprint", "fields", "pin_names", "pin_numbers"};
+        "ref", "lib_id", "value", "footprint", "fields", "pin_names", "pin_numbers", "unit"};
     std::vector<CircuitPartIr> out;
     std::set<std::string> seen_refs;
     for (std::size_t i = 0; i < parts->array_value.size(); ++i) {
@@ -269,6 +281,7 @@ std::vector<CircuitPartIr> parse_parts_ir(const JsonNode& root, const std::strin
         part.fields = parse_fields(prec, where);
         part.pin_names = parse_pin_names(prec, where);
         part.pin_numbers = require_string_array(prec, "pin_numbers", where);
+        part.unit = parse_part_unit(prec, where);
         out.push_back(std::move(part));
     }
     return out;

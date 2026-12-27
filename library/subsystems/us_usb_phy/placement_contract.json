@@ -1,0 +1,174 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_usb_phy",
+  "sheet": "us_usb_phy",
+  "citations": [
+    "Microchip USB3320C-EZK-TR ULPI Hi-Speed USB PHY Datasheet"
+  ],
+  "roles": {
+    "U1": "usb_ulpi_phy",
+    "Y1": "usb_24m_xtal",
+    "R1": "usb_vbus_r",
+    "R2": "usb_rbias",
+    "R3": "usb_rst_pd",
+    "R4": "usb_stp_pu",
+    "C1": "usb_vbus_c",
+    "C3": "usb_vbat_hf",
+    "C4": "usb_vdd33_bulk",
+    "C6": "usb_vdd18_bulk",
+    "C8": "usb_vddio_hf",
+    "C9": "usb_xtal_cl1",
+    "C10": "usb_xtal_cl2"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "25",
+        "26"
+      ],
+      "members": [
+        "Y1"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "USB3320C layout: 24 MHz crystal close to XI/XO pins 25/26|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "Y1",
+      "anchor_pins": [
+        "1",
+        "3"
+      ],
+      "members": [
+        "C9",
+        "C10"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "USB3320C layout: 12pF crystal load caps tight to Y2 pins 1/3|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "24"
+      ],
+      "members": [
+        "R2"
+      ],
+      "max_mm": 4.0,
+      "same_side": true,
+      "basis": "USB3320C layout: 8.06k 1% RBIAS resistor tight to pin 24|judgment:4.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "22"
+      ],
+      "members": [
+        "R1",
+        "C1"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "USB3320C VBUS sense RC network close to pin 22|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "20"
+      ],
+      "members": [
+        "C4"
+      ],
+      "max_mm": 3.5,
+      "same_side": true,
+      "basis": "USB3320C internal 3.3V LDO bypass 2.2uF+100nF close to VDD33 pin 20|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "28",
+        "30"
+      ],
+      "members": [
+        "C6"
+      ],
+      "max_mm": 3.5,
+      "same_side": true,
+      "basis": "USB3320C internal 1.8V LDO bypass 2.2uF+100nF close to VDD18 pins 28/30|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "21"
+      ],
+      "members": [
+        "C3"
+      ],
+      "max_mm": 4.0,
+      "basis": "USB3320C VBAT +3V3_SOM bypass close to pin 21|judgment:4.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "11",
+        "32"
+      ],
+      "members": [
+        "C8"
+      ],
+      "max_mm": 4.0,
+      "basis": "USB3320C +1V8 VDDIO bypass close to pins 11/32|judgment:4.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "27",
+        "29"
+      ],
+      "members": [
+        "R3",
+        "R4"
+      ],
+      "max_mm": 6.0,
+      "basis": "USB3320C RST_N/STP pull resistors near pins 27/29|judgment:6.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ],
+  "external": {
+    "far": [
+      {
+        "what": "us_power_core_0v85",
+        "min_mm": 5.0,
+        "basis": "judgment:5.0 \u2014 USB 2.0 HS 24 MHz crystal separated from 4A core buck"
+      },
+      {
+        "what": "us_power_buck_1v8",
+        "min_mm": 4.0,
+        "basis": "judgment:4.0 \u2014 USB 2.0 HS 24 MHz crystal separated from +1V8 buck"
+      },
+      {
+        "what": "us_power_buck_1v2",
+        "min_mm": 4.0,
+        "basis": "judgment:4.0 \u2014 USB 2.0 HS 24 MHz crystal separated from +1V2 buck"
+      },
+      {
+        "what": "us_pl_banks_hd",
+        "min_mm": 4.0,
+        "basis": "judgment:4.0 \u2014 USB 2.0 HS 24 MHz crystal separated from +3V3 buck"
+      }
+    ]
+  }
+}

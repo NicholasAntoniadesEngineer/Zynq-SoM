@@ -18,20 +18,25 @@ Context::Context(const PcbPlacementInput &input)
         declared_power_rails.insert(source.first);
     std::map<std::string, int> bands(in.floorplan.sheet_index.begin(),
                                      in.floorplan.sheet_index.end());
+    std::map<std::string, std::int64_t> bands64(in.floorplan.sheet_index.begin(),
+                                                in.floorplan.sheet_index.end());
+    const BoardPhysicalPackages packages = board_physical_packages(in.floorplan.sheets, bands64);
     for (std::size_t i = 0; i < in.floorplan.sheets.size(); ++i) {
         const auto &sheet = in.floorplan.sheets[i];
         auto band = bands.count(sheet.name) ? bands.at(sheet.name) : static_cast<int>(i + 1);
         for (const auto &p : sheet.parts) {
-            auto ref = board_renamed_ref(p.ref, band, sheet.name);
+            auto ref = packages.ref_of(sheet.name, p.ref, board_renamed_ref(p.ref, band, sheet.name));
+            board_refs[sheet.name][p.ref] = ref;
+            if (packages.is_secondary(sheet.name, p.ref))
+                continue;
             const auto fact = in.part_facts.find({sheet.name, p.ref});
             BoardPart b{ref, p.ref, sheet.name, p.footprint, p.value, p.lib_id,
                         fact == in.part_facts.end() ? std::nullopt : std::optional<PartFact>(fact->second)};
             parts.push_back(b);
             by_ref.emplace(ref, b);
-            board_refs[sheet.name][p.ref] = ref;
         }
         for (const auto &service : sheet.layout.serves) {
-            const auto ref = board_renamed_ref(service.part, band, sheet.name);
+            const auto ref = packages.ref_of(sheet.name, service.part, board_renamed_ref(service.part, band, sheet.name));
             const rules::RoleRule &role = rules::role_rule(service.role);
             bool inductor = false;
             if (role.marks_regulator) {

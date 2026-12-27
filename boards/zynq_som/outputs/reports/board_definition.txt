@@ -1,0 +1,108 @@
+BOARD DEFINITION zynq_som: 103 rows; 98 present, 0 missing, 0 invalid, 5 absent (optional), 0 blocked
+status | file | item | message
+present | board.json | file | 
+present | board.json | schema | 
+present | board.json | name | 
+present | board.json | files | 
+present | board.json | files.stem | 
+present | board.json | root_readme | 
+present | board.json | owned_groups | 
+present | board.json | module | 
+present | board.json | module.folder | 
+present | board.json | module.role | 
+present | board.json | module.connector_part | 
+present | board.json | module.pairs | 
+present | board.json | module.loads | 
+present | board.json | power | 
+present | board.json | power.sources | 
+present | board.json | power.rails | 
+present | board.json | power.inlet | 
+present | board.json | sheets | 
+absent | board.json | layout | 
+absent | board.json | layout.functions | 
+present | module folder/module.json | file | 
+present | module folder/module.json | loads | 
+present | board.json | loads | 
+present | project.json | file | 
+present | project.json | name | 
+present | project.json | placement | 
+present | project.json | placement.wired_sheets | 
+present | project.json | placement.pilot_prox_sheets | 
+present | project.json | placement.module_offset | 
+present | project.json | placement.module_face_anchors | 
+present | project.json | placement.reg_band_prefixes | 
+present | project.json | placement_requirements | 
+present | project.json | placement_requirements.applicable | 
+present | project.json | placement_requirements.statement | 
+present | project.json | fpga | 
+present | project.json | fpga.bank_rails | 
+present | project.json | silk_labels | 
+present | project.json | silk_labels.headers | 
+present | project.json | silk_labels.switches | 
+present | project.json | escape | 
+present | project.json | escape.genuine_pairs | 
+present | project.json | pcb | 
+present | project.json | pcb.signal_via_drill_mm | 
+present | project.json | pcb.default_track_mm | 
+present | project.json | pcb.default_clearance_mm | 
+present | project.json | pcb.power_clearance_mm | 
+present | run config | file | 
+present | run config | stackup.zynq_som | 
+present | run config | overmold_parts.zynq_som | 
+present | run config | fabrication.zynq_som | 
+present | project.json | loads | 
+present | som_mapping.json | file | 
+present | som_mapping.json | schema | 
+present | som_mapping.json | function_map | 
+present | som_mapping.json | pudc_straps | 
+present | som_mapping.json | vcco_rail_map | 
+present | som_mapping.json | rebound_som_rails | 
+present | som_mapping.json | isolated_som_rails | 
+absent | som_mapping.json | rail_aliases | 
+present | som_mapping.json | loads | 
+present | escape_triage.json | file | 
+present | escape_triage.json | loads | 
+present | module folder/som_interface.json | loads | 
+present | board.json | sheets.us_power_por | 
+present | board.json | sheets.us_power_core_0v85 | 
+present | board.json | sheets.us_power_buck_1v8 | 
+present | board.json | sheets.us_power_buck_1v2 | 
+present | board.json | sheets.us_zynq_ps_mio | 
+present | board.json | sheets.us_shifters_i2c_spi | 
+present | board.json | sheets.us_jtag_uart_shifters | 
+present | board.json | sheets.us_zynq_ps_pwr | 
+present | board.json | sheets.us_ddr4_ctrl | 
+present | board.json | sheets.us_ddr4_lo | 
+present | board.json | sheets.us_ddr4_hi | 
+present | board.json | sheets.us_ddr4_term | 
+present | board.json | sheets.us_emmc | 
+present | board.json | sheets.us_qspi_boot | 
+present | board.json | sheets.us_gtr_clkgen | 
+present | board.json | sheets.us_gtr_bank505 | 
+present | board.json | sheets.us_eth_phy | 
+present | board.json | sheets.us_usb_phy | 
+present | board.json | sheets.us_stm32_sc | 
+present | board.json | sheets.us_imu | 
+present | board.json | sheets.us_shifters_ctrl | 
+present | board.json | sheets.us_pl_banks_hd | 
+present | board.json | sheets.us_pl_banks_hp | 
+present | board.json | sheets.us_pl_core_pwr | 
+present | board.json | sheets.som_j1 | 
+present | board.json | sheets.som_j2 | 
+present | board.json | sheets.som_j3 | 
+present | research/si_spec.json | file | 
+present | research/si_spec.json | loads | 
+absent | floorplan.json | file | 
+present | sheet_index.json | file | 
+present | sheet_index.json | loads | 
+present | component_basis.json | file | 
+present | component_basis.json | coverage | 
+present | parts/part_facts.json | loads | 
+present | parts/part_facts.json | classes | 
+present | parts/part_facts.json | i2c_devices | 
+present | board.json | sheet roles | 
+present | board.json | power | 
+absent | board.json | intent.layout | the board states no layout object: function statements are not judged
+not judged here: part ratings (gates part_rules, bom_ratings) and footprint lands (gate footprint_pads) need the power tree and the footprint libraries
+BOARD DEFINITION: PASS
+

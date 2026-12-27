@@ -1,0 +1,141 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "SN74AXC8T245PWR",
+  "safe_name": "SN74AXC8T245PWR",
+  "lcsc": "C882718",
+  "description": "SN74AXC8T245PWR (TSSOP-24_L7.8-W4.4-P0.65-LS6.4-BL)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "TSSOP-24_L7.8-W4.4-P0.65-LS6.4-BL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C882718.pdf",
+  "product_url": "",
+  "lib_id": "SN74AXC8T245PWR:SN74AXC8T245PWR",
+  "footprint": "SN74AXC8T245PWR:SN74AXC8T245PWR",
+  "models_3d": [
+    "SN74AXC8T245PWR.wrl",
+    "SN74AXC8T245PWR.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "VCCA",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "DIR1",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "A1",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "A2",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "A3",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "A4",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "A5",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "A6",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "A7",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "A8",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "DIR2",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "14",
+      "name": "B8",
+      "etype": "passive"
+    },
+    {
+      "num": "15",
+      "name": "B7",
+      "etype": "passive"
+    },
+    {
+      "num": "16",
+      "name": "B6",
+      "etype": "passive"
+    },
+    {
+      "num": "17",
+      "name": "B5",
+      "etype": "passive"
+    },
+    {
+      "num": "18",
+      "name": "B4",
+      "etype": "passive"
+    },
+    {
+      "num": "19",
+      "name": "B3",
+      "etype": "passive"
+    },
+    {
+      "num": "20",
+      "name": "B2",
+      "etype": "passive"
+    },
+    {
+      "num": "21",
+      "name": "B1",
+      "etype": "passive"
+    },
+    {
+      "num": "22",
+      "name": "OE#",
+      "etype": "passive"
+    },
+    {
+      "num": "23",
+      "name": "VCCB",
+      "etype": "passive"
+    },
+    {
+      "num": "24",
+      "name": "VCCB",
+      "etype": "passive"
+    }
+  ]
+}

@@ -45,6 +45,28 @@ __int128 dist2_pt(Point a, Point b) {
     return dx * dx + dy * dy;
 }
 
+void build_firm_bits(const std::vector<std::size_t>& firm, std::size_t soft_from, std::size_t world_size,
+                     std::vector<std::uint64_t>& bits, std::size_t& base, std::size_t& bit_len) {
+    if (soft_from == 0 || firm.empty()) return;
+    std::size_t lo = std::numeric_limits<std::size_t>::max();
+    std::size_t hi = 0;
+    for (const std::size_t id : firm) {
+        if (id < soft_from || id >= world_size) continue;
+        lo = std::min(lo, id);
+        hi = std::max(hi, id);
+    }
+    if (lo > hi) return;
+    constexpr std::size_t word_bits = std::numeric_limits<std::uint64_t>::digits;
+    base = lo;
+    bit_len = hi - lo + 1;
+    bits.assign((bit_len + word_bits - 1) / word_bits, 0);
+    for (const std::size_t id : firm) {
+        if (id < lo || id > hi) continue;
+        const std::size_t off = id - lo;
+        bits[off / word_bits] |= (std::uint64_t{1} << (off % word_bits));
+    }
+}
+
 }
 
 Search::Search(const World& world, const SearchSetup& setup, int net, bool guarded)
@@ -80,10 +102,13 @@ Search::Search(const World& world, const SearchSetup& setup, int net, bool guard
     clearance_ = entry.clearance;
     narrow_reach_ = std::max<Nm>(0, setup.neck - static_cast<Nm>(std::ceil(static_cast<double>(setup.pitch) * std::sqrt(2.0))));
     init_gang(net_entry, entry);
+    init_vip_pads(entry);
     for (const std::size_t id : setup.shun)
         if (world_.present(id)) shunned_.push_back(id);
     bound_ = board_.nets[static_cast<std::size_t>(net)].bound;
     net_on_plane_ = net_carries_plane(board_, net_);
+    build_firm_bits(setup_.firm, setup_.soft_from, world_.size(), firm_bits_, firm_base_, firm_bit_len_);
+    if (setup_.need_blockers) bump_gen(flat_arena.via_blocker_stamp, flat_arena.via_blocker_gen, world_.size());
     init_splits_and_costs(entry, guarded);
 }
 
@@ -114,6 +139,109 @@ void Search::init_gang(const Net& net_entry, const NetClass& entry) {
     gang_drill_ = 2 * farthest + kind.drill;
 }
 
+void Search::init_vip_pads(const NetClass& entry) {
+    if (!board_.rules.pad_vias || !gang_.empty() || !setup_.sense.empty()) return;
+    const ViaKind& vk = board_.rules.vias[entry.via];
+    const Nm via_r = vk.pad / 2;
+    const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
+    for (const Item& pad : board_.fixed) {
+        if (pad.kind != ItemKind::pad || pad.net != net_ || pad.first != pad.last) continue;
+        if (pad.first < vk.first || pad.first > vk.last) continue;
+        const Box pb = pad.shape.bound();
+        const Point centre{(pb.x0 + pb.x1) / 2, (pb.y0 + pb.y1) / 2};
+        if (!contains_disc(pad.shape, centre, via_r + vip_inset)) continue;
+        const Item check = via(board_, net_, centre);
+        bool exists = false;
+        world_.each_meeting(check, [&](std::size_t oid) {
+            const Item& other = world_.item(oid);
+            if (other.kind == ItemKind::via && other.net == net_ &&
+                other.first <= check.first && other.last >= check.last &&
+                other.shape.core[0] == centre) {
+                exists = true;
+                return false;
+            }
+            return true;
+        }, net_);
+        if (!exists) own_vip_pads_.push_back({centre, pad.shape, pb, pad.first});
+    }
+}
+
+void Search::init_dir_costs() {
+    const std::size_t layer_count = board_.rules.layers.size();
+    std::array<std::int64_t, directions> iso{};
+    for (int h = 0; h < directions; ++h)
+        iso[static_cast<std::size_t>(h)] = (h & 1) == 0 ? straight : diagonal;
+    dir_step_cost_.assign(layer_count, iso);
+    std::size_t inner_signal_layers = 0;
+    for (std::size_t l = 0; l < layer_count; ++l)
+        if (is_inner_signal(l)) ++inner_signal_layers;
+    hv_active_ = inner_signal_layers >= static_cast<std::size_t>(hv_min_inner_signal_layers.value);
+    inner_via_ = std::min(via_, static_cast<Nm>(inner_nonbound_via_nm.value) * straight / setup_.pitch);
+    if (!hv_active_) return;
+    const std::int64_t diag_hv = static_cast<std::int64_t>(std::llround(static_cast<double>(diagonal) * hv_pref_diag_ratio.value));
+    const std::int64_t wrong_hv = static_cast<std::int64_t>(std::llround(static_cast<double>(straight) * hv_wrong_way_ratio.value));
+    std::size_t inner_idx = 0;
+    for (std::size_t l = 0; l < layer_count; ++l) {
+        if (!is_inner_signal(l)) continue;
+        const bool prefer_h = (inner_idx++ % 2) == 0;
+        for (int h = 0; h < directions; ++h) {
+            if ((h & 1) != 0) dir_step_cost_[l][static_cast<std::size_t>(h)] = diag_hv;
+            else dir_step_cost_[l][static_cast<std::size_t>(h)] = (((h & 2) == 0) == prefer_h) ? straight : wrong_hv;
+        }
+    }
+}
+
+std::optional<Point> Search::vip_hub_for(std::size_t layer, Point at) const {
+    if (own_vip_pads_.empty() || spine_half_ > 0 || !gang_.empty()) return std::nullopt;
+    for (const OwnVipPad& entry : own_vip_pads_) {
+        if (entry.layer != layer) continue;
+        if (at.x < entry.bound.x0 || at.x > entry.bound.x1 || at.y < entry.bound.y0 || at.y > entry.bound.y1) continue;
+        if (std::abs(at.x - entry.centre.x) > setup_.pitch || std::abs(at.y - entry.centre.y) > setup_.pitch) continue;
+        if (touching(disc(at, 0), entry.shape)) return entry.centre;
+    }
+    return std::nullopt;
+}
+
+std::optional<Point> Search::vip_hub_at(const Cell& cell) const {
+    if (own_vip_pads_.empty() || spine_half_ > 0 || !gang_.empty()) return std::nullopt;
+    const Point at = point(cell);
+    if (const std::optional<Point> on_layer = vip_hub_for(cell.layer, at)) return on_layer;
+    for (const OwnVipPad& entry : own_vip_pads_) {
+        if (at.x < entry.bound.x0 || at.x > entry.bound.x1 || at.y < entry.bound.y0 || at.y > entry.bound.y1) continue;
+        if (std::abs(at.x - entry.centre.x) > setup_.pitch || std::abs(at.y - entry.centre.y) > setup_.pitch) continue;
+        if (touching(disc(at, 0), entry.shape)) return entry.centre;
+    }
+    return std::nullopt;
+}
+
+Point Search::via_hub_for(const Cell& cell) const {
+    if (const std::optional<Point> hub = vip_hub_at(cell)) return *hub;
+    return point(cell);
+}
+
+bool Search::in_same_vip_pad(std::size_t layer, Point pt, Point hub) const {
+    if (own_vip_pads_.empty() || spine_half_ > 0 || !gang_.empty()) return false;
+    for (const OwnVipPad& entry : own_vip_pads_) {
+        if (entry.layer == layer && entry.centre == hub && touching(disc(pt, 0), entry.shape)) return true;
+    }
+    return false;
+}
+
+bool Search::is_inner_signal(std::size_t layer) const {
+    return layer > 0 && layer + 1 < board_.rules.layers.size() && board_.rules.layers[layer].kind == LayerKind::signal;
+}
+
+std::int64_t Search::via_cost_between(std::size_t from_layer, std::size_t to_layer) const {
+    if (hv_active_ && !bound_ && spine_half_ == 0 && is_inner_signal(from_layer) && is_inner_signal(to_layer))
+        return inner_via_;
+    return via_;
+}
+
+std::int64_t Search::min_via_cost_from(std::size_t from_layer) const {
+    if (hv_active_ && !bound_ && spine_half_ == 0 && is_inner_signal(from_layer)) return inner_via_;
+    return via_;
+}
+
 void Search::init_splits_and_costs(const NetClass& entry, bool guarded) {
     layer_has_split_.assign(board_.rules.layers.size(), 0);
     bool any_routable_layer_has_split = false;
@@ -142,6 +270,7 @@ void Search::init_splits_and_costs(const NetClass& entry, bool guarded) {
     const Nm reach_cap = static_cast<Nm>(constants::xtalk_max_reach.value);
     xtalk_coplanar_ = std::min(reach_cap, half_ + static_cast<Nm>(std::llround(static_cast<double>(width_now) * constants::xtalk_coplanar_ratio.value)));
     xtalk_broadside_ = std::min(reach_cap, half_ + static_cast<Nm>(std::llround(static_cast<double>(width_now) * constants::xtalk_broadside_ratio.value)));
+    init_dir_costs();
 }
 
 void Search::neck_at(const Item& pad) {
@@ -252,10 +381,25 @@ Item Search::own(Item item) const {
 }
 
 bool Search::left(const Lane& lane) const {
+    FlatArena& arena = flat_arena;
+    const std::uint64_t uid = world_.uid();
+    const std::size_t epoch = world_.state_epoch();
+    if (arena.left_world_uid != uid || arena.left_state_epoch != epoch) {
+        arena.left_map.clear();
+        arena.left_world_uid = uid;
+        arena.left_state_epoch = epoch;
+    }
+    const LeftLaneKey key{lane.stub, lane.layer, lane.mouth.x, lane.mouth.y, lane.net};
+    const auto found = arena.left_map.find(key);
+    if (found != arena.left_map.end()) return found->second;
     const Item probe{ItemKind::track, no_net, lane.layer, lane.layer, disc(lane.mouth, board_.rules.least_track / 2), 0, {}, 0};
-    for (const std::size_t id : world_.conflicts(probe))
-        if (id != lane.stub && world_.item(id).net == lane.net && world_.item(id).kind != ItemKind::pad) return true;
-    return false;
+    const bool hit = world_.has_conflict_matching(probe, [&](std::size_t id) {
+        if (id == lane.stub) return false;
+        const Item& other = world_.item(id);
+        return other.net == lane.net && other.kind != ItemKind::pad;
+    });
+    arena.left_map.emplace(key, hit);
+    return hit;
 }
 
 void Search::record_stub_endpoints(std::size_t sid, const Item& stub, const std::vector<Cell>& cells,
@@ -425,6 +569,12 @@ void Search::as_spine(const PairShape& shape) {
     const Nm reach_cap = static_cast<Nm>(constants::xtalk_max_reach.value);
     xtalk_coplanar_ = std::min(reach_cap, spine_half_ + static_cast<Nm>(std::llround(static_cast<double>(2 * shape.track_half) * constants::xtalk_coplanar_ratio.value)));
     xtalk_broadside_ = std::min(reach_cap, spine_half_ + static_cast<Nm>(std::llround(static_cast<double>(2 * shape.track_half) * constants::xtalk_broadside_ratio.value)));
+    own_vip_pads_.clear();
+    hv_active_ = false;
+    std::array<std::int64_t, directions> iso{};
+    for (int h = 0; h < directions; ++h)
+        iso[static_cast<std::size_t>(h)] = (h & 1) == 0 ? straight : diagonal;
+    dir_step_cost_.assign(board_.rules.layers.size(), iso);
     index_lanes();
 }
 
@@ -526,6 +676,7 @@ void Search::set_window(const Box& window) {
     noted_.clear();
     deferred_via_blockers_.clear();
     deferred_pour_sites_.clear();
+    if (setup_.need_blockers) bump_gen(flat_arena.via_blocker_stamp, flat_arena.via_blocker_gen, world_.size());
 }
 
 }

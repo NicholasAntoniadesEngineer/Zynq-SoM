@@ -415,7 +415,8 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
     const Problem& held = laid.held;
     Kernel kernel(held, laid.placement);
     kernel.set_board(laid.board);
-    const SqueezeOptions settings = default_squeeze();
+    SqueezeOptions settings = default_squeeze();
+    if (held.board.fixed_outline) settings.pitch = static_cast<Nm>(constants::daughter_search_pitch.value);
     result.model = model_with(model, binding, kernel.placement(), kernel.board());
     {
         Problem placed = held;

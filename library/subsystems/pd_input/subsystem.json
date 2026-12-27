@@ -1,7 +1,7 @@
 {
   "schema": "schgen.subsystem/1",
   "name": "pd_input",
-  "title": "Power inlet: USB-C PD 20V/3A + TPS26631 eFuse",
+  "title": "Power inlet: USB-C PD 20V/3A + TPS259474 eFuse",
   "interface": [
     "+VBUS_CONN",
     "+VBUS_OUT",
@@ -39,7 +39,7 @@
             "tag": "guaranteed cutoff below the TVS VBR min"
           }
         ],
-        "why": "TPS26631 OVP set divider (pd_input): must NOT trip inside the valid 20 V +5% contract window yet MUST cut off before the SMBJ22A starts clamping (V_OVPR 1.2 V +/-2%, SLVSE94G)"
+        "why": "TPS259474 OVP set divider (pd_input): must NOT trip inside the valid 20 V +5% contract window yet MUST cut off before the SMBJ22A starts clamping (V_OVLO(R) 1.20 V +/-2%, SLVSEB9)"
       }
     ],
     "divider_sources": [],
@@ -53,7 +53,7 @@
     },
     {
       "ref": "U1",
-      "part": "TPS26631PWPR"
+      "part": "TPS259474LRPWR"
     },
     {
       "ref": "U2",
@@ -98,10 +98,28 @@
     {
       "ref": "R5",
       "symbol": "Device:R",
-      "value": "5.1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C23186"
+        "LCSC": "C11702"
+      }
+    },
+    {
+      "ref": "R8",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R9",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25741"
       }
     },
     {
@@ -185,13 +203,17 @@
         "J1.B4A9",
         "C1.1",
         "D1.1",
-        "U1.1",
-        "U1.2",
-        "U1.3",
-        "U1.6",
-        "U1.7",
+        "U1.5",
         "R3.1",
+        "R9.1",
         "TP1.1"
+      ]
+    },
+    {
+      "name": "PD_EN_UVLO",
+      "pins": [
+        "U1.1",
+        "R9.2"
       ]
     },
     {
@@ -201,10 +223,7 @@
         "J1.B1A12",
         "C1.2",
         "D1.2",
-        "U1.9",
-        "U1.21",
-        "U1.12",
-        "U1.16",
+        "U1.8",
         "R4.2",
         "R5.2",
         "C3.2",
@@ -217,7 +236,7 @@
     {
       "name": "PD_OVP_SET",
       "pins": [
-        "U1.8",
+        "U1.2",
         "R3.2",
         "R4.1"
       ]
@@ -225,22 +244,29 @@
     {
       "name": "PD_ILIM_SET",
       "pins": [
-        "U1.11",
+        "U1.9",
         "R5.1"
       ]
     },
     {
       "name": "PD_DVDT",
       "pins": [
-        "U1.10",
+        "U1.7",
         "C3.1"
+      ]
+    },
+    {
+      "name": "PD_PGTH_SET",
+      "pins": [
+        "U1.4",
+        "R8.2"
       ]
     },
     {
       "name": "FLT_N",
       "class": "port",
       "pins": [
-        "U1.15",
+        "U1.3",
         "R6.2"
       ]
     },
@@ -248,6 +274,7 @@
       "name": "+VDD_LOGIC",
       "pins": [
         "R6.1",
+        "R8.1",
         "U2.5",
         "C4.1"
       ]
@@ -255,9 +282,7 @@
     {
       "name": "+VBUS_OUT",
       "pins": [
-        "U1.18",
-        "U1.19",
-        "U1.20",
+        "U1.6",
         "C2.1",
         "TP2.1",
         "D2.2"
@@ -327,11 +352,7 @@
   "unconnected": [
     "J1.A8",
     "J1.B8",
-    "U1.13",
-    "U1.14",
-    "U1.17",
-    "U1.4",
-    "U1.5"
+    "U1.10"
   ],
   "ports": [
     {
@@ -361,17 +382,17 @@
     {
       "part": "C1",
       "role": "bypass",
-      "pin": "U1.2"
+      "pin": "U1.5"
     },
     {
       "part": "C2",
       "role": "reservoir",
-      "pin": "U1.19"
+      "pin": "U1.6"
     },
     {
       "part": "C3",
       "role": "set",
-      "pin": "U1.10"
+      "pin": "U1.7"
     },
     {
       "part": "C4",
@@ -386,22 +407,32 @@
     {
       "part": "R3",
       "role": "sense",
-      "pin": "U1.8"
+      "pin": "U1.2"
     },
     {
       "part": "R4",
       "role": "sense",
-      "pin": "U1.8"
+      "pin": "U1.2"
     },
     {
       "part": "R5",
       "role": "set",
-      "pin": "U1.11"
+      "pin": "U1.9"
     },
     {
       "part": "R6",
       "role": "pull",
-      "pin": "U1.15"
+      "pin": "U1.3"
+    },
+    {
+      "part": "R8",
+      "role": "pull",
+      "pin": "U1.4"
+    },
+    {
+      "part": "R9",
+      "role": "pull",
+      "pin": "U1.1"
     },
     {
       "part": "U2",
@@ -411,7 +442,7 @@
     {
       "part": "D2",
       "role": "indicate",
-      "pin": "U1.18"
+      "pin": "U1.6"
     },
     {
       "part": "R7",

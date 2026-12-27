@@ -1,0 +1,121 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_power_buck_1v8",
+  "sheet": "us_power_buck_1v8",
+  "citations": [
+    "TI SLVSF12 (TPS62826DMQR 3A 2.2MHz DCS-Control buck)",
+    "TI TLV757P & TPS7A20 LDO Datasheets",
+    "TI SBVS389 (TPS7A20 low-noise LDO)",
+    "TI SBVS345 (TPS745 adjustable LDO)"
+  ],
+  "roles": {
+    "U1": "buck_1v8",
+    "L1": "ind_1v8",
+    "C1": "cin_1v8",
+    "C2": "cin_hf_1v8",
+    "C3": "cout_1v8",
+    "C5": "cout_hf_1v8",
+    "C6": "cff_1v8",
+    "R1": "fb_top_1v8",
+    "R2": "fb_bot_1v8",
+    "R3": "pg_1v8"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "6",
+        "4"
+      ],
+      "members": [
+        "C2"
+      ],
+      "max_mm": 2.5,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +1V8 HF input cap tight to VIN(6)/GND(4)|judgment:2.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "6"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +1V8 bulk input cap close to VIN(6)|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "5"
+      ],
+      "members": [
+        "L1"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +1V8 0.47uH inductor tight to SW(5)|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "L1",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "C3",
+        "C5"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +1V8 output caps adjacent to L1 output pad 2|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "3"
+      ],
+      "members": [
+        "R1",
+        "R2",
+        "C6"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "min_from": [
+        {
+          "part": "U1",
+          "pin": "5",
+          "min_mm": 1.0
+        },
+        {
+          "part": "L1",
+          "min_mm": 1.5
+        }
+      ],
+      "basis": "SLVSF12 TPS62826 +1V8 FB/Cff close to FB(3) away from SW(5)/L1|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "R3"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "TPS62826 +1V8 PG pullup near pin 2|judgment:6.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ]
+}

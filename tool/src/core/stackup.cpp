@@ -86,21 +86,21 @@ std::string trimmed(double value) {
     return text.str();
 }
 
-Stackup parse_stackup(const JsonNode& node) {
-    Stackup stackup;
-    stackup.fabricator_name = require_string(node, "name", false, "stack-up");
-    const std::string& where = stackup.fabricator_name;
-    reject_unknown_keys(node, {"name", "fabricator", "thickness_mm", "outer_copper_mm", "inner_copper_mm", "outer_oz", "inner_oz", "roles",
-                               "between", "pair_basis", "pairs"}, "stack-up " + where);
-    stackup.fabricator = require_string(node, "fabricator", false, where);
-    stackup.thickness_mm = positive(node, "thickness_mm", where);
-    const double outer = positive(node, "outer_copper_mm", where), inner = positive(node, "inner_copper_mm", where);
-    stackup.outer_oz = positive(node, "outer_oz", where);
-    stackup.inner_oz = positive(node, "inner_oz", where);
-    const std::string roles = require_string(node, "roles", false, where);
-    if (roles.size() < 2) fail(where, "a board needs two copper layers");
-    const auto& between = member(node, "between", JsonKind::Array, where).array_value;
-    if (between.size() + 1 != roles.size()) fail(where, "every neighbouring copper pair needs its dielectric");
+int parse_impedance_key(const std::string& key, const std::string& where) {
+    std::size_t used = 0;
+    int value = 0;
+    try {
+        value = std::stoi(key, &used);
+    } catch (const std::exception&) {
+        fail(where, "single_ended key '" + key + "' must be a positive integer impedance");
+    }
+    if (used != key.size() || value <= 0)
+        fail(where, "single_ended key '" + key + "' must be a positive integer impedance");
+    return value;
+}
+
+std::string build_copper_layers(Stackup& stackup, const std::string& roles, double outer, double inner,
+                                const std::string& where) {
     std::string order;
     for (std::size_t index = 0; index < roles.size(); ++index) {
         const bool first = index == 0, last = index + 1 == roles.size();
@@ -115,6 +115,10 @@ Stackup parse_stackup(const JsonNode& node) {
     }
     if (stackup.copper.front().role != CopperRole::signal || stackup.copper.back().role != CopperRole::signal)
         fail(where, "both outer layers carry parts and must be signal layers");
+    return order;
+}
+
+void parse_dielectrics(Stackup& stackup, const std::vector<JsonNode>& between, const std::string& where) {
     for (std::size_t gap = 0; gap < between.size(); ++gap) {
         if (between[gap].kind != JsonKind::Array || between[gap].array_value.empty())
             fail(where, "the dielectric under copper layer " + std::to_string(gap + 1) + " is empty");
@@ -129,16 +133,104 @@ Stackup parse_stackup(const JsonNode& node) {
             stackup.dielectric.push_back(std::move(layer));
         }
     }
-    stackup.pair_basis = require_string(node, "pair_basis", true, where);
+}
+
+void parse_pair_overrides(DifferentialGeometry& pair, const JsonNode& overrides, const std::string& where) {
+    if (overrides.kind == JsonKind::Object) {
+        for (const auto& [layer_name, entry] : overrides.object_value) {
+            if (entry.kind != JsonKind::Object) fail(where, "layer_overrides entry for '" + layer_name + "' must be an object");
+            reject_unknown_keys(entry, {"width_mm", "gap_mm"}, where + " layer_overrides." + layer_name);
+            pair.layer_overrides.push_back({layer_name, positive(entry, "width_mm", where), positive(entry, "gap_mm", where)});
+        }
+    } else if (overrides.kind == JsonKind::Array) {
+        for (const JsonNode& entry : overrides.array_value) {
+            if (entry.kind != JsonKind::Object) fail(where, "layer_overrides array entries must be objects");
+            reject_unknown_keys(entry, {"layer", "width_mm", "gap_mm"}, where + " layer_overrides");
+            pair.layer_overrides.push_back({require_string(entry, "layer", false, where),
+                                            positive(entry, "width_mm", where), positive(entry, "gap_mm", where)});
+        }
+    } else {
+        fail(where, "field 'layer_overrides' must be an object or array");
+    }
+}
+
+void parse_pairs(Stackup& stackup, const JsonNode& node, const std::string& where) {
     for (const JsonNode& row : member(node, "pairs", JsonKind::Array, where).array_value) {
+        reject_unknown_keys(row, {"impedance", "width_mm", "gap_mm", "source", "inner_width_mm", "inner_gap_mm",
+                                  "layer_overrides"}, "stack-up " + where + " pair");
         DifferentialGeometry pair;
         pair.impedance = static_cast<int>(positive(row, "impedance", where));
         pair.width_mm = positive(row, "width_mm", where);
         pair.gap_mm = positive(row, "gap_mm", where);
         pair.source = require_string(row, "source", false, where);
+        const JsonNode* inner_w = object_field(row, "inner_width_mm");
+        const JsonNode* inner_g = object_field(row, "inner_gap_mm");
+        if (inner_w || inner_g) {
+            if (!inner_w || !inner_g) fail(where, "pair inner_width_mm and inner_gap_mm must both be set");
+            pair.inner_width_mm = positive(row, "inner_width_mm", where);
+            pair.inner_gap_mm = positive(row, "inner_gap_mm", where);
+        }
+        if (const JsonNode* overrides = object_field(row, "layer_overrides"))
+            parse_pair_overrides(pair, *overrides, where);
         if (stackup.pair(pair.impedance)) fail(where, "impedance " + std::to_string(pair.impedance) + " is listed twice");
         stackup.pairs.push_back(std::move(pair));
     }
+}
+
+void parse_single_ended(Stackup& stackup, const JsonNode& node, const std::string& where) {
+    const JsonNode* se = object_field(node, "single_ended");
+    if (!se) return;
+    if (se->kind == JsonKind::Object) {
+        for (const auto& [key, entry] : se->object_value) {
+            if (entry.kind != JsonKind::Object) fail(where, "single_ended entry '" + key + "' must be an object");
+            reject_unknown_keys(entry, {"outer_width_mm", "inner_width_mm", "source"}, where + " single_ended." + key);
+            SingleEndedGeometry row;
+            row.impedance = parse_impedance_key(key, where);
+            row.outer_width_mm = positive(entry, "outer_width_mm", where);
+            row.inner_width_mm = positive(entry, "inner_width_mm", where);
+            if (object_field(entry, "source")) row.source = require_string(entry, "source", true, where);
+            if (stackup.single_ended_impedance(row.impedance))
+                fail(where, "single_ended impedance " + std::to_string(row.impedance) + " is listed twice");
+            stackup.single_ended.push_back(std::move(row));
+        }
+    } else if (se->kind == JsonKind::Array) {
+        for (const JsonNode& entry : se->array_value) {
+            if (entry.kind != JsonKind::Object) fail(where, "single_ended array entries must be objects");
+            reject_unknown_keys(entry, {"impedance", "outer_width_mm", "inner_width_mm", "source"}, where + " single_ended");
+            SingleEndedGeometry row;
+            row.impedance = static_cast<int>(positive(entry, "impedance", where));
+            row.outer_width_mm = positive(entry, "outer_width_mm", where);
+            row.inner_width_mm = positive(entry, "inner_width_mm", where);
+            if (object_field(entry, "source")) row.source = require_string(entry, "source", true, where);
+            if (stackup.single_ended_impedance(row.impedance))
+                fail(where, "single_ended impedance " + std::to_string(row.impedance) + " is listed twice");
+            stackup.single_ended.push_back(std::move(row));
+        }
+    } else {
+        fail(where, "field 'single_ended' must be an object or array");
+    }
+}
+
+Stackup parse_stackup(const JsonNode& node) {
+    Stackup stackup;
+    stackup.fabricator_name = require_string(node, "name", false, "stack-up");
+    const std::string& where = stackup.fabricator_name;
+    reject_unknown_keys(node, {"name", "fabricator", "thickness_mm", "outer_copper_mm", "inner_copper_mm", "outer_oz", "inner_oz", "roles",
+                               "between", "pair_basis", "pairs", "single_ended"}, "stack-up " + where);
+    stackup.fabricator = require_string(node, "fabricator", false, where);
+    stackup.thickness_mm = positive(node, "thickness_mm", where);
+    const double outer = positive(node, "outer_copper_mm", where), inner = positive(node, "inner_copper_mm", where);
+    stackup.outer_oz = positive(node, "outer_oz", where);
+    stackup.inner_oz = positive(node, "inner_oz", where);
+    const std::string roles = require_string(node, "roles", false, where);
+    if (roles.size() < 2) fail(where, "a board needs two copper layers");
+    const auto& between = member(node, "between", JsonKind::Array, where).array_value;
+    if (between.size() + 1 != roles.size()) fail(where, "every neighbouring copper pair needs its dielectric");
+    const std::string order = build_copper_layers(stackup, roles, outer, inner, where);
+    parse_dielectrics(stackup, between, where);
+    stackup.pair_basis = require_string(node, "pair_basis", true, where);
+    parse_pairs(stackup, node, where);
+    parse_single_ended(stackup, node, where);
     if (!stackup.pairs.empty() && stackup.pair_basis.empty()) fail(where, "pair widths need a stated basis");
     const std::string count = std::to_string(roles.size());
     stackup.summary = count + "-layer " + trimmed(stackup.thickness_mm) + " mm (" + order + ")";
@@ -256,12 +348,23 @@ std::optional<double> Stackup::stripline_diff_impedance(std::size_t index, doubl
     return 2.0 * z0 * (1.0 - cohn_coupling_coeff.value * std::exp(-cohn_coupling_exp.value * gap_mm / b_eff));
 }
 
+std::pair<double, double> Stackup::pair_geometry_for_layer(const DifferentialGeometry& geometry,
+                                                           const std::string& layer_name) const {
+    for (const LayerPairGeometry& entry : geometry.layer_overrides)
+        if (entry.layer == layer_name) return {entry.width_mm, entry.gap_mm};
+    const bool is_outer = !copper.empty() && (layer_name == copper.front().name || layer_name == copper.back().name);
+    if (!is_outer && geometry.inner_width_mm > 0.0 && geometry.inner_gap_mm > 0.0)
+        return {geometry.inner_width_mm, geometry.inner_gap_mm};
+    return {geometry.width_mm, geometry.gap_mm};
+}
+
 std::vector<std::string> Stackup::pair_layers(const DifferentialGeometry& geometry) const {
     if (copper.size() < 2) return {};
     std::vector<std::string> layers;
     if (ground_referenced(false)) layers.push_back(copper.front().name);
     for (std::size_t index = 1; index + 1 < copper.size(); ++index) {
-        if (const auto z = stripline_diff_impedance(index, geometry.width_mm, geometry.gap_mm)) {
+        const auto [width_mm, gap_mm] = pair_geometry_for_layer(geometry, copper[index].name);
+        if (const auto z = stripline_diff_impedance(index, width_mm, gap_mm)) {
             if (geometry.impedance > 0 &&
                 std::abs(*z - static_cast<double>(geometry.impedance)) <=
                     static_cast<double>(geometry.impedance) * stripline_impedance_tolerance.value)
@@ -276,6 +379,18 @@ const DifferentialGeometry* Stackup::pair(int impedance) const {
     const auto found = std::find_if(pairs.begin(), pairs.end(),
                                     [&](const DifferentialGeometry& row) { return row.impedance == impedance; });
     return found == pairs.end() ? nullptr : &*found;
+}
+
+const SingleEndedGeometry* Stackup::single_ended_impedance(int impedance) const {
+    const auto found = std::find_if(single_ended.begin(), single_ended.end(),
+                                    [&](const SingleEndedGeometry& row) { return row.impedance == impedance; });
+    return found == single_ended.end() ? nullptr : &*found;
+}
+
+double Stackup::single_ended_width(int impedance, bool inner) const {
+    const SingleEndedGeometry* found = single_ended_impedance(impedance);
+    if (!found) return 0.0;
+    return inner ? found->inner_width_mm : found->outer_width_mm;
 }
 
 std::string Stackup::pair_list(const std::string& label, const std::string& unit, const std::string& joint) const {

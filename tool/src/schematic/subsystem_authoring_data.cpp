@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
+#include <map>
 #include <set>
 
 namespace schgen {
@@ -203,10 +205,33 @@ AuthoringStrings part_fields(const JsonNode& row, const std::string& ref, const 
     return fields;
 }
 
+int part_unit(const JsonNode& row, const std::string& ref, const std::string& where) {
+    const JsonNode* found = object_field(row, "unit");
+    if (!found) return 1;
+    if (found->kind != JsonKind::Number || !std::isfinite(found->number_value) ||
+        found->number_value != std::floor(found->number_value) || found->number_value < 1.0 ||
+        found->number_value > static_cast<double>(std::numeric_limits<int>::max())) {
+        fail(where, "part " + ref + " field 'unit' is not a positive whole number");
+    }
+    return static_cast<int>(found->number_value);
+}
+
+std::map<std::string, int> json_part_units(const JsonNode& document, const std::string& where, bool complete) {
+    std::map<std::string, int> units;
+    if (!complete && !object_field(document, "parts")) return units;
+    for (const JsonNode& row : rows(document, "parts", where)) {
+        const std::string ref = text(row, "ref", where);
+        const int unit = part_unit(row, ref, where);
+        if (unit != 1) units[ref] = unit;
+    }
+    return units;
+}
+
 void add_part(CircuitAuthor& circuit, const JsonNode& row, const std::string& where) {
     const std::string ref = text(row, "ref", where);
     if (object_field(row, "part")) {
-        reject_unknown_keys(row, {"ref", "part", "value", "lcsc", "symbol", "footprint", "fields"}, where + " part " + ref);
+        reject_unknown_keys(row, {"ref", "part", "value", "lcsc", "symbol", "footprint", "fields", "unit"}, where + " part " + ref);
+        (void)part_unit(row, ref, where);
         AuthoringPartSelection selection;
         selection.ref = ref;
         selection.value = optional_text(row, "value", where);
@@ -217,7 +242,8 @@ void add_part(CircuitAuthor& circuit, const JsonNode& row, const std::string& wh
         for (const auto& [key, value] : part_fields(row, ref, where)) circuit.field(ref, key, value);
         return;
     }
-    reject_unknown_keys(row, {"ref", "symbol", "value", "footprint", "fields"}, where + " part " + ref);
+    reject_unknown_keys(row, {"ref", "symbol", "value", "footprint", "fields", "unit"}, where + " part " + ref);
+    (void)part_unit(row, ref, where);
     const AuthoringStrings fields = part_fields(row, ref, where);
     circuit.part(ref, text(row, "symbol", where), text(row, "value", where), text(row, "footprint", where), fields);
 }
@@ -314,16 +340,32 @@ CircuitSheetIr author_subsystem_data(const JsonNode& document, const SubsystemMe
     require_title_fits(where, text(document, "title", where));
     CircuitAuthor circuit(text(document, "name", where), text(document, "title", where), context);
     apply_sections(circuit, document, meta, where, true);
-    return meta.finish(circuit);
+    const auto units = json_part_units(document, where, true);
+    CircuitSheetIr out = meta.finish(circuit);
+    for (auto& part : out.parts) {
+        const auto found = units.find(part.ref);
+        if (found != units.end()) part.unit = found->second;
+    }
+    return out;
 }
 
 CircuitSheetIr extend_subsystem_data(CircuitSheetIr sheet, const JsonNode& additions, const AuthoringContext& context) {
     const std::string where = sheet.name + " additions";
     if (additions.kind != JsonKind::Object) fail(where, "the additions are not an object");
     reject_unknown_keys(additions, {"parts", "nets", "unconnected", "ports", "hints", "draws", "waivers", "purpose", "free"}, where);
+    std::map<std::string, int> units;
+    for (const auto& part : sheet.parts) {
+        if (part.unit != 1) units[part.ref] = part.unit;
+    }
     CircuitAuthor circuit(std::move(sheet), context);
     apply_sections(circuit, additions, SubsystemMeta{}, where, false);
-    return circuit.finish();
+    for (const auto& [ref, unit] : json_part_units(additions, where, false)) units[ref] = unit;
+    CircuitSheetIr out = circuit.finish();
+    for (auto& part : out.parts) {
+        const auto found = units.find(part.ref);
+        if (found != units.end()) part.unit = found->second;
+    }
+    return out;
 }
 
 SubsystemDefinition subsystem_data_definition(const JsonNode& document, const std::string& source) {

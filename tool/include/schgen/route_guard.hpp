@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -71,12 +72,16 @@ public:
     bool quiet(const Item& drilled);
     bool holds(int net);
     bool holds_added(const std::vector<Item>& added_vias);
+    void refresh_all();
     bool guards(std::size_t layer, int net) const {
         for (const Pour& pour : pours_)
             if (pour.layer == layer && pour.net == net) return true;
         return false;
     }
-    void verify_caches(bool verify) { verify_ = verify; }
+    void verify_caches(bool verify) {
+        std::lock_guard<std::mutex> lock(query_mu_);
+        verify_ = verify;
+    }
     std::size_t pours() const { return pours_.size(); }
     const std::vector<std::string>& lonely() const { return lonely_; }
     std::vector<PourShortfall> shortfalls(Nm spare) const;
@@ -297,6 +302,7 @@ private:
     void cache_digest_cut(Tile& tile, const Pour& pour, const CutDigest& digest, const std::vector<std::size_t>& cells, Point origin, Nm radius, bool kept) const;
     bool admits_pour_single(Pour& pour, const Item& drilled) const;
     bool admits_single(const Item& drilled) const;
+    bool holds_locked(int net);
     std::vector<std::size_t> pierced_unblocked(const Pour& pour, const Item& hole) const;
     void fill_pierced_unblocked_group(const Pour& pour, const std::vector<Item>& holes, std::vector<std::size_t>& cells) const;
     void fill_pierced_group(const Pour& pour, const std::vector<Item>& holes, std::vector<std::size_t>& cells) const;
@@ -343,6 +349,7 @@ private:
     mutable std::vector<std::size_t> group_cells_scratch_;
     mutable ParallelGroupKey parallel_group_key_scratch_;
     mutable Scratch scratch_;
+    mutable std::mutex query_mu_;
 };
 
 }

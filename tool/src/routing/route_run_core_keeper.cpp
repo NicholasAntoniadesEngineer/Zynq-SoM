@@ -54,6 +54,35 @@ bool pick_keeper_anchors(const Board& board, const Job& job, std::size_t& root_t
     return true;
 }
 
+std::vector<std::size_t> keeper_active_goals(const World& world, const State& state, const Keep& keep, bool drop) {
+    std::vector<std::size_t> active_goals = keep.goals;
+    if (drop && !state.done.empty()) {
+        for (std::size_t t = 0; t < state.job.terminals.size(); ++t) {
+            if (t == keep.terminal || t >= state.done.size() || state.done[t] == 0) continue;
+            active_goals.insert(active_goals.end(), state.job.terminals[t].items.begin(), state.job.terminals[t].items.end());
+            if (t < state.drops.size())
+                for (const std::size_t did : state.drops[t])
+                    if (world.present(did)) active_goals.push_back(did);
+        }
+    }
+    return active_goals;
+}
+
+std::size_t keeper_budget_ceiling(const World& world, const State& state, const Keep& keep,
+                                  const std::vector<std::size_t>& items, const std::vector<std::size_t>& active_goals,
+                                  std::size_t base_budget, bool wide) {
+    double nearest = std::numeric_limits<double>::max();
+    for (const std::size_t goal : active_goals)
+        for (const std::size_t id : items)
+            nearest = std::min(nearest, length_of(centre_of(world.item(id)), centre_of(world.item(goal))));
+    const std::size_t most =
+        active_goals.empty() || !keep.sense.empty() || state.job.plane
+            ? base_budget
+            : std::max(static_cast<std::size_t>(constants::budget_floor.value),
+                       static_cast<std::size_t>(static_cast<double>(base_budget) * nearest / constants::budget_span.value));
+    return wide ? std::max(most, base_budget) : most;
+}
+
 }
 
 Keeper::Keeper(const World& world, const std::vector<State>& states, const SearchSetup& setup)
@@ -65,6 +94,7 @@ Keeper::Keeper(const World& world, const std::vector<State>& states, const Searc
     search_.tolls = nullptr;
     search_.shun.clear();
     search_.crosstalk = false;
+    search_.need_blockers = false;
     for (std::size_t index = 0; index < states.size(); ++index) {
         const Job& job = states[index].job;
         if (states[index].coupled) continue;
@@ -170,54 +200,49 @@ SearchResult Keeper::way_of(const World& world, const Keep& keep, bool wide) {
         search.sense = keep.sense;
     }
     const bool drop = state.job.plane && keep.sense.empty();
-    std::vector<std::size_t> active_goals = keep.goals;
-    if (drop && !state.done.empty()) {
-        for (std::size_t t = 0; t < state.job.terminals.size(); ++t) {
-            if (t == keep.terminal || t >= state.done.size() || state.done[t] == 0) continue;
-            active_goals.insert(active_goals.end(), state.job.terminals[t].items.begin(), state.job.terminals[t].items.end());
-            if (t < state.drops.size())
-                for (const std::size_t did : state.drops[t])
-                    if (world.present(did)) active_goals.push_back(did);
-        }
+    const std::vector<std::size_t> active_goals = keeper_active_goals(world, state, keep, drop);
+    const std::size_t ceiling = keeper_budget_ceiling(world, state, keep, items, active_goals, search_.budget, wide);
+    if (!drop) {
+        if (active_goals.empty()) return {};
+        search.budget = ceiling;
+        SearchResult found = find_path(world, search, state.job.net, items, active_goals);
+        opened += found.opened;
+        return found;
     }
-    double nearest = std::numeric_limits<double>::max();
-    for (const std::size_t goal : active_goals)
-        for (const std::size_t id : items)
-            nearest = std::min(nearest, length_of(centre_of(world.item(id)), centre_of(world.item(goal))));
-    const std::size_t most =
-        active_goals.empty() || !keep.sense.empty() || state.job.plane
-            ? search_.budget
-            : std::max(static_cast<std::size_t>(constants::budget_floor.value),
-                       static_cast<std::size_t>(static_cast<double>(search_.budget) * nearest / constants::budget_span.value));
-    const std::size_t ceiling = wide ? std::max(most, search_.budget) : most;
-    bool drop_done = false, drop_exhausted = false;
-    std::size_t last_drop_budget = 0;
-    for (std::size_t budget = static_cast<std::size_t>(constants::probe_budget.value);;
-         budget *= static_cast<std::size_t>(constants::probe_growth.value)) {
-        search.budget = std::min(budget, ceiling);
-        if (drop) {
-            const std::size_t drop_budget = std::max(search.budget, static_cast<std::size_t>(constants::budget_floor.value));
-            if (!drop_done && drop_budget > last_drop_budget) {
-                SearchSetup drop_search = search;
-                drop_search.budget = drop_budget;
-                SearchResult dropped = find_plane_drop(world, drop_search, state.job.net, items);
-                opened += dropped.opened;
-                last_drop_budget = drop_budget;
-                drop_exhausted = dropped.exhausted;
-                if (dropped.path) return dropped;
-                if (!dropped.exhausted) drop_done = true;
-            }
-        }
-        const bool exhausted = drop_exhausted;
-        SearchResult found;
-        if (!active_goals.empty()) {
-            found = find_path(world, search, state.job.net, items, active_goals);
-            opened += found.opened;
-            if (found.path) return found;
-        }
-        found.exhausted = found.exhausted || exhausted;
-        if (!found.exhausted || search.budget == ceiling) return found;
+    const std::size_t probe = std::min(static_cast<std::size_t>(constants::probe_budget.value), ceiling);
+    const std::size_t drop_probe = std::max(probe, static_cast<std::size_t>(constants::budget_floor.value));
+    SearchSetup drop_search = search;
+    drop_search.budget = drop_probe;
+    SearchResult dropped = find_plane_drop(world, drop_search, state.job.net, items);
+    opened += dropped.opened;
+    if (dropped.path) return dropped;
+    bool drop_exhausted = dropped.exhausted;
+    SearchResult found;
+    if (!active_goals.empty()) {
+        search.budget = probe;
+        found = find_path(world, search, state.job.net, items, active_goals);
+        opened += found.opened;
+        if (found.path) return found;
     }
+    if ((!found.exhausted && !drop_exhausted) || probe == ceiling) {
+        found.exhausted = found.exhausted || drop_exhausted;
+        return found;
+    }
+    if (drop_exhausted && ceiling > drop_probe) {
+        drop_search.budget = ceiling;
+        SearchResult full_drop = find_plane_drop(world, drop_search, state.job.net, items);
+        opened += full_drop.opened;
+        if (full_drop.path) return full_drop;
+        drop_exhausted = full_drop.exhausted;
+    }
+    if (!active_goals.empty() && found.exhausted) {
+        search.budget = ceiling;
+        found = find_path(world, search, state.job.net, items, active_goals);
+        opened += found.opened;
+        if (found.path) return found;
+    }
+    found.exhausted = found.exhausted || drop_exhausted;
+    return found;
 }
 
 std::vector<std::size_t> Keeper::shut_by(const World& world, const std::vector<std::size_t>& added) {

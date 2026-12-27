@@ -1,5 +1,6 @@
 #include "schgen/authoring_purity.hpp"
 #include "authoring_purity_clang.hpp"
+#include "audit_parallel_internal.hpp"
 
 #include <algorithm>
 #include <exception>
@@ -62,6 +63,15 @@ const std::set<std::string> banned_names = {
 struct Site { std::string file; unsigned line = 0, column = 0; };
 struct Pending { Site site; std::string entity, usr, owner; };
 struct OwnedFinding { std::string owner; AuthoringPurityFinding finding; };
+struct UnitScan {
+    AuthoringPurityResult result;
+    std::set<std::string> definitions, defined_constructors, capability_uses, roots, function_definitions;
+    std::map<std::string, std::string> identities, input_bytes;
+    std::map<std::string, std::set<std::string>> edges;
+    std::map<std::string, std::size_t> references;
+    std::vector<OwnedFinding> deferred;
+    std::vector<Pending> pending;
+};
 struct Scanner {
     Api& api;
     fs::path root;
@@ -106,6 +116,12 @@ struct Scanner {
         for (const auto& key : registered) if (infrastructure.count(key))
             throw std::runtime_error("constructor cannot also be infrastructure: " + key);
     }
+    Scanner(const Scanner& base, AuthoringPurityResult& out)
+        : api(base.api), root(base.root), scope(base.scope), result(out),
+          allowed(base.allowed), units(base.units), providers(base.providers),
+          provider_headers(base.provider_headers), registered(base.registered),
+          infrastructure(base.infrastructure), full_census(base.full_census),
+          system_roots(base.system_roots) {}
     std::string kind(Cursor c) { return api.text(api.getCursorKindSpelling(c.kind)); }
     std::string spelling(Cursor c) { return api.text(api.getCursorSpelling(c)); }
     std::string usr(Cursor c) { return api.text(api.getCursorUSR(c)); }
@@ -152,13 +168,38 @@ struct Scanner {
         }
         return false;
     }
-    void issue(const std::string& code, const Site& s, const std::string& entity, const std::string& detail, bool global = false) {
-        const auto key = code + ":" + s.file + ":" + std::to_string(s.line) + ":" +
-                         std::to_string(s.column) + ":" + entity + ":" + detail + ":" + (global ? "" : owner);
+    void record_finding(const AuthoringPurityFinding& f, const std::string& finding_owner, bool global) {
+        const auto key = f.code + ":" + f.file + ":" + std::to_string(f.line) + ":" +
+                         std::to_string(f.column) + ":" + f.entity + ":" + f.detail + ":" + (global ? "" : finding_owner);
         if (seen_findings.insert(key).second) {
-            AuthoringPurityFinding f{code, s.file, entity, detail, s.line, s.column};
-            if (global || owner.empty()) result.findings.push_back(std::move(f));
-            else deferred.push_back({owner, std::move(f)});
+            if (global || finding_owner.empty()) result.findings.push_back(f);
+            else deferred.push_back({finding_owner, f});
+        }
+    }
+    void issue(const std::string& code, const Site& s, const std::string& entity, const std::string& detail, bool global = false) {
+        record_finding({code, s.file, entity, detail, s.line, s.column}, owner, global);
+    }
+    void merge(UnitScan&& unit) {
+        result.parsed_units += unit.result.parsed_units;
+        for (const auto& key : unit.result.constructor_census)
+            if (seen_constructors.insert(key).second) result.constructor_census.push_back(key);
+        for (const auto& path : unit.result.included_project_headers)
+            if (included.insert(path).second) result.included_project_headers.push_back(path);
+        for (const auto& f : unit.result.findings) record_finding(f, {}, true);
+        for (const auto& d : unit.deferred) record_finding(d.finding, d.owner, false);
+        definitions.insert(unit.definitions.begin(), unit.definitions.end());
+        defined_constructors.insert(unit.defined_constructors.begin(), unit.defined_constructors.end());
+        capability_uses.insert(unit.capability_uses.begin(), unit.capability_uses.end());
+        roots.insert(unit.roots.begin(), unit.roots.end());
+        function_definitions.insert(unit.function_definitions.begin(), unit.function_definitions.end());
+        for (auto& [k, v] : unit.identities) identities[k] = std::move(v);
+        for (auto& [k, targets] : unit.edges) edges[k].insert(targets.begin(), targets.end());
+        for (const auto& [k, count] : unit.references) references[k] += count;
+        pending.insert(pending.end(), std::make_move_iterator(unit.pending.begin()), std::make_move_iterator(unit.pending.end()));
+        for (auto& [path, bytes] : unit.input_bytes) {
+            const auto found = input_bytes.find(path);
+            if (found == input_bytes.end()) input_bytes.emplace(path, std::move(bytes));
+            else if (found->second != bytes) issue("source-changed", {path, 0, 0}, {}, "compiler observed different bytes in two translation units");
         }
     }
     static unsigned visitor(Cursor c, Cursor, void* opaque) {
@@ -417,6 +458,103 @@ void validate_arguments(const std::vector<std::string>& args) {
         throw std::runtime_error("unsupported purity front-end argument: " + a);
     }
 }
+UnitScan parse_unit(const Scanner& base, const AuthoringPurityCommand& command) {
+    UnitScan unit;
+    Scanner local(base, unit.result);
+    local.main_file = command.file;
+    local.audit = local.units.count(command.file) != 0 || local.providers.count(command.file) != 0;
+    std::vector<std::string> flags = {"-x", "c++", "-std=c++17", "-ffp-contract=off", "-fno-modules"};
+    for (const auto& dir : local.system_roots) { flags.push_back("-isystem"); flags.push_back(dir.string()); }
+    flags.insert(flags.end(), command.arguments.begin(), command.arguments.end());
+    std::vector<const char*> argv;
+    argv.reserve(flags.size());
+    for (const auto& f : flags) argv.push_back(f.c_str());
+    void* index = local.api.createIndex(0, 0);
+    if (!index) throw std::runtime_error("libclang could not create an index");
+    struct IndexOwner { Api& api; void* value; ~IndexOwner() { api.disposeIndex(value); } } index_owner{local.api, index};
+    void* tu = nullptr;
+    const auto error = local.api.parseTranslationUnit2(index, (local.root / command.file).c_str(), argv.data(),
+        static_cast<int>(argv.size()), nullptr, 0, 0U, &tu);
+    struct TuOwner { Api& api; void* value; ~TuOwner() { if (value) api.disposeTranslationUnit(value); } } tu_owner{local.api, tu};
+    if (error || !tu) {
+        local.issue("compiler-failure", {command.file, 0, 0}, {}, "libclang parse error " + std::to_string(error));
+    } else {
+        ++unit.result.parsed_units;
+        local.translation_unit = tu;
+        bool errors = false;
+        for (unsigned i = 0; i < local.api.getNumDiagnostics(tu); ++i) {
+            void* d = local.api.getDiagnostic(tu, i);
+            if (local.api.getDiagnosticSeverity(d) >= 3) {
+                errors = true;
+                local.issue("compiler-error", local.site(local.api.getDiagnosticLocation(d)), {}, local.api.text(local.api.formatDiagnostic(d, 3)));
+            }
+            local.api.disposeDiagnostic(d);
+        }
+        local.api.getInclusions(tu, Scanner::inclusion, &local);
+        if (local.exception) std::rethrow_exception(local.exception);
+        if (!errors) local.children(local.api.getTranslationUnitCursor(tu));
+    }
+    unit.definitions = std::move(local.definitions);
+    unit.defined_constructors = std::move(local.defined_constructors);
+    unit.capability_uses = std::move(local.capability_uses);
+    unit.roots = std::move(local.roots);
+    unit.function_definitions = std::move(local.function_definitions);
+    unit.identities = std::move(local.identities);
+    unit.input_bytes = std::move(local.input_bytes);
+    unit.edges = std::move(local.edges);
+    unit.references = std::move(local.references);
+    unit.deferred = std::move(local.deferred);
+    unit.pending = std::move(local.pending);
+    return unit;
+}
+std::set<std::string> validate_inputs(Scanner& scanner, const fs::path& root,
+    const AuthoringPurityScope& scope, const std::vector<AuthoringPurityCommand>& commands,
+    const AuthoringPurityOptions& options, bool full_census) {
+    for (const auto& directory : options.system_include_directories) {
+        const auto dir = fs::canonical(directory);
+        if (!fs::is_directory(dir) || !fs::path(source_path(root, dir)).is_absolute())
+            throw std::runtime_error("toolchain include directory must be outside the source root: " + directory);
+        scanner.system_roots.push_back(dir);
+    }
+    std::set<std::string> supplied;
+    for (const auto& command : commands) {
+        checked_path(root, command.file); validate_arguments(command.arguments);
+        if (!supplied.insert(command.file).second) throw std::runtime_error("duplicate compile command: " + command.file);
+    }
+    for (const auto& unit : scope.units) if (!supplied.count(unit))
+        scanner.issue("missing-command", {unit, 0, 0}, {}, "checked authoring unit has no compiler command");
+    for (const auto& unit : scope.providers) if (!supplied.count(unit))
+        scanner.issue("missing-command", {unit, 0, 0}, {}, "shared provider has no compiler command");
+    for (const auto& dir : scope.census_roots) {
+        checked_path(root, dir, true);
+        if (!full_census) continue;
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(root / dir))
+            if (entry.is_regular_file() && cpp(entry.path())) {
+                const auto f = source_path(root, entry.path());
+                if (!supplied.count(f)) scanner.issue("missing-command", {f, 0, 0}, {}, "C++ source escaped the constructor census");
+            }
+    }
+    return supplied;
+}
+void finalize_audit(Scanner& scanner, const fs::path& root, const AuthoringPurityScope& scope,
+    const std::set<std::string>& supplied, bool full_census) {
+    scanner.finish_closure();
+    for (const auto& key : scope.constructors) if (!scanner.seen_constructors.count(key))
+        scanner.issue("stale-constructor", {}, key, "registered compiler identity was not observed");
+    for (const auto& key : scope.constructors) if (scanner.seen_constructors.count(key) && !scanner.defined_constructors.count(key))
+        scanner.issue("unchecked-constructor", {}, key, "no checked constructor definition was observed");
+    for (const auto& key : scope.infrastructure) if (full_census && !scanner.seen_constructors.count(key))
+        scanner.issue("stale-classification", {}, key, "infrastructure compiler identity was not observed");
+    for (const auto& [file, bytes] : scanner.input_bytes) {
+        std::ifstream input(root / file, std::ios::binary);
+        const std::string current{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+        if (!input || current != bytes) scanner.issue("source-changed", {file, 0, 0}, {}, "disk bytes no longer match compiler evidence");
+    }
+    if (full_census) for (const auto& dir : scope.census_roots)
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(root / dir))
+            if (entry.is_regular_file() && cpp(entry.path()) && !supplied.count(source_path(root, entry.path())))
+                scanner.issue("missing-command", {source_path(root, entry.path()), 0, 0}, {}, "C++ source escaped the constructor census");
+}
 } // namespace
 
 static AuthoringPurityResult inspect_authoring_purity(const std::filesystem::path& input_root,
@@ -428,85 +566,19 @@ static AuthoringPurityResult inspect_authoring_purity(const std::filesystem::pat
         Api api(options.libclang); result.compiler = api.text(api.getClangVersion());
         Scanner scanner(api, root, scope, result);
         scanner.full_census = full_census;
-        for (const auto& directory : options.system_include_directories) {
-            const auto dir = fs::canonical(directory);
-            if (!fs::is_directory(dir) || !fs::path(source_path(root, dir)).is_absolute())
-                throw std::runtime_error("toolchain include directory must be outside the source root: " + directory);
-            scanner.system_roots.push_back(dir);
+        const auto supplied = validate_inputs(scanner, root, scope, commands, options, full_census);
+        std::vector<std::size_t> active;
+        active.reserve(commands.size());
+        for (std::size_t i = 0; i < commands.size(); ++i) {
+            const bool audit = scanner.units.count(commands[i].file) != 0 || scanner.providers.count(commands[i].file) != 0;
+            if (full_census || audit) active.push_back(i);
         }
-        std::set<std::string> supplied;
-        for (const auto& command : commands) {
-            checked_path(root, command.file); validate_arguments(command.arguments);
-            if (!supplied.insert(command.file).second) throw std::runtime_error("duplicate compile command: " + command.file);
-        }
-        for (const auto& unit : scope.units) if (!supplied.count(unit))
-            scanner.issue("missing-command", {unit, 0, 0}, {}, "checked authoring unit has no compiler command");
-        for (const auto& unit : scope.providers) if (!supplied.count(unit))
-            scanner.issue("missing-command", {unit, 0, 0}, {}, "shared provider has no compiler command");
-        for (const auto& dir : scope.census_roots) {
-            checked_path(root, dir, true);
-            if (!full_census) continue;
-            for (const auto& entry : std::filesystem::recursive_directory_iterator(root / dir))
-                if (entry.is_regular_file() && cpp(entry.path())) {
-                    const auto f = source_path(root, entry.path());
-                    if (!supplied.count(f)) scanner.issue("missing-command", {f, 0, 0}, {}, "C++ source escaped the constructor census");
-                }
-        }
-        void* index = api.createIndex(0, 0);
-        if (!index) throw std::runtime_error("libclang could not create an index");
-        struct IndexOwner { Api& api; void* value; ~IndexOwner() { api.disposeIndex(value); } } index_owner{api, index};
-        for (const auto& command : commands) {
-            scanner.main_file = command.file;
-            scanner.audit = scanner.units.count(command.file) != 0 || scanner.providers.count(command.file) != 0;
-            if (!full_census && !scanner.audit) continue;
-            scanner.visited_definitions.clear();
-            scanner.file_paths.clear();
-            std::vector<std::string> flags = {"-x", "c++", "-std=c++17", "-ffp-contract=off", "-fno-modules"};
-            for (const auto& dir : scanner.system_roots) { flags.push_back("-isystem"); flags.push_back(dir.string()); }
-            flags.insert(flags.end(), command.arguments.begin(), command.arguments.end());
-            std::vector<const char*> argv; for (const auto& f : flags) argv.push_back(f.c_str());
-            void* tu = nullptr;
-            // DetailedPreprocessingRecord=1. Census-only bodies also must parse:
-            // skipping them loses auto-return deduction and constructor census.
-            const auto error = api.parseTranslationUnit2(index, (root / command.file).c_str(), argv.data(),
-                static_cast<int>(argv.size()), nullptr, 0, 1U, &tu);
-            struct TuOwner { Api& api; void* value; ~TuOwner() { if (value) api.disposeTranslationUnit(value); } } tu_owner{api, tu};
-            if (error || !tu) {
-                scanner.issue("compiler-failure", {command.file, 0, 0}, {}, "libclang parse error " + std::to_string(error)); continue;
-            }
-            ++result.parsed_units;
-            scanner.translation_unit = tu;
-            bool errors = false;
-            for (unsigned i = 0; i < api.getNumDiagnostics(tu); ++i) {
-                void* d = api.getDiagnostic(tu, i);
-                if (api.getDiagnosticSeverity(d) >= 3) {
-                    errors = true;
-                    scanner.issue("compiler-error", scanner.site(api.getDiagnosticLocation(d)), {}, api.text(api.formatDiagnostic(d, 3)));
-                }
-                api.disposeDiagnostic(d);
-            }
-            api.getInclusions(tu, Scanner::inclusion, &scanner);
-            if (scanner.exception) std::rethrow_exception(scanner.exception);
-            if (!errors) scanner.children(api.getTranslationUnitCursor(tu));
-        }
-        scanner.finish_closure();
-        for (const auto& key : scope.constructors) if (!scanner.seen_constructors.count(key))
-            scanner.issue("stale-constructor", {}, key, "registered compiler identity was not observed");
-        for (const auto& key : scope.constructors) if (scanner.seen_constructors.count(key) && !scanner.defined_constructors.count(key))
-            scanner.issue("unchecked-constructor", {}, key, "no checked constructor definition was observed");
-        for (const auto& key : scope.infrastructure) if (full_census && !scanner.seen_constructors.count(key))
-            scanner.issue("stale-classification", {}, key, "infrastructure compiler identity was not observed");
-        // Compare actual compiler buffers, not source hashes used as success
-        // waivers. This detects edits during a long audit or between TUs.
-        for (const auto& [file, bytes] : scanner.input_bytes) {
-            std::ifstream input(root / file, std::ios::binary);
-            const std::string current{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
-            if (!input || current != bytes) scanner.issue("source-changed", {file, 0, 0}, {}, "disk bytes no longer match compiler evidence");
-        }
-        if (full_census) for (const auto& dir : scope.census_roots)
-            for (const auto& entry : std::filesystem::recursive_directory_iterator(root / dir))
-                if (entry.is_regular_file() && cpp(entry.path()) && !supplied.count(source_path(root, entry.path())))
-                    scanner.issue("missing-command", {source_path(root, entry.path()), 0, 0}, {}, "C++ source escaped the constructor census");
+        std::vector<UnitScan> slots(active.size());
+        audit_detail::for_each_input(active.size(), default_native_audit_workers(), [&](std::size_t slot) {
+            slots[slot] = parse_unit(scanner, commands[active[slot]]);
+        });
+        for (auto& unit : slots) scanner.merge(std::move(unit));
+        finalize_audit(scanner, root, scope, supplied, full_census);
     } catch (const std::exception& e) {
         result.findings.push_back({"incomplete-evidence", {}, {}, e.what(), 0, 0});
     }

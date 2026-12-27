@@ -18,7 +18,7 @@ BoardCcResult check_board_sheet_cc(const CircuitSheetIr& c,const SchematicRouteP
     auto node=[&](double x,double y)->Node&{const auto k=geom_key(x,y);auto [it,fresh]=nodes.emplace(k,Node{});
         if(fresh)it->second.geometry={k.first,k.second,py_round(x,4),py_round(y,4)};return it->second;};
     std::map<Pin,std::vector<std::pair<double,double>>> tips;
-    for(const auto& part:p.parts)for(const auto& pin:resolve(part.lib_id).pins){
+    for(const auto& part:p.parts)for(const auto& pin:part_pins(resolve(part.lib_id),part)){
         const auto xy=pin_page_position(pin,part.x,part.y,part.rotation);const Pin key{part.ref,pin.number};
         node(xy.first,xy.second).pins.insert(key);tips[key].push_back(xy);}
     for(const auto& pw:p.powers)node(pw.x,pw.y).names.insert(pw.net_name());

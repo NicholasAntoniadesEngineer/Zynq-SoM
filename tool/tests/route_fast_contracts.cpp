@@ -4125,6 +4125,21 @@ void three_adjacent_same_net_ic_pins_bridge_all_gaps() {
     const auto stub_tip_of = [&](Point pin) -> std::optional<Point> {
         Point cur = pin;
         Point prev = pin;
+        bool started = false;
+        for (const Item& it : routed) {
+            if (it.kind != ItemKind::track || it.net != vin_pd || it.first != 0 || it.shape.count < 2) continue;
+            const Point a = it.shape.core[0], b = it.shape.core[1];
+            if (a.x != pin.x || b.x != pin.x || a.y == b.y) continue;
+            const Point lo = a.y > b.y ? a : b;
+            const Point hi = a.y > b.y ? b : a;
+            if (lo.y <= pin.y && lo.y >= pin.y - pad_h1 / 2 && hi.y < pin.y - pad_h1 / 2) {
+                prev = lo;
+                cur = hi;
+                started = true;
+                break;
+            }
+        }
+        if (!started) return std::nullopt;
         for (std::size_t hops = 0; hops < 4; ++hops) {
             std::optional<Point> next_pt;
             for (const Item& it : routed) {

@@ -109,6 +109,8 @@ PerfConfig& stored_perf_config() {
 }
 
 thread_local std::optional<std::uint64_t> current_route_seed;
+std::atomic<std::size_t> g_active_extra_slots{0};
+std::atomic<std::size_t> g_thread_budget_override{0};
 
 std::size_t resolve_stage_workers(const PerfConfig& config, std::size_t stage_threads, std::size_t requested_threads) {
     const std::size_t cap = std::max<std::size_t>(1, std::min(config.runtime.max_threads, stage_threads));
@@ -128,6 +130,62 @@ ScopedRouteSeed::~ScopedRouteSeed() {
 
 std::optional<std::uint64_t> active_route_seed() {
     return current_route_seed;
+}
+
+ScopedWorkerSlot::ScopedWorkerSlot(std::atomic<std::size_t>* counter) noexcept
+    : counter_(counter) {}
+
+ScopedWorkerSlot::ScopedWorkerSlot(ScopedWorkerSlot&& other) noexcept
+    : counter_(other.counter_) {
+    other.counter_ = nullptr;
+}
+
+ScopedWorkerSlot& ScopedWorkerSlot::operator=(ScopedWorkerSlot&& other) noexcept {
+    if (this != &other) {
+        release();
+        counter_ = other.counter_;
+        other.counter_ = nullptr;
+    }
+    return *this;
+}
+
+ScopedWorkerSlot::~ScopedWorkerSlot() {
+    release();
+}
+
+void ScopedWorkerSlot::release() noexcept {
+    if (counter_ != nullptr) {
+        counter_->fetch_sub(1, std::memory_order_acq_rel);
+        counter_ = nullptr;
+    }
+}
+
+ScopedThreadBudget::ScopedThreadBudget(std::size_t max_threads)
+    : previous_(g_thread_budget_override.exchange(
+          std::max<std::size_t>(1, max_threads), std::memory_order_acq_rel)) {}
+
+ScopedThreadBudget::~ScopedThreadBudget() {
+    g_thread_budget_override.store(previous_, std::memory_order_release);
+}
+
+std::size_t active_thread_budget() noexcept {
+    const std::size_t ov = g_thread_budget_override.load(std::memory_order_acquire);
+    if (ov > 0) return ov;
+    return std::max<std::size_t>(1, active_perf_config().runtime.max_threads);
+}
+
+ScopedWorkerSlot try_acquire_worker_slot() noexcept {
+    const std::size_t budget = std::max<std::size_t>(1, active_thread_budget());
+    const std::size_t cap = budget - 1;
+    if (cap == 0) return {};
+    std::size_t cur = g_active_extra_slots.load(std::memory_order_relaxed);
+    while (cur < cap) {
+        if (g_active_extra_slots.compare_exchange_weak(
+                cur, cur + 1, std::memory_order_acq_rel, std::memory_order_relaxed)) {
+            return ScopedWorkerSlot(&g_active_extra_slots);
+        }
+    }
+    return {};
 }
 
 std::size_t PerfConfig::clamp_threads(std::size_t requested) const {

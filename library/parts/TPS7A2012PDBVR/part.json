@@ -1,0 +1,46 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TPS7A2012PDBVR",
+  "safe_name": "TPS7A2012PDBVR",
+  "lcsc": "C2864597",
+  "description": "TPS7A2012PDBVR (SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BR)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BR",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2864597.pdf",
+  "product_url": "",
+  "lib_id": "TPS7A2012PDBVR:TPS7A2012PDBVR",
+  "footprint": "TPS7A2012PDBVR:TPS7A2012PDBVR",
+  "models_3d": [
+    "TPS7A2012PDBVR.wrl",
+    "TPS7A2012PDBVR.step"
+  ],
+  "pins": [
+    {
+      "num": "5",
+      "name": "OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "N/C",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "EN",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "IN",
+      "etype": "passive"
+    }
+  ]
+}

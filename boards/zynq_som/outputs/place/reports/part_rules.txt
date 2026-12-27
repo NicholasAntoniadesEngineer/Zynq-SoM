@@ -1,0 +1,67 @@
+schgen per-part rule engine (ratings vs netlist usage)
+==============================================================================
+
+enforced: CAP_VOLTAGE (MLCC 2x / C0G 1.5x / elec 1.5x rail), IC_VIN (abs-max >= input rail). advisory: RES_POWER (2x).
+enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x continuous x re-rating at 50 C ambient), FUSE_VOLTAGE (rating >= highest rail on its pins).
+16 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
+
+UNSPEC — reported, NOT failing (55):
+  ? som_j1:J1 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
+  ? som_j2:J2 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
+  ? som_j3:J3 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
+  ? us_ddr4_ctrl:C1 (4.7u, LCSC C23733) — no ratings row
+  ? us_ddr4_ctrl:C9 (22u, LCSC C361061) — no ratings row
+  ? us_ddr4_hi:C1 (4.7u, LCSC C23733) — no ratings row
+  ? us_ddr4_hi:C14 (10n) — cap rail unresolved
+  ? us_ddr4_lo:C1 (4.7u, LCSC C23733) — no ratings row
+  ? us_ddr4_term:C7 (4.7u, LCSC C23733) — no ratings row
+  ? us_emmc:C3 (4.7u, LCSC C23733) — no ratings row
+  ? us_emmc:C7 (4.7u, LCSC C23733) — no ratings row
+  ? us_eth_phy:C1 (4.7u, LCSC C23733) — no ratings row
+  ? us_eth_phy:C14 (16p) — cap rail unresolved
+  ? us_eth_phy:C15 (16p) — cap rail unresolved
+  ? us_eth_phy:C8 (4.7u, LCSC C23733) — no ratings row
+  ? us_eth_phy:L1 (2.2uH, LCSC C42455275) — no ratings row
+  ? us_eth_phy:R2 (2.49k, LCSC C25884) — no ratings row
+  ? us_eth_phy:Y1 (25MHz, LCSC C255883) — no ratings row
+  ? us_gtr_bank505:C1 (4.7u, LCSC C23733) — no ratings row
+  ? us_gtr_bank505:C4 (4.7u, LCSC C23733) — no ratings row
+  ? us_gtr_bank505:R1 (499R, LCSC C4125) — no ratings row
+  ? us_gtr_bank505:R6 (12k, LCSC C25752) — no ratings row
+  ? us_gtr_bank505:R7 (22k, LCSC C25768) — no ratings row
+  ? us_gtr_clkgen:C1 (16p) — cap rail unresolved
+  ? us_gtr_clkgen:C2 (16p) — cap rail unresolved
+  ? us_gtr_clkgen:Y1 (25MHz, LCSC C255883) — no ratings row
+  ? us_pl_banks_hd:C1 (4.7u, LCSC C23733) — no ratings row
+  ? us_pl_banks_hd:C11 (22u, LCSC C361061) — no ratings row
+  ? us_pl_banks_hd:C4 (4.7u, LCSC C23733) — no ratings row
+  ? us_pl_banks_hd:C9 (4.7u, LCSC C23733) — no ratings row
+  ? us_pl_banks_hd:L1 (0.47uH, LCSC C88530) — no ratings row
+  ? us_pl_banks_hd:R2 (22k, LCSC C25768) — no ratings row
+  ? us_pl_banks_hp:C3 (4.7u, LCSC C23733) — no ratings row
+  ? us_pl_banks_hp:C7 (4.7u, LCSC C23733) — no ratings row
+  ? us_pl_core_pwr:C1 (22u, LCSC C361061) — no ratings row
+  ? us_pl_core_pwr:C10 (4.7u, LCSC C23733) — no ratings row
+  ? us_pl_core_pwr:C14 (4.7u, LCSC C23733) — no ratings row
+  ? us_pl_core_pwr:C3 (4.7u, LCSC C23733) — no ratings row
+  ? us_pl_core_pwr:C4 (4.7u, LCSC C23733) — no ratings row
+  ? us_power_buck_1v2:C2 (22u, LCSC C361061) — no ratings row
+  ? us_power_buck_1v2:C5 (4.7u, LCSC C23733) — no ratings row
+  ? us_power_buck_1v2:L1 (0.47uH, LCSC C88530) — no ratings row
+  ? us_power_buck_1v8:C1 (4.7u, LCSC C23733) — no ratings row
+  ? us_power_buck_1v8:C3 (22u, LCSC C361061) — no ratings row
+  ? us_power_buck_1v8:L1 (0.47uH, LCSC C88530) — no ratings row
+  ? us_power_core_0v85:C1 (22u, LCSC C361061) — no ratings row
+  ? us_power_core_0v85:C4 (22u, LCSC C361061) — no ratings row
+  ? us_power_core_0v85:L1 (0.47uH, LCSC C88530) — no ratings row
+  ? us_power_core_0v85:R2 (24k, LCSC C25769) — no ratings row
+  ? us_stm32_sc:C1 (4.7u, LCSC C23733) — no ratings row
+  ? us_usb_phy:C10 (12p, LCSC C1547) — no ratings row
+  ? us_usb_phy:C2 (1u, LCSC C52923) — no ratings row
+  ? us_usb_phy:C9 (12p, LCSC C1547) — no ratings row
+  ? us_usb_phy:R2 (8.06k, LCSC C25923) — no ratings row
+  ? us_zynq_ps_pwr:C1 (4.7u, LCSC C23733) — no ratings row
+
+errors: none
+
+PART RULES: PASS (16 checks, 0 findings, 55 unspeced, 0 waived)

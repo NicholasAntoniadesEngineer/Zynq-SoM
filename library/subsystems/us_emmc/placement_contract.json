@@ -1,0 +1,121 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_emmc",
+  "sheet": "us_emmc",
+  "citations": [
+    "Samsung KLM8G1GETF-B041 eMMC 5.1 FBGA-153 Datasheet"
+  ],
+  "roles": {
+    "U1": "emmc_fbga",
+    "C1": "vddi_bulk",
+    "C3": "vcc_bulk",
+    "C5": "vcc_hf",
+    "C7": "vccq_bulk",
+    "C9": "vccq_hf",
+    "R11": "ds_pulldown",
+    "R1": "bus_pullup",
+    "R9": "bus_pullup"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "C2"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "KLM8G1GETF internal regulator VDDI 2.2uF+100nF close to ball C2 (3.18mm FBGA inset)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "E6",
+        "F5",
+        "J10",
+        "K9"
+      ],
+      "members": [
+        "C5"
+      ],
+      "max_mm": 7.5,
+      "basis": "KLM8G1GETF VCC +3V3_SOM 100nF HF caps close to inner balls E6/F5/J10/K9 (4.67mm FBGA inset, B.Cu allowed)|judgment:7.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "E6",
+        "F5",
+        "J10",
+        "K9"
+      ],
+      "members": [
+        "C3"
+      ],
+      "max_mm": 8.5,
+      "basis": "KLM8G1GETF VCC +3V3_SOM bulk caps near inner balls E6/F5/J10/K9 (B.Cu allowed)|judgment:8.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "C6",
+        "M4",
+        "N4",
+        "P3",
+        "P5"
+      ],
+      "members": [
+        "C9"
+      ],
+      "max_mm": 6.5,
+      "basis": "KLM8G1GETF VCCQ +1V8 100nF HF caps close to balls C6/M4/N4/P3/P5 (3.42mm FBGA inset, B.Cu allowed)|judgment:6.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "C6",
+        "M4",
+        "N4",
+        "P3",
+        "P5"
+      ],
+      "members": [
+        "C7"
+      ],
+      "max_mm": 7.5,
+      "basis": "KLM8G1GETF VCCQ +1V8 bulk caps near balls C6/M4/N4/P3/P5 (B.Cu allowed)|judgment:7.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "H5"
+      ],
+      "members": [
+        "R11"
+      ],
+      "max_mm": 7.5,
+      "basis": "eMMC 5.1 HS400/HS200 Data Strobe 10k pulldown close to inner ball H5 (4.67mm FBGA inset, B.Cu allowed)|judgment:7.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "R1",
+        "R9"
+      ],
+      "max_mm": 8.0,
+      "basis": "eMMC DATA0..7/CMD/RST_N 10k pullups compactly grouped at eMMC edge (B.Cu allowed)|judgment:8.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ]
+}

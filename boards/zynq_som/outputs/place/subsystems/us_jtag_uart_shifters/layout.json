@@ -1,0 +1,1 @@
+{"schema":"schgen.subsystem-layout/1","name":"us_jtag_uart_shifters","serves":[{"part":"R1","role":"pull","pin":"U1.12"},{"part":"C1","role":"bypass","pin":"U1.1"},{"part":"C2","role":"bypass","pin":"U1.11"},{"part":"R5","role":"pull","pin":"U2.4"},{"part":"R2","role":"pull","pin":"U1.10"}],"free":[]}

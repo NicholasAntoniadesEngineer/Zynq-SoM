@@ -1,0 +1,599 @@
+(footprint
+	"USB3320C-EZK-TR"
+	(version 20260206)
+	(generator "schgen_part_gen")
+	(generator_version "1.0")
+	(layer "F.Cu")
+	(descr
+		"QFN-32_L5.0-W5.0-P0.50-BL-EP3.4 — USB3320C-EZK-TR (QFN-32_L5.0-W5.0-P0.50-BL-EP3.4) (EasyEDA/LCSC C132156, faithful conversion)"
+	)
+	(tags "USB ICs")
+	(attr smd)
+	(property
+		"Reference"
+		"REF**"
+		(at 0 -4.4 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Value"
+		"USB3320C-EZK-TR"
+		(at 0 4.4 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Datasheet"
+		"https://www.lcsc.com/datasheet/C132156.pdf"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Description"
+		"USB3320C-EZK-TR (QFN-32_L5.0-W5.0-P0.50-BL-EP3.4)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"LCSC"
+		"C132156"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text
+		user
+		"${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_circle
+		(center -2.0321 2.6669)
+		(end -1.9048 2.6669)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(fill none)
+		(layer "Cmts.User")
+	)
+	(fp_line
+		(start -2.5001 2.5)
+		(end -2.5001 -2.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -2.5001 -2.5)
+		(end 2.4999 -2.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start 2.4999 -2.5)
+		(end 2.4999 2.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start 2.4999 2.5)
+		(end -2.5001 2.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -3.05 -3.06)
+		(end 3.05 -3.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 3.05 -3.06)
+		(end 3.05 3.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 3.05 3.06)
+		(end -3.05 3.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -3.05 3.06)
+		(end -3.05 -3.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_circle
+		(center -1.7781 3.3019)
+		(end -1.6508 3.3019)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(fill none)
+		(layer "F.SilkS")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at 0 0.0003 90)
+		(size 3.399993 3.399993)
+		(layers "F.Cu" "F.Mask")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at 1.1333 -1.133 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at 0 -1.133 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at -1.1333 -1.133 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at 1.1333 0.0003 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at 0 0.0003 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at -1.1333 0.0003 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at 1.1333 1.1336 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at 0 1.1336 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"33"
+		smd
+		rect
+		(at -1.1333 1.1336 90)
+		(size 0.8779 0.8779)
+		(layers "F.Paste")
+	)
+	(pad
+		"1"
+		smd
+		oval
+		(at -1.7498 2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"2"
+		smd
+		oval
+		(at -1.25 2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"3"
+		smd
+		oval
+		(at -0.7498 2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"4"
+		smd
+		oval
+		(at -0.2499 2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"5"
+		smd
+		oval
+		(at 0.2502 2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"6"
+		smd
+		oval
+		(at 0.7501 2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"7"
+		smd
+		oval
+		(at 1.2502 2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"8"
+		smd
+		oval
+		(at 1.7501 2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"9"
+		smd
+		oval
+		(at 2.45 1.75 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"10"
+		smd
+		oval
+		(at 2.45 1.2502 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"11"
+		smd
+		oval
+		(at 2.45 0.75 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"12"
+		smd
+		oval
+		(at 2.45 0.2502 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"13"
+		smd
+		oval
+		(at 2.45 -0.2499 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"14"
+		smd
+		oval
+		(at 2.45 -0.7498 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"15"
+		smd
+		oval
+		(at 2.45 -1.25 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"16"
+		smd
+		oval
+		(at 2.45 -1.7498 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"17"
+		smd
+		oval
+		(at 1.7501 -2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"18"
+		smd
+		oval
+		(at 1.2502 -2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"19"
+		smd
+		oval
+		(at 0.7501 -2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"20"
+		smd
+		oval
+		(at 0.2502 -2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"21"
+		smd
+		oval
+		(at -0.2499 -2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"22"
+		smd
+		oval
+		(at -0.7498 -2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"23"
+		smd
+		oval
+		(at -1.25 -2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"24"
+		smd
+		oval
+		(at -1.7498 -2.45 90)
+		(size 0.68 0.28)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"25"
+		smd
+		oval
+		(at -2.45 -1.7498 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"26"
+		smd
+		oval
+		(at -2.45 -1.25 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"27"
+		smd
+		oval
+		(at -2.45 -0.7498 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"28"
+		smd
+		oval
+		(at -2.45 -0.2499 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"29"
+		smd
+		oval
+		(at -2.45 0.2502 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"30"
+		smd
+		oval
+		(at -2.45 0.75 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"31"
+		smd
+		oval
+		(at -2.45 1.2502 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"32"
+		smd
+		oval
+		(at -2.45 1.75 90)
+		(size 0.28 0.68)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(fp_line
+		(start -2.6 -2.2)
+		(end -2.6 -2.6)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -2.2 -2.6)
+		(end -2.6 -2.6)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -2.6 2.2)
+		(end -2.6 2.6)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -2.2 2.6)
+		(end -2.6 2.6)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 2.6 -2.2)
+		(end 2.6 -2.6)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 2.2 -2.6)
+		(end 2.6 -2.6)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 2.6 2.2)
+		(end 2.6 2.6)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 2.2 2.6)
+		(end 2.6 2.6)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(model
+		"${KIPRJMOD}/../parts/USB3320C-EZK-TR/USB3320C-EZK-TR.wrl"
+		(offset
+			(xyz -0.02 -0.01 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 270)
+		)
+	)
+)

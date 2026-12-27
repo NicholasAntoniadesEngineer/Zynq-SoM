@@ -93,12 +93,18 @@ static bool lane_should_be_active(const DriverContext& ctx, std::size_t lane_idx
 }
 
 void rebuild_active_lanes(DriverContext& ctx) {
+    bool changed = ctx.lane_active.size() != ctx.all_lanes.size();
+    if (changed) ctx.lane_active.assign(ctx.all_lanes.size(), 0);
     ctx.active_lanes.clear();
     for (std::size_t i = 0; i < ctx.all_lanes.size(); ++i) {
         const char act = lane_should_be_active(ctx, i) ? 1 : 0;
-        ctx.lane_active[i] = act;
+        if (act != ctx.lane_active[i]) {
+            ctx.lane_active[i] = act;
+            changed = true;
+        }
         if (act) ctx.active_lanes.push_back(ctx.all_lanes[i]);
     }
+    if (changed) ++ctx.lanes_epoch;
     ctx.lanes_dirty = false;
 }
 
@@ -116,6 +122,7 @@ void refresh_lanes_for(DriverContext& ctx, std::size_t s_idx) {
         ctx.active_lanes.clear();
         for (std::size_t i = 0; i < ctx.all_lanes.size(); ++i)
             if (ctx.lane_active[i]) ctx.active_lanes.push_back(ctx.all_lanes[i]);
+        ++ctx.lanes_epoch;
     }
 }
 
@@ -136,14 +143,17 @@ void init_active_lanes(DriverContext& ctx, const std::vector<Lane>& source_lanes
         }
     }
     ctx.lane_active.assign(ctx.all_lanes.size(), 0);
+    ++ctx.lanes_epoch;
     rebuild_active_lanes(ctx);
 }
 
-void route_with_lanes(DriverContext& ctx, const RunSetup& base, State& state, bool senses_only, bool multi_via_only) {
+void route_with_lanes(DriverContext& ctx, const RunSetup& base, State& state, bool senses_only,
+                      bool multi_via_only, ClearDeadCache* clear_dead) {
     if (ctx.lanes_dirty) rebuild_active_lanes(ctx);
     RunSetup live = base;
     live.search.lanes = ctx.active_lanes;
-    route_state(ctx.world, live, state, ctx.fixed, ctx.report.opened, senses_only, multi_via_only);
+    route_state(ctx.world, live, state, ctx.fixed, ctx.report.opened, senses_only, multi_via_only,
+                clear_dead, ctx.lanes_epoch);
     if (!ctx.states.empty() && &state >= ctx.states.data() && &state < ctx.states.data() + ctx.states.size())
         refresh_lanes_for(ctx, static_cast<std::size_t>(&state - ctx.states.data()));
     else

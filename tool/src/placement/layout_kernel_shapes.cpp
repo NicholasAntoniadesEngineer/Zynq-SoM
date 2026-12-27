@@ -5,7 +5,72 @@ namespace {
 
 constexpr NamedConstant pad_mask_dam_nm{"pad_mask_dam_nm", 120000, "nm", "policy",
     "minimum solder-mask dam standoff preserved between a flanked SMD pad and its inward fanout via seat"};
-[[maybe_unused]] constexpr std::array layout_kernel_shapes_registry{pad_mask_dam_nm};
+constexpr NamedConstant bga_min_pads{"bga_min_pads", 16, "pads", "physical",
+    "minimum single-layer surface-mount pad count for a two-dimensional array footprint"};
+constexpr NamedConstant bga_max_pitch_nm{"bga_max_pitch_nm", 850000, "nm", "physical",
+    "maximum modal nearest-neighbor pad pitch identifying fine-pitch array footprints requiring opposite-face via-shadow clearance"};
+constexpr NamedConstant bga_max_interior_pad_nm{"bga_max_interior_pad_nm", 1000000, "nm", "physical",
+    "maximum pad span for an interior array pad distinguishing array balls from large thermal pads"};
+constexpr NamedConstant bga_min_interior_names{"bga_min_interior_names", 4, "pads", "physical",
+    "minimum distinct interior pad names inside the outer perimeter ring confirming a two-dimensional array"};
+constexpr NamedConstant bga_perimeter_inset_factor{"bga_perimeter_inset_factor", 0.5, "ratio", "physical",
+    "fraction of modal pad pitch inset from outer pad-center bounds defining the interior array ring"};
+constexpr NamedConstant bga_pitch_cluster_tol_nm{"bga_pitch_cluster_tol_nm", 20000, "nm", "policy",
+    "distance tolerance grouping nearest-neighbor pad pitches when finding the modal array pitch"};
+constexpr NamedConstant bga_coincident_pad_eps_nm{"bga_coincident_pad_eps_nm", 1000, "nm", "policy",
+    "minimum center separation ignoring coincident duplicate pads during nearest-neighbor pitch scan"};
+[[maybe_unused]] constexpr std::array layout_kernel_shapes_registry{
+    pad_mask_dam_nm, bga_min_pads, bga_max_pitch_nm, bga_max_interior_pad_nm,
+    bga_min_interior_names, bga_perimeter_inset_factor, bga_pitch_cluster_tol_nm,
+    bga_coincident_pad_eps_nm};
+
+struct SmdPadNm {
+    std::string_view name;
+    double cx = 0.0;
+    double cy = 0.0;
+    double span = 0.0;
+};
+
+double modal_variant_pitch_nm(std::vector<SmdPadNm>& pads) {
+    std::sort(pads.begin(), pads.end(), [](const SmdPadNm& a, const SmdPadNm& b) {
+        return a.cx != b.cx ? a.cx < b.cx : a.cy < b.cy;
+    });
+    const double eps = bga_coincident_pad_eps_nm.value;
+    const double eps2 = eps * eps;
+    std::vector<double> dists;
+    dists.reserve(pads.size());
+    for (std::size_t i = 0; i < pads.size(); ++i) {
+        double best2 = std::numeric_limits<double>::infinity();
+        for (std::size_t j = i + 1; j < pads.size(); ++j) {
+            const double dx = pads[j].cx - pads[i].cx;
+            if (dx * dx >= best2) break;
+            const double dy = pads[j].cy - pads[i].cy;
+            const double d2 = dx * dx + dy * dy;
+            if (d2 > eps2 && d2 < best2) best2 = d2;
+        }
+        for (std::size_t j = i; j > 0; --j) {
+            const double dx = pads[i].cx - pads[j - 1].cx;
+            if (dx * dx >= best2) break;
+            const double dy = pads[i].cy - pads[j - 1].cy;
+            const double d2 = dx * dx + dy * dy;
+            if (d2 > eps2 && d2 < best2) best2 = d2;
+        }
+        if (std::isfinite(best2)) dists.push_back(std::sqrt(best2));
+    }
+    if (dists.empty()) return 0.0;
+    std::sort(dists.begin(), dists.end());
+    const double tol = bga_pitch_cluster_tol_nm.value;
+    std::size_t best_start = 0, best_len = 0, left = 0;
+    for (std::size_t right = 0; right < dists.size(); ++right) {
+        while (dists[right] - dists[left] > tol) ++left;
+        const std::size_t len = right - left + 1;
+        if (len > best_len) {
+            best_len = len;
+            best_start = left;
+        }
+    }
+    return dists[best_start + best_len / 2];
+}
 
 bool same_lands(const std::vector<KernelDetail::Land>& x, const std::vector<KernelDetail::Land>& y) {
     if (x.size() != y.size()) return false;
@@ -221,6 +286,45 @@ KernelDetail::ExitPad analyze_exit_pad(const Variant& variant, const Rules& rule
 
 namespace detail {
 
+bool variant_is_true_2d_bga(const Variant& variant) {
+    if (static_cast<double>(variant.pads.size()) < bga_min_pads.value) return false;
+    std::vector<SmdPadNm> pads;
+    pads.reserve(variant.pads.size());
+    for (const PadShape& pad : variant.pads) {
+        if (pad.through) return false;
+        if (pad.name.empty()) continue;
+        const Box copper = pad.copper();
+        pads.push_back({pad.name, static_cast<double>(pad.centre.x), static_cast<double>(pad.centre.y),
+                        static_cast<double>(std::max(copper.width(), copper.height()))});
+    }
+    if (static_cast<double>(pads.size()) < bga_min_pads.value) return false;
+    double x0 = pads.front().cx, x1 = x0, y0 = pads.front().cy, y1 = y0;
+    for (const SmdPadNm& p : pads) {
+        x0 = std::min(x0, p.cx);
+        x1 = std::max(x1, p.cx);
+        y0 = std::min(y0, p.cy);
+        y1 = std::max(y1, p.cy);
+    }
+    std::size_t raw_interior = 0;
+    for (const SmdPadNm& p : pads) {
+        if (p.span <= bga_max_interior_pad_nm.value && p.cx > x0 && p.cx < x1 && p.cy > y0 && p.cy < y1)
+            ++raw_interior;
+    }
+    if (static_cast<double>(raw_interior) < bga_min_interior_names.value) return false;
+    const double pitch = modal_variant_pitch_nm(pads);
+    if (pitch <= bga_coincident_pad_eps_nm.value || pitch > bga_max_pitch_nm.value) return false;
+    const double inset = bga_perimeter_inset_factor.value * pitch;
+    std::vector<std::string_view> interior_names;
+    for (const SmdPadNm& p : pads) {
+        if (p.span <= bga_max_interior_pad_nm.value &&
+            p.cx > x0 + inset && p.cx < x1 - inset && p.cy > y0 + inset && p.cy < y1 - inset)
+            interior_names.push_back(p.name);
+    }
+    std::sort(interior_names.begin(), interior_names.end());
+    interior_names.erase(std::unique(interior_names.begin(), interior_names.end()), interior_names.end());
+    return static_cast<double>(interior_names.size()) >= bga_min_interior_names.value;
+}
+
 bool via_site_clears_seat(const Point& site, const Disc& seat, Nm pad_clear, Nm hole_clear) {
     const Box site_box{site.x, site.y, site.x, site.y};
     if (!gap_at_least(site_box, seat, pad_clear)) return false;
@@ -365,15 +469,22 @@ Kernel::Shape Kernel::shape_of(std::size_t part, const Pose& pose) const {
 }
 
 const Kernel::ProtoShape& Kernel::proto_of(std::size_t part, Face face, Turn turn) const {
-    ProtoShape& proto = proto_shapes_[part][face == Face::top ? 0 : 1][static_cast<std::size_t>(turn)];
-    if (!proto.ready) {
-        fill_shape_exact(part, Pose{Point{0, 0}, turn, face}, proto.shape);
-        proto.has_odd_exit = has_odd_exit_pad(problem_, *index_, part, face, proto.shape);
-        proto.has_odd_plug = has_odd_plug_path(problem_.parts[part], face, turn, proto.shape.gate);
-        compute_proto_bounds(proto);
-        proto.ready = true;
+    const std::size_t slot_idx =
+        (part * 2 + (face == Face::top ? std::size_t{0} : std::size_t{1})) * static_cast<std::size_t>(turn_count) +
+        static_cast<std::size_t>(turn);
+    ProtoSlot& slot = proto_cache_->slots[slot_idx];
+    if (!slot.ready.load(std::memory_order_acquire)) {
+        std::lock_guard<std::mutex> lock(proto_cache_->mu);
+        if (!slot.ready.load(std::memory_order_relaxed)) {
+            ProtoShape& proto = slot.proto;
+            fill_shape_exact(part, Pose{Point{0, 0}, turn, face}, proto.shape);
+            proto.has_odd_exit = has_odd_exit_pad(problem_, *index_, part, face, proto.shape);
+            proto.has_odd_plug = has_odd_plug_path(problem_.parts[part], face, turn, proto.shape.gate);
+            compute_proto_bounds(proto);
+            slot.ready.store(true, std::memory_order_release);
+        }
     }
-    return proto;
+    return slot.proto;
 }
 
 void Kernel::fill_shape_exact(std::size_t part, const Pose& pose, Shape& shape) const {

@@ -134,8 +134,32 @@ std::string float_text(double value) {
 }
 std::string point_text(const Point& point) { return "(" + float_text(point.first) + ", " + float_text(point.second) + ")"; }
 
-void walk_pins(const Sexpr& block, std::vector<SymbolPin>& pins) {
-    for (const auto& sub : items(block)) if (tagged(sub, "symbol")) walk_pins(sub, pins);
+struct LibPins {
+    std::vector<SymbolPin> all;
+    std::vector<SymbolPin> common;
+    std::map<int, std::vector<SymbolPin>> by_unit;
+};
+
+bool parse_unit_suffix(const std::string& name, int& unit, int& style) {
+    const auto last = name.rfind('_');
+    if (last == std::string::npos || last == 0) return false;
+    const auto prev = name.rfind('_', last - 1);
+    if (prev == std::string::npos) return false;
+    const auto parse_part = [&](std::size_t b, std::size_t e, int& out) {
+        if (b >= e) return false;
+        const auto res = std::from_chars(name.data() + b, name.data() + e, out);
+        return res.ec == std::errc{} && res.ptr == name.data() + e && out >= 0;
+    };
+    return parse_part(prev + 1, last, unit) && parse_part(last + 1, name.size(), style);
+}
+
+void walk_pins(const Sexpr& block, LibPins& out, int cur_unit = 0, int cur_style = 1) {
+    for (const auto& sub : items(block)) {
+        if (!tagged(sub, "symbol")) continue;
+        int next_unit = cur_unit, next_style = cur_style;
+        if (items(sub).size() > 1) parse_unit_suffix(atom(at(sub, 1)), next_unit, next_style);
+        walk_pins(sub, out, next_unit, next_style);
+    }
     for (const auto& sub : items(block)) {
         if (!tagged(sub, "pin")) continue;
         SymbolPin pin;
@@ -143,8 +167,28 @@ void walk_pins(const Sexpr& block, std::vector<SymbolPin>& pins) {
             pin.x = number(at(*pos, 1)); pin.y = number(at(*pos, 2)); pin.rotation = rotation(*pos);
         }
         if (const auto* num = find(sub, "number"); num && items(*num).size() > 1) pin.number = atom(at(*num, 1));
-        pins.push_back(std::move(pin));
+        if (cur_style <= 1) {
+            if (cur_unit == 0) out.common.push_back(pin);
+            else out.by_unit[cur_unit].push_back(pin);
+        }
+        out.all.push_back(std::move(pin));
     }
+}
+
+std::vector<SymbolPin> unit_pins_of(const LibPins& lib, int unit) {
+    if (lib.by_unit.size() <= 1 && unit == 1) return lib.all;
+    const auto it = lib.by_unit.find(unit);
+    if (it == lib.by_unit.end()) return unit == 1 ? lib.all : lib.common;
+    std::vector<SymbolPin> merged = lib.common;
+    merged.insert(merged.end(), it->second.begin(), it->second.end());
+    return merged;
+}
+
+int instance_unit(const Sexpr& inst) {
+    const auto* u = find(inst, "unit");
+    if (!u || items(*u).size() < 2) return 1;
+    const int value = static_cast<int>(std::trunc(number(at(*u, 1))));
+    return value >= 1 ? value : 1;
 }
 }  // namespace
 
@@ -204,10 +248,10 @@ std::vector<std::string> emitted_nc_cheats(const CircuitSheetIr& circuit, std::s
             nc.push_back(rounded(number(at(*pos, 1)), number(at(*pos, 2))));
         }
         if (nc.empty()) return {};
-        std::map<std::string, std::vector<SymbolPin>> lib_pins;
+        std::map<std::string, LibPins> lib_pins;
         if (const auto* library = find(doc, "lib_symbols"))
             for (const auto& block : items(*library)) if (tagged(block, "symbol")) {
-                std::vector<SymbolPin> pins;
+                LibPins pins;
                 walk_pins(block, pins);
                 lib_pins[atom(at(block, 1))] = std::move(pins);
             }
@@ -219,12 +263,13 @@ std::vector<std::string> emitted_nc_cheats(const CircuitSheetIr& circuit, std::s
             if (!lid || !pos) continue;
             const auto ax = number(at(*pos, 1)), ay = number(at(*pos, 2));
             const auto rot = rotation(*pos);
+            const int unit = instance_unit(inst);
             std::string ref;
             for (const auto& prop : items(inst))
                 if (tagged(prop, "property") && items(prop).size() > 2 && atom(at(prop, 1)) == "Reference") {
                     ref = atom(at(prop, 2)); break;
                 }
-            for (const auto& pin : lib_pins[atom(at(*lid, 1))]) {
+            for (const auto& pin : unit_pins_of(lib_pins[atom(at(*lid, 1))], unit)) {
                 const auto [px, py] = pin_page_position(pin, ax, ay, rot);
                 pin_at[rounded(px, py)].emplace_back(ref, pin.number);
             }

@@ -4,6 +4,7 @@
 
 #include "schgen/layout_arrange.hpp"
 #include "schgen/layout_sink.hpp"
+#include "schgen/perf_config.hpp"
 
 #include <algorithm>
 #include <array>
@@ -82,6 +83,7 @@ private:
     bool unit_reserve_free(std::size_t unit) const;
     std::vector<Move> unit_poses(std::size_t unit) const;
     std::vector<Move> carried(std::size_t unit, Point by) const;
+    void carried_into(std::size_t unit, Point by, std::vector<Move>& out) const;
 
     bool reseat_tap(std::size_t part);
     std::vector<std::size_t> park_free_taps();
@@ -90,6 +92,8 @@ private:
     bool reseat_parked_taps(const std::vector<std::size_t>& parked_taps, const Snapshot& pre_fall);
     std::size_t fall(bool along_x);
 
+    bool move_part_from(std::size_t part, Point anchor, const std::vector<Point>& offsets, bool try_turns = false);
+    bool move_part_near_owner(std::size_t part, const std::vector<Point>& offsets);
     bool move_part(std::size_t part, const std::vector<Point>& offsets, bool try_turns = false);
     bool move_unit_translate(std::size_t unit, const std::vector<Point>& offsets);
     bool move_unit_rotate(std::size_t unit, const std::vector<Point>& offsets);
@@ -100,13 +104,16 @@ private:
                                                       bool try_turns = false);
     bool eject(std::size_t unit, std::size_t depth, std::vector<char>& busy, const std::vector<Point>& raw_offsets,
                std::size_t& budget);
+    bool eject_part_from(std::size_t part, Point anchor, std::size_t depth, std::vector<char>& busy,
+                         const std::vector<Point>& offsets, std::size_t& budget, bool try_turns = false);
+    bool eject_part_near_owner(std::size_t part, const std::vector<Point>& offsets);
     bool eject_part(std::size_t part, std::size_t depth, std::vector<char>& busy, const std::vector<Point>& offsets,
                     std::size_t& budget, bool try_turns = false);
 
     std::string pinned(std::size_t part, const std::vector<Point>& offsets);
     std::string named(const Violation& violation) const;
     bool try_free_breach(std::size_t part, const Violation& breach, const RingSet& ring_set, Attempt& attempt);
-    bool try_rehome_breach(std::size_t mover, Nm step);
+    bool try_rehome_breach(std::size_t mover, Nm step, const RingSet& ring_set);
     bool try_reseat_stub_breach(std::size_t part, const Violation& breach, Attempt& attempt);
     bool enqueue_part(std::size_t part, SettleQueue& queue) const;
     void settle_part(std::size_t part, const RingSet& ring_set, SettleQueue& queue, Attempt& attempt);

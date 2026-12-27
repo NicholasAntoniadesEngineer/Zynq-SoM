@@ -6,7 +6,7 @@ rule: every POWER/GROUND rail + key single-ended bus (i2c ports, sd_bus CMD/CLK,
 required nets (60):
   +1V8                   [rail     ] TP @ power:TP3
   +1V8_REG               [rail     ] WAIVED (power_mon): reg-side of RS4 — probe across the shunt (the +1V8 TP is the post-shunt/load side)
-  +2V5_VADJ              [rail     ] TP @ fmc:TP1
+  +1V8_VADJ              [rail     ] TP @ fmc:TP1
   +3V3                   [rail     ] TP @ power:TP2
   +3V3_AUX               [rail     ] TP @ board_aux:TP1
   +3V3_CAM               [rail     ] TP @ bringup_modules:TP4

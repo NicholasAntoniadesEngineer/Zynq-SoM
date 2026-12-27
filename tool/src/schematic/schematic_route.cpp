@@ -482,7 +482,7 @@ SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
     for (const auto& part : placement.parts) {
         check_range({part.x, part.y});
         const auto& symbol = symbols(part.lib_id);
-        for (const auto& pin : symbol.pins) {
+        for (const auto& pin : symbol_unit_pins(symbol, part.unit)) {
             const auto tip = pin_page_position(pin, part.x, part.y, part.rotation);
             const auto key = part.ref + "." + pin.number;
             const auto net = net_of_pin.find(key);

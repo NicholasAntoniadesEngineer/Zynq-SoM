@@ -1,0 +1,545 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_zynq_ps_pwr",
+  "title": "Zynq US+ PS Power, Boot Pulls & 33.3333 MHz Reference Clock",
+  "interface": [
+    "+0V85_CORE",
+    "+1V8",
+    "+1V2_PLL",
+    "GND",
+    "PS_I2C0_SCL",
+    "PS_I2C0_SDA",
+    "PS_MODE0",
+    "PS_MODE1",
+    "PS_MODE2",
+    "PS_MODE3",
+    "PS_PROG_B_PU",
+    "PS_INIT_B_PU",
+    "PS_DONE_PU",
+    "PS_REF_CLK",
+    "PS_SRST_B"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "XCZU2CG-1SFVC784E",
+      "unit": 5
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C10",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R6",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R7",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R8",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R9",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R10",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "Y1",
+      "part": "X1G0041710120",
+      "value": "33.3333MHz"
+    },
+    {
+      "ref": "R12",
+      "symbol": "Device:R",
+      "value": "22R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25092"
+      }
+    },
+    {
+      "ref": "C13",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R13",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+0V85_CORE",
+      "pins": [
+        "C1.1"
+      ]
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "R1.1",
+        "C7.1",
+        "R2.1",
+        "R3.1",
+        "R5.1",
+        "R8.1",
+        "R9.1",
+        "R10.1",
+        "Y1.4",
+        "R13.1",
+        "Y1.1"
+      ]
+    },
+    {
+      "name": "+1V2_PLL",
+      "pins": [
+        "C10.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.U12",
+        "U1.U13",
+        "U1.W7",
+        "U1.U21",
+        "U1.V20",
+        "U1.V21",
+        "U1.W21",
+        "U1.Y21",
+        "U1.T12",
+        "U1.R13",
+        "C1.2",
+        "C7.2",
+        "C10.2",
+        "R4.1",
+        "R6.1",
+        "R7.1",
+        "Y1.2",
+        "C13.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "PL_PUDC_B",
+      "pins": [
+        "U1.U7",
+        "R1.2"
+      ]
+    },
+    {
+      "name": "PS_I2C0_SCL",
+      "pins": [
+        "R2.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C0_SDA",
+      "pins": [
+        "R3.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MODE0",
+      "pins": [
+        "R4.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MODE1",
+      "pins": [
+        "R5.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MODE2",
+      "pins": [
+        "R6.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MODE3",
+      "pins": [
+        "R7.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_PROG_B_PU",
+      "pins": [
+        "R8.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_INIT_B_PU",
+      "pins": [
+        "R9.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_DONE_PU",
+      "pins": [
+        "R10.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_REF_CLK",
+      "pins": [
+        "R12.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "XO_33M_RAW",
+      "pins": [
+        "Y1.3",
+        "R12.1"
+      ]
+    },
+    {
+      "name": "PS_SRST_B",
+      "pins": [
+        "R13.2",
+        "C13.1"
+      ],
+      "class": "port"
+    }
+  ],
+  "unconnected": [
+    "U1.N1",
+    "U1.N2",
+    "U1.N3",
+    "U1.N4",
+    "U1.P1",
+    "U1.P2",
+    "U1.P4",
+    "U1.R3",
+    "U1.R4",
+    "U1.T1",
+    "U1.T2",
+    "U1.T4",
+    "U1.U3",
+    "U1.U4",
+    "U1.U5",
+    "U1.V1",
+    "U1.V2",
+    "U1.V4",
+    "U1.V5",
+    "U1.V6",
+    "U1.W3",
+    "U1.W4",
+    "U1.W5",
+    "U1.Y1",
+    "U1.Y2",
+    "U1.Y4",
+    "U1.Y5",
+    "U1.Y6"
+  ],
+  "ports": [
+    {
+      "net": "PS_PROG_B_PU",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_INIT_B_PU",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_DONE_PU",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_I2C0_SCL",
+      "kind": "i2c",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio",
+      "role": "scl",
+      "bus": "PS_I2C0"
+    },
+    {
+      "net": "PS_I2C0_SDA",
+      "kind": "i2c",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio",
+      "role": "sda",
+      "bus": "PS_I2C0"
+    },
+    {
+      "net": "PS_MODE0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_MODE1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_MODE2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_MODE3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_REF_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_SRST_B",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+0V85_CORE",
+      "amps": 0.45,
+      "note": "XCZU2CG PS LPD+FPD+DDR controller core XPE worst-case"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.1,
+      "note": "PS Banks 500-503 VCCO_PSIO + VCCPSAUX + VCCPSADC"
+    },
+    {
+      "rail": "+1V2_PLL",
+      "amps": 0.04,
+      "note": "VCCPSPLL + VCC_PSDDR_PLL low-noise PLL rails"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.005,
+      "note": "PS MIO/boot/config pull-up network"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.01,
+      "note": "X1G0041710120 33.3333 MHz XO"
+    }
+  ],
+  "waivers": [],
+  "purpose": [
+    {
+      "part": "R1",
+      "role": "pull",
+      "pin": "U1.U7"
+    },
+    {
+      "part": "C7",
+      "role": "bypass",
+      "pin": "R1.1"
+    },
+    {
+      "part": "R8",
+      "role": "pull",
+      "net": "PS_PROG_B_PU"
+    },
+    {
+      "part": "R9",
+      "role": "pull",
+      "net": "PS_INIT_B_PU"
+    },
+    {
+      "part": "R10",
+      "role": "pull",
+      "net": "PS_DONE_PU"
+    },
+    {
+      "part": "R12",
+      "role": "series",
+      "pin": "Y1.3"
+    },
+    {
+      "part": "R13",
+      "role": "pull",
+      "net": "PS_SRST_B"
+    },
+    {
+      "part": "C13",
+      "role": "filter",
+      "net": "PS_SRST_B"
+    }
+  ],
+  "free": [
+    {
+      "part": "C1",
+      "reason": "board-level Zynq PS +0V85_CORE decoupling capacitor on shared core rail"
+    },
+    {
+      "part": "C10",
+      "reason": "board-level Zynq PS +1V2_PLL decoupling capacitor on shared PLL rail"
+    },
+    {
+      "part": "R2",
+      "reason": "multi-drop PS I2C0 SCL bus pull-up resistor shared across Zynq, CDCI6214, and BMI323"
+    },
+    {
+      "part": "R3",
+      "reason": "multi-drop PS I2C0 SDA bus pull-up resistor shared across Zynq, CDCI6214, and BMI323"
+    },
+    {
+      "part": "R4",
+      "reason": "Zynq PS boot-mode strap pull resistor on shared PS_MODE0 net between Zynq and us_shifters_ctrl"
+    },
+    {
+      "part": "R5",
+      "reason": "Zynq PS boot-mode strap pull resistor on shared PS_MODE1 net between Zynq and us_shifters_ctrl"
+    },
+    {
+      "part": "R6",
+      "reason": "Zynq PS boot-mode strap pull resistor on shared PS_MODE2 net between Zynq and us_shifters_ctrl"
+    },
+    {
+      "part": "R7",
+      "reason": "Zynq PS boot-mode strap pull resistor on shared PS_MODE3 net between Zynq and us_shifters_ctrl"
+    }
+  ]
+}

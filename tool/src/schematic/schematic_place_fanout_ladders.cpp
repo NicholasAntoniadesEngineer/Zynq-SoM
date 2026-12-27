@@ -37,19 +37,32 @@ bool Engine::_stub_enclosing_taps(const Trunk& trunk, const std::vector<TrunkTap
     for (const auto& tap : taps) {
         const bool side = tap.side == "left" || tap.side == "right";
         const int sign = tap.side == "left" || tap.side == "top" ? -1 : 1;
-        const int rot = tap.side == "left" ? 180 : 0;
+        int rot = tap.side == "left" ? 180 : 0;
         Point end = tap.pin;
+        std::vector<Point> stub_path;
         bool seated = false;
-        for (int k = 0; k < TAP_STUB_STEPS && !seated; ++k) {
-            const double run = sp.port_run + 2 * U * k;
-            end = side ? Point{py_round(tap.pin.first + sign * run, 3), tap.pin.second}
-                       : Point{tap.pin.first, py_round(tap.pin.second + sign * run, 3)};
-            seated = _spot_free(llabel_box(trunk.net, end.first, end.second, rot), TAP_STUB_MARGIN)
-                && (side ? _corridor_free(tap.pin.second, tap.pin.first + sign * TAP_STUB_MARGIN, end.first, {trunk.net})
-                         : _corridor_clear_vert(tap.pin.first, tap.pin.second, end.second, trunk.net));
+        const auto try_seat = [&](double run, int cand_rot) {
+            const Point cand = side ? Point{py_round(tap.pin.first + sign * run, 3), tap.pin.second}
+                                    : Point{tap.pin.first, py_round(tap.pin.second + sign * run, 3)};
+            const bool ok = _spot_free(llabel_box(trunk.net, cand.first, cand.second, cand_rot), TAP_STUB_MARGIN)
+                && (side ? _corridor_free(tap.pin.second, tap.pin.first + sign * TAP_STUB_MARGIN, cand.first, {trunk.net})
+                         : _corridor_clear_vert(tap.pin.first, tap.pin.second, cand.second, trunk.net));
+            if (ok) { end = cand; rot = cand_rot; stub_path = {tap.pin, end}; seated = true; }
+            return ok;
+        };
+        for (int k = 0; k < TAP_STUB_STEPS && !seated; ++k) try_seat(sp.port_run + 2 * U * k, rot);
+        if (!seated && sp.refine) {
+            const std::array<int, 2> rots = side ? std::array<int, 2>{rot, rot} : std::array<int, 2>{0, 180};
+            for (int k = 1; k <= SEAT_SEARCH_STEPS && !seated; ++k) {
+                for (const int cand_rot : rots) if (try_seat(2 * U * k, cand_rot)) break;
+            }
+        }
+        if (!seated && sp.refine && !side) {
+            if (try_stub_same_net_tap(*this, trunk.net, tap.pin, sign)) continue;
+            seated = find_vert_l_stub_label(*this, trunk.net, tap.pin, sign, 1, TAP_STUB_MARGIN, end, rot, stub_path);
         }
         require(seated, "trunk " + trunk.net + ": no free seat for the label of a stubbed tap");
-        pl.plan(trunk.net, {tap.pin, end});
+        pl.plan(trunk.net, stub_path);
         llabel(trunk.net, end.first, end.second, rot);
     }
     _bridge(trunk.net);
@@ -170,13 +183,13 @@ double Engine::_free_drop_col(int sign, double start, double attach_y, double ty
         const std::string& ref, const std::string& name, const std::string& text_side) {
     const auto& p = part(ref);
     const auto& symbol = lib.get(p.lib_id);
-    const auto& attached = pin(symbol, _pin_of_net(ref, name));
+    const auto& attached = pin(symbol, _pin_of_net(ref, name), p.unit);
     const double off = attached.y != 0 ? std::fabs(attached.y) : std::fabs(attached.x);
     const double anchor_y = attach_y + off;
     double x = sign > 0 ? gceil(start) : gfloor(start);
     for (int i = 0; i < 160; ++i) {
-        const SchematicPlacedPart placed{ref, p.lib_id, p.value, x, anchor_y, 0, p.footprint, std::nullopt, std::nullopt};
-        std::vector<VisualBox> boxes{body_box_page(symbol, x, anchor_y, 0, "body", ref)};
+        const SchematicPlacedPart placed{ref, p.lib_id, p.value, x, anchor_y, 0, p.footprint, std::nullopt, std::nullopt, p.unit};
+        std::vector<VisualBox> boxes{body_box_page(symbol, x, anchor_y, 0, "body", ref, p.unit)};
         const auto pin_boxes = pin_text_boxes(symbol, placed);
         boxes.insert(boxes.end(), pin_boxes.begin(), pin_boxes.end());
         const auto [w, h] = text_wh(p.value);

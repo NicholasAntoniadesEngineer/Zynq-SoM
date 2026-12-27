@@ -22,8 +22,12 @@ Nm width_for(double amps, Nm copper, bool inner) {
 double via_amps(Nm hole) {
     const double mil = static_cast<double>(hole) / constants::mil_length.value;
     const auto& rows = constants::via_ratings;
-    if (mil < rows.front().hole.value)
+    if (mil < constants::via_hole_metric_min.value)
         throw RouteError("route: a via hole of " + std::to_string(mil) + " mil is smaller than any the via current table rates; its capacity is not known");
+    if (mil < rows.front().hole.value) {
+        const double share = (mil - constants::via_hole_metric_min.value) / (rows.front().hole.value - constants::via_hole_metric_min.value);
+        return constants::via_amps_metric_min.value + share * (rows.front().amps.value - constants::via_amps_metric_min.value);
+    }
     for (std::size_t row = 1; row < rows.size(); ++row)
         if (mil <= rows[row].hole.value) {
             const double share = (mil - rows[row - 1].hole.value) / (rows[row].hole.value - rows[row - 1].hole.value);

@@ -1,0 +1,143 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_pl_banks_hd",
+  "sheet": "us_pl_banks_hd",
+  "citations": [
+    "AMD/Xilinx UG583 HD Bank VCCO Decoupling",
+    "TI SLVSF12 (TPS62826DMQR 3A 2.2MHz DCS-Control buck)"
+  ],
+  "roles": {
+    "C4": "hd_vcco_hf",
+    "C1": "hd_vcco_bulk",
+    "C3": "hd_vcco_bulk",
+    "C6": "hd_vcco_bulk",
+    "U2": "buck_3v3",
+    "C9": "cin_3v3",
+    "C10": "cin_hf_3v3",
+    "L1": "ind_3v3",
+    "C11": "cout_3v3",
+    "C12": "cout_hf_3v3",
+    "R1": "fb_top_3v3",
+    "R2": "fb_bot_3v3",
+    "C13": "cff_3v3",
+    "R3": "pg_3v3"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "C4"
+      ],
+      "max_mm": 5.0,
+      "basis": "UG583 HD bank 470nF 0402 HF decoupling close to SFVC784 (B.Cu allowed)|judgment:5.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "C1",
+        "C3",
+        "C6"
+      ],
+      "max_mm": 8.0,
+      "basis": "UG583 HD bank 10uF/4.7uF bulk decoupling near SFVC784|judgment:8.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "6",
+        "4"
+      ],
+      "members": [
+        "C10"
+      ],
+      "max_mm": 2.5,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +3V3_SOM HF input cap tight to VIN(6)/GND(4)|judgment:2.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "6"
+      ],
+      "members": [
+        "C9"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +3V3_SOM bulk input cap close to VIN(6)|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "5"
+      ],
+      "members": [
+        "L1"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +3V3_SOM 0.47uH inductor tight to SW(5)|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "L1",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "C11",
+        "C12"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +3V3_SOM output caps adjacent to L3 output pad 2|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "3"
+      ],
+      "members": [
+        "R1",
+        "R2",
+        "C13"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "min_from": [
+        {
+          "part": "U2",
+          "pin": "5",
+          "min_mm": 1.0
+        },
+        {
+          "part": "L1",
+          "min_mm": 1.5
+        }
+      ],
+      "basis": "SLVSF12 TPS62826 +3V3_SOM FB/Cff close to FB(3) away from SW(5)/L3|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "R3"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "TPS62826 +3V3_SOM PG pullup near pin 2|judgment:6.0"
+    }
+  ],
+  "stage_order": [
+    "U2"
+  ]
+}

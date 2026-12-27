@@ -18,6 +18,25 @@ bool crosses_split(const Board& board, const Item& item) {
     return false;
 }
 
+bool crosses_split(const World& world, const Item& item) {
+    const Board& board = world.board();
+    if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net || !board.nets[static_cast<std::size_t>(item.net)].bound)
+        return false;
+    const Point from = item.shape.core[0], to = item.shape.core[1];
+    int before = world.ground_under(item.first, from);
+    const Box seg_box{std::min(from.x, to.x), std::min(from.y, to.y), std::max(from.x, to.x), std::max(from.y, to.y)};
+    if (before >= 0 && world.plane_box_uniform(item.first, seg_box, before)) return false;
+    const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(from, to) / constants::split_probe.value) + 1);
+    for (std::int64_t step = 1; step <= steps; ++step) {
+        const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
+        const int here = world.ground_under(item.first, at);
+        if (before > 0 && here == 0 ? !world.gap_holds(item.first, at, item.net) : before > 0 ? here != before : before < 0 && here < 0)
+            return true;
+        before = here;
+    }
+    return false;
+}
+
 Point centre_of(const Item& item) {
     const Box bound = item.shape.bound();
     return {(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};

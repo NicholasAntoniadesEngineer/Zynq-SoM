@@ -1,0 +1,42 @@
+test_points	order=sheet,ref
+ref	net	sheet	face	x	y
+TP1001	PS_POR_B	us_power_por	top	33.250	34.250
+TP1002	GND	us_power_por	top	41.325	33.275
+TP1005	+3V3_SC_EXT	us_power_por	top	22.500	3.000
+waived	order=net,sheet
+net	sheet	reason
++0V6_VREF	us_ddr4_ctrl	High-Z DDR4 VREFCA tracking +0V6_VTT; compact 50x42mm SoM; direct probing risks noise injection
++0V6_VTT	us_ddr4_ctrl	DDR4 VTT tracking rail on compact 50x42mm SoM; probeable at TPS51200 output cap C6
++0V85_CORE	us_power_core_0v85	Main +0V85_CORE buck rail on compact 50x42mm SoM; probeable at MP2147GD-Z output cap C4
++0V85_GTR	us_gtr_bank505	PS-GTR +0V85_GTR LDO rail on compact 50x42mm SoM; probeable at TPS74501 output cap
++1V2_DDR	us_power_buck_1v2	DDR4 +1V2 buck rail on compact 50x42mm SoM; probeable at TPS62826 output cap C3
++1V2_PLL	us_power_buck_1v2	PS +1V2_PLL LDO rail on compact 50x42mm SoM; probeable at TPS7A2012 output cap
++1V8	us_power_buck_1v8	Primary +1V8 buck rail on compact 50x42mm SoM; probeable at TPS62826 output cap C3
++1V8_EXT_SENSE	us_stm32_sc	Carrier +1V8 sense rail via DF40C J1; directly accessible on carrier board
++1V8_GTR	us_gtr_bank505	PS-GTR +1V8_GTR LDO rail on compact 50x42mm SoM; probeable at TPS7A2018 output cap
++1V8_HP64	us_pl_banks_hp	Switched HP Bank 64 rail on compact 50x42mm SoM; probeable at TPS22918 U1 output cap C3
++1V8_HP65	us_pl_banks_hp	Switched HP Bank 65 rail on compact 50x42mm SoM; probeable at TPS22918 U1 output cap C3
++1V8_VCCO34	us_shifters_ctrl	Carrier VCCO_34 OVP sense via DF40C J3; directly accessible on carrier board
++1V8_VCCO35	us_shifters_ctrl	Carrier VCCO_35 OVP sense via DF40C J3; directly accessible on carrier board
++2V5_VPP	us_ddr4_term	DDR4 +2V5_VPP LDO rail on compact 50x42mm SoM; probeable at TLV75725 output cap
++3V3_EXT_SENSE	us_stm32_sc	Carrier +3V3 sense rail via DF40C J1; directly accessible on carrier board
++3V3_SC	us_pl_core_pwr	Always-on +3V3_SC rail on compact 50x42mm SoM; probeable at TPS7A2033 output cap C6
++3V3_SOM	us_pl_banks_hd	SoM +3V3 buck rail on compact 50x42mm SoM; probeable at TPS62826 output cap C3
++3V3_VCCO13	us_pl_banks_hd	HD Bank 24/25 VCCO supplied from carrier via DF40C J2; directly accessible on carrier board
++3V3_VCCO33	us_pl_banks_hd	HD Bank 26/44 VCCO supplied from carrier via DF40C J2; directly accessible on carrier board
++5V_IN	us_pl_core_pwr	Main +5V_IN supply rail on compact 50x42mm SoM; probeable at DF40C J1 or bulk cap C1
++USB_VBUS	us_usb_phy	Carrier USB VBUS entering via DF40C J1; directly accessible on carrier board
+PS_I2C0_SCL	us_imu	Internal PS I2C0 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R1 on us_zynq_ps_mio
+PS_I2C0_SDA	us_imu	Internal PS I2C0 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R2 on us_zynq_ps_mio
+PS_I2C1_SCL	us_shifters_i2c_spi	Internal PS-to-SC I2C1 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R2
+PS_I2C1_SDA	us_shifters_i2c_spi	Internal PS-to-SC I2C1 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R3
+SC_HP64_EN	us_pl_banks_hp	Internal STM32 HP64 load-switch enable on compact 50x42mm SoM; probeable at pull-down R1
+SC_HP65_EN	us_pl_banks_hp	Internal STM32 HP65 load-switch enable on compact 50x42mm SoM; probeable at pull-down R1
+SC_I2C1_SCL	us_shifters_i2c_spi	Internal SC-side I2C1 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R4
+SC_I2C1_SDA	us_shifters_i2c_spi	Internal SC-side I2C1 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R5
+SC_PWR_EN	us_power_core_0v85	Internal STM32 core buck enable on compact 50x42mm SoM; probeable at pull-down R4
+SDIO_CLK	us_zynq_ps_mio	SDIO bus routed to DF40C J1; directly accessible on carrier board microSD interface
+SDIO_CMD	us_zynq_ps_mio	SDIO bus routed to DF40C J1; directly accessible on carrier board microSD interface
+STM32_I2C2_SCL	us_stm32_sc	Carrier management I2C2 routed to DF40C J1; directly accessible on carrier board
+STM32_I2C2_SDA	us_stm32_sc	Carrier management I2C2 routed to DF40C J1; directly accessible on carrier board
+VBUS_OUT_EN	us_usb_phy	USB VBUS enable routed to DF40C J1; directly accessible on carrier board

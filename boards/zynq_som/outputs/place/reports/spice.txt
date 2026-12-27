@@ -1,0 +1,48 @@
+schgen spice / analytic spot-check gate
+================================================================
+
+engine: analytic (gate) + ngspice .op cross-check on 15 divider(s), 1% agreement enforced
+
+checks (19):
+  [PASS] us_ddr4_ctrl: divider DDR4_VTT_REFIN = 0.6 V (limits  ..  V; analytic+ngspice)  ngspice=0.6
+         +1V2_DDR -[R3=10000R]- DDR4_VTT_REFIN -[R4=10000R]- GND @ 1.2 V (informational, no named threshold)
+  [PASS] us_gtr_bank505: divider FB_0V85_GTR = 0.55 V (limits  ..  V; analytic+ngspice)  ngspice=0.55
+         +0V85_GTR -[R6=12000R]- FB_0V85_GTR -[R7=22000R]- GND @ 0.85 V (informational, no named threshold)
+  [PASS] us_pl_banks_hd: divider FB_3V3 = 0.595082 V (limits  ..  V; analytic+ngspice)  ngspice=0.595082
+         +3V3_SOM -[R1=100000R]- FB_3V3 -[R2=22000R]- GND @ 3.3 V (informational, no named threshold)
+  [PASS] us_pl_banks_hd: TPS62826DMQR FB (+3V3_SOM) = 3.32727 V (limits 3.201 .. 3.399 V; analytic)
+         Vout = 0.6 * (1 + R1/R2 = 100000/22000) vs nominal 3.3 V +/-3%
+  [PASS] us_power_buck_1v2: divider FB_1V2 = 0.6 V (limits  ..  V; analytic+ngspice)  ngspice=0.6
+         +1V2_DDR -[R1=10000R]- FB_1V2 -[R2=10000R]- GND @ 1.2 V (informational, no named threshold)
+  [PASS] us_power_buck_1v2: TPS62826DMQR FB (+1V2_DDR) = 1.2 V (limits 1.164 .. 1.236 V; analytic)
+         Vout = 0.6 * (1 + R1/R2 = 10000/10000) vs nominal 1.2 V +/-3%
+  [PASS] us_power_buck_1v8: divider FB_1V8 = 0.6 V (limits  ..  V; analytic+ngspice)  ngspice=0.6
+         +1V8 -[R1=20000R]- FB_1V8 -[R2=10000R]- GND @ 1.8 V (informational, no named threshold)
+  [PASS] us_power_buck_1v8: TPS62826DMQR FB (+1V8) = 1.8 V (limits 1.746 .. 1.854 V; analytic)
+         Vout = 0.6 * (1 + R1/R2 = 20000/10000) vs nominal 1.8 V +/-3%
+  [PASS] us_power_core_0v85: divider PG_0V85 = 1.65 V (limits  ..  V; analytic+ngspice)  ngspice=1.65
+         +3V3_SC -[R6=10000R]- PG_0V85 -[R7=10000R]- GND @ 3.3 V (informational, no named threshold)
+  [PASS] us_power_core_0v85: divider FB_0V85 = 0.6 V (limits  ..  V; analytic+ngspice)  ngspice=0.6
+         +0V85_CORE -[R1=10000R]- FB_0V85 -[R2=24000R]- GND @ 0.85 V (informational, no named threshold)
+  [PASS] us_power_core_0v85: MP2147GD-Z FB (+0V85_CORE) = 0.85 V (limits 0.8245 .. 0.8755 V; analytic)
+         Vout = 0.6 * (1 + R1/R2 = 10000/24000) vs nominal 0.85 V +/-3%
+  [PASS] us_power_por: divider POR_SENSE = 0.489274 V (limits  ..  V; analytic+ngspice)  ngspice=0.489274
+         +3V3_SOM -[R1=27000R]- POR_SENSE -[R2=4700R]- GND @ 3.3 V (informational, no named threshold)
+  [PASS] us_shifters_ctrl: divider ADC_VCCO13 = 1.65 V (limits  ..  V; analytic+ngspice)  ngspice=1.65
+         +3V3_VCCO13 -[R3=10000R]- ADC_VCCO13 -[R4=10000R]- GND @ 3.3 V (informational, no named threshold)
+  [PASS] us_shifters_ctrl: divider ADC_VCCO33 = 1.65 V (limits  ..  V; analytic+ngspice)  ngspice=1.65
+         +3V3_VCCO33 -[R5=10000R]- ADC_VCCO33 -[R6=10000R]- GND @ 3.3 V (informational, no named threshold)
+  [PASS] us_shifters_ctrl: divider ADC_VCCO34 = 0.9 V (limits  ..  V; analytic+ngspice)  ngspice=0.9
+         +1V8_VCCO34 -[R7=10000R]- ADC_VCCO34 -[R8=10000R]- GND @ 1.8 V (informational, no named threshold)
+  [PASS] us_shifters_ctrl: divider ADC_VCCO35 = 0.9 V (limits  ..  V; analytic+ngspice)  ngspice=0.9
+         +1V8_VCCO35 -[R9=10000R]- ADC_VCCO35 -[R10=10000R]- GND @ 1.8 V (informational, no named threshold)
+  [PASS] us_stm32_sc: divider ADC_VIN = 2.325 V (limits  ..  V; analytic+ngspice)  ngspice=2.325
+         +5V_IN -[R9=10000R]- ADC_VIN -[R10=10000R]- GND @ 4.65 V (informational, no named threshold)
+  [PASS] us_stm32_sc: divider ADC_3V3_EXT = 1.65 V (limits  ..  V; analytic+ngspice)  ngspice=1.65
+         +3V3_EXT_SENSE -[R11=10000R]- ADC_3V3_EXT -[R12=10000R]- GND @ 3.3 V (informational, no named threshold)
+  [PASS] us_stm32_sc: divider ADC_1V8_EXT = 0.9 V (limits  ..  V; analytic+ngspice)  ngspice=0.9
+         +1V8_EXT_SENSE -[R13=10000R]- ADC_1V8_EXT -[R14=10000R]- GND @ 1.8 V (informational, no named threshold)
+
+errors: none
+
+SPICE GATE: PASS (19 checks)

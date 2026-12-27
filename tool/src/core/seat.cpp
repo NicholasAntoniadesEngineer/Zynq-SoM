@@ -23,7 +23,232 @@ Box4 union_boxes(const std::vector<Box4>& boxes) {
     return u;
 }
 
-}  // namespace
+struct Att3 {
+    const BoundGroup* g;
+    bool has_u;
+    Box4 u;
+};
+
+struct RepCol {
+    const Att3* a;
+    double dx;
+};
+
+double span_gap_1d(double a0, double a1, double b0, double b1) {
+    double d = a0 - b1;
+    const double q = b0 - a1;
+    if (q > d) d = q;
+    return d < 0.0 ? 0.0 : d;
+}
+
+void fill_rel_off(double cx, double cy, const std::vector<Box4>& rel,
+                  std::vector<Box4>& rel_off, bool& have_off) {
+    if (have_off) return;
+    rel_off.clear();
+    rel_off.reserve(rel.size());
+    for (const Box4& rb_i : rel) {
+        rel_off.push_back(Box4{cx + rb_i.x0, cy + rb_i.y0, cx + rb_i.x1, cy + rb_i.y1});
+    }
+    have_off = true;
+}
+
+double min_boxes_gap(const std::vector<Box4>& targets, const std::vector<Box4>& rel_off) {
+    double best = kUnreachable;
+    for (const Box4& tb : targets) {
+        for (const Box4& ro : rel_off) {
+            const double g = box_gap(tb, ro);
+            if (g < best) best = g;
+        }
+    }
+    return best;
+}
+
+bool check_att_y(double cx, double cy, double cu1, double cu3, bool has_ru,
+                 const std::vector<Att3>& att3, const std::vector<double>& att_dx,
+                 const std::vector<Box4>& rel, std::vector<Box4>& rel_off,
+                 bool& have_off, double& dsum) {
+    for (std::size_t i = 0; i < att3.size(); ++i) {
+        const Att3& a = att3[i];
+        if (!a.has_u || !has_ru) {
+            if (kUnreachable > a.g->limit) return false;
+            dsum += kUnreachable;
+            continue;
+        }
+        const double dy = span_gap_1d(a.u.y0, a.u.y1, cu1, cu3);
+        const double lb = std::hypot(att_dx[i], dy);
+        if (lb > a.g->limit) return false;
+        fill_rel_off(cx, cy, rel, rel_off, have_off);
+        const double best = min_boxes_gap(a.g->boxes, rel_off);
+        if (best < lb) {
+            throw std::runtime_error(
+                "seat LB TRIPWIRE: exact attractor gap below union bound");
+        }
+        if (best > a.g->limit) return false;
+        dsum += best;
+    }
+    return true;
+}
+
+bool check_rep_y(double cx, double cy, double cu1, double cu3, bool has_ru,
+                 const std::vector<RepCol>& col_rep, const std::vector<Box4>& rel,
+                 std::vector<Box4>& rel_off, bool& have_off) {
+    for (const RepCol& rc : col_rep) {
+        const Att3& a = *rc.a;
+        if (!a.has_u || !has_ru) {
+            if (kUnreachable < a.g->limit) return false;
+            continue;
+        }
+        const double dy = span_gap_1d(a.u.y0, a.u.y1, cu1, cu3);
+        const double lb = std::hypot(rc.dx, dy);
+        if (lb >= a.g->limit) continue;
+        fill_rel_off(cx, cy, rel, rel_off, have_off);
+        const double best = min_boxes_gap(a.g->boxes, rel_off);
+        if (best < lb) {
+            throw std::runtime_error(
+                "seat LB TRIPWIRE: exact repulsor gap below union bound");
+        }
+        if (best < a.g->limit) return false;
+    }
+    return true;
+}
+
+bool prepare_scan_column(double cx, double halo, const Box4& rb, bool has_ru,
+                         const Box4& ru, bool ys_finite,
+                         const std::vector<Box4>& placed,
+                         const std::vector<Box4>& forbid,
+                         const std::vector<Subject>& subjects,
+                         const std::vector<Att3>& att3,
+                         const std::vector<Att3>& rep3,
+                         std::vector<Box4>& col_placed,
+                         std::vector<Box4>& col_forbid,
+                         std::vector<const Subject*>& col_subjects,
+                         std::vector<double>& att_dx,
+                         std::vector<RepCol>& col_rep) {
+    const double b0 = cx + rb.x0;
+    const double b2 = cx + rb.x1;
+    const double h0 = b0 - halo;
+    const double h2 = b2 + halo;
+    const double cu0 = cx + ru.x0;
+    const double cu2 = cx + ru.x1;
+    att_dx.resize(att3.size());
+    for (std::size_t i = 0; i < att3.size(); ++i) {
+        const Att3& a = att3[i];
+        if (!a.has_u || !has_ru) {
+            if (kUnreachable > a.g->limit) return false;
+            att_dx[i] = 0.0;
+            continue;
+        }
+        const double dx = span_gap_1d(a.u.x0, a.u.x1, cu0, cu2);
+        att_dx[i] = dx;
+        if (ys_finite && std::isfinite(a.g->limit) && std::isfinite(a.u.y0)
+            && std::isfinite(a.u.y1) && std::isfinite(ru.y0) && std::isfinite(ru.y1)
+            && dx > a.g->limit) {
+            return false;
+        }
+    }
+    col_placed.clear();
+    for (const Box4& q : placed) {
+        if (h0 < q.x1 && h2 > q.x0) col_placed.push_back(q);
+    }
+    col_forbid.clear();
+    for (const Box4& f : forbid) {
+        if (h0 < f.x1 && h2 > f.x0) col_forbid.push_back(f);
+    }
+    col_subjects.clear();
+    for (const Subject& sb : subjects) {
+        if (b0 - sb.need < sb.box.x1 && b2 + sb.need > sb.box.x0) col_subjects.push_back(&sb);
+    }
+    col_rep.clear();
+    for (const Att3& a : rep3) {
+        if (!a.has_u || !has_ru) {
+            col_rep.push_back(RepCol{&a, 0.0});
+            continue;
+        }
+        const double dx = span_gap_1d(a.u.x0, a.u.x1, cu0, cu2);
+        if (ys_finite && std::isfinite(a.g->limit) && std::isfinite(a.u.y0)
+            && std::isfinite(a.u.y1) && std::isfinite(ru.y0) && std::isfinite(ru.y1)
+            && dx >= a.g->limit) {
+            continue;
+        }
+        col_rep.push_back(RepCol{&a, dx});
+    }
+    return true;
+}
+
+bool y_clear_boxes(double h1, double h3, const std::vector<Box4>& col_boxes) {
+    for (const Box4& q : col_boxes) {
+        if (h1 < q.y1 && h3 > q.y0) return false;
+    }
+    return true;
+}
+
+bool y_clear_subjects(double b1, double b3, const std::vector<const Subject*>& col_subjects) {
+    for (const Subject* sb : col_subjects) {
+        if (b1 - sb->need < sb->box.y1 && b3 + sb->need > sb->box.y0) return false;
+    }
+    return true;
+}
+
+double align_distance(double cx, double cy, const std::vector<AlignTerm>& arr) {
+    double dis = 0.0;
+    for (const AlignTerm& t : arr) {
+        const double px = cx + t.rxc;
+        const double py = cy + t.ryc;
+        double best = kUnreachable;
+        for (const auto& [qx, qy] : t.pts) {
+            const double man = std::abs(px - qx) + std::abs(py - qy);
+            if (man < best) best = man;
+        }
+        dis += best;
+    }
+    return dis;
+}
+
+void build_scan_axis(double center, int n, double step, std::vector<double>& out) {
+    out.reserve(static_cast<std::size_t>(2 * n + 1));
+    for (int g = -n; g <= n; ++g) {
+        out.push_back(py_round(center + g * step, 4));
+    }
+}
+
+std::vector<Att3> build_bound_groups(const std::vector<BoundGroup>& groups) {
+    std::vector<Att3> out;
+    out.reserve(groups.size());
+    for (const BoundGroup& g : groups) {
+        out.push_back(g.boxes.empty() ? Att3{&g, false, Box4{}} : Att3{&g, true, union_boxes(g.boxes)});
+    }
+    return out;
+}
+
+void scan_column_y(double cx, double rot, double halo, double net_w, const Box4& rb,
+                   bool has_ru, const Box4& ru, const std::vector<double>& ys,
+                   const std::vector<Box4>& col_placed, const std::vector<Box4>& col_forbid,
+                   const std::vector<const Subject*>& col_subjects,
+                   const std::vector<Att3>& att3, const std::vector<double>& att_dx,
+                   const std::vector<RepCol>& col_rep, const std::vector<Box4>& rel,
+                   const std::vector<AlignTerm>& arr, std::vector<Box4>& rel_off,
+                   std::vector<SeatHit>& scored) {
+    for (const double cy : ys) {
+        const double b1 = cy + rb.y0;
+        const double b3 = cy + rb.y1;
+        if (!y_clear_boxes(b1 - halo, b3 + halo, col_placed)
+            || !y_clear_boxes(b1 - halo, b3 + halo, col_forbid)) {
+            continue;
+        }
+        const double cu1 = cy + ru.y0;
+        const double cu3 = cy + ru.y1;
+        double dsum = 0.0;
+        bool have_off = false;
+        if (!check_att_y(cx, cy, cu1, cu3, has_ru, att3, att_dx, rel, rel_off, have_off, dsum)) continue;
+        if (!check_rep_y(cx, cy, cu1, cu3, has_ru, col_rep, rel, rel_off, have_off)) continue;
+        if (!y_clear_subjects(b1, b3, col_subjects)) continue;
+        scored.push_back(SeatHit{
+            py_round(dsum + net_w * align_distance(cx, cy, arr), 4),
+            std::abs(cx), std::abs(cy), rot, cx, cy});
+    }
+}
+
+}
 
 double box_gap(const Box4& a, const Box4& b) {
     double dx = a.x0 - b.x1;
@@ -92,228 +317,29 @@ SeatList seat_scan(
     }
     std::vector<double> xs;
     std::vector<double> ys;
-    xs.reserve(static_cast<std::size_t>(2 * n + 1));
-    ys.reserve(static_cast<std::size_t>(2 * n + 1));
-    for (int g = -n; g <= n; ++g) {
-        xs.push_back(py_round(tcx + g * step, 4));
-        ys.push_back(py_round(tcy + g * step, 4));
-    }
-
-    struct Att3 {
-        const BoundGroup* g;
-        bool has_u;
-        Box4 u;
-    };
-    std::vector<Att3> att3;
-    att3.reserve(attract.size());
-    for (const BoundGroup& g : attract) {
-        if (g.boxes.empty()) {
-            att3.push_back(Att3{&g, false, Box4{}});
-        } else {
-            att3.push_back(Att3{&g, true, union_boxes(g.boxes)});
-        }
-    }
-    std::vector<Att3> rep3;
-    rep3.reserve(repulse.size());
-    for (const BoundGroup& g : repulse) {
-        if (g.boxes.empty()) {
-            rep3.push_back(Att3{&g, false, Box4{}});
-        } else {
-            rep3.push_back(Att3{&g, true, union_boxes(g.boxes)});
-        }
-    }
-
+    build_scan_axis(tcx, n, step, xs);
+    build_scan_axis(tcy, n, step, ys);
+    const bool ys_finite = std::isfinite(tcy) && std::isfinite(step);
+    const std::vector<Att3> att3 = build_bound_groups(attract);
+    const std::vector<Att3> rep3 = build_bound_groups(repulse);
+    std::vector<Box4> col_placed;
+    std::vector<Box4> col_forbid;
+    std::vector<const Subject*> col_subjects;
+    std::vector<double> att_dx;
+    std::vector<RepCol> col_rep;
+    std::vector<Box4> rel_off;
     std::vector<SeatHit> scored;
     for (std::size_t ri = 0; ri < rots.size(); ++ri) {
-        const double rot = rots[ri];
-        const std::vector<Box4>& rel = rel_pads[ri];
-        const Box4 rb = body[ri];
-        const std::vector<AlignTerm>& arr = align[ri];
-        bool has_ru = !rel.empty();
-        Box4 ru{};
-        if (has_ru) {
-            ru = union_boxes(rel);
-        }
+        const bool has_ru = !rel_pads[ri].empty();
+        const Box4 ru = has_ru ? union_boxes(rel_pads[ri]) : Box4{};
         for (const double cx : xs) {
-            const double b0 = cx + rb.x0;
-            const double b2 = cx + rb.x1;
-            const double h0 = b0 - halo;
-            const double h2 = b2 + halo;
-            const double cu0 = cx + ru.x0;
-            const double cu2 = cx + ru.x1;
-            for (const double cy : ys) {
-                const double b1 = cy + rb.y0;
-                const double b3 = cy + rb.y1;
-                const double h1 = b1 - halo;
-                const double h3 = b3 + halo;
-                bool ok = true;
-                for (const Box4& q : placed) {
-                    if (h0 < q.x1 && h2 > q.x0 && h1 < q.y1 && h3 > q.y0) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if (!ok) {
-                    continue;
-                }
-                for (const Box4& f : forbid) {
-                    if (h0 < f.x1 && h2 > f.x0 && h1 < f.y1 && h3 > f.y0) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if (!ok) {
-                    continue;
-                }
-                const double cu1 = cy + ru.y0;
-                const double cu3 = cy + ru.y1;
-                double dsum = 0.0;
-                std::vector<Box4> rel_off;
-                bool have_off = false;
-                for (const Att3& a : att3) {
-                    if (!a.has_u || !has_ru) {
-                        if (kUnreachable > a.g->limit) {
-                            ok = false;
-                            break;
-                        }
-                        dsum += kUnreachable;
-                        continue;
-                    }
-                    double dx = a.u.x0 - cu2;
-                    const double qx = cu0 - a.u.x1;
-                    if (qx > dx) {
-                        dx = qx;
-                    }
-                    if (dx < 0.0) {
-                        dx = 0.0;
-                    }
-                    double dy = a.u.y0 - cu3;
-                    const double qy = cu1 - a.u.y1;
-                    if (qy > dy) {
-                        dy = qy;
-                    }
-                    if (dy < 0.0) {
-                        dy = 0.0;
-                    }
-                    const double lb = std::hypot(dx, dy);
-                    if (lb > a.g->limit) {
-                        ok = false;
-                        break;
-                    }
-                    if (!have_off) {
-                        rel_off.reserve(rel.size());
-                        for (const Box4& rb_i : rel) {
-                            rel_off.push_back(Box4{cx + rb_i.x0, cy + rb_i.y0,
-                                                   cx + rb_i.x1, cy + rb_i.y1});
-                        }
-                        have_off = true;
-                    }
-                    double best = kUnreachable;
-                    for (const Box4& tb : a.g->boxes) {
-                        for (const Box4& ro : rel_off) {
-                            const double g = box_gap(tb, ro);
-                            if (g < best) {
-                                best = g;
-                            }
-                        }
-                    }
-                    if (best < lb) {
-                        throw std::runtime_error(
-                            "seat LB TRIPWIRE: exact attractor gap below union bound");
-                    }
-                    if (best > a.g->limit) {
-                        ok = false;
-                        break;
-                    }
-                    dsum += best;
-                }
-                if (!ok) {
-                    continue;
-                }
-                for (const Att3& a : rep3) {
-                    if (!a.has_u || !has_ru) {
-                        if (kUnreachable < a.g->limit) {
-                            ok = false;
-                            break;
-                        }
-                        continue;
-                    }
-                    double dx = a.u.x0 - cu2;
-                    const double qx = cu0 - a.u.x1;
-                    if (qx > dx) {
-                        dx = qx;
-                    }
-                    if (dx < 0.0) {
-                        dx = 0.0;
-                    }
-                    double dy = a.u.y0 - cu3;
-                    const double qy = cu1 - a.u.y1;
-                    if (qy > dy) {
-                        dy = qy;
-                    }
-                    if (dy < 0.0) {
-                        dy = 0.0;
-                    }
-                    const double lb = std::hypot(dx, dy);
-                    if (lb >= a.g->limit) {
-                        continue;
-                    }
-                    if (!have_off) {
-                        rel_off.reserve(rel.size());
-                        for (const Box4& rb_i : rel) {
-                            rel_off.push_back(Box4{cx + rb_i.x0, cy + rb_i.y0,
-                                                   cx + rb_i.x1, cy + rb_i.y1});
-                        }
-                        have_off = true;
-                    }
-                    double best = kUnreachable;
-                    for (const Box4& tb : a.g->boxes) {
-                        for (const Box4& ro : rel_off) {
-                            const double g = box_gap(tb, ro);
-                            if (g < best) {
-                                best = g;
-                            }
-                        }
-                    }
-                    if (best < lb) {
-                        throw std::runtime_error(
-                            "seat LB TRIPWIRE: exact repulsor gap below union bound");
-                    }
-                    if (best < a.g->limit) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if (!ok) {
-                    continue;
-                }
-                for (const Subject& sb : subjects) {
-                    if (b0 - sb.need < sb.box.x1 && b2 + sb.need > sb.box.x0
-                        && b1 - sb.need < sb.box.y1 && b3 + sb.need > sb.box.y0) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if (!ok) {
-                    continue;
-                }
-                double dis = 0.0;
-                for (const AlignTerm& t : arr) {
-                    const double px = cx + t.rxc;
-                    const double py = cy + t.ryc;
-                    double best = kUnreachable;
-                    for (const auto& [qx, qy] : t.pts) {
-                        const double man = std::abs(px - qx) + std::abs(py - qy);
-                        if (man < best) {
-                            best = man;
-                        }
-                    }
-                    dis += best;
-                }
-                scored.push_back(SeatHit{
-                    py_round(dsum + net_w * dis, 4),
-                    std::abs(cx), std::abs(cy), rot, cx, cy});
+            if (!prepare_scan_column(cx, halo, body[ri], has_ru, ru, ys_finite, placed, forbid, subjects,
+                                     att3, rep3, col_placed, col_forbid, col_subjects, att_dx, col_rep)) {
+                continue;
             }
+            scan_column_y(cx, rots[ri], halo, net_w, body[ri], has_ru, ru, ys,
+                          col_placed, col_forbid, col_subjects, att3, att_dx, col_rep,
+                          rel_pads[ri], align[ri], rel_off, scored);
         }
     }
     std::stable_sort(scored.begin(), scored.end(),
@@ -367,47 +393,31 @@ CandList seat_candidates(
     }
     std::vector<double> xs;
     std::vector<double> ys;
-    xs.reserve(static_cast<std::size_t>(2 * n + 1));
-    ys.reserve(static_cast<std::size_t>(2 * n + 1));
-    for (int g = -n; g <= n; ++g) {
-        xs.push_back(py_round(tcx + g * step, 4));
-        ys.push_back(py_round(tcy + g * step, 4));
-    }
+    build_scan_axis(tcx, n, step, xs);
+    build_scan_axis(tcy, n, step, ys);
     std::vector<CandHit> scored;
+    std::vector<Box4> col_skel;
     for (std::size_t ri = 0; ri < rots.size(); ++ri) {
-        const double rot = rots[ri];
         const Box4 rb = bodies[ri];
-        const std::vector<Box4>& pads = rel_pads[ri];
         for (const double cx : xs) {
+            const double b0 = cx + rb.x0;
+            const double b2 = cx + rb.x1;
+            if (forbid_plus_x && b2 + halo > icb.x1) continue;
+            const bool icb_x_hit = b0 - halo < icb.x1 && b2 + halo > icb.x0;
+            col_skel.clear();
+            for (const Box4& s : skeleton) {
+                if (b0 - halo < s.x1 && b2 + halo > s.x0) col_skel.push_back(s);
+            }
             for (const double cy : ys) {
-                const Box4 b{cx + rb.x0, cy + rb.y0, cx + rb.x1, cy + rb.y1};
-                if (forbid_plus_x && b.x1 + halo > icb.x1) {
-                    continue;
-                }
-                if (boxes_overlap(b, icb, halo)) {
-                    continue;
-                }
-                bool skel_hit = false;
-                for (const Box4& s : skeleton) {
-                    if (boxes_overlap(b, s, halo)) {
-                        skel_hit = true;
-                        break;
-                    }
-                }
-                if (skel_hit) {
-                    continue;
-                }
-                const double dist = pins_to_target(cx, cy, pads, target_pins);
-                if (dist > bound_eff) {
-                    continue;
-                }
-                if (!keep_pins.empty()
-                    && pins_to_target(cx, cy, pads, keep_pins) < keep_min) {
-                    continue;
-                }
+                const double b1 = cy + rb.y0;
+                const double b3 = cy + rb.y1;
+                if (icb_x_hit && b1 - halo < icb.y1 && b3 + halo > icb.y0) continue;
+                if (!y_clear_boxes(b1 - halo, b3 + halo, col_skel)) continue;
+                const double dist = pins_to_target(cx, cy, rel_pads[ri], target_pins);
+                if (dist > bound_eff) continue;
+                if (!keep_pins.empty() && pins_to_target(cx, cy, rel_pads[ri], keep_pins) < keep_min) continue;
                 scored.push_back(CandHit{
-                    py_round(dist, 4), std::abs(cx), std::abs(cy), rot, cx, cy,
-                    b});
+                    py_round(dist, 4), std::abs(cx), std::abs(cy), rots[ri], cx, cy, Box4{b0, b1, b2, b3}});
             }
         }
     }

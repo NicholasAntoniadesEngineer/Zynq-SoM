@@ -1,0 +1,91 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "BMI323",
+  "safe_name": "BMI323",
+  "lcsc": "C5368700",
+  "description": "BMI323 (LGA-14_L3.0-W2.5-P0.50-TL_QMI8658A)",
+  "manufacturer": "Bosch(博世)",
+  "package": "LGA-14_L3.0-W2.5-P0.50-TL_QMI8658A",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C5368700.pdf",
+  "product_url": "",
+  "lib_id": "BMI323:BMI323",
+  "footprint": "BMI323:BMI323",
+  "models_3d": [
+    "BMI323.wrl",
+    "BMI323.step"
+  ],
+  "pins": [
+    {
+      "num": "4",
+      "name": "INT1",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "INT2",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "SDO",
+      "etype": "passive"
+    },
+    {
+      "num": "14",
+      "name": "SDX",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "CSB",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "SCX",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "GNDIO",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "VDDIO",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "VDD",
+      "etype": "passive"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_zynq_ps_pwr",
+  "sheet": "us_zynq_ps_pwr",
+  "citations": [
+    "AMD/Xilinx UG583 Zynq UltraScale+ PS Power Decoupling",
+    "AMD/Xilinx UG1085 PS_REF_CLK 33.3333 MHz Reference Oscillator"
+  ],
+  "roles": {
+    "R1": "pudc_b_pullup",
+    "C1": "ps_bulk",
+    "C7": "ps_hf",
+    "C10": "ps_hf",
+    "R2": "ps_boot_pull",
+    "R3": "ps_boot_pull",
+    "R4": "ps_boot_pull",
+    "R5": "ps_boot_pull",
+    "R6": "ps_boot_pull",
+    "R7": "ps_boot_pull",
+    "R8": "ps_boot_pull",
+    "R9": "ps_boot_pull",
+    "R10": "ps_boot_pull",
+    "Y1": "ps_ref_osc_33m",
+    "R12": "y1_series_r",
+    "R13": "srst_pullup",
+    "C13": "srst_debounce"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "Y1",
+      "members": [
+        "R1"
+      ],
+      "max_mm": 8.0,
+      "basis": "PL_PUDC_B 4k7 pullup near inner ball U7 (5.6mm BGA inset, B.Cu allowed)|judgment:8.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "Y1",
+      "members": [
+        "C7",
+        "C10"
+      ],
+      "max_mm": 6.0,
+      "basis": "UG583 470nF 0402 PS HF decoupling close to SFVC784 (B.Cu allowed)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "Y1",
+      "members": [
+        "C1"
+      ],
+      "max_mm": 8.0,
+      "basis": "UG583 22uF/10uF PS bulk decoupling near SFVC784|judgment:8.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "Y1",
+      "members": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10"
+      ],
+      "max_mm": 12.0,
+      "basis": "PS I2C0 / MODE / CFG 4k7 pull-ups under/adjacent to SFVC784 BGA on B.Cu|judgment:12.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "Y1",
+      "anchor_pins": [
+        "3"
+      ],
+      "members": [
+        "R12"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "PS_REF_CLK 22R source series termination tight to OUT pin 3|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "Y1",
+      "members": [
+        "C13",
+        "R13"
+      ],
+      "max_mm": 8.0,
+      "same_side": true,
+      "basis": "keep us_zynq_ps_pwr local support passives co-located on same side as Y1|judgment:8.0"
+    }
+  ],
+  "stage_order": [
+    "Y1"
+  ]
+}

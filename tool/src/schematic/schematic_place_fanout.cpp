@@ -22,7 +22,9 @@ void handle_top_bottom_pin(Engine& e, const std::string& ref, const std::string&
     if (jobs.contains(n->name)) { jobs.at(n->name)->direct.push_back({pt, side}); return; }
     if (auto rung = e._rung_of(n->name, jobs)) { rungs.push_back({item, rung}); return; }
     if (rail(*n)) {
-        if (!rails.empty() && rails.back().first == n->name) rails.back().second.push_back(pt);
+        const bool can_merge = !rails.empty() && rails.back().first == n->name
+            && (!e.sp.refine || std::fabs(pt.first - rails.back().second.back().first) <= GRAFT_STEP + PIN_CLEAR);
+        if (can_merge) rails.back().second.push_back(pt);
         else rails.push_back({n->name, {pt}});
         return;
     }
@@ -71,10 +73,11 @@ void place_cell_ports_and_rungs(Engine& e, const std::string& ref, const PlacedB
 
 std::pair<Point, std::string> Engine::_vertical_2pin(const std::string& ref, double x, double y,
         const std::string& attach_net, bool downward, const std::string& text_side) {
-    const auto& symbol = lib.get(part(ref).lib_id);
+    const auto& pt = part(ref);
+    const auto& symbol = lib.get(pt.lib_id);
     const auto attached = _pin_of_net(ref, attach_net);
     const auto& far = required_net(net_of(ref, other_pin(ref, attached)), ref);
-    const auto& p = pin(symbol, attached);
+    const auto& p = pin(symbol, attached, pt.unit);
     double off;
     int rot;
     if (std::fabs(p.y) > 1e-6) {
@@ -93,16 +96,18 @@ std::pair<Point, std::string> Engine::_vertical_2pin(const std::string& ref, dou
 
 void Engine::_horizontal_2pin(const std::string& ref, double x, double y,
         const std::string& left_net, const std::string& text_side) {
-    const auto& p = pin(lib.get(part(ref).lib_id), _pin_of_net(ref, left_net));
+    const auto& pt = part(ref);
+    const auto& p = pin(lib.get(pt.lib_id), _pin_of_net(ref, left_net), pt.unit);
     const int rot = std::fabs(p.y) > 1e-6 ? (p.y > 0 ? 90 : 270) : (p.x < 0 ? 0 : 180);
     passive(ref, x, y, rot, text_side);
 }
 
 double Engine::_pin_overhang(const std::string& ref, const std::string& attach_net) {
-    const auto& symbol = lib.get(part(ref).lib_id);
-    const auto& attached = pin(symbol, _pin_of_net(ref, attach_net));
+    const auto& pt = part(ref);
+    const auto& symbol = lib.get(pt.lib_id);
+    const auto& attached = pin(symbol, _pin_of_net(ref, attach_net), pt.unit);
     const auto tip = pin_page_position(attached, 0.0, 0.0, 0);
-    const auto body = body_box_page(symbol, 0.0, 0.0, 0, "body", ref);
+    const auto body = body_box_page(symbol, 0.0, 0.0, 0, "body", ref, pt.unit);
     if (std::fabs(tip.second) > 1e-6) return tip.second < 0 ? tip.second - body.y0 : body.y1 - tip.second;
     return tip.first < 0 ? tip.first - body.x0 : body.x1 - tip.first;
 }
@@ -111,16 +116,16 @@ PlacedBody Engine::_place_body(const std::string& ref, double ax, double ay) {
     const auto& p = part(ref);
     const int rot = get(orient, ref);
     const auto& symbol = lib.get(p.lib_id);
-    const auto body = body_box_page(symbol, ax, ay, rot, "body", ref);
+    const auto body = body_box_page(symbol, ax, ay, rot, "body", ref, p.unit);
     const std::size_t index = pl.parts.size();
-    pl.parts.push_back({ref, p.lib_id, p.value, ax, ay, rot, p.footprint, std::nullopt, std::nullopt});
+    pl.parts.push_back({ref, p.lib_id, p.value, ax, ay, rot, p.footprint, std::nullopt, std::nullopt, p.unit});
     pl.boxes.push_back(body);
     const auto text = pin_text_boxes(symbol, pl.parts[index]);
     pl.boxes.insert(pl.boxes.end(), text.begin(), text.end());
     OrderedMap<std::vector<PinAt>> sides;
     for (const std::string side : {"left", "right", "top", "bottom"}) sides[side] = {};
     std::set<Point> seen;
-    for (const auto& ppin : symbol.pins) {
+    for (const auto& ppin : symbol_unit_pins(symbol, p.unit)) {
         if (ppin.hidden) continue;
         const auto pt = pin_page_position(ppin, ax, ay, rot);
         if (!seen.insert(pt).second) continue;

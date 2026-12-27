@@ -1,0 +1,101 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_power_por",
+  "sheet": "us_power_por",
+  "citations": [
+    "TI SBVS050 (TPS3808G01 supervisor)"
+  ],
+  "roles": {
+    "U1": "por_supervisor",
+    "C1": "u6_vdd_hf",
+    "C2": "u6_ct_cap",
+    "R1": "u6_sense_top",
+    "R2": "u6_sense_bot",
+    "R3": "u6_mr_series",
+    "R4": "u6_mr_pd",
+    "R5": "por_pullup"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "6"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "SBVS050 TPS3808G01 VDD bypass tight to pin 6|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "4"
+      ],
+      "members": [
+        "C2"
+      ],
+      "max_mm": 3.5,
+      "same_side": true,
+      "basis": "SBVS050 TPS3808G01 CT delay cap close to pin 4|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "5"
+      ],
+      "members": [
+        "R1",
+        "R2"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "SBVS050 TPS3808G01 SENSE divider close to pin 5|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "3"
+      ],
+      "members": [
+        "R3",
+        "R4"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "TPS3808G01 MR/SC_POR_ALLOW gate resistors near pin 3|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "1"
+      ],
+      "members": [
+        "R5"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "PS_POR_B and PS_SRST_B pull-ups/filter near supervisor reset pin 1|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "TP1",
+        "TP2"
+      ],
+      "max_mm": 8.0,
+      "same_side": true,
+      "basis": "keep us_power_por local support passives co-located on same side as U1|judgment:8.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ]
+}

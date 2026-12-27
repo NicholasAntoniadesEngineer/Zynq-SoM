@@ -338,24 +338,32 @@ RailPinCurrents model_pin_currents(const std::vector<ProjectCircuit>& circuits, 
     PinNameMap pin_names;
     std::map<std::string, std::int64_t> band_of;
     for (const auto& [sheet, band] : inputs.floorplan.sheet_index) band_of.emplace(sheet, band);
+    const std::vector<CircuitSheetIr> fallback_sheets =
+        inputs.floorplan.sheets.empty() ? sheets_from_circuits(circuits) : std::vector<CircuitSheetIr>{};
+    const std::vector<CircuitSheetIr>& active_sheets =
+        inputs.floorplan.sheets.empty() ? fallback_sheets : inputs.floorplan.sheets;
+    const BoardPhysicalPackages packages = board_physical_packages(active_sheets, band_of);
     for (const auto& circuit : circuits) {
         const auto band_it = band_of.find(circuit.name);
         const std::int64_t band = band_it != band_of.end() ? band_it->second : 0;
         for (const auto& part : circuit.circuit.parts) {
-            const std::string ref = board_renamed_ref(part.ref, band, circuit.name);
+            const std::string fallback = band_it != band_of.end() ? board_renamed_ref(part.ref, band, circuit.name) : part.ref;
+            const std::string ref = packages.ref_of(circuit.name, part.ref, fallback);
             for (const auto& alias : part.pin_names)
                 for (const auto& number : alias.numbers) pin_names[ref][number] = alias.name;
         }
     }
-    return rail_pin_currents(model.insts, analyze_power(circuits, inputs.floorplan.power), inputs.floorplan.sheet_index, pcb_ground_plane_net, &pin_names);
+    return rail_pin_currents(model.insts, analyze_power(circuits, inputs.floorplan.power), inputs.floorplan.sheet_index, pcb_ground_plane_net, &pin_names, &packages);
 }
 std::vector<SeriesPairContinuation> series_pair_continuations(
     const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index, const PcbModel& model) {
     std::map<std::string, std::int64_t> band_of;
     for (const auto& [sheet, band] : index) band_of.emplace(sheet, band);
+    const BoardPhysicalPackages packages = board_physical_packages(sheets, band_of);
     const auto renamed_ref = [&](const std::string& sheet_name, const std::string& ref) -> std::string {
         const auto band_it = band_of.find(sheet_name);
-        return band_it != band_of.end() ? board_renamed_ref(ref, band_it->second, sheet_name) : ref;
+        const std::string fallback = band_it != band_of.end() ? board_renamed_ref(ref, band_it->second, sheet_name) : ref;
+        return packages.ref_of(sheet_name, ref, fallback);
     };
     const auto ref_less = [](const PcbCheckInstance* a, const PcbCheckInstance* b) { return a->ref < b->ref; };
     std::map<std::string, const PcbCheckInstance*> by_ref;

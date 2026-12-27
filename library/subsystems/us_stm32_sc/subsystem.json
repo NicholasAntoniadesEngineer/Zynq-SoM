@@ -1,0 +1,915 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_stm32_sc",
+  "title": "System Controller & Rail-Sense Dividers | STM32G431CBU6",
+  "interface": [
+    "GND",
+    "+3V3_SC",
+    "STM32_NRST",
+    "STM32_BOOT0",
+    "STM32_USB_D_N",
+    "STM32_USB_D_P",
+    "STM32_USB_CC1",
+    "STM32_USB_CC2",
+    "STM32_I2C2_SDA",
+    "STM32_I2C2_SCL",
+    "STM32_GPIO1",
+    "STM32_GPIO2",
+    "STM32_GPIO3",
+    "STM32_GPIO4",
+    "STM32_GPIO5",
+    "STM32_GPIO6",
+    "STM32_GPIO7",
+    "STM32_GPIO8",
+    "SC_PWR_EN",
+    "SC_POR_ALLOW",
+    "SC_HP64_EN",
+    "SC_HP65_EN",
+    "SC_I2C1_SDA",
+    "SC_I2C1_SCL",
+    "SC_SPI0_SCLK",
+    "SC_SPI0_SS0",
+    "SC_SPI0_MOSI",
+    "SC_SPI0_MISO",
+    "PS_TO_SC_WAKE_3V3",
+    "SC_TO_PS_IRQ_3V3",
+    "SC_PS_MODE0",
+    "SC_PS_MODE1",
+    "SC_PS_MODE2",
+    "SC_PS_MODE3",
+    "SC_DDR4_VTT_PG",
+    "+5V_IN",
+    "+3V3_EXT_SENSE",
+    "+1V8_EXT_SENSE",
+    "ADC_VCCO13",
+    "ADC_VCCO33",
+    "ADC_VCCO34",
+    "ADC_VCCO35"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "STM32G431CBU6"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C9",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R9",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R10",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R11",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R12",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R13",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R14",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "GND",
+      "pins": [
+        "U1.49",
+        "C1.2",
+        "C2.2",
+        "C9.2",
+        "R2.2",
+        "R10.2",
+        "C4.2",
+        "R12.2",
+        "C5.2",
+        "R14.2",
+        "C6.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "+3V3_SC",
+      "pins": [
+        "U1.1",
+        "U1.20",
+        "U1.21",
+        "U1.23",
+        "U1.35",
+        "U1.48",
+        "C1.1",
+        "C2.1",
+        "R1.1",
+        "R3.1",
+        "R4.1"
+      ]
+    },
+    {
+      "name": "STM32_NRST",
+      "pins": [
+        "U1.7",
+        "R1.2",
+        "C9.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_BOOT0",
+      "pins": [
+        "U1.46",
+        "R2.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_USB_D_N",
+      "pins": [
+        "U1.33"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_USB_D_P",
+      "pins": [
+        "U1.34"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_USB_CC1",
+      "pins": [
+        "U1.44"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_USB_CC2",
+      "pins": [
+        "U1.42"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_I2C2_SDA",
+      "pins": [
+        "U1.30",
+        "R3.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_I2C2_SCL",
+      "pins": [
+        "U1.31",
+        "R4.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO1",
+      "pins": [
+        "U1.22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO2",
+      "pins": [
+        "U1.24"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO3",
+      "pins": [
+        "U1.25"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO4",
+      "pins": [
+        "U1.26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO5",
+      "pins": [
+        "U1.27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO6",
+      "pins": [
+        "U1.28"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO7",
+      "pins": [
+        "U1.29"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO8",
+      "pins": [
+        "U1.32"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_PWR_EN",
+      "pins": [
+        "U1.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_POR_ALLOW",
+      "pins": [
+        "U1.3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_HP64_EN",
+      "pins": [
+        "U1.4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_HP65_EN",
+      "pins": [
+        "U1.5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ADC_VIN",
+      "pins": [
+        "U1.8",
+        "R9.2",
+        "R10.1",
+        "C4.1"
+      ]
+    },
+    {
+      "name": "ADC_3V3_EXT",
+      "pins": [
+        "U1.9",
+        "R11.2",
+        "R12.1",
+        "C5.1"
+      ]
+    },
+    {
+      "name": "ADC_1V8_EXT",
+      "pins": [
+        "U1.10",
+        "R13.2",
+        "R14.1",
+        "C6.1"
+      ]
+    },
+    {
+      "name": "ADC_VCCO13",
+      "pins": [
+        "U1.11"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ADC_VCCO33",
+      "pins": [
+        "U1.16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ADC_VCCO34",
+      "pins": [
+        "U1.17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ADC_VCCO35",
+      "pins": [
+        "U1.18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_I2C1_SDA",
+      "pins": [
+        "U1.45"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_I2C1_SCL",
+      "pins": [
+        "U1.38"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_SPI0_SCLK",
+      "pins": [
+        "U1.13"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_SPI0_SS0",
+      "pins": [
+        "U1.12"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_SPI0_MOSI",
+      "pins": [
+        "U1.15"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_SPI0_MISO",
+      "pins": [
+        "U1.14"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_TO_SC_WAKE_3V3",
+      "pins": [
+        "U1.36"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_TO_PS_IRQ_3V3",
+      "pins": [
+        "U1.47"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_PS_MODE0",
+      "pins": [
+        "U1.39"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_PS_MODE1",
+      "pins": [
+        "U1.40"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_PS_MODE2",
+      "pins": [
+        "U1.41"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_PS_MODE3",
+      "pins": [
+        "U1.43"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_DDR4_VTT_PG",
+      "pins": [
+        "U1.6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+5V_IN",
+      "pins": [
+        "R9.1"
+      ]
+    },
+    {
+      "name": "+3V3_EXT_SENSE",
+      "pins": [
+        "R11.1"
+      ]
+    },
+    {
+      "name": "+1V8_EXT_SENSE",
+      "pins": [
+        "R13.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "U1.19",
+    "U1.37"
+  ],
+  "ports": [
+    {
+      "net": "STM32_NRST",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_BOOT0",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_USB_D_P",
+      "kind": "usb_hs_pair",
+      "pair_with": "STM32_USB_D_N",
+      "impedance": 90,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_USB_CC1",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_USB_CC2",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_I2C2_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": "STM32_I2C2",
+      "speed_hz": 400000,
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_I2C2_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": "STM32_I2C2",
+      "speed_hz": 400000,
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_GPIO1",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_GPIO2",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_GPIO3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_GPIO4",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_GPIO5",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_GPIO6",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_GPIO7",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "STM32_GPIO8",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "SC_PWR_EN",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_power_core_0v85"
+    },
+    {
+      "net": "SC_POR_ALLOW",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_power_por"
+    },
+    {
+      "net": "SC_HP64_EN",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_pl_banks_hp"
+    },
+    {
+      "net": "SC_HP65_EN",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_pl_banks_hp"
+    },
+    {
+      "net": "SC_I2C1_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": "SC_I2C1",
+      "speed_hz": 400000,
+      "level_v": 3.3,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "SC_I2C1_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": "SC_I2C1",
+      "speed_hz": 400000,
+      "level_v": 3.3,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "SC_SPI0_SCLK",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "SC_SPI0_SS0",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "SC_SPI0_MOSI",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "SC_SPI0_MISO",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "PS_TO_SC_WAKE_3V3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "SC_TO_PS_IRQ_3V3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "SC_PS_MODE0",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "SC_PS_MODE1",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "SC_PS_MODE2",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "SC_PS_MODE3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "SC_DDR4_VTT_PG",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "ADC_VCCO13",
+      "kind": "single",
+      "level_v": 1.65,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "ADC_VCCO33",
+      "kind": "single",
+      "level_v": 1.65,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "ADC_VCCO34",
+      "kind": "single",
+      "level_v": 0.9,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "ADC_VCCO35",
+      "kind": "single",
+      "level_v": 0.9,
+      "expect": "us_shifters_ctrl"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.03,
+      "note": "STM32G431CBU6 system controller"
+    },
+    {
+      "rail": "+3V3_EXT_SENSE",
+      "amps": 0.001,
+      "note": "10k/10k STM32 ADC divider (sense-only, isolated from +3V3_SOM)"
+    },
+    {
+      "rail": "+1V8_EXT_SENSE",
+      "amps": 0.001,
+      "note": "10k/10k STM32 ADC divider (sense-only, isolated from +1V8)"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "STM32_I2C2_SCL",
+      "reason": "Carrier management I2C2 routed to DF40C J1; directly accessible on carrier board"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "STM32_I2C2_SDA",
+      "reason": "Carrier management I2C2 routed to DF40C J1; directly accessible on carrier board"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "+3V3_EXT_SENSE",
+      "reason": "Carrier +3V3 sense rail via DF40C J1; directly accessible on carrier board"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "+1V8_EXT_SENSE",
+      "reason": "Carrier +1V8 sense rail via DF40C J1; directly accessible on carrier board"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "reservoir",
+      "pin": "U1.23"
+    },
+    {
+      "part": "C2",
+      "role": "bypass",
+      "pin": "U1.1"
+    },
+    {
+      "part": "R1",
+      "role": "pull",
+      "pin": "U1.7"
+    },
+    {
+      "part": "C9",
+      "role": "filter",
+      "pin": "U1.7"
+    },
+    {
+      "part": "R2",
+      "role": "pull",
+      "pin": "U1.46"
+    },
+    {
+      "part": "R3",
+      "role": "pull",
+      "pin": "U1.30"
+    },
+    {
+      "part": "R4",
+      "role": "pull",
+      "pin": "U1.31"
+    },
+    {
+      "part": "R9",
+      "role": "sense",
+      "pin": "U1.8"
+    },
+    {
+      "part": "R10",
+      "role": "pull",
+      "pin": "U1.8"
+    },
+    {
+      "part": "C4",
+      "role": "filter",
+      "pin": "U1.8"
+    },
+    {
+      "part": "R11",
+      "role": "sense",
+      "pin": "U1.9"
+    },
+    {
+      "part": "R12",
+      "role": "pull",
+      "pin": "U1.9"
+    },
+    {
+      "part": "C5",
+      "role": "filter",
+      "pin": "U1.9"
+    },
+    {
+      "part": "R13",
+      "role": "sense",
+      "pin": "U1.10"
+    },
+    {
+      "part": "R14",
+      "role": "pull",
+      "pin": "U1.10"
+    },
+    {
+      "part": "C6",
+      "role": "filter",
+      "pin": "U1.10"
+    }
+  ],
+  "free": []
+}

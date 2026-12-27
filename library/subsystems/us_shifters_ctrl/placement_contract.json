@@ -1,0 +1,65 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_shifters_ctrl",
+  "sheet": "us_shifters_ctrl",
+  "citations": [
+    "TI SCES936 (TXU0304RUTR UQFN-12 4-bit unidirectional translator)"
+  ],
+  "roles": {
+    "U1": "shifter_ctrl_1",
+    "C1": "vcca_bypass",
+    "C2": "vccb_bypass",
+    "R1": "oe_pu",
+    "U2": "shifter_ctrl_2",
+    "R3": "vcco_sense_div",
+    "R4": "vcco_sense_div",
+    "C5": "vcco_sense_div",
+    "R5": "vcco_sense_div",
+    "R6": "vcco_sense_div",
+    "C6": "vcco_sense_div",
+    "R7": "vcco_sense_div",
+    "R8": "vcco_sense_div",
+    "C7": "vcco_sense_div",
+    "R9": "vcco_sense_div",
+    "R10": "vcco_sense_div",
+    "C8": "vcco_sense_div"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "C1",
+        "C2",
+        "R1"
+      ],
+      "max_mm": 3.5,
+      "basis": "TXU0304RUTR bypass & OE pullup tight to UQFN-12|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "R10",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9"
+      ],
+      "max_mm": 8.0,
+      "same_side": true,
+      "basis": "keep us_shifters_ctrl local support passives co-located on same side as U1|judgment:8.0"
+    }
+  ],
+  "stage_order": [
+    "U1",
+    "U2"
+  ]
+}

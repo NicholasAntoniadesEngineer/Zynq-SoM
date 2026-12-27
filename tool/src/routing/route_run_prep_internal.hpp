@@ -146,6 +146,8 @@ bool try_vip_plane_stub(World& world, const SearchSetup& setup, const NetClass& 
                         const Exit& exit, PlacedStub& placed);
 void try_outer_stub_via(World& world, const SearchSetup& setup, const State& state, const NetClass& entry,
                         const Exit& exit, const Item& laid, std::size_t stub, PlacedStub& placed);
+void lay_bga_fanout(World& world, const SearchSetup& setup, std::vector<State>& states,
+                    const std::set<int>& paired, Keeper& keeper, Stubs& made);
 
 std::string bridge_part_of_owner(const std::string& owner);
 std::string bridge_part_of(const Board& board, const Terminal& terminal);

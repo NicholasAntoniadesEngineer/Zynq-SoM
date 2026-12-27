@@ -36,6 +36,7 @@ struct CircuitPartIr {
     std::vector<CircuitFieldIr> fields;
     std::vector<CircuitPinNameIr> pin_names;
     std::vector<std::string> pin_numbers;
+    int unit = 1;
 };
 
 struct CircuitNetIr {

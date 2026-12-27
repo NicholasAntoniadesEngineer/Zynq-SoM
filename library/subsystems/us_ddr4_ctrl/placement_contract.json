@@ -1,0 +1,115 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_ddr4_ctrl",
+  "sheet": "us_ddr4_ctrl",
+  "citations": [
+    "AMD/Xilinx UG583 UltraScale Architecture PCB Design (DDR4 Bank 504)",
+    "TI SLUS812B (TPS51200DRCR DDR4 VTT sink/source regulator)"
+  ],
+  "roles": {
+    "R1": "ddr4_soc_zq",
+    "C1": "vcco_ddr_bulk",
+    "C3": "vcco_ddr_bulk",
+    "U2": "vtt_regulator",
+    "R2": "pgood_pu",
+    "R3": "refin_top",
+    "R4": "refin_bot",
+    "C5": "pgood_rail_hf",
+    "C6": "refin_hf",
+    "C8": "vin_2v5_hf",
+    "C9": "vtt_bulk",
+    "C10": "vref_hf"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "R1"
+      ],
+      "max_mm": 6.0,
+      "basis": "UG583 240R 1% ZQ calibration resistor close to Bank 504 ball U24 (4.0mm BGA inset, B.Cu allowed)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "C1",
+        "C3"
+      ],
+      "max_mm": 8.0,
+      "basis": "UG583 22uF/10uF bulk decoupling near Bank 504|judgment:8.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "10"
+      ],
+      "members": [
+        "C8"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "SLUS812B TPS51200 VIN +2V5_VPP bypass tight to pin 10|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "3",
+        "5"
+      ],
+      "members": [
+        "C9"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "SLUS812B TPS51200 2x10uF VTT bulk output caps close to VO/VOSNS pins 3/5|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "6"
+      ],
+      "members": [
+        "C10"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "SLUS812B TPS51200 REFOUT 100nF cap tight to pin 6|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "1"
+      ],
+      "members": [
+        "R3",
+        "R4",
+        "C6"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "SLUS812B TPS51200 REFIN 10k/10k divider & 100nF bypass close to pin 1|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "9"
+      ],
+      "members": [
+        "R2",
+        "C5"
+      ],
+      "max_mm": 6.0,
+      "basis": "TPS51200 PGOOD pullup & rail cap near pin 9 (B.Cu allowed)|judgment:6.0"
+    }
+  ],
+  "stage_order": [
+    "U2"
+  ]
+}

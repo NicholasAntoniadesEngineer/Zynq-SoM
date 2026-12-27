@@ -1,0 +1,337 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_gtr_clkgen",
+  "title": "PS-GTR Clock Generator | CDCI6214RGER & 25 MHz crystal",
+  "interface": [
+    "CDCI_PDN_N",
+    "CDCI_STAT",
+    "PS_I2C0_SCL",
+    "PS_I2C0_SDA",
+    "GND",
+    "+1V8",
+    "GTR_CLK0_P",
+    "GTR_CLK0_N",
+    "GTR_CLK1_P",
+    "GTR_CLK1_N",
+    "GTR_CLK2_P",
+    "GTR_CLK2_N",
+    "GTR_CLK3_P",
+    "GTR_CLK3_N"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "CDCI6214RGER"
+    },
+    {
+      "ref": "Y1",
+      "symbol": "Device:Crystal_GND24",
+      "value": "25MHz",
+      "footprint": "Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm",
+      "fields": {
+        "LCSC": "C255883"
+      }
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "16p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C77590"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "16p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C77590"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "value": "2.2u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C12530"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "PS_I2C0_SCL",
+      "pins": [
+        "U1.12"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C0_SDA",
+      "pins": [
+        "U1.19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.25",
+        "Y1.2",
+        "Y1.4",
+        "C1.2",
+        "C2.2",
+        "C3.2",
+        "C7.2",
+        "U1.4",
+        "U1.23"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "U1.3",
+        "U1.15",
+        "U1.16",
+        "U1.24",
+        "C3.1",
+        "C7.1",
+        "U1.11"
+      ]
+    },
+    {
+      "name": "CDCI_XOUT",
+      "pins": [
+        "U1.1",
+        "Y1.3",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "CDCI_XIN",
+      "pins": [
+        "U1.2",
+        "Y1.1",
+        "C1.1"
+      ]
+    },
+    {
+      "name": "GTR_CLK0_P",
+      "pins": [
+        "U1.22"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "GTR_CLK0_N",
+      "pins": [
+        "U1.21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "GTR_CLK1_P",
+      "pins": [
+        "U1.18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "GTR_CLK1_N",
+      "pins": [
+        "U1.17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "GTR_CLK2_P",
+      "pins": [
+        "U1.14"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "GTR_CLK2_N",
+      "pins": [
+        "U1.13"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "GTR_CLK3_P",
+      "pins": [
+        "U1.10"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "GTR_CLK3_N",
+      "pins": [
+        "U1.9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "CDCI_PDN_N",
+      "pins": [
+        "U1.8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "CDCI_STAT",
+      "pins": [
+        "U1.20"
+      ],
+      "class": "port"
+    }
+  ],
+  "unconnected": [
+    "U1.5",
+    "U1.6",
+    "U1.7"
+  ],
+  "ports": [
+    {
+      "net": "CDCI_PDN_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "CDCI_STAT",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_I2C0_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": "PS_I2C0",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_I2C0_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": "PS_I2C0",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "GTR_CLK0_P",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_bank505"
+    },
+    {
+      "net": "GTR_CLK0_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_bank505"
+    },
+    {
+      "net": "GTR_CLK1_P",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_bank505"
+    },
+    {
+      "net": "GTR_CLK1_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_bank505"
+    },
+    {
+      "net": "GTR_CLK2_P",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_bank505"
+    },
+    {
+      "net": "GTR_CLK2_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_bank505"
+    },
+    {
+      "net": "GTR_CLK3_P",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_bank505"
+    },
+    {
+      "net": "GTR_CLK3_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_bank505"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+1V8",
+      "amps": 0.075,
+      "note": "CDCI6214RGER 4-ch clock synthesizer"
+    }
+  ],
+  "waivers": [],
+  "purpose": [
+    {
+      "part": "Y1",
+      "role": "timing",
+      "pin": "U1.2"
+    },
+    {
+      "part": "C1",
+      "role": "timing",
+      "pin": "Y1.1"
+    },
+    {
+      "part": "C2",
+      "role": "timing",
+      "pin": "Y1.3"
+    },
+    {
+      "part": "C3",
+      "role": "bypass",
+      "pin": "U1.3"
+    },
+    {
+      "part": "C7",
+      "role": "reservoir",
+      "pin": "U1.3"
+    }
+  ],
+  "free": []
+}

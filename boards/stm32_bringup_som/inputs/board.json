@@ -7,7 +7,7 @@
   "root_readme": false,
   "owned_groups": [],
   "module": {
-    "folder": "boards/zynq_som",
+    "folder": "boards/zynq_som_archive",
     "role": "daughter",
     "connector_part": "DF40C-100DS-0.4V_51",
     "pairs": [],

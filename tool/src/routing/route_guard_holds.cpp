@@ -64,7 +64,7 @@ bool GuardDetail::pour_non_group_judges_hold(const Pour& pour) {
     return true;
 }
 
-bool PourGuard::holds(int net) {
+bool PourGuard::holds_locked(int net) {
     discover();
     for (Pour& pour : pours_) {
         if (pour.net != net) continue;
@@ -79,7 +79,13 @@ bool PourGuard::holds(int net) {
     return true;
 }
 
+bool PourGuard::holds(int net) {
+    std::lock_guard<std::mutex> lock(query_mu_);
+    return holds_locked(net);
+}
+
 bool PourGuard::holds_added(const std::vector<Item>& added_vias) {
+    std::lock_guard<std::mutex> lock(query_mu_);
     if (added_vias.empty()) return true;
     const bool any_drilled = std::any_of(added_vias.begin(), added_vias.end(), drilled_item);
     if (!any_drilled) return true;
@@ -110,7 +116,7 @@ bool PourGuard::holds_added(const std::vector<Item>& added_vias) {
     for (const std::size_t pour_idx : touched_pours) {
         const Pour& pour = pours_[pour_idx];
         if (!GuardDetail::pour_non_group_judges_hold(pour)) return false;
-        if (pour.judges.empty() && pour.merged_judges.empty() && !holds(pour.net)) return false;
+        if (pour.judges.empty() && pour.merged_judges.empty() && !holds_locked(pour.net)) return false;
     }
     for (const std::size_t group_idx : touched_groups)
         if (!group_holds(groups_[group_idx])) return false;

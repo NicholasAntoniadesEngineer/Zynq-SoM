@@ -1,6 +1,7 @@
 #pragma once
 #include "schgen/named_constant.hpp"
 #include <array>
+#include <memory>
 #include "schgen/pcb_escape.hpp"
 #include "schgen/pcb_stage_templates.hpp"
 #include "schgen/pcb_owned_groups_adapter.hpp"
@@ -85,4 +86,9 @@ ExecutionAccounting pcb_placement_accounting(const PcbPlacementResult &);
 // placement-contract, placement-flow, compose/coverage and PCB checks remain
 // mandatory orchestration steps. Solver feasibility does not replace them.
 PcbPlacementResult build_pcb_model(const PcbPlacementInput &, ExecutionFailureReceipt* failure = nullptr);
+struct PcbZoneCache;
+std::shared_ptr<PcbZoneCache> make_pcb_zone_cache();
+PcbPlacementResult build_pcb_model_cached(const PcbPlacementInput& input,
+                                          ExecutionFailureReceipt* failure,
+                                          PcbZoneCache* cache);
 } // namespace schgen

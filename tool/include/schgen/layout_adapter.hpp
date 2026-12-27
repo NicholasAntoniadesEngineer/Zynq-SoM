@@ -67,8 +67,8 @@ inline constexpr NamedConstant area_guard{"area_guard", 1e-6, "mm2", "policy",
     "slack demanded of a module-core overlap so the mechanical gate's floating-point area cannot disagree at the limit"};
 inline constexpr NamedConstant rear_height_limit{"rear_height_limit", 6.0, "mm", "policy",
     "maximum component height allowed on the bottom face so tall electrolytic capacitors and power inductors stay on the top face for standoff clearance and double-sided reflow retention"};
-inline constexpr NamedConstant daughter_rear_height_limit{"daughter_rear_height_limit", 0.8, "mm", "physical",
-    "maximum component height of low-profile resistors and capacitors allowed on the bottom face of a daughter board beneath its 1.5 mm mated board-to-board stack height"};
+inline constexpr NamedConstant daughter_rear_height_limit{"daughter_rear_height_limit", 1.20, "mm", "physical",
+    "maximum component height allowed on the bottom face of a daughter board beneath its 1.50 mm mated board-to-board mezzanine connector stack height, leaving at least 0.30 mm mechanical clearance to the carrier PCB"};
 inline constexpr NamedConstant daughter_stitch_half_width{"daughter_stitch_half_width", 1.85, "mm", "physical",
     "half-width of the opposite-face stitch-via channel centered on a bottom-face module connector so top-face pads cannot block ground stitch vias"};
 inline constexpr NamedConstant daughter_stitch_seat_half_mm{"daughter_stitch_seat_half_mm", 0.6, "mm", "physical",
@@ -114,6 +114,13 @@ struct ModelBinding {
     std::vector<bool> mirrors_bottom;
     std::vector<std::string> unresolved;
 };
+
+inline bool daughter_rear_class(PartClass part_class) {
+    return !presents_on_top(part_class) &&
+           part_class != PartClass::mounting_hole &&
+           part_class != PartClass::fiducial &&
+           part_class != PartClass::test_point;
+}
 
 AuthoredIntent authored_intent(const PcbPlacementInput& inputs);
 std::set<std::string> module_served(const PcbPlacementInput& inputs);

@@ -8,9 +8,8 @@
 #include "schgen/placement_precision.hpp"
 
 namespace schgen::pcb_placement {
-// Search-only zone expansion; ordinary public construction leaves it off.
 PcbZoneResult build_zones_for_search(const PcbPlacementInput&, bool vertical_compaction,
-                                    ExecutionFailureReceipt*);
+                                    ExecutionFailureReceipt*, PcbZoneCache* cache = nullptr);
 using namespace pcb_stage;
 using Geometry = FloorplanZoneGeometry;
 using Shape = FloorplanZoneShape;
@@ -63,7 +62,8 @@ std::optional<Shape> member_mirror(const Context &, const Geometry &, const std:
 std::vector<Shape> bottom_shapes(Context &, const Geometry &, const std::string &,
                                  const std::set<std::string> &,
                                  const std::optional<PcbStageResult> &,
-                                 const std::set<std::string> &, std::vector<std::string> &);
+                                 const std::set<std::string> &, std::vector<std::string> &,
+                                 const std::vector<double> * = nullptr);
 Shape turned(const Shape &, QuantizationCounts* counts = nullptr);
 
 bool field_clash_at(const Context &, const Geometry &, const Offsets &, const Rotations &, const std::string &,

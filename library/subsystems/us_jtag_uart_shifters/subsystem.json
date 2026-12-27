@@ -1,0 +1,354 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_jtag_uart_shifters",
+  "title": "PS Debug Shifters | TXU0304 (JTAG) & TXU0202 (UART0)",
+  "interface": [
+    "+1V8",
+    "GND",
+    "+3V3_SC",
+    "PS_UART0_1V8_RX",
+    "PS_UART0_1V8_TX",
+    "UART0_RX_3V3",
+    "UART0_TX_3V3",
+    "JTAG_TCK_3V3",
+    "JTAG_TMS_3V3",
+    "JTAG_TDI_3V3",
+    "JTAG_TDO_3V3",
+    "PS_JTAG_1V8_TCK",
+    "PS_JTAG_1V8_TMS",
+    "PS_JTAG_1V8_TDI",
+    "PS_JTAG_1V8_TDO"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "TXU0304RUTR"
+    },
+    {
+      "ref": "U2",
+      "part": "TXU0202DCUR"
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+1V8",
+      "pins": [
+        "U1.11",
+        "U2.3",
+        "U2.6",
+        "C2.1",
+        "R5.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.6",
+        "U2.2",
+        "C1.2",
+        "C2.2",
+        "R2.1"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "+3V3_SC",
+      "pins": [
+        "U1.1",
+        "U2.7",
+        "R1.1",
+        "C1.1"
+      ]
+    },
+    {
+      "name": "JTAG_SHIFTER_OE",
+      "pins": [
+        "U1.12",
+        "R1.2"
+      ]
+    },
+    {
+      "name": "PS_UART0_1V8_RX",
+      "pins": [
+        "U2.4",
+        "R5.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_UART0_1V8_TX",
+      "pins": [
+        "U2.5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "UART0_RX_3V3",
+      "pins": [
+        "U2.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "UART0_TX_3V3",
+      "pins": [
+        "U2.8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "JTAG_TCK_3V3",
+      "pins": [
+        "U1.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "JTAG_TMS_3V3",
+      "pins": [
+        "U1.3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "JTAG_TDI_3V3",
+      "pins": [
+        "U1.4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "JTAG_TDO_3V3",
+      "pins": [
+        "U1.5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_JTAG_1V8_TCK",
+      "pins": [
+        "U1.10",
+        "R2.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_JTAG_1V8_TMS",
+      "pins": [
+        "U1.9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_JTAG_1V8_TDI",
+      "pins": [
+        "U1.8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_JTAG_1V8_TDO",
+      "pins": [
+        "U1.7"
+      ],
+      "class": "port"
+    }
+  ],
+  "unconnected": [],
+  "ports": [
+    {
+      "net": "UART0_RX_3V3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "UART0_TX_3V3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "JTAG_TCK_3V3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "JTAG_TMS_3V3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "JTAG_TDI_3V3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "JTAG_TDO_3V3",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "PS_JTAG_1V8_TCK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_JTAG_1V8_TMS",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_JTAG_1V8_TDI",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_JTAG_1V8_TDO",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_UART0_1V8_RX",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_UART0_1V8_TX",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.002,
+      "note": "3.3 V side of PCA9306 & TXU0304RUTR"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.004,
+      "note": "1.8 V side of I2C1/SPI0 level shifters"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.005,
+      "note": "TXU0304/TXU0202 1.8 V side and JTAG/UART0 pull resistors"
+    },
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.005,
+      "note": "TXU0304 JTAG and TXU0202 UART0 3.3 V side"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "strap_waivers",
+      "key": "U1",
+      "reason": "TXU0304RUTR OE (pin 12) pulled HIGH to +3V3_SC (VCCA) via 10k R1 so JTAG translator follows VCCA power-up cleanly per TI SCES940 datasheet"
+    },
+    {
+      "kind": "strap_waivers",
+      "key": "U2",
+      "reason": "TXU0202DCUR A1 (pin 5) is UART0 TX data input driven by Zynq PS MIO35 (passive symbol etype), not a config strap"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "R1",
+      "role": "pull",
+      "pin": "U1.12"
+    },
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.1"
+    },
+    {
+      "part": "C2",
+      "role": "bypass",
+      "pin": "U1.11"
+    },
+    {
+      "part": "R5",
+      "role": "pull",
+      "pin": "U2.4"
+    },
+    {
+      "part": "R2",
+      "role": "pull",
+      "pin": "U1.10"
+    }
+  ],
+  "free": []
+}

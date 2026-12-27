@@ -1,0 +1,1289 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_zynq_ps_mio",
+  "title": "Zynq US+ PS MIO & Config | Banks 500-503 & boot straps",
+  "interface": [
+    "QSPI_SCLK",
+    "QSPI_IO1",
+    "QSPI_IO2",
+    "QSPI_IO3",
+    "QSPI_IO0",
+    "QSPI_CS_B",
+    "QSPI_FBCLK",
+    "EMMC_RST_N",
+    "EMMC_DATA0",
+    "EMMC_DATA1",
+    "EMMC_DATA2",
+    "EMMC_DATA3",
+    "EMMC_DATA4",
+    "EMMC_DATA5",
+    "EMMC_DATA6",
+    "EMMC_DATA7",
+    "EMMC_CMD",
+    "EMMC_CLK",
+    "USB_RST_N",
+    "ETH_RST_N",
+    "PS_I2C0_SCL",
+    "PS_I2C0_SDA",
+    "BMI323_INT1",
+    "ETH_INT_N",
+    "PS_I2C1_SCL",
+    "PS_I2C1_SDA",
+    "PS_SPI0_SCLK",
+    "PS_SPI0_SS0",
+    "PS_SPI0_MISO",
+    "PS_SPI0_MOSI",
+    "SC_TO_PS_IRQ",
+    "PS_TO_SC_WAKE",
+    "PS_UART0_1V8_RX",
+    "PS_UART0_1V8_TX",
+    "PS_MIO36_1V8",
+    "PS_MIO37_1V8",
+    "PS_MIO38_CAN0_TX",
+    "CDCI_PDN_N",
+    "CDCI_STAT",
+    "SDIO_D0",
+    "SDIO_D1",
+    "SDIO_D2",
+    "SDIO_D3",
+    "SDIO_CMD",
+    "SDIO_CLK",
+    "ULPI_CLK",
+    "ULPI_DIR",
+    "ULPI_D2",
+    "ULPI_NXT",
+    "ULPI_D0",
+    "ULPI_D1",
+    "ULPI_STP",
+    "ULPI_D3",
+    "ULPI_D4",
+    "ULPI_D5",
+    "ULPI_D6",
+    "ULPI_D7",
+    "RGMII_TX_CLK",
+    "RGMII_TXD0",
+    "RGMII_TXD1",
+    "RGMII_TXD2",
+    "RGMII_TXD3",
+    "RGMII_TX_CTL",
+    "RGMII_RX_CLK",
+    "RGMII_RXD0",
+    "RGMII_RXD1",
+    "RGMII_RXD2",
+    "RGMII_RXD3",
+    "RGMII_RX_CTL",
+    "ETH_MDC",
+    "ETH_MDIO",
+    "PS_REF_CLK",
+    "PS_POR_B",
+    "PS_SRST_B",
+    "PS_MODE0",
+    "PS_MODE1",
+    "PS_MODE2",
+    "PS_MODE3",
+    "PS_JTAG_1V8_TCK",
+    "PS_JTAG_1V8_TMS",
+    "PS_JTAG_1V8_TDI",
+    "PS_JTAG_1V8_TDO",
+    "PS_PROG_B_PU",
+    "PS_INIT_B_PU",
+    "PS_DONE_PU"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "XCZU2CG-1SFVC784E",
+      "unit": 1
+    },
+    {
+      "ref": "U10",
+      "part": "XCZU2CG-1SFVC784E",
+      "unit": 2
+    }
+  ],
+  "nets": [
+    {
+      "name": "QSPI_SCLK",
+      "pins": [
+        "U1.AG15"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "QSPI_IO1",
+      "pins": [
+        "U1.AG16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "QSPI_IO2",
+      "pins": [
+        "U1.AF15"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "QSPI_IO3",
+      "pins": [
+        "U1.AH15"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "QSPI_IO0",
+      "pins": [
+        "U1.AH16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "QSPI_CS_B",
+      "pins": [
+        "U1.AD16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "QSPI_FBCLK",
+      "pins": [
+        "U1.AF16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_RST_N",
+      "pins": [
+        "U1.AH17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_DATA0",
+      "pins": [
+        "U1.AH18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_DATA1",
+      "pins": [
+        "U1.AG18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_DATA2",
+      "pins": [
+        "U1.AE18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_DATA3",
+      "pins": [
+        "U1.AF18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_DATA4",
+      "pins": [
+        "U1.AC18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_DATA5",
+      "pins": [
+        "U1.AC19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_DATA6",
+      "pins": [
+        "U1.AE19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_DATA7",
+      "pins": [
+        "U1.AD19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_CMD",
+      "pins": [
+        "U1.AC21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "EMMC_CLK",
+      "pins": [
+        "U1.AB20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "USB_RST_N",
+      "pins": [
+        "U1.AF17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_RST_N",
+      "pins": [
+        "U1.AC16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C0_SCL",
+      "pins": [
+        "U1.AD17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C0_SDA",
+      "pins": [
+        "U1.AE17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "BMI323_INT1",
+      "pins": [
+        "U1.AC17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_INT_N",
+      "pins": [
+        "U1.AB18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C1_SCL",
+      "pins": [
+        "U1.AB19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C1_SDA",
+      "pins": [
+        "U1.AB21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_SPI0_SCLK",
+      "pins": [
+        "U1.L15"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_SPI0_SS0",
+      "pins": [
+        "U1.G16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_SPI0_MISO",
+      "pins": [
+        "U1.F16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_SPI0_MOSI",
+      "pins": [
+        "U1.H16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_TO_PS_IRQ",
+      "pins": [
+        "U1.J16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_TO_SC_WAKE",
+      "pins": [
+        "U1.L16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_UART0_1V8_RX",
+      "pins": [
+        "U1.L17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_UART0_1V8_TX",
+      "pins": [
+        "U1.H17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MIO36_1V8",
+      "pins": [
+        "U1.K17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MIO37_1V8",
+      "pins": [
+        "U1.J17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MIO38_CAN0_TX",
+      "pins": [
+        "U1.H18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "CDCI_PDN_N",
+      "pins": [
+        "U1.J19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "CDCI_STAT",
+      "pins": [
+        "U1.L18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SDIO_D0",
+      "pins": [
+        "U1.L20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SDIO_D1",
+      "pins": [
+        "U1.H21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SDIO_D2",
+      "pins": [
+        "U1.J21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SDIO_D3",
+      "pins": [
+        "U1.M18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SDIO_CMD",
+      "pins": [
+        "U1.M19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SDIO_CLK",
+      "pins": [
+        "U1.L21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_CLK",
+      "pins": [
+        "U1.G18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_DIR",
+      "pins": [
+        "U1.D16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D2",
+      "pins": [
+        "U1.F17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_NXT",
+      "pins": [
+        "U1.B16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D0",
+      "pins": [
+        "U1.C16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D1",
+      "pins": [
+        "U1.A16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_STP",
+      "pins": [
+        "U1.F18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D3",
+      "pins": [
+        "U1.E17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D4",
+      "pins": [
+        "U1.C17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D5",
+      "pins": [
+        "U1.D17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D6",
+      "pins": [
+        "U1.A17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D7",
+      "pins": [
+        "U1.E18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TX_CLK",
+      "pins": [
+        "U1.E19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TXD0",
+      "pins": [
+        "U1.A18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TXD1",
+      "pins": [
+        "U1.G19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TXD2",
+      "pins": [
+        "U1.B18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TXD3",
+      "pins": [
+        "U1.C18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_TX_CTL",
+      "pins": [
+        "U1.D19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RX_CLK",
+      "pins": [
+        "U1.C19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RXD0",
+      "pins": [
+        "U1.B19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RXD1",
+      "pins": [
+        "U1.G20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RXD2",
+      "pins": [
+        "U1.G21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RXD3",
+      "pins": [
+        "U1.D20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "RGMII_RX_CTL",
+      "pins": [
+        "U1.A19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_MDC",
+      "pins": [
+        "U1.B20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ETH_MDIO",
+      "pins": [
+        "U1.F20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_REF_CLK",
+      "pins": [
+        "U10.R16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_POR_B",
+      "pins": [
+        "U10.P16"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_SRST_B",
+      "pins": [
+        "U10.N19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MODE0",
+      "pins": [
+        "U10.P19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MODE1",
+      "pins": [
+        "U10.P20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MODE2",
+      "pins": [
+        "U10.R20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_MODE3",
+      "pins": [
+        "U10.T20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_PROG_B_PU",
+      "pins": [
+        "U10.R17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_INIT_B_PU",
+      "pins": [
+        "U10.P21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_DONE_PU",
+      "pins": [
+        "U10.M21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_JTAG_1V8_TCK",
+      "pins": [
+        "U10.R19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_JTAG_1V8_TMS",
+      "pins": [
+        "U10.N21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_JTAG_1V8_TDI",
+      "pins": [
+        "U10.R18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_JTAG_1V8_TDO",
+      "pins": [
+        "U10.T21"
+      ],
+      "class": "port"
+    }
+  ],
+  "unconnected": [
+    "U1.H19",
+    "U1.K18",
+    "U1.J15",
+    "U1.K15",
+    "U1.K19",
+    "U1.J20",
+    "U1.K20",
+    "U10.P17",
+    "U10.M20",
+    "U10.N17",
+    "U10.N18"
+  ],
+  "ports": [
+    {
+      "net": "QSPI_SCLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_qspi_boot"
+    },
+    {
+      "net": "QSPI_IO1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_qspi_boot"
+    },
+    {
+      "net": "QSPI_IO2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_qspi_boot"
+    },
+    {
+      "net": "QSPI_IO3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_qspi_boot"
+    },
+    {
+      "net": "QSPI_IO0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_qspi_boot"
+    },
+    {
+      "net": "QSPI_CS_B",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_qspi_boot"
+    },
+    {
+      "net": "QSPI_FBCLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_qspi_boot"
+    },
+    {
+      "net": "EMMC_RST_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_DATA0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_DATA1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_DATA2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_DATA3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_DATA4",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_DATA5",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_DATA6",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_DATA7",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_CMD",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "EMMC_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_emmc"
+    },
+    {
+      "net": "USB_RST_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ETH_RST_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "PS_I2C0_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": "PS_I2C0",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_gtr_clkgen"
+    },
+    {
+      "net": "PS_I2C0_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": "PS_I2C0",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_gtr_clkgen"
+    },
+    {
+      "net": "BMI323_INT1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_imu"
+    },
+    {
+      "net": "ETH_INT_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "PS_I2C1_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": "PS_I2C1",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "PS_I2C1_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": "PS_I2C1",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "PS_SPI0_SCLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "PS_SPI0_SS0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "PS_SPI0_MISO",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "PS_SPI0_MOSI",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_i2c_spi"
+    },
+    {
+      "net": "SC_TO_PS_IRQ",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "PS_TO_SC_WAKE",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "PS_MIO36_1V8",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "PS_MIO37_1V8",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "PS_MIO38_CAN0_TX",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "CDCI_PDN_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_clkgen"
+    },
+    {
+      "net": "CDCI_STAT",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_gtr_clkgen"
+    },
+    {
+      "net": "SDIO_D0",
+      "kind": "sd_bus",
+      "bus": "SDIO",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "SDIO_D1",
+      "kind": "sd_bus",
+      "bus": "SDIO",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "SDIO_D2",
+      "kind": "sd_bus",
+      "bus": "SDIO",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "SDIO_D3",
+      "kind": "sd_bus",
+      "bus": "SDIO",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "SDIO_CMD",
+      "kind": "sd_bus",
+      "bus": "SDIO",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "SDIO_CLK",
+      "kind": "sd_bus",
+      "bus": "SDIO",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "ULPI_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_DIR",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_D2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_NXT",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_D0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_D1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_STP",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_D3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_D4",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_D5",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_D6",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "ULPI_D7",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_usb_phy"
+    },
+    {
+      "net": "RGMII_TX_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_TXD0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_TXD1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_TXD2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_TXD3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_TX_CTL",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_RX_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_RXD0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_RXD1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_RXD2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_RXD3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "RGMII_RX_CTL",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "ETH_MDC",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "ETH_MDIO",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_eth_phy"
+    },
+    {
+      "net": "PS_REF_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_pwr"
+    },
+    {
+      "net": "PS_POR_B",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_power_por"
+    },
+    {
+      "net": "PS_SRST_B",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_pwr"
+    },
+    {
+      "net": "PS_MODE0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "PS_MODE1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "PS_MODE2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "PS_MODE3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_shifters_ctrl"
+    },
+    {
+      "net": "PS_JTAG_1V8_TCK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_jtag_uart_shifters"
+    },
+    {
+      "net": "PS_JTAG_1V8_TMS",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_jtag_uart_shifters"
+    },
+    {
+      "net": "PS_JTAG_1V8_TDI",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_jtag_uart_shifters"
+    },
+    {
+      "net": "PS_JTAG_1V8_TDO",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_jtag_uart_shifters"
+    },
+    {
+      "net": "PS_UART0_1V8_RX",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_jtag_uart_shifters"
+    },
+    {
+      "net": "PS_UART0_1V8_TX",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_jtag_uart_shifters"
+    },
+    {
+      "net": "PS_PROG_B_PU",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_pwr"
+    },
+    {
+      "net": "PS_INIT_B_PU",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_pwr"
+    },
+    {
+      "net": "PS_DONE_PU",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_pwr"
+    }
+  ],
+  "hints": [],
+  "draws": [],
+  "waivers": [
+    {
+      "kind": "reset_waivers",
+      "key": "EMMC_RST_N",
+      "reason": "MIO7 push-pull GPIO drives eMMC RST_n; no RC cap by design for crisp edge"
+    },
+    {
+      "kind": "reset_waivers",
+      "key": "USB_RST_N",
+      "reason": "MIO8 push-pull GPIO drives USB3320C RESETB; no RC cap by design"
+    },
+    {
+      "kind": "reset_waivers",
+      "key": "ETH_RST_N",
+      "reason": "MIO9 push-pull GPIO drives RTL8211FI PHYRSTB; no RC cap by design"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "SDIO_CLK",
+      "reason": "SDIO bus routed to DF40C J1; directly accessible on carrier board microSD interface"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "SDIO_CMD",
+      "reason": "SDIO bus routed to DF40C J1; directly accessible on carrier board microSD interface"
+    }
+  ],
+  "purpose": [],
+  "free": []
+}

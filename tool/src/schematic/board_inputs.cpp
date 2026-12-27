@@ -1,4 +1,5 @@
 #include "schgen/board_inputs.hpp"
+#include "schgen/board_schematic.hpp"
 #include "schgen/footprint_courtyard.hpp"
 #include "schgen/module_mating.hpp"
 #include "schgen/land_spacing.hpp"
@@ -48,9 +49,6 @@ PcbPlacementInput load_board_inputs(const ProjectPaths& paths,
     floor.compact_search = options.compact_search;
     floor.experiment = options.experiment;
     result.two_side = options.two_side;
-    result.netlist = netlist;
-    // escape_block.json is generated output, never a placement input. Current
-    // connector/pad geometry supplies reservations during each floorplan trial.
     std::set<std::string> footprint_ids, names;
     for (const auto& sheet : circuits) {
         floor.sheets.push_back(sheet.circuit);
@@ -67,6 +65,9 @@ PcbPlacementInput load_board_inputs(const ProjectPaths& paths,
             break;
         }
     }
+    std::map<std::string, std::int64_t> bands;
+    for (const auto& [sheet_name, band] : floor.sheet_index) bands.emplace(sheet_name, band);
+    result.netlist = merge_multi_unit_netlist(netlist, board_physical_packages(floor.sheets, bands));
     floor.spec = load_floorplan_spec(options.floorplan_spec.value_or(paths.project_root / "floorplan.json").string(), names);
     result.interface_bytes = read(paths.som_interface_file);
     result.som_interface = som_interface_from_json(

@@ -51,11 +51,26 @@ inline constexpr NamedConstant gang_anchor_tol{"gang_anchor_tol", 1000, "nm", "g
     "distance tolerance within which minimum-distance non-zero gang offsets are treated as tied when selecting a single anchor spoke"};
 inline constexpr NamedConstant fixed_hash_sample_cap{"fixed_hash_sample_cap", 64, "items", "policy",
     "maximum fixed-item count hashed exhaustively before strided content sampling validates the cached fixed-obstacle bitgrid"};
+inline constexpr NamedConstant bitgrid_cache_cap{"bitgrid_cache_cap", 4, "entries", "policy",
+    "LRU cache capacity for pre-rasterized pair-width, envelope, and via fixed-obstacle bitgrids"};
+inline constexpr NamedConstant hv_min_inner_signal_layers{"hv_min_inner_signal_layers", 2, "layers", "policy",
+    "minimum inner signal layer count required before alternating horizontal and vertical preferred-direction routing costs activate"};
+inline constexpr NamedConstant hv_pref_diag_ratio{"hv_pref_diag_ratio", 1.15, "ratio", "policy",
+    "step-cost multiplier applied to diagonal moves on inner signal layers with an alternating preferred routing axis"};
+inline constexpr NamedConstant hv_wrong_way_ratio{"hv_wrong_way_ratio", 1.80, "ratio", "policy",
+    "step-cost multiplier applied to orthogonal wrong-way moves on inner signal layers with an alternating preferred routing axis"};
+inline constexpr NamedConstant inner_nonbound_via_nm{"inner_nonbound_via_nm", 1600000, "nm", "policy",
+    "equivalent track-length via cost for transitions between two inner signal layers on non-bound nets when alternating directional routing is active"};
+inline constexpr NamedConstant fine_flat_limit{"fine_flat_limit", 4000000, "slots", "policy",
+    "maximum flat-arena slot count allowed for sub-lattice fine-pitch retries before falling back to sparse search"};
+inline constexpr NamedConstant soft_blocker_slot_cap{"soft_blocker_slot_cap", 4096, "slots", "policy",
+    "maximum soft-blocked and soft-touched flat-arena slots retained for deferred blocker replay on failed soft searches"};
 [[maybe_unused]] inline constexpr std::array route_search_local_registry{
     ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns,
     bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max,
     pour_blocker_site_cap, pour_blocker_site_spacing, deferred_pour_site_cap, gang_anchor_tol,
-    fixed_hash_sample_cap};
+    fixed_hash_sample_cap, bitgrid_cache_cap, hv_min_inner_signal_layers, hv_pref_diag_ratio,
+    hv_wrong_way_ratio, inner_nonbound_via_nm, fine_flat_limit, soft_blocker_slot_cap};
 
 inline constexpr int directions = 8;
 inline constexpr int undirected = 8;
@@ -113,6 +128,33 @@ struct TraceStep {
 struct SoftSpan {
     std::uint32_t offset = 0;
     std::uint32_t length = 0;
+};
+
+struct SoftNetEntry {
+    std::int64_t toll = 0;
+    std::int32_t net = no_net;
+};
+
+struct LeftLaneKey {
+    std::size_t stub = 0;
+    std::size_t layer = 0;
+    Nm x = 0, y = 0;
+    int net = no_net;
+    bool operator==(const LeftLaneKey& other) const {
+        return stub == other.stub && layer == other.layer && x == other.x && y == other.y && net == other.net;
+    }
+};
+
+struct LeftLaneHash {
+    std::size_t operator()(const LeftLaneKey& key) const {
+        const std::uint64_t mix = static_cast<std::uint64_t>(constants::spine_hash_mix.value);
+        const unsigned shift = static_cast<unsigned>(constants::spine_hash_shift.value);
+        std::uint64_t h = static_cast<std::uint64_t>(key.stub) * mix ^ (static_cast<std::uint64_t>(key.layer) * (mix + 1u));
+        h ^= (static_cast<std::uint64_t>(key.x) * (mix + 2u)) ^ (static_cast<std::uint64_t>(key.y) * mix);
+        h ^= static_cast<std::uint64_t>(key.net) * (mix + 1u);
+        h ^= h >> shift;
+        return static_cast<std::size_t>(h);
+    }
 };
 
 struct FlatVisit {
@@ -180,6 +222,7 @@ static_assert(sizeof(FlatVisit) == 16);
 static_assert(sizeof(FlatOpen) == 16);
 static_assert(sizeof(FlatPending) == 16);
 static_assert(sizeof(SoftSpan) == 8);
+static_assert(sizeof(SoftNetEntry) == 16);
 
 struct PierceKey {
     std::size_t first = 0, last = 0, count = 1;
@@ -214,6 +257,7 @@ struct FixedNetRect {
 
 struct FixedBitgrid {
     const World* world = nullptr;
+    std::uint64_t world_uid = 0;
     const Board* board = nullptr;
     const PlaneGrid* plane0 = nullptr;
     const Item* fixed_data = nullptr;
@@ -221,7 +265,10 @@ struct FixedBitgrid {
     const Layer* layers_data = nullptr;
     std::size_t fixed_count = 0, net_count = 0, layer_count = 0, iso_count = 0;
     Box outline{};
-    Nm pitch = 0, edge_clearance = 0, hole_clearance = 0, min_half = 0, min_clearance = 0;
+    Nm pitch = 0, edge_clearance = 0, hole_clearance = 0, hole_spacing = 0, min_half = 0, min_clearance = 0, probe_drill = 0;
+    std::size_t via_low = 0, via_high = 0;
+    bool is_via = false;
+    bool include_all_keepouts = false;
     std::uint64_t content_hash = 0;
     bool valid = false;
     std::size_t cols = 0, rows = 0, xy_size = 0;
@@ -245,6 +292,7 @@ struct FlatArena {
     std::vector<XtalkMask> xtalk_val;
     std::vector<SoftSpan> soft_slot_span, soft_drill_span, soft_drill_alt_span;
     std::vector<std::size_t> soft_pool;
+    std::vector<SoftNetEntry> soft_net_pool;
     std::vector<FlatOpen> heap;
     std::vector<FlatPending> pending;
     std::vector<std::size_t> scratch, scratch2, found_scratch;
@@ -258,9 +306,17 @@ struct FlatArena {
     std::vector<std::uint64_t> exempt_bits;
     std::vector<std::size_t> exempt_dirty;
     std::vector<std::uint32_t> fixed_hit_slots;
+    std::vector<std::uint32_t> soft_blocked_slots, soft_touched_slots;
+    std::vector<std::size_t> deferred_hard_blockers;
     std::vector<std::int32_t> guide_col, guide_row;
+    std::vector<std::int32_t> plane_col, plane_row;
     std::vector<std::uint32_t> hist_col, hist_row;
+    std::uint32_t via_blocker_stamp = 0;
+    std::vector<std::uint32_t> via_blocker_gen;
     std::vector<TargetCellBox> target_boxes;
+    std::uint64_t left_world_uid = 0;
+    std::size_t left_state_epoch = 0;
+    std::unordered_map<LeftLaneKey, bool, LeftLaneHash> left_map;
     const World* pierce_world = nullptr;
     const Board* pierce_board = nullptr;
     const PlaneGrid* pierce_plane = nullptr;
@@ -384,6 +440,16 @@ struct FlatSpineArena {
     std::vector<char> way_mask;
     std::vector<std::uint8_t> dest_hub_open;
     std::vector<std::int64_t> dest_ref_toll;
+    static constexpr std::size_t bitgrid_slots = static_cast<std::size_t>(bitgrid_cache_cap.value);
+    std::array<FixedBitgrid, bitgrid_slots> pair_fixed_cache;
+    std::array<FixedBitgrid, bitgrid_slots> env_fixed_cache;
+    std::array<FixedBitgrid, bitgrid_slots> via_fixed_cache;
+    std::array<std::uint64_t, bitgrid_slots> pair_fixed_lru{};
+    std::array<std::uint64_t, bitgrid_slots> env_fixed_lru{};
+    std::array<std::uint64_t, bitgrid_slots> via_fixed_lru{};
+    std::uint64_t pair_fixed_tick = 0;
+    std::uint64_t env_fixed_tick = 0;
+    std::uint64_t via_fixed_tick = 0;
 };
 
 extern thread_local FlatArena flat_arena;
@@ -546,6 +612,11 @@ bool net_carries_plane(const Board& board, int net);
 std::unordered_map<PierceKey, bool, PierceHash>& ensure_flat_pierce_cache(const World& world, int effective_net);
 bool world_pierces_safely_cached(const World& world, const Item& probe, int effective_net, int probe_plane_net);
 const FixedBitgrid& ensure_fixed_bitgrid(const World& world, Nm pitch);
+const FixedBitgrid& ensure_pair_fixed_bitgrid(const World& world, Nm pitch, Nm spine_r, Nm pair_cl);
+const FixedBitgrid& ensure_env_fixed_bitgrid(const World& world, Nm pitch, Nm env_r, Nm eff_env_cl);
+const FixedBitgrid& ensure_via_fixed_bitgrid(const World& world, Nm pitch, Nm via_r, Nm via_drill, Nm pair_cl,
+                                             std::size_t low, std::size_t high);
+void rasterize_item_into_bitgrid(FixedBitgrid& fg, const Board& board, const Item& item, bool record_rects);
 void append_unique_id(std::vector<std::size_t>& dst, std::size_t id);
 void append_unique_probe(std::vector<Item>& dst, const Item& probe, std::size_t cap = std::numeric_limits<std::size_t>::max());
 void carry_pour_blockers(const SearchSetup& setup, const SearchResult& from, SearchResult& to);
@@ -595,6 +666,12 @@ public:
     bool via_point_fits(Point pt, int which) const;
     bool pair_drills(const Cell& hub, int heading, int side);
 
+    bool is_firm(std::size_t id) const {
+        if (id < firm_base_) return false;
+        const std::size_t off = id - firm_base_;
+        constexpr std::size_t word_bits = std::numeric_limits<std::uint64_t>::digits;
+        return off < firm_bit_len_ && ((firm_bits_[off / word_bits] >> (off % word_bits)) & 1u) != 0;
+    }
     bool soft(const std::vector<std::size_t>& found) const;
     std::int64_t toll(const std::vector<std::size_t>& ids, const std::vector<std::size_t>* held) const;
     std::int64_t crossing(const Cell& from, const Cell& cell) const;
@@ -617,8 +694,15 @@ public:
     const std::vector<Item>& gang_vias_at(Point hub, bool alt = false) const;
     bool spurned_hub(Point hub, Nm radius) const;
     bool off_plane_at(const Item& probe, Point center) const;
-    bool drill_room(const Cell& cell, const Item& probe) const;
+    bool drill_room(const Item& probe) const;
     bool gang_room(Point hub, const std::vector<Item>& vias) const;
+    std::optional<Point> vip_hub_for(std::size_t layer, Point at) const;
+    std::optional<Point> vip_hub_at(const Cell& cell) const;
+    Point via_hub_for(const Cell& cell) const;
+    bool in_same_vip_pad(std::size_t layer, Point pt, Point hub) const;
+    bool is_inner_signal(std::size_t layer) const;
+    std::int64_t via_cost_between(std::size_t from_layer, std::size_t to_layer) const;
+    std::int64_t min_via_cost_from(std::size_t from_layer) const;
     bool can_defer_via(const Cell& cell) const;
     bool gang_has_mask_dam(const std::vector<Item>& vias, Nm dam) const;
     bool gang_large_pad_vip_ok(const std::vector<Item>& vias) const;
@@ -660,6 +744,12 @@ public:
     bool gang_pierces_safely_cached(Point hub, const std::vector<Item>& vias, bool alt = false) const;
     bool pair_pierces_safely_cached(const Item& first_via, const Item& second_via) const;
 
+    struct OwnVipPad {
+        Point centre{};
+        Shape shape{};
+        Box bound{};
+        std::size_t layer = 0;
+    };
     struct StubDir {
         Nm dx = 0, dy = 0;
         bool interior = false;
@@ -683,6 +773,8 @@ public:
 
 private:
     void init_gang(const Net& net_entry, const NetClass& entry);
+    void init_vip_pads(const NetClass& entry);
+    void init_dir_costs();
     void init_splits_and_costs(const NetClass& entry, bool guarded);
     void record_stub_endpoints(std::size_t sid, const Item& stub, const std::vector<Cell>& cells, const std::unordered_set<Key>& non_tip_cells, std::unordered_set<Key>& tip_keys);
     void record_stub_interior(std::size_t sid, const Item& stub, const std::vector<Cell>& cells, const std::unordered_set<Key>& non_tip_cells, const std::unordered_set<Key>& tip_keys);
@@ -732,7 +824,15 @@ private:
     std::unordered_map<Key, Visit> visits_;
     mutable std::unordered_set<std::size_t> blockers_;
     mutable std::vector<DeferredViaBlocker> deferred_via_blockers_;
+    mutable std::vector<std::size_t> deferred_via_soft_blockers_;
     mutable std::vector<Item> deferred_pour_sites_;
+    std::vector<std::uint64_t> firm_bits_;
+    std::size_t firm_base_ = 0;
+    std::size_t firm_bit_len_ = 0;
+    std::vector<OwnVipPad> own_vip_pads_;
+    std::vector<std::array<std::int64_t, directions>> dir_step_cost_;
+    std::int64_t inner_via_ = 0;
+    bool hv_active_ = false;
     std::size_t opened_ = 0;
     bool exhausted_ = false;
 
@@ -810,7 +910,9 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
 bool sound_path(const World& world, const SearchSetup& setup, const Path& path);
 Nm effective_track_width(const World& world, const SearchSetup& setup, int net);
 std::uint64_t board_flat_slots(const World& world, int net, Nm pitch, bool single_layer = false);
-SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net);
+SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net,
+                          const std::vector<std::size_t>* sources = nullptr,
+                          const std::vector<std::size_t>* goals = nullptr);
 bool track_crosses_split(const World& world, const Item& item);
 bool snap_allowed(const World& world, const SearchSetup& setup, const Item& item);
 void snap_end_to_point(const World& world, const SearchSetup& setup, Path& path, bool at_start, Point target);

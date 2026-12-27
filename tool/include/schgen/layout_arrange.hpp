@@ -3,6 +3,7 @@
 #include "schgen/layout_squeeze.hpp"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -86,7 +87,8 @@ LayReport lay_out(Kernel& kernel);
 DrawReport draw_in(Kernel& kernel);
 Box held_extent(const Kernel& kernel);
 std::string extent_holders(const Kernel& kernel);
-ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::function<bool()>& settle = {});
+ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::function<bool()>& settle = {},
+                      std::optional<SqueezeSeed>* best_squeeze = nullptr);
 bool rehome(Kernel& kernel, const std::vector<std::size_t>& members, Nm pitch = 0);
 
 }

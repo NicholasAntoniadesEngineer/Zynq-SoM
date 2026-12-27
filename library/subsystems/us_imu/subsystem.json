@@ -1,0 +1,171 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_imu",
+  "title": "6-Axis IMU | Bosch BMI323 & decoupling",
+  "interface": [
+    "+3V3_SOM",
+    "+1V8",
+    "GND",
+    "BMI323_INT1",
+    "PS_I2C0_SCL",
+    "PS_I2C0_SDA"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "BMI323"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+3V3_SOM",
+      "pins": [
+        "U1.8",
+        "C1.1"
+      ]
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "U1.5",
+        "U1.12",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.1",
+        "U1.6",
+        "U1.7",
+        "C1.2",
+        "C2.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "BMI323_INT1",
+      "pins": [
+        "U1.4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C0_SCL",
+      "pins": [
+        "U1.13"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C0_SDA",
+      "pins": [
+        "U1.14"
+      ],
+      "class": "port"
+    }
+  ],
+  "unconnected": [
+    "U1.2",
+    "U1.3",
+    "U1.9",
+    "U1.10",
+    "U1.11"
+  ],
+  "ports": [
+    {
+      "net": "BMI323_INT1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_I2C0_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": "PS_I2C0",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_I2C0_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": "PS_I2C0",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+3V3_SOM",
+      "amps": 0.005,
+      "note": "BMI323 6-axis IMU VDD"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.005,
+      "note": "BMI323 VDDIO"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "PS_I2C0_SCL",
+      "reason": "Internal PS I2C0 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R1 on us_zynq_ps_mio"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "PS_I2C0_SDA",
+      "reason": "Internal PS I2C0 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R2 on us_zynq_ps_mio"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.8"
+    },
+    {
+      "part": "C2",
+      "role": "bypass",
+      "pin": "U1.5"
+    }
+  ],
+  "free": []
+}

@@ -102,25 +102,71 @@ bool covers(const Box& a, const Box& b) {
     return a.x0 <= b.x0 && a.y0 <= b.y0 && a.x1 >= b.x1 && a.y1 >= b.y1;
 }
 
-bool large_pad_vip_clear(const World& world, const Item& drilled) {
-    if (drilled.kind != ItemKind::via || drilled.net == no_net || !world.board().rules.pad_vias) return true;
+namespace {
+
+struct LargePadEntry {
+    std::size_t id = 0;
+    std::size_t layer = 0;
+    Box bound{};
+};
+
+struct LargePadCache {
+    std::uint64_t world_uid = 0;
+    const World* world = nullptr;
+    const Board* board = nullptr;
+    std::size_t fixed_count = 0;
+    std::vector<std::vector<LargePadEntry>> by_net;
+    std::vector<Box> net_union;
+};
+
+thread_local LargePadCache large_pad_cache;
+
+const LargePadCache& ensure_large_pad_cache(const World& world) {
+    LargePadCache& cache = large_pad_cache;
+    const Board& board = world.board();
+    if (cache.world_uid == world.uid() && cache.world == &world &&
+        cache.board == &board && cache.fixed_count == world.fixed_count())
+        return cache;
+    cache.world_uid = world.uid();
+    cache.world = &world;
+    cache.board = &board;
+    cache.fixed_count = world.fixed_count();
+    cache.by_net.assign(board.nets.size(), {});
+    cache.net_union.assign(board.nets.size(), Box{0, 0, -1, -1});
     const Nm min_span = static_cast<Nm>(constants::large_pad_vip_span.value);
+    for (std::size_t id = 0; id < cache.fixed_count; ++id) {
+        const Item& item = world.item(id);
+        if (item.kind != ItemKind::pad || item.net < 0 || item.first != item.last) continue;
+        const std::size_t net = static_cast<std::size_t>(item.net);
+        if (net >= cache.by_net.size()) continue;
+        const Box b = item.shape.bound();
+        if (b.x1 - b.x0 < min_span || b.y1 - b.y0 < min_span) continue;
+        cache.by_net[net].push_back({id, item.first, b});
+        Box& u = cache.net_union[net];
+        u = u.x0 > u.x1 ? b : layout::united(u, b);
+    }
+    return cache;
+}
+
+}
+
+bool large_pad_vip_clear(const World& world, const Item& drilled) {
+    if (drilled.kind != ItemKind::via || drilled.net < 0 || !world.board().rules.pad_vias) return true;
+    const LargePadCache& cache = ensure_large_pad_cache(world);
+    const std::size_t net = static_cast<std::size_t>(drilled.net);
+    if (net >= cache.by_net.size() || cache.by_net[net].empty()) return true;
+    const Box db = drilled.shape.bound();
+    const Box& u = cache.net_union[net];
+    if (db.x1 < u.x0 || u.x1 < db.x0 || db.y1 < u.y0 || u.y1 < db.y0) return true;
     const Nm min_inset = static_cast<Nm>(constants::large_pad_vip_inset.value);
-    bool ok = true;
-    world.each_meeting(drilled, [&](std::size_t id) {
-        const Item& other = world.item(id);
-        if (other.kind != ItemKind::pad || other.net != drilled.net || other.first != other.last) return true;
-        if (other.first < drilled.first || other.first > drilled.last) return true;
-        const Box b = other.shape.bound();
-        if (b.x1 - b.x0 < min_span || b.y1 - b.y0 < min_span) return true;
-        if (!touching(drilled.shape, other.shape)) return true;
-        if (!contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + min_inset)) {
-            ok = false;
-            return false;
-        }
-        return true;
-    });
-    return ok;
+    for (const LargePadEntry& entry : cache.by_net[net]) {
+        if (entry.layer < drilled.first || entry.layer > drilled.last) continue;
+        if (db.x1 < entry.bound.x0 || entry.bound.x1 < db.x0 || db.y1 < entry.bound.y0 || entry.bound.y1 < db.y0) continue;
+        const Item& other = world.item(entry.id);
+        if (!touching(drilled.shape, other.shape)) continue;
+        if (!contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + min_inset)) return false;
+    }
+    return true;
 }
 
 Nm fab_track_floor(const Board& board, const NetClass& entry) {
@@ -299,6 +345,19 @@ void update_rect_bounds(FixedNetRect& rect_out, bool& any_set, std::int64_t c_lo
     }
 }
 
+void stamp_fg_row_span(FixedBitgrid& fg, std::size_t first, std::size_t last, std::size_t row_off,
+                       std::size_t c_lo, std::size_t c_hi) {
+    if (fg.is_via) {
+        set_bit_span(fg.bits, row_off, c_lo, c_hi);
+        return;
+    }
+    for (std::size_t layer = first; layer <= last; ++layer) {
+        const std::int32_t plane = fg.layer_to_plane[layer];
+        if (plane < 0) continue;
+        set_bit_span(fg.bits, static_cast<std::size_t>(plane) * fg.xy_size + row_off, c_lo, c_hi);
+    }
+}
+
 void rasterize_rect_core(FixedBitgrid& fg, std::size_t first, std::size_t last, const Box& core, Nm reach,
                          FixedNetRect& rect_out, bool& any_set) {
     if (reach <= 0) return;
@@ -316,13 +375,40 @@ void rasterize_rect_core(FixedBitgrid& fg, std::size_t first, std::size_t last, 
         const std::int64_t c_hi = std::min<std::int64_t>(cols_i - 1, floor_div(core.x1 + dx_max - ox, pitch));
         if (c_lo > c_hi) continue;
         update_rect_bounds(rect_out, any_set, c_lo, c_hi, r);
-        const std::size_t row_off = static_cast<std::size_t>(r) * fg.cols;
-        for (std::size_t layer = first; layer <= last; ++layer) {
-            const std::int32_t plane = fg.layer_to_plane[layer];
-            if (plane < 0) continue;
-            set_bit_span(fg.bits, static_cast<std::size_t>(plane) * fg.xy_size + row_off,
-                         static_cast<std::size_t>(c_lo), static_cast<std::size_t>(c_hi));
-        }
+        stamp_fg_row_span(fg, first, last, static_cast<std::size_t>(r) * fg.cols,
+                          static_cast<std::size_t>(c_lo), static_cast<std::size_t>(c_hi));
+    }
+}
+
+void rasterize_capsule(FixedBitgrid& fg, std::size_t first, std::size_t last, const Shape& shape, Nm reach,
+                       FixedNetRect& rect_out, bool& any_set) {
+    if (reach <= 0) return;
+    Point a = shape.core[0], b = shape.core[1];
+    if (a.y > b.y) std::swap(a, b);
+    const Nm ox = fg.outline.x0, oy = fg.outline.y0, pitch = fg.pitch;
+    const std::int64_t cols_i = static_cast<std::int64_t>(fg.cols);
+    const std::int64_t rows_i = static_cast<std::int64_t>(fg.rows);
+    const Nm min_x = std::min(a.x, b.x), max_x = std::max(a.x, b.x);
+    const double dx_d = static_cast<double>(b.x - a.x);
+    const double dy_d = static_cast<double>(b.y - a.y);
+    const double len = std::hypot(dx_d, dy_d);
+    const double half_w = static_cast<double>(reach) * len / dy_d + static_cast<double>(pitch);
+    const std::int64_t r_min = std::max<std::int64_t>(0, ceil_div(a.y - (reach - 1) - oy, pitch));
+    const std::int64_t r_max = std::min<std::int64_t>(rows_i - 1, floor_div(b.y + (reach - 1) - oy, pitch));
+    for (std::int64_t r = r_min; r <= r_max; ++r) {
+        const Nm at_y = oy + r * pitch;
+        const double mid_x = static_cast<double>(a.x) + static_cast<double>(at_y - a.y) * dx_d / dy_d;
+        const double lo_d = std::max(static_cast<double>(min_x - reach), mid_x - half_w);
+        const double hi_d = std::min(static_cast<double>(max_x + reach), mid_x + half_w);
+        if (lo_d > hi_d) continue;
+        std::int64_t c_lo = std::max<std::int64_t>(0, floor_div(static_cast<Nm>(std::floor(lo_d)) - ox, pitch));
+        std::int64_t c_hi = std::min<std::int64_t>(cols_i - 1, ceil_div(static_cast<Nm>(std::ceil(hi_d)) - ox, pitch));
+        while (c_lo <= c_hi && !closer(disc({ox + c_lo * pitch, at_y}, 0), shape, reach)) ++c_lo;
+        while (c_hi >= c_lo && !closer(disc({ox + c_hi * pitch, at_y}, 0), shape, reach)) --c_hi;
+        if (c_lo > c_hi) continue;
+        update_rect_bounds(rect_out, any_set, c_lo, c_hi, r);
+        stamp_fg_row_span(fg, first, last, static_cast<std::size_t>(r) * fg.cols,
+                          static_cast<std::size_t>(c_lo), static_cast<std::size_t>(c_hi));
     }
 }
 
@@ -343,93 +429,102 @@ void rasterize_general_shape(FixedBitgrid& fg, std::size_t first, std::size_t la
         for (std::int64_t c = c_min; c <= c_max; ++c) {
             if (!closer(disc({ox + c * pitch, at_y}, 0), shape, reach)) continue;
             update_rect_bounds(rect_out, any_set, c, c, r);
-            for (std::size_t layer = first; layer <= last; ++layer) {
-                const std::int32_t plane = fg.layer_to_plane[layer];
-                if (plane < 0) continue;
-                const std::size_t bit_idx = static_cast<std::size_t>(plane) * fg.xy_size + row_off + static_cast<std::size_t>(c);
-                fg.bits[bit_idx / bit_word_bits] |= (std::uint64_t{1} << (bit_idx % bit_word_bits));
-            }
+            stamp_fg_row_span(fg, first, last, row_off, static_cast<std::size_t>(c), static_cast<std::size_t>(c));
         }
     }
 }
 
-void rasterize_fixed_item(FixedBitgrid& fg, const Board& board, const Item& item) {
-    if (item.shape.count == 0 || item.first >= board.rules.layers.size()) return;
-    const std::size_t last = std::min(item.last, board.rules.layers.size() - 1);
-    bool touches_signal = false;
-    for (std::size_t layer = item.first; layer <= last; ++layer) {
-        if (fg.layer_to_plane[layer] >= 0) {
-            touches_signal = true;
-            break;
-        }
+Nm compute_item_bitgrid_reach(const FixedBitgrid& fg, const Board& board, const Item& item, Nm& drill_reach) {
+    drill_reach = 0;
+    if (item.kind == ItemKind::keepout) return fg.min_half + item.shape.radius + 1;
+    const std::size_t cls = (item.net != no_net && static_cast<std::size_t>(item.net) < board.nets.size())
+                                ? board.nets[static_cast<std::size_t>(item.net)].net_class
+                                : std::size_t{0};
+    Nm min_gap = std::max({fg.min_clearance, board.rules.classes[cls].clearance, item.clearance});
+    if (fg.is_via && item.kind == ItemKind::pad)
+        min_gap = std::max(min_gap, static_cast<Nm>(constants::via_foreign_pad_dam.value));
+    Nm reach = fg.min_half + item.shape.radius + min_gap;
+    if (fg.is_via) {
+        reach = std::max(reach, fg.probe_drill / 2 + item.shape.radius + board.rules.hole_clearance);
+        if (item.guard > 0) reach = std::max(reach, fg.min_half + item.shape.radius + item.guard);
     }
-    if (!touches_signal) return;
-    if (item.kind == ItemKind::keepout && board.iso_allowed.find(item.owner) != board.iso_allowed.end()) return;
-    Nm reach = 0;
-    if (item.kind == ItemKind::keepout) {
-        reach = fg.min_half + item.shape.radius + 1;
-    } else {
-        const std::size_t cls = (item.net != no_net && static_cast<std::size_t>(item.net) < board.nets.size())
-                                    ? board.nets[static_cast<std::size_t>(item.net)].net_class
-                                    : std::size_t{0};
-        const Nm min_gap = std::max({fg.min_clearance, board.rules.classes[cls].clearance, item.clearance});
-        reach = fg.min_half + item.shape.radius + min_gap;
-        if (item.shape.count == 1 && item.drill > 0)
-            reach = std::max(reach, fg.min_half + item.drill / 2 + board.rules.hole_clearance);
+    if (item.drill > 0) {
+        Nm dr = fg.min_half + item.drill / 2 + board.rules.hole_clearance;
+        if (fg.is_via) dr = std::max(dr, fg.probe_drill / 2 + item.drill / 2 + board.rules.hole_spacing);
+        if (item.shape.count == 1) reach = std::max(reach, dr);
+        else drill_reach = dr;
     }
-    FixedNetRect rect_out{item.first, last, 0, -1, 0, -1};
-    bool any_set = false;
-    Box core{};
-    if (axis_aligned_core_box(item.shape, core)) {
-        rasterize_rect_core(fg, item.first, last, core, reach, rect_out, any_set);
-    } else {
-        rasterize_general_shape(fg, item.first, last, item.shape, reach, rect_out, any_set);
-    }
-    if (item.kind != ItemKind::keepout && item.shape.count != 1 && item.drill > 0) {
-        const Point dc = drill_center(item);
-        const Nm drill_reach = fg.min_half + item.drill / 2 + board.rules.hole_clearance;
-        rasterize_rect_core(fg, item.first, last, {dc.x, dc.y, dc.x, dc.y}, drill_reach, rect_out, any_set);
-    }
-    if (any_set && item.kind != ItemKind::keepout && item.net >= 0 &&
-        static_cast<std::size_t>(item.net) < fg.net_rects.size()) {
-        fg.net_rects[static_cast<std::size_t>(item.net)].push_back(rect_out);
-    }
+    return reach;
 }
 
-bool fixed_bitgrid_matches(const FixedBitgrid& fg, const World& world, const Board& board, const PlaneGrid* plane0,
-                           Nm pitch, Nm min_half, Nm min_clearance, std::uint64_t content_hash) {
-    return fg.world == &world && fg.board == &board && fg.plane0 == plane0 &&
+struct FixedBitgridKey {
+    std::uint64_t world_uid = 0;
+    const World* world = nullptr;
+    const Board* board = nullptr;
+    const PlaneGrid* plane0 = nullptr;
+    Nm pitch = 0;
+    Nm min_half = 0;
+    Nm min_clearance = 0;
+    Nm probe_drill = 0;
+    std::size_t via_low = 0;
+    std::size_t via_high = 0;
+    bool is_via = false;
+    bool include_all_keepouts = false;
+    std::uint64_t content_hash = 0;
+};
+
+bool fixed_bitgrid_matches(const FixedBitgrid& fg, const Board& board, const FixedBitgridKey& key) {
+    return fg.world_uid == key.world_uid && fg.world == key.world && fg.board == key.board && fg.plane0 == key.plane0 &&
            fg.fixed_data == board.fixed.data() && fg.nets_data == board.nets.data() &&
            fg.layers_data == board.rules.layers.data() && fg.fixed_count == board.fixed.size() &&
            fg.net_count == board.nets.size() && fg.layer_count == board.rules.layers.size() &&
            fg.iso_count == board.iso_allowed.size() && fg.outline == board.outline &&
-           fg.pitch == pitch && fg.edge_clearance == board.rules.edge_clearance &&
-           fg.hole_clearance == board.rules.hole_clearance && fg.min_half == min_half &&
-           fg.min_clearance == min_clearance && fg.content_hash == content_hash;
+           fg.pitch == key.pitch && fg.edge_clearance == board.rules.edge_clearance &&
+           fg.hole_clearance == board.rules.hole_clearance && fg.hole_spacing == board.rules.hole_spacing &&
+           fg.min_half == key.min_half && fg.min_clearance == key.min_clearance &&
+           fg.probe_drill == key.probe_drill && fg.via_low == key.via_low && fg.via_high == key.via_high &&
+           fg.is_via == key.is_via && fg.include_all_keepouts == key.include_all_keepouts &&
+           fg.content_hash == key.content_hash;
 }
 
+bool bitgrid_board_valid(const Board& board, Nm pitch) {
+    return pitch > 0 && !board.rules.layers.empty() && !board.rules.classes.empty() &&
+           board.outline.x1 >= board.outline.x0 && board.outline.y1 >= board.outline.y0;
 }
 
-const FixedBitgrid& ensure_fixed_bitgrid(const World& world, Nm pitch) {
-    FixedBitgrid& fg = flat_arena.fixed_grid;
-    const Board& board = world.board();
-    const PlaneGrid* plane0 = board.rules.layers.empty() ? nullptr : world.plane(0);
-    if (pitch <= 0 || board.rules.layers.empty() || board.rules.classes.empty() ||
-        board.outline.x1 < board.outline.x0 || board.outline.y1 < board.outline.y0) {
-        fg.valid = false;
-        return fg;
+const FixedBitgrid& invalid_fixed_bitgrid() {
+    static const FixedBitgrid empty{};
+    return empty;
+}
+
+bool bitgrid_dimensions_fit(const Board& board, Nm pitch, bool is_via, std::size_t via_low, std::size_t via_high,
+                            std::size_t& planes_out, std::uint64_t& cols_out, std::uint64_t& rows_out) {
+    if (!bitgrid_board_valid(board, pitch)) return false;
+    std::size_t planes = 0;
+    if (is_via) {
+        if (via_low > via_high || via_high >= board.rules.layers.size()) return false;
+        planes = 1;
+    } else {
+        for (const Layer& layer : board.rules.layers)
+            if (layer.kind == LayerKind::signal) ++planes;
     }
-    Nm min_half = (fab_track_floor(board, board.rules.classes.front()) + 1) / 2;
-    Nm min_clearance = board.rules.classes.front().clearance;
-    for (const NetClass& entry : board.rules.classes) {
-        min_half = std::min(min_half, (fab_track_floor(board, entry) + 1) / 2);
-        min_clearance = std::min(min_clearance, entry.clearance);
-    }
-    const std::uint64_t content_hash = hash_fixed_items(board);
-    if (fixed_bitgrid_matches(fg, world, board, plane0, pitch, min_half, min_clearance, content_hash)) return fg;
-    fg.world = &world;
-    fg.board = &board;
-    fg.plane0 = plane0;
+    if (planes == 0) return false;
+    const std::uint64_t cols_u = static_cast<std::uint64_t>(floor_div(board.outline.x1 - board.outline.x0, pitch)) + 1;
+    const std::uint64_t rows_u = static_cast<std::uint64_t>(floor_div(board.outline.y1 - board.outline.y0, pitch)) + 1;
+    const std::uint64_t limit = static_cast<std::uint64_t>(constants::flat_limit.value);
+    if (cols_u > limit || rows_u > limit || cols_u * rows_u > limit / planes) return false;
+    planes_out = planes;
+    cols_out = cols_u;
+    rows_out = rows_u;
+    return true;
+}
+
+void build_fixed_bitgrid(FixedBitgrid& fg, const Board& board, const FixedBitgridKey& key,
+                         std::size_t planes, std::uint64_t cols_u, std::uint64_t rows_u) {
+    fg.world_uid = key.world_uid;
+    fg.world = key.world;
+    fg.board = key.board;
+    fg.plane0 = key.plane0;
     fg.fixed_data = board.fixed.data();
     fg.nets_data = board.nets.data();
     fg.layers_data = board.rules.layers.data();
@@ -438,30 +533,151 @@ const FixedBitgrid& ensure_fixed_bitgrid(const World& world, Nm pitch) {
     fg.layer_count = board.rules.layers.size();
     fg.iso_count = board.iso_allowed.size();
     fg.outline = board.outline;
-    fg.pitch = pitch;
+    fg.pitch = key.pitch;
     fg.edge_clearance = board.rules.edge_clearance;
     fg.hole_clearance = board.rules.hole_clearance;
-    fg.min_half = min_half;
-    fg.min_clearance = min_clearance;
-    fg.content_hash = content_hash;
+    fg.hole_spacing = board.rules.hole_spacing;
+    fg.min_half = key.min_half;
+    fg.min_clearance = key.min_clearance;
+    fg.probe_drill = key.probe_drill;
+    fg.via_low = key.via_low;
+    fg.via_high = key.via_high;
+    fg.is_via = key.is_via;
+    fg.include_all_keepouts = key.include_all_keepouts;
+    fg.content_hash = key.content_hash;
     fg.valid = false;
     fg.layer_to_plane.assign(board.rules.layers.size(), -1);
-    std::size_t planes = 0;
-    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
-        if (board.rules.layers[layer].kind == LayerKind::signal)
-            fg.layer_to_plane[layer] = static_cast<std::int32_t>(planes++);
+    if (key.is_via) {
+        for (std::size_t layer = key.via_low; layer <= key.via_high; ++layer) fg.layer_to_plane[layer] = 0;
+    } else {
+        std::size_t next_plane = 0;
+        for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+            if (board.rules.layers[layer].kind == LayerKind::signal)
+                fg.layer_to_plane[layer] = static_cast<std::int32_t>(next_plane++);
+        }
     }
-    const std::uint64_t cols_u = static_cast<std::uint64_t>(floor_div(board.outline.x1 - board.outline.x0, pitch)) + 1;
-    const std::uint64_t rows_u = static_cast<std::uint64_t>(floor_div(board.outline.y1 - board.outline.y0, pitch)) + 1;
-    if (planes == 0 || cols_u * rows_u * planes > static_cast<std::uint64_t>(constants::flat_limit.value)) return fg;
     fg.cols = static_cast<std::size_t>(cols_u);
     fg.rows = static_cast<std::size_t>(rows_u);
     fg.xy_size = fg.cols * fg.rows;
     fg.bits.assign((planes * fg.xy_size + bit_word_bits - 1) / bit_word_bits, 0);
-    fg.net_rects.assign(board.nets.size(), {});
-    for (const Item& item : board.fixed) rasterize_fixed_item(fg, board, item);
+    fg.net_rects.assign(key.include_all_keepouts ? std::size_t{0} : board.nets.size(), {});
+    for (const Item& item : board.fixed) rasterize_item_into_bitgrid(fg, board, item, true);
     fg.valid = true;
-    return fg;
+}
+
+struct FlatFixedBitgridCache {
+    std::array<FixedBitgrid, FlatSpineArena::bitgrid_slots> slots;
+    std::array<std::uint64_t, FlatSpineArena::bitgrid_slots> lru{};
+    std::uint64_t tick = 0;
+};
+
+thread_local FlatFixedBitgridCache flat_fixed_cache;
+
+const FixedBitgrid& ensure_lru_bitgrid(std::array<FixedBitgrid, FlatSpineArena::bitgrid_slots>& cache,
+                                       std::array<std::uint64_t, FlatSpineArena::bitgrid_slots>& lru,
+                                       std::uint64_t& tick, const Board& board, const FixedBitgridKey& key) {
+    std::size_t planes = 0;
+    std::uint64_t cols_u = 0, rows_u = 0;
+    if (!bitgrid_dimensions_fit(board, key.pitch, key.is_via, key.via_low, key.via_high, planes, cols_u, rows_u))
+        return invalid_fixed_bitgrid();
+    std::size_t victim = 0;
+    for (std::size_t i = 0; i < FlatSpineArena::bitgrid_slots; ++i) {
+        if (cache[i].valid && fixed_bitgrid_matches(cache[i], board, key)) {
+            lru[i] = ++tick;
+            return cache[i];
+        }
+        if (lru[i] < lru[victim]) victim = i;
+    }
+    build_fixed_bitgrid(cache[victim], board, key, planes, cols_u, rows_u);
+    lru[victim] = ++tick;
+    return cache[victim];
+}
+
+}
+
+void rasterize_item_into_bitgrid(FixedBitgrid& fg, const Board& board, const Item& item, bool record_rects) {
+    if (item.shape.count == 0 || item.first >= board.rules.layers.size()) return;
+    const std::size_t last = std::min(item.last, board.rules.layers.size() - 1);
+    if (fg.is_via) {
+        if (item.first > fg.via_high || last < fg.via_low) return;
+    } else {
+        bool touches_signal = false;
+        for (std::size_t layer = item.first; layer <= last; ++layer) {
+            if (fg.layer_to_plane[layer] >= 0) {
+                touches_signal = true;
+                break;
+            }
+        }
+        if (!touches_signal) return;
+    }
+    if (item.kind == ItemKind::keepout && record_rects && !fg.include_all_keepouts) {
+        if (board.iso_allowed.find(item.owner) != board.iso_allowed.end()) return;
+        if (fg.is_via && item.owner.rfind("inductor_opp_keepout_", 0) == 0) return;
+    }
+    Nm drill_reach = 0;
+    const Nm reach = compute_item_bitgrid_reach(fg, board, item, drill_reach);
+    FixedNetRect rect_out{item.first, last, 0, -1, 0, -1};
+    bool any_set = false;
+    Box core{};
+    if (axis_aligned_core_box(item.shape, core)) {
+        rasterize_rect_core(fg, item.first, last, core, reach, rect_out, any_set);
+    } else if (item.shape.count == 2) {
+        rasterize_capsule(fg, item.first, last, item.shape, reach, rect_out, any_set);
+    } else {
+        rasterize_general_shape(fg, item.first, last, item.shape, reach, rect_out, any_set);
+    }
+    if (drill_reach > 0) {
+        const Point dc = drill_center(item);
+        rasterize_rect_core(fg, item.first, last, {dc.x, dc.y, dc.x, dc.y}, drill_reach, rect_out, any_set);
+    }
+    if (record_rects && !fg.include_all_keepouts && any_set && item.kind != ItemKind::keepout &&
+        item.net >= 0 && static_cast<std::size_t>(item.net) < fg.net_rects.size()) {
+        fg.net_rects[static_cast<std::size_t>(item.net)].push_back(rect_out);
+    }
+}
+
+const FixedBitgrid& ensure_fixed_bitgrid(const World& world, Nm pitch) {
+    const Board& board = world.board();
+    std::size_t planes = 0;
+    std::uint64_t cols_u = 0, rows_u = 0;
+    if (!bitgrid_dimensions_fit(board, pitch, false, 0, 0, planes, cols_u, rows_u)) return invalid_fixed_bitgrid();
+    Nm min_half = (fab_track_floor(board, board.rules.classes.front()) + 1) / 2;
+    Nm min_clearance = board.rules.classes.front().clearance;
+    for (const NetClass& entry : board.rules.classes) {
+        min_half = std::min(min_half, (fab_track_floor(board, entry) + 1) / 2);
+        min_clearance = std::min(min_clearance, entry.clearance);
+    }
+    const FixedBitgridKey key{world.uid(), &world, &board, world.plane(0), pitch, min_half, min_clearance,
+                              0, 0, 0, false, false, hash_fixed_items(board)};
+    return ensure_lru_bitgrid(flat_fixed_cache.slots, flat_fixed_cache.lru, flat_fixed_cache.tick, board, key);
+}
+
+const FixedBitgrid& ensure_pair_fixed_bitgrid(const World& world, Nm pitch, Nm spine_r, Nm pair_cl) {
+    const Board& board = world.board();
+    const PlaneGrid* plane0 = board.rules.layers.empty() ? nullptr : world.plane(0);
+    const FixedBitgridKey key{world.uid(), &world, &board, plane0, pitch, spine_r, pair_cl,
+                              0, 0, 0, false, false, hash_fixed_items(board)};
+    return ensure_lru_bitgrid(spine_arena.pair_fixed_cache, spine_arena.pair_fixed_lru,
+                              spine_arena.pair_fixed_tick, board, key);
+}
+
+const FixedBitgrid& ensure_env_fixed_bitgrid(const World& world, Nm pitch, Nm env_r, Nm eff_env_cl) {
+    const Board& board = world.board();
+    const PlaneGrid* plane0 = board.rules.layers.empty() ? nullptr : world.plane(0);
+    const FixedBitgridKey key{world.uid(), &world, &board, plane0, pitch, env_r, eff_env_cl,
+                              0, 0, 0, false, true, hash_fixed_items(board)};
+    return ensure_lru_bitgrid(spine_arena.env_fixed_cache, spine_arena.env_fixed_lru,
+                              spine_arena.env_fixed_tick, board, key);
+}
+
+const FixedBitgrid& ensure_via_fixed_bitgrid(const World& world, Nm pitch, Nm via_r, Nm via_drill, Nm pair_cl,
+                                             std::size_t low, std::size_t high) {
+    const Board& board = world.board();
+    const PlaneGrid* plane0 = board.rules.layers.empty() ? nullptr : world.plane(0);
+    const FixedBitgridKey key{world.uid(), &world, &board, plane0, pitch, via_r, pair_cl,
+                              via_drill, low, high, true, false, hash_fixed_items(board)};
+    return ensure_lru_bitgrid(spine_arena.via_fixed_cache, spine_arena.via_fixed_lru,
+                              spine_arena.via_fixed_tick, board, key);
 }
 
 void append_unique_id(std::vector<std::size_t>& dst, std::size_t id) {

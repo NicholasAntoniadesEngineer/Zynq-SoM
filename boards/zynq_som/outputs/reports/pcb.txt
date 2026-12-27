@@ -1,0 +1,1 @@
+FAIL: route: a via hole of 5.905512 mil is smaller than any the via current table rates; its capacity is not known

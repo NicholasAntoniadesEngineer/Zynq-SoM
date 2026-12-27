@@ -1,0 +1,1219 @@
+{
+  "artifacts": [
+    {
+      "path": "Zynq_US_SoM.kicad_pcb",
+      "sha256": "d8ec902a97bcee7d338eac258d6baf766a866f971493333ce4d62f3b82275974"
+    },
+    {
+      "path": "Zynq_US_SoM.kicad_pro",
+      "sha256": "8ab1031fee9e3daea481c7a34de062381d7097abf8e9c0209032c768666c1811"
+    },
+    {
+      "path": "Zynq_US_SoM.kicad_sch",
+      "sha256": "2c81c5a312b06d7b4c2e09a5c20edca6fa4c38a9a2ff73b7822531e5e97c1ae1"
+    },
+    {
+      "path": "docs/FLOORPLAN.md",
+      "sha256": "90e35cf5309e4334aa6c4eef3a8ca9082ea9d3c7382d0510796c8b408640a248"
+    },
+    {
+      "path": "docs/FLOORPLAN.svg",
+      "sha256": "68ea88e65502a8e6b0699c3588ccdf3f768fe5a5a26bd6f0de76c1eb75e7772e"
+    },
+    {
+      "path": "docs/RATSNEST.svg",
+      "sha256": "cb5f6baa950064a408c840a807b06bf6f6b76fc09c1f56a711af510572bb2790"
+    },
+    {
+      "path": "docs/block_diagram.svg",
+      "sha256": "12ba50941474933193d5f7d99cf52c91f2d1997a1286ea77b40c26f644c8f892"
+    },
+    {
+      "path": "docs/power_sequence.svg",
+      "sha256": "f97b57d3b0ebb06a68b2e26006704fcc349f8792be97ba4c89f580d9e227d6f7"
+    },
+    {
+      "path": "docs/power_tree.svg",
+      "sha256": "0d199117aeaef42741240381f9059775d63b60938e15be054592bf9629b98fb3"
+    },
+    {
+      "path": "fpga/Zynq_US_SoM_pins.xdc",
+      "sha256": "3beaf0e4962ddf688c81da6b11442e94c1c671ded2fa6f81a95df79839aa2db5"
+    },
+    {
+      "path": "manufacturing/SI_CONSTRAINTS.md",
+      "sha256": "ba81ba2bee9e26f28ace2e4d5230fc6e927f2defc7544e952fe01fd68806732d"
+    },
+    {
+      "path": "manufacturing/Zynq_US_SoM_bom.csv",
+      "sha256": "fb44c7e84c59ad4e8bd80c776f36802fba4b0f916de2e15bc572a73bb847b9e6"
+    },
+    {
+      "path": "manufacturing/Zynq_US_SoM_cpl.csv",
+      "sha256": "5336cd0b4750d91be55d1b6e4a9d23f1d2adbff72ebe6be4e47d49e66019850e"
+    },
+    {
+      "path": "manufacturing/Zynq_US_SoM_pcb.kicad_dru",
+      "sha256": "b8b9d68d4def900102576abb9117487ae12b3e03d8103685e2303919111a2a1b"
+    },
+    {
+      "path": "manufacturing/bom_jlc.csv",
+      "sha256": "80bbf98a8597a8b6194f6a039d9939840937899b328bd01daa8c23ac3d703ec2"
+    },
+    {
+      "path": "manufacturing/layout_constraints.csv",
+      "sha256": "968527b542e77376f861812e65d8f91e91df275efb78ffd0f25211eeeb149c48"
+    },
+    {
+      "path": "manufacturing/layout_constraints.kicad_dru",
+      "sha256": "51de2eb271b57baf4d1c025f3565078a2a5d4fdd2c72c94d67db55b02af55260"
+    },
+    {
+      "path": "reports/assembly_codes.txt",
+      "sha256": "2e0868f0306e5d8524602d1147e6f6f4c433df838093e91ba39e5e11468f9718"
+    },
+    {
+      "path": "reports/assembly_parts.txt",
+      "sha256": "2e0868f0306e5d8524602d1147e6f6f4c433df838093e91ba39e5e11468f9718"
+    },
+    {
+      "path": "reports/authoring_purity.txt",
+      "sha256": "926874067f44321c25480223e914a485c5c448715726be14fa217b80dc5fbd5a"
+    },
+    {
+      "path": "reports/board_definition.txt",
+      "sha256": "68b0a8d576f960f13730877cc69aba87e78407918e61d5820b06c5cca550a47f"
+    },
+    {
+      "path": "reports/board_gate.txt",
+      "sha256": "878640a34fd62e27d4dbd8d9aafe24b41c3c4c85920abccc78582e293310e183"
+    },
+    {
+      "path": "reports/board_plan.txt",
+      "sha256": "4ffa46ec74d1c526c4275e0e0207fc9bc09de2a407c340ff4b33aa2388e3e4df"
+    },
+    {
+      "path": "reports/bom_ratings.txt",
+      "sha256": "bb218b43911c49a3b27a86f8cf235d4ac6db494a5fa78a6a5b58d4772f8fbbff"
+    },
+    {
+      "path": "reports/bom_values.txt",
+      "sha256": "4ea10c9dd06e099c002ac80e361f2fd43d0132cec64853ad8a641fa9562b87cd"
+    },
+    {
+      "path": "reports/build_ledger.txt",
+      "sha256": "e7847256c8047c7d9738188da13066faf58fcc755a34ca811f6ba10582ce4a6d"
+    },
+    {
+      "path": "reports/carrier_structure.txt",
+      "sha256": "fddfd323100080d4b000e6d5766a5c392bc957492bc085f2c179a8173d0c1c27"
+    },
+    {
+      "path": "reports/cc_gate.txt",
+      "sha256": "f28214d314b038573f1c20f5471a0947fb17ac824c76581ca1fd275513d9161b"
+    },
+    {
+      "path": "reports/connector_model.txt",
+      "sha256": "e478b15db65ab7a261847ead9cc46578ede9dfcd3c1734d0b2f0e011683f43ad"
+    },
+    {
+      "path": "reports/connector_pinout.txt",
+      "sha256": "85a8684a5b4997f05f343e99a2fa79d8c30b7cba294d0d8e08e321eec8702263"
+    },
+    {
+      "path": "reports/connector_spacing.txt",
+      "sha256": "b68a65e93bd1b0263fe7650997acfdf821854b8aa2f18ab9295ea28392c7e14c"
+    },
+    {
+      "path": "reports/constraints.txt",
+      "sha256": "788b637c25f8c69b90961d872dcb7fa5b8f35f4a1bf022f49d40643a7fc5036b"
+    },
+    {
+      "path": "reports/contract_coverage.txt",
+      "sha256": "7e07e6f015f8998d290ba0bcfc6855765fd05263af23df828c0094daeb25fbaf"
+    },
+    {
+      "path": "reports/contract_coverage_lint.txt",
+      "sha256": "9cab90e76ac2d2b4796a84c7a4c77e19b9390282dabbd14d319dbc37c8f9a613"
+    },
+    {
+      "path": "reports/convergence.txt",
+      "sha256": "8322315f568add036b67002b022f667d1692a7d1c9f89c550a05082eb3e6262e"
+    },
+    {
+      "path": "reports/copper_debt.txt",
+      "sha256": "f03a8792900c65ac95eb0a30b44fdd33c14deb5fcd38284aca92e1b1eafd0b1a"
+    },
+    {
+      "path": "reports/decoupling.txt",
+      "sha256": "3218ea927f9b45b1bd58a9ac56ac95411e9f58b016b5cae2e3c61437ecca12ae"
+    },
+    {
+      "path": "reports/decoupling_report.txt",
+      "sha256": "6b4fdf52c72961abcaf6262f7487cb208589420a3e7a57ad0d511c009aa919a9"
+    },
+    {
+      "path": "reports/design_rules.txt",
+      "sha256": "d514a11e6665493a6bb79f02bde9bfe375ed20695ffae384fec28dba358ae6e2"
+    },
+    {
+      "path": "reports/escape_lanes.txt",
+      "sha256": "b769a438d84331beab37b145c1c4ccbe663ecaf958ca0429ca4bc03bbc6d0deb"
+    },
+    {
+      "path": "reports/fab_profile.txt",
+      "sha256": "061134b76d3a9522260562daae08ade9369c7608dcfca8490bc9134268ac1dcc"
+    },
+    {
+      "path": "reports/fallbacks.txt",
+      "sha256": "eb5625a7f88e38673f1832a8038116b54e0183409f122212827351d594cdbe1e"
+    },
+    {
+      "path": "reports/fanout.txt",
+      "sha256": "28880673c5c2df2ab7603ddeac7506c13fe2a6b9fb9711a921b34e5b1e646bbc"
+    },
+    {
+      "path": "reports/floorplan_composition.txt",
+      "sha256": "e2c6fc96273da0c4027340bb64b14f8f0d3ae693055b260e25ea3c0272f0ba0b"
+    },
+    {
+      "path": "reports/footprint_pads.txt",
+      "sha256": "27b148ea6bc526c7edcb3f46a2bd4df31523db6cbdc4317eb24a6a26001b13cb"
+    },
+    {
+      "path": "reports/gates.txt",
+      "sha256": "6c2307480931809654575e48f660f2cb91aa6c7d0458a18aaf650d71746f7aa7"
+    },
+    {
+      "path": "reports/golden.txt",
+      "sha256": "9b1faec7f084eb27bbcfc323de2dd28ba08086cdd27ed29eb69c427b68278d60"
+    },
+    {
+      "path": "reports/i2c_bus_map.txt",
+      "sha256": "fcddb6e5aff25709a83fa8045f9f8fcd9048a7feb23d66f6468db09a7a4312c9"
+    },
+    {
+      "path": "reports/inputs.txt",
+      "sha256": "43d2cf8f09a5f20daae6ecf618cfa46f13c66a3e26086532cfdf2b8eaeeff70f"
+    },
+    {
+      "path": "reports/layout_density.txt",
+      "sha256": "0965d7b186744853936b377704c8ad44efe385b870edb9f58fde7d2b7bcb7f3b"
+    },
+    {
+      "path": "reports/layout_intent.txt",
+      "sha256": "757e579f8c3c09fe157e795a7e7c361607d2980295e486e98268e00af337e3b1"
+    },
+    {
+      "path": "reports/layout_squeeze.txt",
+      "sha256": "2c16b1c59177be704f82308129200a9415c6631df0e217ec87d8b8a470200b82"
+    },
+    {
+      "path": "reports/ledger_import.txt",
+      "sha256": "82d20955202881269f0e710b09ba77dacdd48900147d72c9a603c2aa3965028f"
+    },
+    {
+      "path": "reports/link_report.txt",
+      "sha256": "c2b74449779a4cb61aa454866c1d037566181b12ebd0870493a2b317729f65e3"
+    },
+    {
+      "path": "reports/model3d.txt",
+      "sha256": "e4c1b7f5e00245bc2ac085ccda3cae8abe531a22916b4443d04d3207ceafdb04"
+    },
+    {
+      "path": "reports/module_pin_map.txt",
+      "sha256": "9ee109a06ad7aab203fe32e62230bb79d42980672c7eb1649d26e2e1536030aa"
+    },
+    {
+      "path": "reports/native_policy.txt",
+      "sha256": "1f5a29a56f70bc6e86fac89cd1b4ab9acd73524692467d719d59e5a9214f6b90"
+    },
+    {
+      "path": "reports/order_files.txt",
+      "sha256": "0ca8cac635b4b363572014338d7c6609e48438199b5a4b085c5aca65bcf50323"
+    },
+    {
+      "path": "reports/part_rules.txt",
+      "sha256": "3b6a3ab054d12d5add00dcdf0f2878abf564b14d795d12a5f4060a500cf676a8"
+    },
+    {
+      "path": "reports/pcb.txt",
+      "sha256": "d213b65b4438306f8ab8b16280e17093324503691ef2b7f20246b209377f6aea"
+    },
+    {
+      "path": "reports/pcb_drc.txt",
+      "sha256": "96c77bd64513edc3f23d5a26cbaf9e67f78061bf7a16b52eb3e844d0294733e8"
+    },
+    {
+      "path": "reports/pcb_emission.txt",
+      "sha256": "339d66e512e0f00fbd4b75783d9fb91bd5fc8d308a1d66aebf52472206c064f9"
+    },
+    {
+      "path": "reports/pcb_geometry.txt",
+      "sha256": "04f71316abf4e5cea65fc6e2a89c65a3b7158e3144d7342714a604f3b5a9a0d8"
+    },
+    {
+      "path": "reports/pin_completeness.txt",
+      "sha256": "24d1b398be17e425ade29478f37bc063803bf4241b8a6aae1328ceaa58cc9c44"
+    },
+    {
+      "path": "reports/placement_contract.txt",
+      "sha256": "06dda6832fb9536eb2380b2f2c62c2667f1618def79da4747a04d855bad2a1bc"
+    },
+    {
+      "path": "reports/placement_flow.txt",
+      "sha256": "63a97b1fe1c01b097d673bb40e9cc8a652d628af3b052571f8d4dd8ae0c13c4d"
+    },
+    {
+      "path": "reports/placement_integrity.txt",
+      "sha256": "e74d1b124b99368f62153268e11f17d3208aafdc8961d48caaf6b525bee30f2c"
+    },
+    {
+      "path": "reports/placement_mech.txt",
+      "sha256": "d52ee6e7415e737455d78c6a3ea1860bc57ff87f33b43dd39a6c68410b1f1646"
+    },
+    {
+      "path": "reports/placement_requirements.txt",
+      "sha256": "2e2ce83eeffb42ba328b4d4de79e4fad48e8ee1bb21a8d8917dba5e408948166"
+    },
+    {
+      "path": "reports/placement_requirements_unverified.txt",
+      "sha256": "2e2ce83eeffb42ba328b4d4de79e4fad48e8ee1bb21a8d8917dba5e408948166"
+    },
+    {
+      "path": "reports/plug_path.txt",
+      "sha256": "ded5e737b2ce84dac66bbf5ee4b1756cfae5917249b4c593b3a016f7f54a7656"
+    },
+    {
+      "path": "reports/power_layer.txt",
+      "sha256": "3c48f026a0aa7d7721f2a760458fbc4087caf4a3c3b55ee1ce477e603b36c297"
+    },
+    {
+      "path": "reports/power_tree.txt",
+      "sha256": "95e2aab719f0ade865f7bf7381a2e4f7d61a792966cf1286073329384bc6eea9"
+    },
+    {
+      "path": "reports/quantize_census.txt",
+      "sha256": "b33d09d68423955c387a9b3ff1541034890f7453eb2eb813e459be545d2b0c0a"
+    },
+    {
+      "path": "reports/rail_ampacity.txt",
+      "sha256": "cf97db501471d08890dabd89b60b5ba600260fdf53e089defd3fe2303f498b18"
+    },
+    {
+      "path": "reports/ratsnest.txt",
+      "sha256": "b9d00313aeca615f538ac55e369fd1d3276e367002dc8f0261adca5be2596edf"
+    },
+    {
+      "path": "reports/ratsnest_images.txt",
+      "sha256": "a7e165477516f9a379891b36b1955fee96ce38f36cd18be616a591b129bf9035"
+    },
+    {
+      "path": "reports/refdes_silk.txt",
+      "sha256": "65295f38ebf91888258e177deb4d8dff870018dfdf4c05d311afee21c49cd973"
+    },
+    {
+      "path": "reports/render3d.txt",
+      "sha256": "ca73489122a9a403dc4aee83070ef4472145c90c572ae31b9984180fe57f7656"
+    },
+    {
+      "path": "reports/render_layers.txt",
+      "sha256": "ca73489122a9a403dc4aee83070ef4472145c90c572ae31b9984180fe57f7656"
+    },
+    {
+      "path": "reports/return_path.txt",
+      "sha256": "aa856880e5a3f35b6eafac396430b5483680d374aeac8f0a8082d4cedca7cee9"
+    },
+    {
+      "path": "reports/return_stitch.txt",
+      "sha256": "8a42e4eedb2a4afb4d2245359a6e77639059638f40511ade10c12c918b263040"
+    },
+    {
+      "path": "reports/route_ready.txt",
+      "sha256": "c73d9a21e1632e60299ec0e505f78607cd6ee887feac57128336c9ecae261ba0"
+    },
+    {
+      "path": "reports/routing.txt",
+      "sha256": "bd8180a8a97f384eb60be365eee4ba017e35c256bf2a8ad95577ab5b52fa2d54"
+    },
+    {
+      "path": "reports/search.txt",
+      "sha256": "4fe9fd3e944b6277cfed04c7dd874ffb590c987e642775c0c84cf8ee1b8eb879"
+    },
+    {
+      "path": "reports/seed_routing.txt",
+      "sha256": "4408c20c16bc256530b4406e2c556688806595275a9c0429538d093fcfe515c9"
+    },
+    {
+      "path": "reports/si.txt",
+      "sha256": "311197eec97ca8be06584dbb4183d55d52c46d8d0e1b73c039a2349c443b1e16"
+    },
+    {
+      "path": "reports/spice.txt",
+      "sha256": "bd003e133e3bbec5b4b34d442bb3676b516e457eb9b2c4e6694dcd7b54b43d55"
+    },
+    {
+      "path": "reports/subsystem_structure.txt",
+      "sha256": "5ca863202be096a793ac695b9aa5fc73e01e68a051528118e8f3254e61fc73da"
+    },
+    {
+      "path": "reports/symbol_law.txt",
+      "sha256": "c47907c81fd19f001978c4a4442e3eccec03e58bce7f8f4e6a1aa3751b9462da"
+    },
+    {
+      "path": "reports/test_point_stubs.txt",
+      "sha256": "5546a4a09bcaf4c4b6d3658de26ab7d320158a90f9f999f9395714ce4599d4b8"
+    },
+    {
+      "path": "reports/test_points.txt",
+      "sha256": "78298b52f2a63e6d6ccdee976fda64090780a940c72816a8b785d688071b6c39"
+    },
+    {
+      "path": "reports/testpoints.txt",
+      "sha256": "71aaed27566c8a7c88150d92c265abc8cb2d4eeba6a371958675674af4d343ae"
+    },
+    {
+      "path": "reports/thermal.txt",
+      "sha256": "722a799f2fe976da2028039021d75d54d18a56f0a89ebbdfabce280162c0afe5"
+    },
+    {
+      "path": "reports/xdc.txt",
+      "sha256": "4da7a5647a5b253ad733bc963f7334736b0ec7f3bcbde55fb67dce8bc580a75d"
+    },
+    {
+      "path": "schematic/som_j1.kicad_sch",
+      "sha256": "a9a4258e2e085f015625c1e0a23c322c329b56d613b599a78a3fbe3cecb0046a"
+    },
+    {
+      "path": "schematic/som_j2.kicad_sch",
+      "sha256": "56da7dd5cbae976a482f3acf04ac92d9457c2c27d9cfcd389e277443064f787f"
+    },
+    {
+      "path": "schematic/som_j3.kicad_sch",
+      "sha256": "3f1f5649dceddc6217aa10c0598a7a4f55ea26e82aafc86349d8f72e02a64d10"
+    },
+    {
+      "path": "schematic/us_ddr4_ctrl.kicad_sch",
+      "sha256": "6e349555db8b43ac9877505fa5d6896a61d9e9a2eef7a650bcc2e50f0dade33f"
+    },
+    {
+      "path": "schematic/us_ddr4_hi.1.kicad_sch",
+      "sha256": "e5819a0b748cd13e7219a7adc57ee81f03112b9134f179d49a00002abe579514"
+    },
+    {
+      "path": "schematic/us_ddr4_hi.2.kicad_sch",
+      "sha256": "76ba1c73b73bfc9a3e446b1b5a6a93b46be836c8d42ce129e333ae31bd492f38"
+    },
+    {
+      "path": "schematic/us_ddr4_lo.kicad_sch",
+      "sha256": "c33a2391881a92a4ce43527637174f1c3bef6f0b75a730545091b2de8e5dd34b"
+    },
+    {
+      "path": "schematic/us_ddr4_term.kicad_sch",
+      "sha256": "3a4431b7e1227cb792cd975a692dd3b1922b2ffb3839786a2aa3cfa8b3b31813"
+    },
+    {
+      "path": "schematic/us_ddr4_vtt.kicad_sch",
+      "sha256": "7b5bcdf52483bd87e7e3bf35f6bb5855a30a941e20af5a02485bfe1751c7ecf0"
+    },
+    {
+      "path": "schematic/us_ddr4_vtt_caps.kicad_sch",
+      "sha256": "e9d534b3207cd1ff1fc52a0776a450bf91d2c32c7173e9fb8e1e441a3a6f91f1"
+    },
+    {
+      "path": "schematic/us_emmc.kicad_sch",
+      "sha256": "610bfa8030b9aef9766b058dbf9d07da23b5038173a7a3fecf597ab1e19e11ae"
+    },
+    {
+      "path": "schematic/us_eth_phy.kicad_sch",
+      "sha256": "eea314b2740885f09cf93c02f0aea1a40e6651e078f69541325ebd9579cd7a9e"
+    },
+    {
+      "path": "schematic/us_gtr_bank505.kicad_sch",
+      "sha256": "0fecc49c6ec734af19cd145906f4af11cf4ceb3f88e34f3a4752e752a4026483"
+    },
+    {
+      "path": "schematic/us_gtr_clkgen.kicad_sch",
+      "sha256": "564a93d1fbfc760f8d840fa2ecbe803523d8b70777fa79eeacb856767d463b7b"
+    },
+    {
+      "path": "schematic/us_imu.kicad_sch",
+      "sha256": "d2a10058f467771810767c2af79a6f85d4c594b5d39a7d718d6fbb6ac8e1f752"
+    },
+    {
+      "path": "schematic/us_jtag_uart_shifters.kicad_sch",
+      "sha256": "f65877948ca10831b1bb5c335b93ac4f4a74332b14ca5b272e3053a42caf1ea4"
+    },
+    {
+      "path": "schematic/us_pl_aux_hp_pwr.kicad_sch",
+      "sha256": "36481d0d03805990f297ea9e23662dbe24248ccee39cd56027e0aa3464200e8d"
+    },
+    {
+      "path": "schematic/us_pl_banks_hd.kicad_sch",
+      "sha256": "ebe0235703843744183bd3027215f98ace47a3ac7ce57626dd9061f430a7f607"
+    },
+    {
+      "path": "schematic/us_pl_banks_hp.kicad_sch",
+      "sha256": "e81a6495f5aa312dd8f55c46956e3b4886e812251cc358f8fd78b20f46ae75ac"
+    },
+    {
+      "path": "schematic/us_pl_core_pwr.kicad_sch",
+      "sha256": "0f93d84cacf8a5cbbc7c84b693e11f07337c09b7154733a6550893a782e2d0ab"
+    },
+    {
+      "path": "schematic/us_power_buck_1v2.kicad_sch",
+      "sha256": "05d5b3b693c581706fa937745fd9c93b10c6c218a262e6a684737c743ac5f188"
+    },
+    {
+      "path": "schematic/us_power_buck_1v8.kicad_sch",
+      "sha256": "5c0b767487fe13936825f1128b62efeb4092a7b0396409979ada72e150e68e94"
+    },
+    {
+      "path": "schematic/us_power_buck_1v8_1v2.kicad_sch",
+      "sha256": "108f8b38d8003fec9c087492dd0d6e0b74d5bc707f270ec676fa65c6815a694b"
+    },
+    {
+      "path": "schematic/us_power_buck_3v3.kicad_sch",
+      "sha256": "61aba7ef9c324b5e947a6e074c070168f802feede0441f5e32b7b38e00c629e7"
+    },
+    {
+      "path": "schematic/us_power_core_0v85.kicad_sch",
+      "sha256": "7a89df882f7acd3237aef6ed502187f286c68ef9a6a17ad8b94a3f4d749db293"
+    },
+    {
+      "path": "schematic/us_power_hp64_sw.kicad_sch",
+      "sha256": "9ce200316db9c0af98a37b60f766cc34250ccd6c83ae7ee9a33d4646ef2edb49"
+    },
+    {
+      "path": "schematic/us_power_hp65_sw.kicad_sch",
+      "sha256": "5935626a848485fc1e3b7629f0d168d27861b98fdf0f53a5df80cf92b7866403"
+    },
+    {
+      "path": "schematic/us_power_hp_sw.kicad_sch",
+      "sha256": "93ffdd2d6aecd17a1281d1c227a237c4cfad6f990f1dd00ff251c9c1b63b9510"
+    },
+    {
+      "path": "schematic/us_power_ldo_gtr.kicad_sch",
+      "sha256": "8ff0412036e2122c8eb128300bf3caafb2ad43fe30034cb093ef10bba4e46f92"
+    },
+    {
+      "path": "schematic/us_power_ldo_pll.kicad_sch",
+      "sha256": "deadbb87f8bf48fd959c57c53e1e1eed861b237634f2826a548d4986917ce854"
+    },
+    {
+      "path": "schematic/us_power_ldo_vpp.kicad_sch",
+      "sha256": "b8fd6e664c823eea2b78b9f3d665115d070c7622d48f3a0d37b5575c616439a4"
+    },
+    {
+      "path": "schematic/us_power_ldo_vpp_pll.kicad_sch",
+      "sha256": "9de33b7ef2a1d2f47d9c1895b45f83440599f9c9d3f0b889d0eca4729f6e4742"
+    },
+    {
+      "path": "schematic/us_power_ldos.kicad_sch",
+      "sha256": "75ef5010851b796e1e780f0d606b0b97254161af6ff093eb40eeee027ee43c32"
+    },
+    {
+      "path": "schematic/us_power_por.kicad_sch",
+      "sha256": "76b6deb628ed6855d9da608d8a72536afeeb7dbd0731f329061ba6557f871583"
+    },
+    {
+      "path": "schematic/us_power_sc_ldo.kicad_sch",
+      "sha256": "699e03d6db4bf84bd9249fec73f67d2581fe7f967880ba8e338aca248b11c249"
+    },
+    {
+      "path": "schematic/us_ps_ref_clk.kicad_sch",
+      "sha256": "f0ddbab3efdf71a66eb107e07a17d3520496da0bdbc143017ba745a7e929cc6f"
+    },
+    {
+      "path": "schematic/us_qspi_boot.kicad_sch",
+      "sha256": "7870b1577862a9d4bd95536ec9ffd6c159b01c8e12b3dc5adc9057b29c7e7a0c"
+    },
+    {
+      "path": "schematic/us_rail_sense.kicad_sch",
+      "sha256": "0b8690e7a37f101c770d5af9e5eb2debaacfa55f7c0b6255cf353340877773cc"
+    },
+    {
+      "path": "schematic/us_shifters_ctrl.kicad_sch",
+      "sha256": "811933a7d7bcb7120873e09b04c70f9710f85b01f6f14cbc739d4e7370c58524"
+    },
+    {
+      "path": "schematic/us_shifters_i2c_spi.kicad_sch",
+      "sha256": "a8779d6ea64a46d102604b63b52c207fda32b67c36af4413612f99c331973e4d"
+    },
+    {
+      "path": "schematic/us_shifters_ps.kicad_sch",
+      "sha256": "272fca61db54e6804240a69126cf623bbff6efdfa808f5af0a5e25239ae94248"
+    },
+    {
+      "path": "schematic/us_stm32_sc.kicad_sch",
+      "sha256": "c7bb43075bf4ba34626dbf04743b6f30231844a7813b3de07525fdfeb84d96db"
+    },
+    {
+      "path": "schematic/us_usb_phy.kicad_sch",
+      "sha256": "f88bd13ec1ea14ef43dff2023f24da55cf26a6e353f6b9292ced1cbdafc3cb90"
+    },
+    {
+      "path": "schematic/us_vtt_pg_shifter.kicad_sch",
+      "sha256": "50e5f717fe0495a1b86b70e0375b5bad1190963a1fded20d26b2875abd77b90a"
+    },
+    {
+      "path": "schematic/us_zynq_ps_mio.kicad_sch",
+      "sha256": "cffe9a7735ab6e8367120b83e95e52340dbb7f269c2089f718a266ec5c1cc6e0"
+    },
+    {
+      "path": "schematic/us_zynq_ps_pwr.kicad_sch",
+      "sha256": "44822a454b7a9f386244f606976108e332ed574a4038cb0d0c1544a154c1b34d"
+    }
+  ],
+  "bom": {
+    "cost": null,
+    "extended": null,
+    "lines": 53,
+    "missing": [],
+    "parts": 307
+  },
+  "device": "XC7Z020-CLG484",
+  "gpio_map": [
+    {
+      "j_pins": [
+        "J1.57"
+      ],
+      "net": "STM32_BOOT0",
+      "pin": 8,
+      "port": "B"
+    },
+    {
+      "j_pins": [
+        "J1.49"
+      ],
+      "net": "STM32_DAC1",
+      "pin": 4,
+      "port": "A"
+    },
+    {
+      "j_pins": [
+        "J1.55"
+      ],
+      "net": "STM32_DAC2",
+      "pin": 5,
+      "port": "A"
+    },
+    {
+      "j_pins": [
+        "J1.33"
+      ],
+      "net": "STM32_GPIO1",
+      "pin": 11,
+      "port": "C"
+    },
+    {
+      "j_pins": [
+        "J1.35"
+      ],
+      "net": "STM32_GPIO2",
+      "pin": 5,
+      "port": "B"
+    },
+    {
+      "j_pins": [
+        "J1.43"
+      ],
+      "net": "STM32_GPIO3",
+      "pin": 10,
+      "port": "C"
+    },
+    {
+      "j_pins": [
+        "J1.41"
+      ],
+      "net": "STM32_GPIO4",
+      "pin": 15,
+      "port": "A"
+    },
+    {
+      "j_pins": [
+        "J1.53"
+      ],
+      "net": "STM32_GPIO5",
+      "pin": 14,
+      "port": "A"
+    },
+    {
+      "j_pins": [
+        "J1.45"
+      ],
+      "net": "STM32_GPIO6",
+      "pin": 13,
+      "port": "A"
+    },
+    {
+      "j_pins": [
+        "J1.59"
+      ],
+      "net": "STM32_GPIO7",
+      "pin": 10,
+      "port": "B"
+    },
+    {
+      "j_pins": [
+        "J1.54"
+      ],
+      "net": "STM32_GPIO8",
+      "pin": 11,
+      "port": "B"
+    },
+    {
+      "j_pins": [
+        "J1.47"
+      ],
+      "net": "STM32_NRST",
+      "pin": 10,
+      "port": "G"
+    },
+    {
+      "j_pins": [
+        "J1.29"
+      ],
+      "net": "STM32_USB_CC1",
+      "pin": 6,
+      "port": "B"
+    },
+    {
+      "j_pins": [
+        "J1.31"
+      ],
+      "net": "STM32_USB_CC2",
+      "pin": 4,
+      "port": "B"
+    },
+    {
+      "j_pins": [
+        "J1.21"
+      ],
+      "net": "STM32_USB_D_N",
+      "pin": 11,
+      "port": "A"
+    },
+    {
+      "j_pins": [
+        "J1.19"
+      ],
+      "net": "STM32_USB_D_P",
+      "pin": 12,
+      "port": "A"
+    }
+  ],
+  "i2c_map": [
+    {
+      "addr": 0,
+      "addr_hex": "0x00",
+      "bus": "STM32_I2C2",
+      "device": "STM32G431",
+      "ref": "U1",
+      "sheet": "us_stm32_sc"
+    },
+    {
+      "addr": 0,
+      "addr_hex": "0x00",
+      "bus": "PS_I2C0",
+      "device": "XCZU2CG",
+      "ref": "U1",
+      "sheet": "us_zynq_ps_mio"
+    },
+    {
+      "addr": 104,
+      "addr_hex": "0x68",
+      "bus": "PS_I2C0",
+      "device": "BMI323",
+      "ref": "U1",
+      "sheet": "us_imu"
+    },
+    {
+      "addr": 116,
+      "addr_hex": "0x74",
+      "bus": "PS_I2C0",
+      "device": "CDCI6214",
+      "ref": "U1",
+      "sheet": "us_gtr_clkgen"
+    }
+  ],
+  "rails": [
+    {
+      "draws": [],
+      "limit_a": null,
+      "load_a": 0.0,
+      "name": "+0V6_VREF",
+      "source": null,
+      "volts": 0.6
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.15,
+          "note": "Fly-by 39R ADD/CMD/CTRL termination to +0V6_VTT",
+          "sheet": "us_ddr4_term"
+        }
+      ],
+      "limit_a": 3.0,
+      "load_a": 0.15,
+      "name": "+0V6_VTT",
+      "source": "us_ddr4_ctrl:U2 TPS51200DRCR [ldo]",
+      "volts": 0.6
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.55,
+          "note": "XCZU2CG PL VCCINT + VCCINT_IO + VCCBRAM XPE worst-case (47K LUTs)",
+          "sheet": "us_pl_core_pwr"
+        },
+        {
+          "amps": 0.45,
+          "note": "XCZU2CG PS LPD+FPD+DDR controller core XPE worst-case",
+          "sheet": "us_zynq_ps_pwr"
+        }
+      ],
+      "limit_a": 4.0,
+      "load_a": 1.0,
+      "name": "+0V85_CORE",
+      "source": "us_power_core_0v85:U1 MP2147GD-Z [buck]",
+      "volts": 0.85
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.08,
+          "note": "Bank 505 PS-GTR PS_MGTRAVCC (XCZU2CG XPE worst-case)",
+          "sheet": "us_gtr_bank505"
+        }
+      ],
+      "limit_a": 0.5,
+      "load_a": 0.08,
+      "name": "+0V85_GTR",
+      "source": "us_gtr_bank505:U4 TPS74501PDRVR [ldo]",
+      "volts": 0.85
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.2,
+          "note": "XCZU2CG Bank 504 VCCO_PSDDR_504 DDR4-2400 I/O XPE worst-case",
+          "sheet": "us_ddr4_ctrl"
+        },
+        {
+          "amps": 0.15,
+          "note": "MT40A512M16LY-062E:E (high 16-bit) VDD/VDDQ active worst-case",
+          "sheet": "us_ddr4_hi"
+        },
+        {
+          "amps": 0.15,
+          "note": "MT40A512M16LY-062E:E (low 16-bit) VDD/VDDQ active worst-case",
+          "sheet": "us_ddr4_lo"
+        }
+      ],
+      "limit_a": 3.0,
+      "load_a": 0.65,
+      "name": "+1V2_DDR",
+      "source": "us_power_buck_1v2:U1 TPS62826DMQR [buck]",
+      "volts": 1.2
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.04,
+          "note": "VCCPSPLL + VCC_PSDDR_PLL low-noise PLL rails",
+          "sheet": "us_zynq_ps_pwr"
+        }
+      ],
+      "limit_a": 0.3,
+      "load_a": 0.04,
+      "name": "+1V2_PLL",
+      "source": "us_power_buck_1v2:U2 TPS7A2012PDBVR [ldo]",
+      "volts": 1.2
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.005,
+          "note": "TPS51200DRCR PGOOD pull-up",
+          "sheet": "us_ddr4_ctrl"
+        },
+        {
+          "amps": 0.04,
+          "note": "KLM8G1GETF-B041 eMMC VCCQ (1.8 V) active worst-case",
+          "sheet": "us_emmc"
+        },
+        {
+          "amps": 0.02,
+          "note": "RTL8211FI RGMII VDDIO",
+          "sheet": "us_eth_phy"
+        },
+        {
+          "amps": 0.075,
+          "note": "CDCI6214RGER 4-ch clock synthesizer",
+          "sheet": "us_gtr_clkgen"
+        },
+        {
+          "amps": 0.005,
+          "note": "BMI323 VDDIO",
+          "sheet": "us_imu"
+        },
+        {
+          "amps": 0.004,
+          "note": "1.8 V side of I2C1/SPI0 level shifters",
+          "sheet": "us_jtag_uart_shifters"
+        },
+        {
+          "amps": 0.005,
+          "note": "TXU0304/TXU0202 1.8 V side and JTAG/UART0 pull resistors",
+          "sheet": "us_jtag_uart_shifters"
+        },
+        {
+          "amps": 0.1,
+          "note": "VCCAUX + VCCAUX_IO + HP Bank 66 VCCO_66",
+          "sheet": "us_pl_core_pwr"
+        },
+        {
+          "amps": 0.002,
+          "note": "1.8 V side of SN74LVC1T45",
+          "sheet": "us_power_por"
+        },
+        {
+          "amps": 0.025,
+          "note": "W25Q256JWEIQ QSPI boot flash (1.8 V) active read",
+          "sheet": "us_qspi_boot"
+        },
+        {
+          "amps": 0.004,
+          "note": "1.8 V side of WAKE/IRQ/MODE level shifters",
+          "sheet": "us_shifters_ctrl"
+        },
+        {
+          "amps": 0.004,
+          "note": "1.8 V side of I2C1/SPI0 level shifters",
+          "sheet": "us_shifters_i2c_spi"
+        },
+        {
+          "amps": 0.005,
+          "note": "TXU0304/TXU0202 1.8 V side and JTAG/UART0 pull resistors",
+          "sheet": "us_shifters_i2c_spi"
+        },
+        {
+          "amps": 0.02,
+          "note": "USB3320C ULPI VDDIO",
+          "sheet": "us_usb_phy"
+        },
+        {
+          "amps": 0.005,
+          "note": "PS MIO/boot/config pull-up network",
+          "sheet": "us_zynq_ps_pwr"
+        },
+        {
+          "amps": 0.01,
+          "note": "X1G0041710120 33.3333 MHz XO",
+          "sheet": "us_zynq_ps_pwr"
+        },
+        {
+          "amps": 0.1,
+          "note": "PS Banks 500-503 VCCO_PSIO + VCCPSAUX + VCCPSADC",
+          "sheet": "us_zynq_ps_pwr"
+        }
+      ],
+      "limit_a": 3.0,
+      "load_a": 0.649,
+      "name": "+1V8",
+      "source": "us_power_buck_1v8:U1 TPS62826DMQR [buck]",
+      "volts": 1.8
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.001,
+          "note": "10k/10k STM32 ADC divider (sense-only, isolated from +1V8)",
+          "sheet": "us_stm32_sc"
+        }
+      ],
+      "limit_a": 0.01,
+      "load_a": 0.001,
+      "name": "+1V8_EXT_SENSE",
+      "source": "source: Carrier +1V8 rail entering via DF40C J1.56/58/60 \u2014 sense-only into STM32G431 10k/10k ADC divider, isolated from SoM +1V8 buck",
+      "volts": 1.8
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.08,
+          "note": "Bank 505 PS-GTR PS_MGTRAVTT (XCZU2CG XPE worst-case)",
+          "sheet": "us_gtr_bank505"
+        }
+      ],
+      "limit_a": 0.4,
+      "load_a": 0.08,
+      "name": "+1V8_GTR",
+      "source": "us_gtr_bank505:U3 TLV75718PDYDR [ldo]",
+      "volts": 1.8
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.05,
+          "note": "HP Bank 64 (34 carrier I/O, STM32-gated 1.8 V MAX)",
+          "sheet": "us_pl_core_pwr"
+        }
+      ],
+      "limit_a": 2.0,
+      "load_a": 0.05,
+      "name": "+1V8_HP64",
+      "source": "us_pl_banks_hp:U2 TPS22918DBVR [load_switch]",
+      "volts": 1.8
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.05,
+          "note": "HP Bank 65 (40 carrier I/O, STM32-gated 1.8 V MAX)",
+          "sheet": "us_pl_core_pwr"
+        }
+      ],
+      "limit_a": 2.0,
+      "load_a": 0.05,
+      "name": "+1V8_HP65",
+      "source": "us_pl_banks_hp:U3 TPS22918DBVR [load_switch]",
+      "volts": 1.8
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.001,
+          "note": "10k/10k STM32 ADC OVP sense divider (isolated from HP Bank 64)",
+          "sheet": "us_shifters_ctrl"
+        }
+      ],
+      "limit_a": 0.01,
+      "load_a": 0.001,
+      "name": "+1V8_VCCO34",
+      "source": "source: Carrier Bank 34 VCCO entering via DF40C J3.97/99 \u2014 isolated from HP Bank 64 VCCO_64 and routed to STM32G431 ADC OVP lockout (>1.90 V fault)",
+      "volts": 1.8
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.001,
+          "note": "10k/10k STM32 ADC OVP sense divider (isolated from HP Bank 65)",
+          "sheet": "us_shifters_ctrl"
+        }
+      ],
+      "limit_a": 0.01,
+      "load_a": 0.001,
+      "name": "+1V8_VCCO35",
+      "source": "source: Carrier Bank 35 VCCO entering via DF40C J3.1/2/4 \u2014 isolated from HP Bank 65 VCCO_65 and routed to STM32G431 ADC OVP lockout (>1.90 V fault)",
+      "volts": 1.8
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.01,
+          "note": "TPS51200DRCR VIN bias (2.5V > 2.375V UVLO)",
+          "sheet": "us_ddr4_ctrl"
+        },
+        {
+          "amps": 0.02,
+          "note": "MT40A512M16LY-062E:E (high 16-bit) VPP wordline boost",
+          "sheet": "us_ddr4_hi"
+        },
+        {
+          "amps": 0.02,
+          "note": "MT40A512M16LY-062E:E (low 16-bit) VPP wordline boost",
+          "sheet": "us_ddr4_lo"
+        }
+      ],
+      "limit_a": 0.4,
+      "load_a": 0.05,
+      "name": "+2V5_VPP",
+      "source": "us_ddr4_term:U1 TLV75725PDYDR [ldo]",
+      "volts": 2.5
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.001,
+          "note": "10k/10k STM32 ADC divider (sense-only, isolated from +3V3_SOM)",
+          "sheet": "us_stm32_sc"
+        }
+      ],
+      "limit_a": 0.01,
+      "load_a": 0.001,
+      "name": "+3V3_EXT_SENSE",
+      "source": "source: Carrier +3V3 rail entering via DF40C J1.24-27 \u2014 sense-only into STM32G431 10k/10k ADC divider, isolated from SoM +3V3_SOM buck",
+      "volts": 3.3
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.002,
+          "note": "3.3 V side of PCA9306 & TXU0304RUTR",
+          "sheet": "us_jtag_uart_shifters"
+        },
+        {
+          "amps": 0.005,
+          "note": "TXU0304 JTAG and TXU0202 UART0 3.3 V side",
+          "sheet": "us_jtag_uart_shifters"
+        },
+        {
+          "amps": 0.0025,
+          "note": "PG_3V3_SOM pull-up to +3V3_SC",
+          "sheet": "us_pl_banks_hd"
+        },
+        {
+          "amps": 0.0025,
+          "note": "PG_0V85 Thevenin pull-up to +3V3_SC",
+          "sheet": "us_power_core_0v85"
+        },
+        {
+          "amps": 0.001,
+          "note": "3.3 V side of SN74LVC1T45",
+          "sheet": "us_power_por"
+        },
+        {
+          "amps": 0.005,
+          "note": "TPS3808G01DBVR reset supervisor and PG pull-up logic",
+          "sheet": "us_power_por"
+        },
+        {
+          "amps": 0.002,
+          "note": "3.3 V side of TXU0202 & TXU0104",
+          "sheet": "us_shifters_ctrl"
+        },
+        {
+          "amps": 0.002,
+          "note": "3.3 V side of PCA9306 & TXU0304RUTR",
+          "sheet": "us_shifters_i2c_spi"
+        },
+        {
+          "amps": 0.005,
+          "note": "TXU0304 JTAG and TXU0202 UART0 3.3 V side",
+          "sheet": "us_shifters_i2c_spi"
+        },
+        {
+          "amps": 0.03,
+          "note": "STM32G431CBU6 system controller",
+          "sheet": "us_stm32_sc"
+        }
+      ],
+      "limit_a": 0.3,
+      "load_a": 0.057,
+      "name": "+3V3_SC",
+      "source": "us_pl_core_pwr:U3 TPS7A2033PDBVR [ldo]",
+      "volts": 3.3
+    },
+    {
+      "draws": [],
+      "limit_a": 0.3,
+      "load_a": 0.0,
+      "name": "+3V3_SC_EXT",
+      "source": "source: SoM TPS7A20 always-on SC LDO U13 (J1.37); 300 mA class \u2014 the SoM power_architecture sheet says '3V3 (300mA)'. Envelope shared with the SoM-side SC (STM32G431 ~50 mA); carrier tally only here",
+      "volts": 3.3
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.06,
+          "note": "KLM8G1GETF-B041 eMMC NAND core VCC (3.3 V) active worst-case",
+          "sheet": "us_emmc"
+        },
+        {
+          "amps": 0.115,
+          "note": "RTL8211FI-CG GbE PHY (~110 mA) + 25 MHz osc (~5 mA)",
+          "sheet": "us_eth_phy"
+        },
+        {
+          "amps": 0.005,
+          "note": "BMI323 6-axis IMU VDD",
+          "sheet": "us_imu"
+        },
+        {
+          "amps": 0.035,
+          "note": "USB3320C-EZK-TR ULPI PHY VBAT",
+          "sheet": "us_usb_phy"
+        }
+      ],
+      "limit_a": 3.0,
+      "load_a": 0.295,
+      "name": "+3V3_SOM",
+      "source": "us_pl_banks_hd:U2 TPS62826DMQR [buck]",
+      "volts": 3.3
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.15,
+          "note": "HD Banks 24 (24 I/O) + 25 (19 I/O) at 3.3 V native",
+          "sheet": "us_pl_banks_hd"
+        }
+      ],
+      "limit_a": 0.25,
+      "load_a": 0.15,
+      "name": "+3V3_VCCO13",
+      "source": "source: Carrier Bank 13 VCCO entering via DF40C J2.1-3; directly powers Zynq US+ HD Banks 24 & 25 at 3.3 V native",
+      "volts": 3.3
+    },
+    {
+      "draws": [
+        {
+          "amps": 0.15,
+          "note": "HD Banks 26 (24 I/O) + 44 (15 I/O) at 3.3 V native",
+          "sheet": "us_pl_banks_hd"
+        }
+      ],
+      "limit_a": 0.25,
+      "load_a": 0.15,
+      "name": "+3V3_VCCO33",
+      "source": "source: Carrier Bank 33 VCCO entering via DF40C J2.98-100; directly powers Zynq US+ HD Banks 26 & 44 at 3.3 V native",
+      "volts": 3.3
+    },
+    {
+      "draws": [
+        {
+          "amps": 1.85,
+          "note": "SoM worst case 8.35 W at the 4.65 V input (1.80 A), 1.85 A at the -3 % 4.51 V set-point: XC7Z020-1CLG484 from NXP AN4991 Rev 2.0 worst-case XPE (Fig 6, process max, +5 % rails) plus hot static (Fig 5); DDR3L IDD7 147 mA (Micron 4Gb DDR3L Rev Q Table 22); eMMC, USB3318, W25Q128JV, oscillator and STM32G431 datasheet maxima; RTL8211F 240 mA at 3.3 V (Realtek Rev 1.1 9.1.4 plus RTL8214FC per-port figure, +50 % allowance); through the TPSM82864A, MPM3822C and MPM3834C efficiency curves at 5 V input. Typical 2.96 W (0.64 A)",
+          "sheet": "som_j1"
+        }
+      ],
+      "limit_a": 3.0,
+      "load_a": 2.8862,
+      "name": "+5V_IN",
+      "source": "source: Carrier LM61460 power_som 4.65 V supply mating through DF40C J1.1-14 (rebound from module VIN); ZU2CG peak 1.62 A, ZU5EV peak 2.47 A",
+      "volts": 4.65
+    },
+    {
+      "draws": [],
+      "limit_a": 0.5,
+      "load_a": 0.0,
+      "name": "+USB_VBUS",
+      "source": "source: Carrier USB_VBUS entering via DF40C J1.22 for USB3320C VBUS sense",
+      "volts": 5.0
+    },
+    {
+      "draws": [],
+      "limit_a": null,
+      "load_a": 0.0,
+      "name": "GND",
+      "source": null,
+      "volts": null
+    }
+  ],
+  "testpoints": {
+    "covered": 2,
+    "required": 37,
+    "waived": 35
+  },
+  "xdc": {
+    "banks": [
+      13,
+      33,
+      34,
+      35
+    ],
+    "pins": 156
+  }
+}

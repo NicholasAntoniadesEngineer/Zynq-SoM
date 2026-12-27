@@ -1,0 +1,227 @@
+{
+  "schema": "schgen.board/1",
+  "name": "zynq_som",
+  "files": {
+    "stem": "Zynq_US_SoM"
+  },
+  "root_readme": false,
+  "owned_groups": [],
+  "module": {
+    "folder": "boards/zynq_som_archive",
+    "role": "daughter",
+    "connector_part": "DF40C-100DS-0.4V_51",
+    "pairs": [],
+    "loads": []
+  },
+  "power": {
+    "sources": [
+      {
+        "rail": "+5V_IN",
+        "volts": 4.65,
+        "volts_min": 4.51,
+        "amps": 3.0,
+        "basis": "Carrier LM61460 power_som 4.65 V supply mating through DF40C J1.1-14 (rebound from module VIN); ZU2CG peak 1.62 A, ZU5EV peak 2.47 A"
+      },
+      {
+        "rail": "+USB_VBUS",
+        "volts": 5.0,
+        "amps": 0.5,
+        "basis": "Carrier USB_VBUS entering via DF40C J1.22 for USB3320C VBUS sense"
+      },
+      {
+        "rail": "+3V3_EXT_SENSE",
+        "volts": 3.3,
+        "amps": 0.01,
+        "basis": "Carrier +3V3 rail entering via DF40C J1.24-27 \u2014 sense-only into STM32G431 10k/10k ADC divider, isolated from SoM +3V3_SOM buck"
+      },
+      {
+        "rail": "+1V8_EXT_SENSE",
+        "volts": 1.8,
+        "amps": 0.01,
+        "basis": "Carrier +1V8 rail entering via DF40C J1.56/58/60 \u2014 sense-only into STM32G431 10k/10k ADC divider, isolated from SoM +1V8 buck"
+      },
+      {
+        "rail": "+3V3_VCCO13",
+        "volts": 3.3,
+        "amps": 0.25,
+        "basis": "Carrier Bank 13 VCCO entering via DF40C J2.1-3; directly powers Zynq US+ HD Banks 24 & 25 at 3.3 V native"
+      },
+      {
+        "rail": "+3V3_VCCO33",
+        "volts": 3.3,
+        "amps": 0.25,
+        "basis": "Carrier Bank 33 VCCO entering via DF40C J2.98-100; directly powers Zynq US+ HD Banks 26 & 44 at 3.3 V native"
+      },
+      {
+        "rail": "+1V8_VCCO34",
+        "volts": 1.8,
+        "amps": 0.01,
+        "basis": "Carrier Bank 34 VCCO entering via DF40C J3.97/99 \u2014 isolated from HP Bank 64 VCCO_64 and routed to STM32G431 ADC OVP lockout (>1.90 V fault)"
+      },
+      {
+        "rail": "+1V8_VCCO35",
+        "volts": 1.8,
+        "amps": 0.01,
+        "basis": "Carrier Bank 35 VCCO entering via DF40C J3.1/2/4 \u2014 isolated from HP Bank 65 VCCO_65 and routed to STM32G431 ADC OVP lockout (>1.90 V fault)"
+      },
+      {
+        "rail": "+3V3_SC_EXT",
+        "supplier": "module"
+      }
+    ],
+    "rails": [
+      {
+        "rail": "+0V85_CORE",
+        "volts": 0.85,
+        "basis": "MP2147GD-Z us_power_core_0v85:U1 FB divider 10k/24k sets 0.60 V x (1 + 10/24) = 0.850 V"
+      },
+      {
+        "rail": "+0V85_GTR",
+        "volts": 0.85,
+        "basis": "TPS74501PDRVR us_gtr_bank505:U4 FB divider 12k/22k sets 0.55 V x (1 + 12/22) = 0.850 V"
+      },
+      {
+        "rail": "+1V8",
+        "volts": 1.8,
+        "basis": "TPS62826DMQR us_power_buck_1v8:U1 FB divider 20k/10k sets 0.60 V x (1 + 20/10) = 1.800 V"
+      },
+      {
+        "rail": "+1V2_DDR",
+        "volts": 1.2,
+        "basis": "TPS62826DMQR us_power_buck_1v2:U1 FB divider 10k/10k sets 0.60 V x (1 + 10/10) = 1.200 V"
+      },
+      {
+        "rail": "+3V3_SOM",
+        "volts": 3.3,
+        "basis": "TPS62826DMQR us_pl_banks_hd:U1 FB divider 100k/22k (0402) sets 0.60 V x (1 + 100/22) = 3.327 V"
+      },
+      {
+        "rail": "+0V6_VTT",
+        "volts": 0.6,
+        "basis": "TPS51200DRCR us_ddr4_ctrl:U2 DDR4 VTT sink/source tracking 0.5 x +1V2_DDR = 0.600 V"
+      },
+      {
+        "rail": "+0V6_VREF",
+        "volts": 0.6,
+        "basis": "TPS51200DRCR us_ddr4_ctrl:U2 DDR4 REFOUT tracking 0.5 x +1V2_DDR = 0.600 V"
+      }
+    ],
+    "inlet": null
+  },
+  "sheets": [
+    {
+      "name": "us_power_por",
+      "additions": {
+        "parts": [
+          {
+            "ref": "TP5",
+            "symbol": "Connector:TestPoint",
+            "value": "+3V3_SC_EXT",
+            "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
+            "fields": {
+              "BOM": "exclude"
+            }
+          }
+        ],
+        "nets": [
+          {
+            "name": "+3V3_SC_EXT",
+            "pins": [
+              "TP5.1"
+            ]
+          }
+        ],
+        "free": [
+          {
+            "part": "TP5",
+            "reason": "probe point; it follows its net"
+          }
+        ]
+      }
+    },
+    {
+      "name": "us_power_core_0v85"
+    },
+    {
+      "name": "us_power_buck_1v8"
+    },
+    {
+      "name": "us_power_buck_1v2"
+    },
+    {
+      "name": "us_zynq_ps_mio"
+    },
+    {
+      "name": "us_shifters_i2c_spi"
+    },
+    {
+      "name": "us_jtag_uart_shifters"
+    },
+    {
+      "name": "us_zynq_ps_pwr"
+    },
+    {
+      "name": "us_ddr4_ctrl"
+    },
+    {
+      "name": "us_ddr4_lo"
+    },
+    {
+      "name": "us_ddr4_hi"
+    },
+    {
+      "name": "us_ddr4_term"
+    },
+    {
+      "name": "us_emmc"
+    },
+    {
+      "name": "us_qspi_boot"
+    },
+    {
+      "name": "us_gtr_clkgen"
+    },
+    {
+      "name": "us_gtr_bank505"
+    },
+    {
+      "name": "us_eth_phy"
+    },
+    {
+      "name": "us_usb_phy"
+    },
+    {
+      "name": "us_stm32_sc"
+    },
+    {
+      "name": "us_imu"
+    },
+    {
+      "name": "us_shifters_ctrl"
+    },
+    {
+      "name": "us_pl_banks_hd"
+    },
+    {
+      "name": "us_pl_banks_hp"
+    },
+    {
+      "name": "us_pl_core_pwr"
+    },
+    {
+      "name": "som_j1",
+      "module_connector": "J1",
+      "title": "SoM J1: VIN / +3V3_SC / sense +3V3,+1V8 / USB / STM32 / JTAG / UART0 / SDIO / ETH / HP65"
+    },
+    {
+      "name": "som_j2",
+      "module_connector": "J2",
+      "title": "SoM J2: HD Banks 24/25 (+3V3_VCCO13) & HD Banks 26/44 (+3V3_VCCO33)"
+    },
+    {
+      "name": "som_j3",
+      "module_connector": "J3",
+      "title": "SoM J3: HD Bank 44 + HP Banks 64/65 (1.8V) + isolated VCCO_34/35 sense"
+    }
+  ]
+}

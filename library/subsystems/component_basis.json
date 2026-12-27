@@ -213,8 +213,24 @@
       "name": "subsystems.LCD_DISP_PULLUP",
       "value": "10k",
       "unit": "ohm",
-      "basis": "Panel display-enable defaults ON whenever the gated rail is up.",
+      "basis": "Panel display-enable defaults ON whenever the gated rail is up (isolated on 3.3 V panel side of U6).",
       "class": "policy",
+      "numeric": false
+    },
+    {
+      "name": "subsystems.LCD_DISP_HOST_PULLDOWN",
+      "value": "100k",
+      "unit": "ohm",
+      "basis": "Weak 100k pull-down on the 1.8 V FPGA-side LCD_DISP input of U6 so the panel stays blanked during FPGA config until Bank 34 drives HIGH. LCSC C25741.",
+      "class": "policy",
+      "numeric": false
+    },
+    {
+      "name": "subsystems.LCD_SHIFTER_BYPASS",
+      "value": "100n",
+      "unit": "F",
+      "basis": "TI SN74AXC8T245 datasheet: 100 nF local ceramic decoupling on both VCCA (+1V8) and VCCB (+3V3_LCD) of each 8-bit level translator (U3-U6). LCSC C307331.",
+      "class": "datasheet",
       "numeric": false
     },
     {
@@ -315,9 +331,17 @@
     },
     {
       "name": "subsystems.PD_INPUT_ILIM_SET",
-      "value": "5.1k",
+      "value": "1k",
       "unit": "ohm",
-      "basis": "TPS26631 current limit: I_OL = 18 / R_ILIM(kohm) = 18/5.1 = 3.5 A, above the 3 A PD contract with margin.",
+      "basis": "TPS259474 current limit (SLVSEB9): I_LIM = 3334 / R_ILM = 3334 / 1000 = 3.33 A, above the 3 A PD contract with margin and >= 750 ohm minimum. LCSC C11702.",
+      "class": "datasheet",
+      "numeric": false
+    },
+    {
+      "name": "subsystems.PD_INPUT_PGTH_PULL",
+      "value": "10k",
+      "unit": "ohm",
+      "basis": "TPS259474 PGTH bias pull-up to +VDD_LOGIC (+3V3_SC): PG asserts HIGH only when V(PGTH) > 1.20 V (SLVSEB9). LCSC C25744.",
       "class": "datasheet",
       "numeric": false
     },
@@ -453,16 +477,16 @@
       "name": "subsystems.POWER_VIN_BULK",
       "value": "10u",
       "unit": "F",
-      "basis": "SNVSBD5D 9.2.2.5 '>=10 uF ceramic at the input'; 2x 1206 50 V-class for the 21 V +VIN rail.",
+      "basis": "SNVSBD5D 9.2.2.5 '>=10 uF ceramic at the input'; 2x 1206 50 V-class per buck (U1 and U2) on the 21 V +VIN rail.",
       "class": "datasheet",
       "numeric": false
     },
     {
-      "name": "subsystems.POWER_5V_BULK",
-      "value": "22u",
-      "unit": "F",
-      "basis": "Input bulk for the +3V3 buck off the board +5V rail (SNVSBD5D 9.2.2.5); 0805 25 V-class, 2 pieces.",
-      "class": "datasheet",
+      "name": "subsystems.POWER_PG_CASCADE_R",
+      "value": "1k",
+      "unit": "ohm",
+      "basis": "Series resistor coupling open-drain LM61460 PGOOD into downstream 100k-pulled EN pin for hardware 5V->3V3->1V8 sequencing (V_LOW < 0.06 V << V_EN(fall)). LCSC C11702.",
+      "class": "policy",
       "numeric": false
     },
     {
@@ -1731,9 +1755,9 @@
     },
     {
       "name": "subsystems.ESC_POWER_RIMON",
-      "value": "2.49k",
+      "value": "1.2k",
       "unit": "ohm",
-      "basis": "Current-monitor load: VIMON = 0.9 x VSENSE x RIMON / RSET (TI SNOSDF6 equation 7) = 0.224 V per A with RS1 5 mOhm; 1.48 V at the 6.58 A breaker trip and 3.21 V at the 14.3 A short-circuit trip, below the 3.5 V bank-35 VIN maximum (AMD DS187 v1.21 Table 2). LCSC C22908.",
+      "basis": "Current-monitor load scaled for 1.8 V HP Bank 35: VIMON = 0.9 x VSENSE x RIMON / RSET (TI SNOSDF6 Eq. 7) = 0.108 V/A with RS1 5 mOhm (~0.54 V at 5 A, ~1.08 V at 10 A < 1.8 V), with D10 BAT54S clamping fault transients to +1V8. LCSC C22765.",
       "class": "datasheet",
       "numeric": false
     },
@@ -1765,15 +1789,15 @@
       "name": "subsystems.ESC_POWER_VSENSE_TOP",
       "value": "100k",
       "unit": "ohm",
-      "basis": "Battery-voltage divider for an ADC pin: 25.2 V x 10 k / 110 k = 2.29 V; 0.23 mA. LCSC C25803.",
+      "basis": "Battery-voltage divider for 1.8 V HP Bank 35 ADC pin: 25.2 V x 5.1 k / 105.1 k = 1.223 V (1.446 V worst-case with 15 uA leakage < 1.8 V). LCSC C25803.",
       "class": "datasheet",
       "numeric": false
     },
     {
       "name": "subsystems.ESC_POWER_VSENSE_BOTTOM",
-      "value": "10k",
+      "value": "5.1k",
       "unit": "ohm",
-      "basis": "Divider bottom, see ESC_POWER_VSENSE_TOP. LCSC C25804.",
+      "basis": "Divider bottom scaled for 1.8 V HP Bank 35, see ESC_POWER_VSENSE_TOP. LCSC C25905.",
       "class": "datasheet",
       "numeric": false
     },
@@ -2608,6 +2632,390 @@
       "basis": "0402 current-limiting resistor for 3.3V green InGaN 0201 LED (Vf ~2.8V -> ~1.5 mA, LCSC C25104)",
       "class": "datasheet",
       "numeric": false
+    },
+    {
+      "name": "subsystems.US_LDO_CIN_2U2",
+      "value": "2.2u",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "2.2 uF 0402 ceramic (LCSC C12530) for TPS7A20/TLV757/TPS74501 LDO input decoupling, eMMC VDDI, USB3320C LDOs, and CDCI6214 VDDREF/VDDVCO."
+    },
+    {
+      "name": "subsystems.US_BULK_4U7",
+      "value": "4.7u",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "4.7 uF ceramic (LCSC C19666 / C23733) for RTL8211FI-CG, STM32G431CBU6, and Zynq US+ UG583 mid-frequency bank decoupling."
+    },
+    {
+      "name": "subsystems.US_BYPASS_1U",
+      "value": "1u",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "1 uF 0402 ceramic (LCSC C52923) for STM32G431 VDDA and USB3320C VBAT local bulk decoupling."
+    },
+    {
+      "name": "subsystems.US_FPGA_BULK_22U_0603",
+      "value": "22u",
+      "unit": "F",
+      "basis": "22 uF 0603 6.3 V X5R low-profile ceramic (Samsung CL10A226MQ8NRNC, LCSC C59461, <=0.90 mm height for B.Cu under-BGA clearance <=1.20 mm under 1.50 mm DF40C stack) replacing tall 0805 bulk caps on <=1.8 V FPGA/DDR4 rails per UG583 Table 2-3",
+      "class": "datasheet",
+      "numeric": false
+    },
+    {
+      "name": "subsystems.US_BYPASS_100N",
+      "value": "100n",
+      "unit": "F",
+      "class": "policy",
+      "numeric": false,
+      "basis": "100 nF 0201 25 V X5R HF bypass and RC filter capacitor (Murata GRM033R61E104KE14D, LCSC C76939) adjacent to IC supply/reset pins for high-density 50x42 mm Zynq US+ SoM"
+    },
+    {
+      "name": "subsystems.US_DDR_BYPASS_100N",
+      "value": "100n",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "100 nF 0201 HF decoupling capacitor (LCSC C76939) directly under/adjacent to MT40A512M16LY DDR4 VDDQ balls."
+    },
+    {
+      "name": "subsystems.US_GTR_AC_100N",
+      "value": "100n",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "100 nF 0201 25 V X5R AC-coupling capacitor (Murata GRM033R61E104KE14D, LCSC C76939) on CDCI6214 -> Bank 505 PS_MGTRREFCLK diff pairs"
+    },
+    {
+      "name": "subsystems.US_POR_CT_CAP",
+      "value": "100n",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "TPS3808G01DBVR CT delay capacitor: 100 nF 0201 (LCSC C76939) sets ~600 ms power-on reset hold time per TI SBVS050"
+    },
+    {
+      "name": "subsystems.US_DDR_CLK_TERM_10N",
+      "value": "10n",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "10 nF 0603 AC-termination midpoint capacitor (LCSC C100042) for DDR4 differential clock far-end 39R+39R termination."
+    },
+    {
+      "name": "subsystems.US_CAP_100P",
+      "value": "100p",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "100 pF C0G/NP0 capacitor (LCSC C14858) for MP2147GD RAMP injection, TPS22918 CT slew control, and PCA9306 VREF2 filter."
+    },
+    {
+      "name": "subsystems.US_BUCK_CFF_22P",
+      "value": "16p",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "16 pF C0G/NP0 0402 feed-forward capacitor (LCSC C77590) across TPS62826 top FB resistor per TI SLVSF12 (10-22 pF spec)"
+    },
+    {
+      "name": "subsystems.US_XTAL_LOAD_16P",
+      "value": "16p",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "16 pF C0G load capacitor (LCSC C77590) for 25 MHz crystal (CL=10-12 pF) on CDCI6214 XIN/XOUT."
+    },
+    {
+      "name": "subsystems.US_XTAL_LOAD_12P",
+      "value": "12p",
+      "unit": "F",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "12 pF C0G load capacitor (LCSC C1547) for 24 MHz X201624MOB4SI crystal (CL=9 pF) on USB3320C REFCLK/XO."
+    },
+    {
+      "name": "subsystems.US_PULL_100K",
+      "value": "100k",
+      "unit": "ohm",
+      "class": "policy",
+      "numeric": false,
+      "basis": "100 kOhm 0402 resistor (LCSC C25741) for enable pull-ups/pull-downs, MP2147 MODE strap, and PCA9306 VREF2 bias."
+    },
+    {
+      "name": "subsystems.US_MP2147_RAMP_R",
+      "value": "100k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "100 kOhm 0402 ramp injection resistor (LCSC C25741) between SW and RAMP on MPS MP2147GD COT buck."
+    },
+    {
+      "name": "subsystems.US_PULL_10K",
+      "value": "10k",
+      "unit": "ohm",
+      "class": "policy",
+      "numeric": false,
+      "basis": "10 kOhm 0402 resistor (LCSC C25744) for open-drain PG pull-ups, eMMC/QSPI/reset pulls, and level-shifter OE pulls."
+    },
+    {
+      "name": "subsystems.US_PG_THEVENIN_10K",
+      "value": "10k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "10k/10k Thevenin pull-up from always-on +3V3_SC to PG_0V85 yields 1.65 V high (zero sequencing deadlock, safe for 1.8 V / 5.5 V inputs)."
+    },
+    {
+      "name": "subsystems.US_ADC_DIV_10K",
+      "value": "10k",
+      "unit": "ohm",
+      "class": "policy",
+      "numeric": false,
+      "basis": "10k/10k 1% 0402 voltage divider (LCSC C25744) scaling carrier and SoM sense rails by 0.5x into STM32G431 3.3 V ADC channels."
+    },
+    {
+      "name": "subsystems.US_DDR_REFIN_10K",
+      "value": "10k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "10k/10k 1% 0402 divider (LCSC C25744) generating VDDQ/2 = 0.60 V REFIN for TPS51200DRCR VTT/VREFCA regulator."
+    },
+    {
+      "name": "subsystems.US_PULL_4K7",
+      "value": "4k7",
+      "unit": "ohm",
+      "class": "policy",
+      "numeric": false,
+      "basis": "4.7 kOhm 0402 resistor (LCSC C25900) for Zynq PS boot-mode/config/JTAG/PUDC straps, RTL8211FI config straps, and DDR4 reset pulldown."
+    },
+    {
+      "name": "subsystems.US_I2C_PULL_4K7",
+      "value": "4k7",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "4.7 kOhm 0402 I2C open-drain pull-up (LCSC C25900) for 400 kHz Fast-Mode PS_I2C0, PS_I2C1, and STM32_I2C2 buses (NXP UM10204)."
+    },
+    {
+      "name": "subsystems.US_PULL_1K",
+      "value": "1k",
+      "unit": "ohm",
+      "class": "policy",
+      "numeric": false,
+      "basis": "1 kOhm 0402 resistor (LCSC C11702) for DDR4 ALERT_N pull-up and USB3320C VBUS sense current limiting."
+    },
+    {
+      "name": "subsystems.US_MDIO_PULL_1K5",
+      "value": "1.5k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "1.5 kOhm 0402 pull-up (LCSC C25867) on RTL8211FI-CG MDIO per IEEE 802.3 Clause 22 / Realtek reference schematic."
+    },
+    {
+      "name": "subsystems.US_PHY_RSET_2K49",
+      "value": "2.49k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "2.49 kOhm 1% 0402 reference resistor (LCSC C25882) on RTL8211FI-CG RSET pin per Realtek datasheet."
+    },
+    {
+      "name": "subsystems.US_USB_RBIAS_8K06",
+      "value": "8.06k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "8.06 kOhm 1% 0402 bias resistor (LCSC C25912) on Microchip USB3320C RBIAS pin per DS00001792E."
+    },
+    {
+      "name": "subsystems.US_GTR_RREF_499R",
+      "value": "499R",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "499 Ohm 1% 0402 E96 resistor (LCSC C25122, closest standard to 500 Ohm) from PS_MGTRREF_505 to +1V8_GTR per AMD/Xilinx UG583 Table 2-25."
+    },
+    {
+      "name": "subsystems.US_ZQ_240R",
+      "value": "240R",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "240 Ohm 1% 0402 calibration resistor (LCSC C25094) per JEDEC JESD79-4 for Zynq PS_DDR_ZQ and MT40A512M16LY ZQ balls."
+    },
+    {
+      "name": "subsystems.US_VRP_240R",
+      "value": "240R",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "240 Ohm 1% 0402 DCI reference resistor (LCSC C25094) on XCZU2CG HP Bank 64/65/66 VRP pins per AMD/Xilinx UG571."
+    },
+    {
+      "name": "subsystems.US_DDR_FLYBY_39R",
+      "value": "39R",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "39 Ohm 1% 0402 fly-by termination resistor (LCSC C25110) matching 40 Ohm DDR4 stripline to +0V6_VTT at U3 per UG583."
+    },
+    {
+      "name": "subsystems.US_SERIES_22R",
+      "value": "22R",
+      "unit": "ohm",
+      "class": "policy",
+      "numeric": false,
+      "basis": "22 Ohm source-series damping resistor (LCSC C25092 / C23345) on 33.3333 MHz PS_REF_CLK and QSPI_FBCLK."
+    },
+    {
+      "name": "subsystems.US_LDO_0V85_FB_TOP",
+      "value": "12k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "TPS74501PDRVR (Vfb=0.55 V) upper feedback resistor 12 kOhm (LCSC C25752) with 22 kOhm bottom sets Vout = 0.55*(1 + 12/22) = 0.8500 V exact."
+    },
+    {
+      "name": "subsystems.US_LDO_0V85_FB_BOT",
+      "value": "22k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "TPS74501PDRVR lower feedback resistor 22 kOhm (LCSC C25768) paired with 12 kOhm top for 0.8500 V +0V85_GTR output."
+    },
+    {
+      "name": "subsystems.US_POR_SENSE_TOP",
+      "value": "27k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "TPS3808G01DBVR V_IT=0.405V; 27k/4k7 0402 divider sets 3.3V->0.489V (trips at 2.73V)"
+    },
+    {
+      "name": "subsystems.US_POR_SENSE_BOT",
+      "value": "4k7",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "TPS3808G01DBVR V_IT=0.405V; 27k/4k7 0402 divider sets 3.3V->0.489V (trips at 2.73V)"
+    },
+    {
+      "name": "subsystems.US_BUCK_FB_10K",
+      "value": "10k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "10 kOhm 1% 0402 feedback divider leg (LCSC C25744) for MP2147GD-Z (+0V85_CORE) and TPS62826DMQR (+1V8, +1V2_DDR, Vref=0.6 V)."
+    },
+    {
+      "name": "subsystems.US_BUCK_0V85_FB_BOT",
+      "value": "24k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "24 kOhm 1% 0402 bottom leg (UNI-ROYAL 0402WGF2402TCE, LCSC C25769) with 10 kOhm top on MP2147GD-Z (Vfb=0.60 V) sets 0.60 x (1 + 10/24) = 0.850 V"
+    },
+    {
+      "name": "subsystems.US_BUCK_1V8_FB_TOP",
+      "value": "20k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "20 kOhm 1% 0402 top leg (LCSC C25765) with 10 kOhm bottom on TPS62826DMQR (Vref=0.6 V): 0.6*(1 + 20/10) = 1.800 V."
+    },
+    {
+      "name": "subsystems.US_BUCK_3V3_FB_TOP",
+      "value": "100k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "100 kOhm 1% 0402 top leg (LCSC C25741) with 22 kOhm bottom on TPS62826DMQR (Vref=0.60 V) sets +3V3_SOM = 3.327 V"
+    },
+    {
+      "name": "subsystems.US_BUCK_3V3_FB_BOT",
+      "value": "22k",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "22 kOhm 1% 0402 bottom leg (LCSC C25768) paired with 100 kOhm top on TPS62826DMQR sets +3V3_SOM = 3.327 V"
+    },
+    {
+      "name": "subsystems.US_BUCK_IND_0U47",
+      "value": "0.47uH",
+      "unit": "H",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "0.47 uH FNR252012S power inductor (Changjiang FNR252012SR47NT, LCSC C167688, 2.34 A Irms / 3.82 A Isat) per TI TPS62826DMQR 2.2 MHz buck datasheet"
+    },
+    {
+      "name": "subsystems.US_PHY_IND_2U2",
+      "value": "2.2uH",
+      "unit": "H",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "2.2 uH 0805 power inductor (TDK MLP2012H2R2MT0S1, LCSC C383369, 1.0 A, 150 mOhm) for RTL8211FI-CG internal 1.0 V switching regulator"
+    },
+    {
+      "name": "subsystems.US_PS_REF_CLK_FREQ",
+      "value": "33.3333MHz",
+      "unit": "Hz",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "AMD/Xilinx Zynq UltraScale+ standard 33.3333 MHz PS_REF_CLK CMOS oscillator (Epson X1G0041710120, LCSC C255999)."
+    },
+    {
+      "name": "subsystems.US_CDCI_XTAL_25M",
+      "value": "25MHz",
+      "unit": "Hz",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "25 MHz fundamental crystal (YXC X201625MOB4SI, LCSC C5210656, 12 pF, SMD2016-4P) reference for TI CDCI6214RGER"
+    },
+    {
+      "name": "subsystems.US_ETH_OSC_25M",
+      "value": "25MHz",
+      "unit": "Hz",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "25 MHz 3.3 V oscillator (OT201625MJBA4SL, LCSC C669080) driving RTL8211FI-CG XTAL_IN."
+    },
+    {
+      "name": "subsystems.US_USB_XTAL_24M",
+      "value": "24MHz",
+      "unit": "Hz",
+      "class": "datasheet",
+      "numeric": false,
+      "basis": "24 MHz crystal (X201624MOB4SI, LCSC C5210655) driving Microchip USB3320C REFCLK/XO (REFSEL[2:0]=010)."
+    },
+    {
+      "name": "subsystems.US_I2C_SPEED_400K",
+      "value": "400000",
+      "unit": "Hz",
+      "class": "policy",
+      "numeric": true,
+      "basis": "I2C Fast-Mode 400 kHz bus clock for PS_I2C0 (CDCI6214/BMI323), PS_I2C1 (PS<->STM32), and STM32_I2C2 (carrier)."
+    },
+    {
+      "name": "subsystems.US_USB_IMP_90R",
+      "value": "90",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": true,
+      "basis": "USB 2.0 specification Section 7.1.1.3 differential impedance target: 90 Ohm +-15%."
+    },
+    {
+      "name": "subsystems.US_DIFF_IMP_100R",
+      "value": "100",
+      "unit": "ohm",
+      "class": "datasheet",
+      "numeric": true,
+      "basis": "IEEE 802.3 Clause 40 1000BASE-T MDI differential impedance target: 100 Ohm +-15%."
     }
   ],
   "uses": [
@@ -2878,6 +3286,69 @@
       "type": "Device:R"
     },
     {
+      "sheet": "lcd_shifters",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_DISP_HOST_PULLDOWN",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "lcd_shifters",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.LCD_SHIFTER_BYPASS",
+      "type": "Device:C"
+    },
+    {
       "sheet": "lcd",
       "target": "R7",
       "attribute": "value",
@@ -3012,6 +3483,13 @@
     },
     {
       "sheet": "pd_input",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.PD_INPUT_PGTH_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "pd_input",
       "target": "C3",
       "attribute": "value",
       "declaration": "subsystems.PD_INPUT_DVDT_CAP",
@@ -3020,6 +3498,13 @@
     {
       "sheet": "pd_input",
       "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.PD_INPUT_FAULT_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "pd_input",
+      "target": "R9",
       "attribute": "value",
       "declaration": "subsystems.PD_INPUT_FAULT_PULL",
       "type": "Device:R"
@@ -3378,14 +3863,14 @@
       "sheet": "power",
       "target": "C8",
       "attribute": "value",
-      "declaration": "subsystems.POWER_5V_BULK",
+      "declaration": "subsystems.POWER_VIN_BULK",
       "type": "Device:C"
     },
     {
       "sheet": "power",
       "target": "C30",
       "attribute": "value",
-      "declaration": "subsystems.POWER_5V_BULK",
+      "declaration": "subsystems.POWER_VIN_BULK",
       "type": "Device:C"
     },
     {
@@ -4367,6 +4852,2022 @@
       "attribute": "impedance",
       "declaration": "subsystems.STM32_MCU_USB_IMPEDANCE",
       "type": "usb_hs_pair"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C10",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_por",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_por",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_POR_CT_CAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "C13",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C10",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_100K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_0V85_FB_TOP",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_0V85_FB_BOT",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_por",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_POR_SENSE_TOP",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_por",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_POR_SENSE_BOT",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_por",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_por",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_por",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R13",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_FPGA_BULK_22U_0603",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_FPGA_BULK_22U_0603",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_CFF_22P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_FPGA_BULK_22U_0603",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_CFF_22P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C10",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C11",
+      "attribute": "value",
+      "declaration": "subsystems.US_FPGA_BULK_22U_0603",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C12",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C13",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_CFF_22P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_FPGA_BULK_22U_0603",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.US_CAP_100P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "L1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_IND_0U47",
+      "type": "Device:L"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "L1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_IND_0U47",
+      "type": "Device:L"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "L1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_IND_0U47",
+      "type": "Device:L"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "L1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_IND_0U47",
+      "type": "Device:L"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_FB_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_FB_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_FB_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_3V3_FB_TOP",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_3V3_FB_BOT",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_100K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_0V85_FB_BOT",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_MP2147_RAMP_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_100K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_100K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.US_PG_THEVENIN_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_core_0v85",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.US_PG_THEVENIN_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_1V8_FB_TOP",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_buck_1v8",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BUCK_FB_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_jtag_uart_shifters",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_jtag_uart_shifters",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_jtag_uart_shifters",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_jtag_uart_shifters",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_jtag_uart_shifters",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_mio",
+      "target": "PS_I2C0_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_zynq_ps_mio",
+      "target": "PS_I2C0_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_zynq_ps_mio",
+      "target": "PS_I2C1_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_zynq_ps_mio",
+      "target": "PS_I2C1_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "C10",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_ZQ_240R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_lo",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_lo",
+      "target": "C10",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_lo",
+      "target": "C12",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C10",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C12",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_lo",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_lo",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_lo",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_lo",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_ZQ_240R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_ZQ_240R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_1K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C15",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.US_FPGA_BULK_22U_0603",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "C10",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C14",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_CLK_TERM_10N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_REFIN_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_ctrl",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_REFIN_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R11",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R12",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R13",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R14",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R11",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R12",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R13",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R14",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "R15",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_ddr4_term",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.US_DDR_FLYBY_39R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "R11",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_qspi_boot",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_qspi_boot",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_qspi_boot",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_qspi_boot",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_SERIES_22R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C11",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_AC_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C12",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_AC_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C13",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_AC_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C14",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_AC_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C15",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_AC_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C16",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_AC_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C17",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_AC_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C18",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_AC_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_clkgen",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_XTAL_LOAD_16P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_clkgen",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_XTAL_LOAD_16P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_clkgen",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_gtr_clkgen",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R12",
+      "attribute": "value",
+      "declaration": "subsystems.US_SERIES_22R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_gtr_bank505",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_GTR_RREF_499R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "Y1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PS_REF_CLK_FREQ",
+      "type": "X1G0041710120:X1G0041710120"
+    },
+    {
+      "sheet": "us_gtr_clkgen",
+      "target": "Y1",
+      "attribute": "value",
+      "declaration": "subsystems.US_CDCI_XTAL_25M",
+      "type": "Device:Crystal_GND24"
+    },
+    {
+      "sheet": "us_gtr_clkgen",
+      "target": "PS_I2C0_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_gtr_clkgen",
+      "target": "PS_I2C0_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "C13",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.US_LDO_CIN_2U2",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.US_XTAL_LOAD_12P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C10",
+      "attribute": "value",
+      "declaration": "subsystems.US_XTAL_LOAD_12P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "L1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PHY_IND_2U2",
+      "type": "Device:L"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R11",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_1K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_USB_RBIAS_8K06",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_PHY_RSET_2K49",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_MDIO_PULL_1K5",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "Y1",
+      "attribute": "value",
+      "declaration": "subsystems.US_ETH_OSC_25M",
+      "type": "Device:Crystal_GND24"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "Y1",
+      "attribute": "value",
+      "declaration": "subsystems.US_USB_XTAL_24M",
+      "type": "X201624MOB4SI:X201624MOB4SI"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "ETH_PHY_MDI0_P",
+      "attribute": "impedance",
+      "declaration": "subsystems.US_DIFF_IMP_100R",
+      "type": "diff_pair"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "ETH_PHY_MDI1_P",
+      "attribute": "impedance",
+      "declaration": "subsystems.US_DIFF_IMP_100R",
+      "type": "diff_pair"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "ETH_PHY_MDI2_P",
+      "attribute": "impedance",
+      "declaration": "subsystems.US_DIFF_IMP_100R",
+      "type": "diff_pair"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "ETH_PHY_MDI3_P",
+      "attribute": "impedance",
+      "declaration": "subsystems.US_DIFF_IMP_100R",
+      "type": "diff_pair"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "USB_D+",
+      "attribute": "impedance",
+      "declaration": "subsystems.US_USB_IMP_90R",
+      "type": "usb_hs_pair"
+    },
+    {
+      "sheet": "us_imu",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "C9",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_imu",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R11",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R12",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R13",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R14",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_I2C_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_I2C_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.US_ADC_DIV_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_imu",
+      "target": "PS_I2C0_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_imu",
+      "target": "PS_I2C0_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "SC_I2C1_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "SC_I2C1_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "STM32_I2C2_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "STM32_I2C2_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_stm32_sc",
+      "target": "STM32_USB_D_P",
+      "attribute": "impedance",
+      "declaration": "subsystems.US_USB_IMP_90R",
+      "type": "usb_hs_pair"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_100K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_I2C_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_I2C_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_I2C_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_I2C_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_ctrl",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_10K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "PS_I2C1_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "PS_I2C1_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "SC_I2C1_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_shifters_i2c_spi",
+      "target": "SC_I2C1_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.US_I2C_SPEED_400K",
+      "type": "i2c"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hd",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.US_VRP_240R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_VRP_240R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_VRP_240R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.US_FPGA_BULK_22U_0603",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C11",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C12",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C14",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C16",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "C8",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_pl_banks_hp",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_100K",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.US_BULK_4U7",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_power_buck_1v2",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_emmc",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_1U",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_usb_phy",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.US_I2C_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.US_I2C_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_zynq_ps_pwr",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.US_PULL_4K7",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "us_pl_core_pwr",
+      "target": "C25",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_ddr4_hi",
+      "target": "C13",
+      "attribute": "value",
+      "declaration": "subsystems.US_BYPASS_100N",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "C14",
+      "attribute": "value",
+      "declaration": "subsystems.US_XTAL_LOAD_16P",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "us_eth_phy",
+      "target": "C15",
+      "attribute": "value",
+      "declaration": "subsystems.US_XTAL_LOAD_16P",
+      "type": "Device:C"
     }
   ],
   "sheets": [
@@ -4375,6 +6876,7 @@
     "hdmi_rx",
     "hdmi_tx",
     "lcd",
+    "lcd_shifters",
     "microsd",
     "pd_input",
     "pmod",
@@ -4390,6 +6892,30 @@
     "stm32_rail_sense",
     "stm32_usb_port",
     "uart_bridge",
+    "us_ddr4_ctrl",
+    "us_ddr4_hi",
+    "us_ddr4_lo",
+    "us_ddr4_term",
+    "us_emmc",
+    "us_eth_phy",
+    "us_gtr_bank505",
+    "us_gtr_clkgen",
+    "us_imu",
+    "us_shifters_i2c_spi",
+    "us_jtag_uart_shifters",
+    "us_pl_core_pwr",
+    "us_pl_banks_hd",
+    "us_pl_banks_hp",
+    "us_power_buck_1v8",
+    "us_power_buck_1v2",
+    "us_power_core_0v85",
+    "us_power_por",
+    "us_qspi_boot",
+    "us_shifters_ctrl",
+    "us_stm32_sc",
+    "us_usb_phy",
+    "us_zynq_ps_mio",
+    "us_zynq_ps_pwr",
     "usb_jtag",
     "usb_jtag_connector",
     "usb_pd",

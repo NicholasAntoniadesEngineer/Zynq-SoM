@@ -1,0 +1,76 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "MP2147GD-Z",
+  "safe_name": "MP2147GD-Z",
+  "lcsc": "C113622",
+  "description": "MP2147GD-Z (QFN-12_L3.0-W2.0-P0.50_DIO6145QN12)",
+  "manufacturer": "MPS(芯源)",
+  "package": "QFN-12_L3.0-W2.0-P0.50_DIO6145QN12",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C113622.pdf",
+  "product_url": "https://lcsc.com/product-detail/DC-DC-Converters_MPS_MP2147GD-Z_MP2147GD-Z_C113622.html",
+  "lib_id": "MP2147GD-Z:MP2147GD-Z",
+  "footprint": "MP2147GD-Z:MP2147GD-Z",
+  "models_3d": [
+    "MP2147GD-Z.wrl",
+    "MP2147GD-Z.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "SW",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "FB",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "RAMP",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "EN",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "MODE/VCON",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "PG",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "VIN",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "SW",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "VIN",
+      "etype": "passive"
+    }
+  ]
+}

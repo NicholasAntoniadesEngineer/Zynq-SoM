@@ -1,6 +1,7 @@
 #include "route_run_core_internal.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -9,6 +10,181 @@
 
 namespace schgen::route::run_detail {
 namespace {
+
+constexpr NamedConstant bga_min_smd_pads{"bga_min_smd_pads", 16, "pads", "policy",
+    "minimum single-layer SMD pad count on a part before testing for a 2D area-array grid"};
+constexpr NamedConstant bga_min_grid_axis{"bga_min_grid_axis", 4, "tracks", "policy",
+    "minimum distinct clustered rows and columns required for 2D area-array classification"};
+constexpr NamedConstant bga_axis_snap_tol_nm{"bga_axis_snap_tol_nm", 50000, "nm", "policy",
+    "coordinate clustering tolerance used to snap area-array pad centers onto discrete grid rows and columns"};
+constexpr NamedConstant bga_min_pitch_nm{"bga_min_pitch_nm", 250000, "nm", "policy",
+    "minimum nearest-neighbor pad pitch for 2D area-array pad grid detection"};
+constexpr NamedConstant bga_max_pitch_nm{"bga_max_pitch_nm", 850000, "nm", "policy",
+    "maximum nearest-neighbor pad pitch for 2D area-array pad grid detection"};
+constexpr NamedConstant bga_min_interior_pads{"bga_min_interior_pads", 4, "pads", "policy",
+    "minimum distinct interior pad names required to classify a part as a 2D area-array grid"};
+constexpr NamedConstant bga_max_pad_span_nm{"bga_max_pad_span_nm", 1000000, "nm", "policy",
+    "maximum pad width or height for a pad to qualify as an interior area-array ball pad"};
+constexpr NamedConstant bga_interior_min_ring{"bga_interior_min_ring", 2, "rings", "policy",
+    "minimum perimeter ring depth from outer array edge to prioritize inner area-array signal nets first"};
+[[maybe_unused]] constexpr std::array route_run_core_jobs_local_registry{
+    bga_min_smd_pads, bga_min_grid_axis, bga_axis_snap_tol_nm, bga_min_pitch_nm,
+    bga_max_pitch_nm, bga_min_interior_pads, bga_max_pad_span_nm, bga_interior_min_ring};
+
+enum class EscapeQuad : std::uint8_t { west, east, north, south };
+
+struct BgaNetEntry {
+    std::size_t max_ring = 0;
+    std::uint8_t quad = 0;
+    bool seen = false;
+};
+
+struct BgaNetMap {
+    bool has_bga = false;
+    std::vector<BgaNetEntry> by_net;
+
+    BgaNetEntry of(int net) const {
+        if (net < 0 || static_cast<std::size_t>(net) >= by_net.size()) return {};
+        return by_net[static_cast<std::size_t>(net)];
+    }
+};
+
+struct BgaBoardSig {
+    const Board* ptr = nullptr;
+    const Item* data = nullptr;
+    std::size_t fixed_size = 0;
+    std::size_t nets_size = 0;
+    Box outline{};
+    Point first_pt{};
+    Point mid_pt{};
+    Point last_pt{};
+    int first_net = no_net;
+    int last_net = no_net;
+
+    bool operator==(const BgaBoardSig& o) const {
+        return ptr == o.ptr && data == o.data && fixed_size == o.fixed_size && nets_size == o.nets_size &&
+               outline.x0 == o.outline.x0 && outline.y0 == o.outline.y0 && outline.x1 == o.outline.x1 &&
+               outline.y1 == o.outline.y1 && first_pt == o.first_pt && mid_pt == o.mid_pt && last_pt == o.last_pt &&
+               first_net == o.first_net && last_net == o.last_net;
+    }
+};
+
+std::vector<Nm> cluster_bga_axis(std::vector<Nm> coords, Nm tol) {
+    if (coords.empty()) return {};
+    std::sort(coords.begin(), coords.end());
+    std::vector<Nm> centers;
+    double sum = static_cast<double>(coords.front());
+    std::size_t count = 1;
+    Nm anchor = coords.front();
+    for (std::size_t i = 1; i < coords.size(); ++i) {
+        if (coords[i] - anchor <= tol) {
+            sum += static_cast<double>(coords[i]);
+            ++count;
+        } else {
+            centers.push_back(static_cast<Nm>(std::llround(sum / static_cast<double>(count))));
+            sum = static_cast<double>(coords[i]);
+            count = 1;
+            anchor = coords[i];
+        }
+    }
+    centers.push_back(static_cast<Nm>(std::llround(sum / static_cast<double>(count))));
+    return centers;
+}
+
+Nm min_bga_step(const std::vector<Nm>& axis) {
+    Nm pitch = 0;
+    for (std::size_t i = 1; i < axis.size(); ++i) {
+        const Nm step = axis[i] - axis[i - 1];
+        if (step > 0 && (pitch == 0 || step < pitch)) pitch = step;
+    }
+    return pitch;
+}
+
+void classify_bga_part(const Board& board, const std::vector<std::size_t>& ids, BgaNetMap& out) {
+    if (ids.size() < static_cast<std::size_t>(bga_min_smd_pads.value)) return;
+    std::vector<Nm> xs, ys;
+    xs.reserve(ids.size());
+    ys.reserve(ids.size());
+    for (const std::size_t id : ids) {
+        const Point at = centre_of(board.fixed[id]);
+        xs.push_back(at.x);
+        ys.push_back(at.y);
+    }
+    const Nm tol = static_cast<Nm>(bga_axis_snap_tol_nm.value);
+    const std::vector<Nm> axis_x = cluster_bga_axis(std::move(xs), tol);
+    const std::vector<Nm> axis_y = cluster_bga_axis(std::move(ys), tol);
+    const std::size_t min_axis = static_cast<std::size_t>(bga_min_grid_axis.value);
+    if (axis_x.size() < min_axis || axis_y.size() < min_axis) return;
+    const Nm pitch_x = min_bga_step(axis_x), pitch_y = min_bga_step(axis_y);
+    const Nm min_p = static_cast<Nm>(bga_min_pitch_nm.value), max_p = static_cast<Nm>(bga_max_pitch_nm.value);
+    if (pitch_x < min_p || pitch_x > max_p || pitch_y < min_p || pitch_y > max_p) return;
+    const std::size_t cols = static_cast<std::size_t>(std::llround(static_cast<double>(axis_x.back() - axis_x.front()) / static_cast<double>(pitch_x))) + 1;
+    const std::size_t rows = static_cast<std::size_t>(std::llround(static_cast<double>(axis_y.back() - axis_y.front()) / static_cast<double>(pitch_y))) + 1;
+    const Nm max_pad_span = static_cast<Nm>(bga_max_pad_span_nm.value);
+    std::set<std::string> interior_names;
+    for (const std::size_t id : ids) {
+        const Item& pad = board.fixed[id];
+        const Box b = pad.shape.bound();
+        if (std::max(b.x1 - b.x0, b.y1 - b.y0) > max_pad_span) continue;
+        const Point at{(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2};
+        const std::size_t col = std::min(cols - 1, static_cast<std::size_t>(std::max<long long>(0, std::llround(static_cast<double>(at.x - axis_x.front()) / static_cast<double>(pitch_x)))));
+        const std::size_t row = std::min(rows - 1, static_cast<std::size_t>(std::max<long long>(0, std::llround(static_cast<double>(at.y - axis_y.front()) / static_cast<double>(pitch_y)))));
+        if (col > 0 && col + 1 < cols && row > 0 && row + 1 < rows) interior_names.insert(pad.owner);
+    }
+    if (interior_names.size() < static_cast<std::size_t>(bga_min_interior_pads.value)) return;
+    out.has_bga = true;
+    const Nm cx = (axis_x.front() + axis_x.back()) / 2, cy = (axis_y.front() + axis_y.back()) / 2;
+    for (const std::size_t id : ids) {
+        const Item& pad = board.fixed[id];
+        if (pad.net < 0 || static_cast<std::size_t>(pad.net) >= out.by_net.size()) continue;
+        const Point at = centre_of(pad);
+        const std::size_t col = std::min(cols - 1, static_cast<std::size_t>(std::max<long long>(0, std::llround(static_cast<double>(at.x - axis_x.front()) / static_cast<double>(pitch_x)))));
+        const std::size_t row = std::min(rows - 1, static_cast<std::size_t>(std::max<long long>(0, std::llround(static_cast<double>(at.y - axis_y.front()) / static_cast<double>(pitch_y)))));
+        const std::size_t ring = std::min({row, rows - 1 - row, col, cols - 1 - col});
+        const Nm dx = at.x - cx, dy = at.y - cy;
+        const EscapeQuad eq = std::abs(dx) >= std::abs(dy) ? (dx < 0 ? EscapeQuad::west : EscapeQuad::east)
+                                                           : (dy < 0 ? EscapeQuad::north : EscapeQuad::south);
+        const std::uint8_t quad = static_cast<std::uint8_t>(eq);
+        BgaNetEntry& entry = out.by_net[static_cast<std::size_t>(pad.net)];
+        if (!entry.seen || ring > entry.max_ring || (ring == entry.max_ring && quad < entry.quad)) {
+            entry = {ring, quad, true};
+        }
+    }
+}
+
+BgaNetMap build_bga_net_map(const Board& board) {
+    BgaNetMap out;
+    out.by_net.resize(board.nets.size());
+    std::map<std::string, std::vector<std::size_t>> part_pads;
+    for (std::size_t id = 0; id < board.fixed.size(); ++id) {
+        const Item& item = board.fixed[id];
+        if (item.kind != ItemKind::pad || item.first != item.last || item.owner.empty()) continue;
+        const std::size_t dot = item.owner.find('.');
+        part_pads[dot == std::string::npos ? item.owner : item.owner.substr(0, dot)].push_back(id);
+    }
+    for (const auto& [part, ids] : part_pads) classify_bga_part(board, ids, out);
+    return out;
+}
+
+const BgaNetMap& bga_nets_for(const Board& board) {
+    BgaBoardSig sig{&board, board.fixed.data(), board.fixed.size(), board.nets.size(), board.outline};
+    if (!board.fixed.empty()) {
+        sig.first_pt = centre_of(board.fixed.front());
+        sig.mid_pt = centre_of(board.fixed[board.fixed.size() / 2]);
+        sig.last_pt = centre_of(board.fixed.back());
+        sig.first_net = board.fixed.front().net;
+        sig.last_net = board.fixed.back().net;
+    }
+    thread_local bool valid = false;
+    thread_local BgaBoardSig cached_sig{};
+    thread_local BgaNetMap cached_map{};
+    if (!valid || !(cached_sig == sig)) {
+        cached_map = build_bga_net_map(board);
+        cached_sig = sig;
+        valid = true;
+    }
+    return cached_map;
+}
 
 struct ActivePairTerm {
     std::size_t rep = 0;
@@ -279,6 +455,19 @@ bool laid_before(const Board& board, const Job& a, const Job& b) {
     const auto local = [&](const Job& job) { return !job.plane && job.span <= constants::local_span.value; };
     if (local(a) != local(b)) return local(a);
     if (a.plane != b.plane) return a.plane;
+    if (!local(a) && !a.plane) {
+        const BgaNetMap& bga = bga_nets_for(board);
+        if (bga.has_bga) {
+            const std::size_t min_ring = static_cast<std::size_t>(bga_interior_min_ring.value);
+            const BgaNetEntry ka = bga.of(a.net), kb = bga.of(b.net);
+            const bool inner_a = ka.max_ring >= min_ring, inner_b = kb.max_ring >= min_ring;
+            if (inner_a != inner_b) return inner_a;
+            if (inner_a) {
+                if (ka.max_ring != kb.max_ring) return ka.max_ring > kb.max_ring;
+                if (ka.quad != kb.quad) return ka.quad < kb.quad;
+            }
+        }
+    }
     const bool stated_a = board.nets[static_cast<std::size_t>(a.net)].net_class != 0;
     const bool stated_b = board.nets[static_cast<std::size_t>(b.net)].net_class != 0;
     if (stated_a != stated_b) return stated_a;

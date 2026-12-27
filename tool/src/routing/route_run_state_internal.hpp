@@ -95,6 +95,42 @@ struct PlaneCtx {
     std::vector<std::size_t> drop_order;
 };
 
+struct ClearDeadKey {
+    int net = no_net;
+    std::size_t pick = 0;
+    std::vector<std::size_t> ends;
+    std::vector<std::size_t> goals_now;
+    std::int64_t amps_key = 0;
+    Nm min_track = 0;
+    Nm pitch = 0;
+    Nm margin = 0;
+    std::size_t margin_rounds = 0;
+    bool surface = false;
+    bool narrowest = false;
+    bool strict_dam = true;
+    bool allow_single_bulk_via = false;
+
+    bool operator==(const ClearDeadKey& other) const {
+        return net == other.net && pick == other.pick && amps_key == other.amps_key &&
+               min_track == other.min_track && pitch == other.pitch && margin == other.margin &&
+               margin_rounds == other.margin_rounds && surface == other.surface &&
+               narrowest == other.narrowest && strict_dam == other.strict_dam &&
+               allow_single_bulk_via == other.allow_single_bulk_via &&
+               ends == other.ends && goals_now == other.goals_now;
+    }
+};
+
+struct ClearDeadEntry {
+    bool walled = false;
+    bool fenced = false;
+};
+
+struct ClearDeadCache {
+    std::size_t world_epoch = 0;
+    std::size_t lanes_epoch = 0;
+    std::vector<std::pair<ClearDeadKey, ClearDeadEntry>> entries;
+};
+
 struct SignalCtx {
     World& world;
     const RunSetup& setup;
@@ -121,6 +157,8 @@ struct SignalCtx {
     bool rejoining = false;
     bool expand_group = false;
     bool senses_only = false;
+    ClearDeadCache* clear_dead = nullptr;
+    std::size_t lanes_epoch = 0;
 };
 
 struct SignalGoalsCache {
@@ -137,6 +175,8 @@ struct PickAttemptState {
     SearchResult slim;
     bool walled = false;
     bool fenced = false;
+    bool primary_walled = false;
+    bool primary_fenced = false;
     bool shut = false;
     std::vector<std::size_t> wall;
     bool laid = false;
@@ -229,8 +269,10 @@ void try_small_pad_escape(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::si
                           const std::vector<std::size_t>& ends, const SearchSetup& esc_loaded,
                           PickAttemptState& attempt);
 
+void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened,
+                 bool senses_only, bool multi_via_only, ClearDeadCache* clear_dead, std::size_t lanes_epoch);
 void route_signal_state(World& world, const RunSetup& setup, State& state, std::size_t fixed,
                         std::size_t& opened, std::map<int, double>& tally, std::vector<int>& crossers,
-                        bool senses_only);
+                        bool senses_only, ClearDeadCache* clear_dead = nullptr, std::size_t lanes_epoch = 0);
 
 }

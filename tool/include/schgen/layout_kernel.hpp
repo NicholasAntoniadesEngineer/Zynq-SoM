@@ -2,8 +2,10 @@
 
 #include "schgen/layout_problem.hpp"
 
+#include <atomic>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -86,6 +88,13 @@ struct Probe {
     std::vector<std::size_t> blockers;
 };
 
+struct BlockerPolicy {
+    const void* context = nullptr;
+    bool (*allow_blocker)(const void*, std::size_t) = nullptr;
+    const std::size_t* group_of = nullptr;
+    std::size_t max_groups = 0;
+};
+
 struct Wirelength {
     Nm plane = 0, power = 0, signal = 0;
 };
@@ -127,8 +136,9 @@ public:
         return moves.size() == 1 ? move(moves.front().part, moves.front().pose) : attempt(moves, nullptr, true);
     }
     bool crowds_escape(std::size_t part, const Pose& pose, const std::vector<char>* ignored = nullptr) const;
-    Probe probe(const std::vector<Move>& moves);
-    bool move_or_probe(const std::vector<Move>& moves, std::vector<std::size_t>& blockers);
+    Probe probe(const std::vector<Move>& moves, const BlockerPolicy* policy = nullptr);
+    bool move_or_probe(const std::vector<Move>& moves, std::vector<std::size_t>& blockers,
+                       const BlockerPolicy* policy = nullptr);
     std::optional<Violation> breach(std::size_t part) const { return breach_at(part, 0, nullptr); }
     std::vector<Violation> breaches(std::size_t part) const;
     TapFigure tap_figure(const Tap& rule) const;
@@ -187,12 +197,20 @@ private:
         Box via_field{};
     };
     struct ProtoShape {
-        bool ready = false;
         bool has_odd_exit = false;
         bool has_odd_plug = false;
         Box via_sites_bound{};
         Box exits_bound{};
         Shape shape;
+    };
+    struct ProtoSlot {
+        std::atomic<bool> ready{false};
+        ProtoShape proto;
+    };
+    struct ProtoCache {
+        std::mutex mu;
+        std::unique_ptr<ProtoSlot[]> slots;
+        explicit ProtoCache(std::size_t count) : slots(new ProtoSlot[count]) {}
     };
     struct GroupSummary {
         std::optional<Box> hull;
@@ -205,7 +223,7 @@ private:
     using Key = std::uint64_t;
     struct IsoBridge {
         std::size_t a = 0, b = 0;
-        std::unordered_set<std::size_t> allowed;
+        std::vector<char> allowed;
     };
     struct StaticIndex {
         std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads;
@@ -221,6 +239,14 @@ private:
         std::vector<std::vector<std::size_t>> part_routed_nets;
         std::vector<Nm> part_reach;
         std::vector<IsoBridge> iso_bridges;
+        std::vector<char> reserve_guest;
+        bool has_spacing = false;
+        Nm max_court_overhang = 0;
+        bool has_obstacles = false;
+        bool obstacle_csr_ready = false;
+        Box obstacles_bound{};
+        Nm obstacle_col0 = 0, obstacle_row0 = 0, obstacle_cols = 0, obstacle_rows = 0;
+        std::vector<std::uint32_t> obstacle_offsets, obstacle_indices;
         Nm base_reach = 0;
     };
 
@@ -247,8 +273,6 @@ private:
     bool same_face_courts_clash(std::size_t part, const ProtoShape& proto, const Pose& pose) const;
     std::vector<std::size_t>* cell_bucket(Nm column, Nm row);
     const std::vector<std::size_t>* find_bucket(Nm column, Nm row) const;
-    std::vector<std::size_t>* obstacle_cell_bucket(Nm column, Nm row);
-    const std::vector<std::size_t>* find_obstacle_bucket(Nm column, Nm row) const;
     std::optional<Breach> self_breach(std::size_t part, const Shape& shape, const Pose& pose) const;
     std::optional<Breach> pair_breach(std::size_t first, const Shape& first_shape, Face first_face,
                                       std::size_t second, const Shape& second_shape, Face second_face,
@@ -288,7 +312,8 @@ private:
     std::optional<Violation> breach_at(std::size_t part, Nm guard, const std::vector<char>* moved) const;
     bool reserves_follow(const std::vector<Move>& moves, const std::vector<char>& moved, std::vector<Box>& boxes,
                          std::vector<std::size_t>& carried) const;
-    bool attempt(const std::vector<Move>& moves, std::vector<std::size_t>* blockers, bool keep);
+    bool attempt(const std::vector<Move>& moves, std::vector<std::size_t>* blockers, bool keep,
+                 const BlockerPolicy* policy = nullptr);
     void note_taps(const std::vector<Move>& moves);
     void note_taps_part(std::size_t part);
     bool owns(std::size_t reserve, std::size_t part) const;
@@ -315,17 +340,11 @@ private:
     std::vector<char> absent_, taps_met_before_;
     Placement placement_;
     std::shared_ptr<const StaticIndex> index_;
-    mutable std::vector<std::array<std::array<ProtoShape, static_cast<std::size_t>(turn_count)>, 2>> proto_shapes_;
+    std::shared_ptr<ProtoCache> proto_cache_;
     std::vector<Shape> shapes_;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
     std::vector<std::vector<std::size_t>> flat_cells_;
     Nm flat_col0_ = 0, flat_row0_ = 0, flat_cols_ = 0, flat_rows_ = 0;
-    bool has_obstacles_ = false;
-    bool obstacle_grid_ready_ = false;
-    Nm obstacle_col0_ = 0, obstacle_row0_ = 0, obstacle_cols_ = 0, obstacle_rows_ = 0;
-    Box obstacles_bound_{};
-    std::unordered_map<Key, std::vector<std::size_t>> obstacle_cells_;
-    std::vector<std::vector<std::size_t>> obstacle_flat_cells_;
     mutable std::vector<std::uint32_t> seen_obstacle_;
     mutable std::uint32_t obstacle_epoch_ = 0;
     mutable std::vector<Nm> net_lengths_;
@@ -346,7 +365,7 @@ private:
     mutable std::vector<char> scratch_used_, scratch_moved_;
     mutable std::vector<std::pair<double, double>> scratch_middles_;
     mutable std::vector<double> scratch_reach_;
-    mutable std::vector<std::size_t> scratch_peers_, scratch_aux_peers_;
+    mutable std::vector<std::size_t> scratch_peers_, scratch_aux_peers_, scratch_blocker_groups_;
     mutable std::vector<std::uint32_t> seen_neighbour_;
     mutable std::uint32_t neighbour_epoch_ = 0;
     mutable Shape scratch_shape_;

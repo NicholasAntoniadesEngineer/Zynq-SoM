@@ -1,0 +1,97 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_pl_core_pwr",
+  "sheet": "us_pl_core_pwr",
+  "citations": [
+    "AMD/Xilinx UG583 UltraScale Architecture PCB Design Table 2-3",
+    "TI SBVS389 (TPS7A20 low-noise LDO)"
+  ],
+  "roles": {
+    "C1": "fpga_decap",
+    "C4": "fpga_decap",
+    "C11": "fpga_decap",
+    "C12": "fpga_decap",
+    "C14": "fpga_decap",
+    "C16": "fpga_decap",
+    "U3": "ldo_3v3_sc",
+    "C3": "vin_bulk",
+    "C10": "u1_cout",
+    "R1": "u1_en_pullup"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "members": [
+        "C1",
+        "C4",
+        "C11",
+        "C12"
+      ],
+      "max_mm": 12.0,
+      "basis": "UG583 VCCINT/VCCBRAM decoupling under/adjacent to SFVC784 BGA|judgment:12.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "members": [
+        "C14",
+        "C16"
+      ],
+      "max_mm": 14.0,
+      "basis": "UG583 VCCAUX/HP64/HP65 decoupling adjacent to SFVC784 BGA|judgment:14.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "anchor_pins": [
+        "5"
+      ],
+      "members": [
+        "C10"
+      ],
+      "max_mm": 3.5,
+      "same_side": true,
+      "basis": "SBVS389 TPS7A2033 output bypass close to OUT pin 5|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "anchor_pins": [
+        "3"
+      ],
+      "members": [
+        "R1"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "TPS7A2033 EN pull-up near pin 3|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "anchor_pins": [
+        "1"
+      ],
+      "members": [
+        "C3"
+      ],
+      "max_mm": 6.5,
+      "same_side": true,
+      "basis": "5V_IN entry bulk/HF decoupling + 0V85 entry bulk grouped with always-on entry LDO|judgment:6.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U3",
+      "members": [
+        "C25"
+      ],
+      "max_mm": 8.0,
+      "same_side": true,
+      "basis": "keep us_pl_core_pwr local support passives co-located on same side as U3|judgment:8.0"
+    }
+  ],
+  "stage_order": [
+    "U3"
+  ]
+}

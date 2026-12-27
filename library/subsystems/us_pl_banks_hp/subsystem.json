@@ -1,0 +1,1425 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_pl_banks_hp",
+  "title": "Zynq US+ PL HP Banks 64/65 & Dual TPS22918 Load Switches",
+  "interface": [
+    "GND",
+    "HP64_IO00",
+    "HP64_IO01",
+    "HP64_IO02",
+    "HP64_IO03",
+    "HP64_IO04",
+    "HP64_IO05",
+    "HP64_IO06",
+    "HP64_IO07",
+    "HP64_IO08",
+    "HP64_IO09",
+    "HP64_IO10",
+    "HP64_IO11",
+    "HP64_IO12",
+    "HP64_IO13",
+    "HP64_IO14",
+    "HP64_IO15",
+    "HP64_IO16",
+    "HP64_IO17",
+    "HP64_IO18",
+    "HP64_IO19",
+    "HP64_IO20",
+    "HP64_IO21",
+    "HP64_IO22",
+    "HP64_IO23",
+    "HP64_IO24",
+    "HP64_IO25",
+    "HP64_IO26",
+    "HP64_IO27",
+    "HP64_IO28",
+    "HP64_IO29",
+    "HP64_IO30",
+    "HP64_IO31",
+    "HP64_IO32",
+    "HP64_IO33",
+    "HP65_IO00",
+    "HP65_IO01",
+    "HP65_IO02",
+    "HP65_IO03",
+    "HP65_IO04",
+    "HP65_IO05",
+    "HP65_IO06",
+    "HP65_IO07",
+    "HP65_IO08",
+    "HP65_IO09",
+    "HP65_IO10",
+    "HP65_IO11",
+    "HP65_IO12",
+    "HP65_IO13",
+    "HP65_IO14",
+    "HP65_IO15",
+    "HP65_IO16",
+    "HP65_IO17",
+    "HP65_IO18",
+    "HP65_IO19",
+    "HP65_IO20",
+    "HP65_IO21",
+    "HP65_IO22",
+    "HP65_IO23",
+    "HP65_IO24",
+    "HP65_IO25",
+    "HP65_IO26",
+    "HP65_IO27",
+    "HP65_IO28",
+    "HP65_IO29",
+    "HP65_IO30",
+    "HP65_IO31",
+    "HP65_IO32",
+    "HP65_IO33",
+    "HP65_IO34",
+    "HP65_IO35",
+    "HP65_IO36",
+    "HP65_IO37",
+    "HP65_IO38",
+    "HP65_IO39",
+    "SC_HP64_EN",
+    "+1V8",
+    "+1V8_HP64",
+    "SC_HP65_EN",
+    "+1V8_HP65"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "XCZU2CG-1SFVC784E",
+      "unit": 7
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "240R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25094"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "240R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25094"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "240R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25094"
+      }
+    },
+    {
+      "ref": "U2",
+      "part": "TPS22918DBVR"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "2.2u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C12530"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25741"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "U3",
+      "part": "TPS22918DBVR"
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25741"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "GND",
+      "pins": [
+        "R1.2",
+        "R2.2",
+        "R3.2",
+        "U2.2",
+        "C1.2",
+        "R4.2",
+        "C3.2",
+        "C4.2",
+        "U3.2",
+        "R5.2",
+        "C7.2",
+        "C8.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "HP64_VRP",
+      "pins": [
+        "U1.AD6",
+        "R1.1"
+      ]
+    },
+    {
+      "name": "HP64_IO00",
+      "pins": [
+        "U1.AC9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO01",
+      "pins": [
+        "U1.AD9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO02",
+      "pins": [
+        "U1.AE9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO03",
+      "pins": [
+        "U1.AE8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO04",
+      "pins": [
+        "U1.AB8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO05",
+      "pins": [
+        "U1.AC8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO06",
+      "pins": [
+        "U1.AD7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO07",
+      "pins": [
+        "U1.AE7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO08",
+      "pins": [
+        "U1.AB7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO09",
+      "pins": [
+        "U1.AC7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO10",
+      "pins": [
+        "U1.AB6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO11",
+      "pins": [
+        "U1.AC6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO12",
+      "pins": [
+        "U1.AG9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO13",
+      "pins": [
+        "U1.AH9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO14",
+      "pins": [
+        "U1.AF8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO15",
+      "pins": [
+        "U1.AG8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO16",
+      "pins": [
+        "U1.AH8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO17",
+      "pins": [
+        "U1.AH7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO18",
+      "pins": [
+        "U1.AG6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO19",
+      "pins": [
+        "U1.AG5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO20",
+      "pins": [
+        "U1.AF7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO21",
+      "pins": [
+        "U1.AF6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO22",
+      "pins": [
+        "U1.AE5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO23",
+      "pins": [
+        "U1.AF5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO24",
+      "pins": [
+        "U1.AD5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO25",
+      "pins": [
+        "U1.AD4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO26",
+      "pins": [
+        "U1.AC4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO27",
+      "pins": [
+        "U1.AC3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO28",
+      "pins": [
+        "U1.AB4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO29",
+      "pins": [
+        "U1.AB3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO30",
+      "pins": [
+        "U1.AD2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO31",
+      "pins": [
+        "U1.AD1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO32",
+      "pins": [
+        "U1.AB2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP64_IO33",
+      "pins": [
+        "U1.AC2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_VRP",
+      "pins": [
+        "U1.W9",
+        "R2.1"
+      ]
+    },
+    {
+      "name": "HP65_IO00",
+      "pins": [
+        "U1.W8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO01",
+      "pins": [
+        "U1.Y8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO02",
+      "pins": [
+        "U1.U9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO03",
+      "pins": [
+        "U1.V9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO04",
+      "pins": [
+        "U1.U8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO05",
+      "pins": [
+        "U1.V8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO06",
+      "pins": [
+        "U1.R8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO07",
+      "pins": [
+        "U1.T8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO08",
+      "pins": [
+        "U1.R7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO09",
+      "pins": [
+        "U1.T7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO10",
+      "pins": [
+        "U1.R6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO11",
+      "pins": [
+        "U1.T6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO12",
+      "pins": [
+        "U1.L1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO13",
+      "pins": [
+        "U1.K1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO14",
+      "pins": [
+        "U1.J1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO15",
+      "pins": [
+        "U1.H1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO16",
+      "pins": [
+        "U1.K2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO17",
+      "pins": [
+        "U1.J2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO18",
+      "pins": [
+        "U1.H4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO19",
+      "pins": [
+        "U1.H3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO20",
+      "pins": [
+        "U1.K4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO21",
+      "pins": [
+        "U1.K3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO22",
+      "pins": [
+        "U1.L3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO23",
+      "pins": [
+        "U1.L2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO24",
+      "pins": [
+        "U1.L7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO25",
+      "pins": [
+        "U1.L6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO26",
+      "pins": [
+        "U1.M6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO27",
+      "pins": [
+        "U1.L5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO28",
+      "pins": [
+        "U1.N7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO29",
+      "pins": [
+        "U1.N6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO30",
+      "pins": [
+        "U1.P7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO31",
+      "pins": [
+        "U1.P6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO32",
+      "pins": [
+        "U1.N9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO33",
+      "pins": [
+        "U1.N8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO34",
+      "pins": [
+        "U1.M8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO35",
+      "pins": [
+        "U1.L8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO36",
+      "pins": [
+        "U1.J5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO37",
+      "pins": [
+        "U1.J4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO38",
+      "pins": [
+        "U1.J6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP65_IO39",
+      "pins": [
+        "U1.H6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HP66_VRP",
+      "pins": [
+        "U1.G4",
+        "R3.1"
+      ]
+    },
+    {
+      "name": "SC_HP64_EN",
+      "pins": [
+        "U2.3",
+        "R4.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "U2.1",
+        "C1.1",
+        "U3.1"
+      ]
+    },
+    {
+      "name": "+1V8_HP64",
+      "pins": [
+        "U2.5",
+        "U2.6",
+        "C3.1",
+        "C4.1"
+      ]
+    },
+    {
+      "name": "SC_HP65_EN",
+      "pins": [
+        "U3.3",
+        "R5.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+1V8_HP65",
+      "pins": [
+        "U3.5",
+        "U3.6",
+        "C7.1",
+        "C8.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "U1.AB1",
+    "U1.AC1",
+    "U1.AG4",
+    "U1.AH4",
+    "U1.AG3",
+    "U1.AH3",
+    "U1.AE3",
+    "U1.AF3",
+    "U1.AE2",
+    "U1.AF2",
+    "U1.AH2",
+    "U1.AH1",
+    "U1.AF1",
+    "U1.AG1",
+    "U1.AB5",
+    "U1.AE4",
+    "U1.AH6",
+    "U1.J7",
+    "U1.H7",
+    "U1.K8",
+    "U1.K7",
+    "U1.K9",
+    "U1.J9",
+    "U1.H9",
+    "U1.H8",
+    "U1.H2",
+    "U1.K5",
+    "U1.P9",
+    "U1.G1",
+    "U1.F1",
+    "U1.E1",
+    "U1.D1",
+    "U1.F2",
+    "U1.E2",
+    "U1.G3",
+    "U1.F3",
+    "U1.E4",
+    "U1.E3",
+    "U1.G5",
+    "U1.F5",
+    "U1.C1",
+    "U1.B1",
+    "U1.A2",
+    "U1.A1",
+    "U1.B3",
+    "U1.A3",
+    "U1.B4",
+    "U1.A4",
+    "U1.D4",
+    "U1.C4",
+    "U1.C3",
+    "U1.C2",
+    "U1.D7",
+    "U1.D6",
+    "U1.E5",
+    "U1.D5",
+    "U1.G6",
+    "U1.F6",
+    "U1.G8",
+    "U1.F7",
+    "U1.F8",
+    "U1.E8",
+    "U1.E9",
+    "U1.D9",
+    "U1.B5",
+    "U1.A5",
+    "U1.C6",
+    "U1.B6",
+    "U1.A7",
+    "U1.A6",
+    "U1.C8",
+    "U1.B8",
+    "U1.A9",
+    "U1.A8",
+    "U1.C9",
+    "U1.B9",
+    "U1.C7",
+    "U1.D2",
+    "U1.E7",
+    "U2.4",
+    "U3.4"
+  ],
+  "ports": [
+    {
+      "net": "HP64_IO00",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO01",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO02",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO03",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO04",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO05",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO06",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO07",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO08",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO09",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO10",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO11",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO12",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO13",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO14",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO15",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO16",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO17",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO18",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO19",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO20",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO21",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO22",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO23",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO24",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO25",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO26",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO27",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO28",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO29",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO30",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO31",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO32",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP64_IO33",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO00",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO01",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO02",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO03",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO04",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO05",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO06",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO07",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO08",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO09",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j1"
+    },
+    {
+      "net": "HP65_IO10",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO11",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO12",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO13",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO14",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO15",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO16",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO17",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO18",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO19",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO20",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO21",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO22",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO23",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO24",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO25",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO26",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO27",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO28",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO29",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO30",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO31",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO32",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO33",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO34",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO35",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO36",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO37",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO38",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "HP65_IO39",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "som_j3"
+    },
+    {
+      "net": "SC_HP64_EN",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    },
+    {
+      "net": "SC_HP65_EN",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    }
+  ],
+  "hints": [],
+  "draws": [],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "+1V8_HP64",
+      "reason": "Switched HP Bank 64 rail on compact 50x42mm SoM; probeable at TPS22918 U1 output cap C3"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "SC_HP64_EN",
+      "reason": "Internal STM32 HP64 load-switch enable on compact 50x42mm SoM; probeable at pull-down R1"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "+1V8_HP65",
+      "reason": "Switched HP Bank 65 rail on compact 50x42mm SoM; probeable at TPS22918 U1 output cap C3"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "SC_HP65_EN",
+      "reason": "Internal STM32 HP65 load-switch enable on compact 50x42mm SoM; probeable at pull-down R1"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "R1",
+      "role": "set",
+      "pin": "U1.AD6"
+    },
+    {
+      "part": "R2",
+      "role": "set",
+      "pin": "U1.W9"
+    },
+    {
+      "part": "R3",
+      "role": "set",
+      "pin": "U1.G4"
+    },
+    {
+      "part": "C1",
+      "role": "reservoir",
+      "pin": "U2.1"
+    },
+    {
+      "part": "R4",
+      "role": "pull",
+      "pin": "U2.3"
+    },
+    {
+      "part": "C3",
+      "role": "reservoir",
+      "pin": "U2.6"
+    },
+    {
+      "part": "C4",
+      "role": "bypass",
+      "pin": "U2.6"
+    },
+    {
+      "part": "R5",
+      "role": "pull",
+      "pin": "U3.3"
+    },
+    {
+      "part": "C7",
+      "role": "reservoir",
+      "pin": "U3.6"
+    },
+    {
+      "part": "C8",
+      "role": "bypass",
+      "pin": "U3.6"
+    }
+  ],
+  "free": []
+}

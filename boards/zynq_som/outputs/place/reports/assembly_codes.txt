@@ -1,0 +1,6 @@
+ASSEMBLY PARTS
+  53 BOM lines, 53 codes, facts rows read from 2026-12-24T09:41:20Z
+  ADVISORY: out of stock today: 1 lines
+  ADVISORY:   C3228798 XCZU2CG-1SFVC784E: need 5 (1 per board x 5 boards), JLCPCB stock 3
+ASSEMBLY PARTS: PASS
+

@@ -421,6 +421,10 @@ const IslandPicture& Islands::picture(std::size_t island) const {
     return *cached;
 }
 
+void Islands::populate_pictures() const {
+    for (std::size_t island = 0; island < nets_.size(); ++island) (void)picture(island);
+}
+
 std::optional<Islands> Islands::carved_with(const Board& board, std::size_t layer, const std::vector<const Item*>& extra_drilled) const {
     if (columns_ == 0 || extra_drilled.empty()) return std::nullopt;
     const Layer& on = board.rules.layers.at(layer);

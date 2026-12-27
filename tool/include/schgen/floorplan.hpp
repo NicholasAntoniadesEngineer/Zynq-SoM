@@ -116,6 +116,10 @@ struct FloorplanZoneGeometry {
     std::map<std::string, std::string> conn_edge;
     std::map<std::string, std::vector<FloorplanZoneShape>> shapes;
     std::set<std::string> mirror_refs;
+    std::set<std::string> dual_face_refs;
+    std::set<std::string> ic_refs;
+    std::set<std::string> sens_refs;
+    std::map<std::string, Box4> thermal_pour_of;
 };
 
 // Shared contract transport for the compose stage. Domain logic stays native;
@@ -309,7 +313,10 @@ struct FloorplanInput {
     std::shared_ptr<const FloorplanExperiment> experiment;
     OwnedShapeQualityTable owned_shape_quality; // compact zone snapshot, stable sheet/index keys
     std::map<std::string, std::size_t> edge_choice;
+    std::size_t daughter_seed = 0;
+    std::size_t daughter_stride = 0;
     std::vector<std::pair<std::string, std::string>> return_path_violations;
+    std::size_t worker_threads = 0;
 };
 
 struct FloorplanSheetEdge {

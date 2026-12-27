@@ -1,0 +1,451 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_shifters_i2c_spi",
+  "title": "PS Level Shifters | PCA9306 (I2C1) & TXU0304 (SPI0)",
+  "interface": [
+    "+1V8",
+    "GND",
+    "+3V3_SC",
+    "PS_I2C1_SCL",
+    "PS_I2C1_SDA",
+    "SC_I2C1_SDA",
+    "SC_I2C1_SCL",
+    "PS_SPI0_SCLK",
+    "PS_SPI0_SS0",
+    "PS_SPI0_MOSI",
+    "PS_SPI0_MISO",
+    "SC_SPI0_SCLK",
+    "SC_SPI0_SS0",
+    "SC_SPI0_MOSI",
+    "SC_SPI0_MISO"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "PCA9306DCUR"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25741"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939",
+        "MPN": "GRM033R61E104KE14D"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25900"
+      }
+    },
+    {
+      "ref": "U2",
+      "part": "TXU0304RUTR"
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R6",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+1V8",
+      "pins": [
+        "U1.2",
+        "C1.1",
+        "R2.1",
+        "R3.1",
+        "U2.1",
+        "R6.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.1",
+        "C1.2",
+        "C2.2",
+        "U2.6",
+        "C4.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "+3V3_SC",
+      "pins": [
+        "R1.1",
+        "R4.1",
+        "R5.1",
+        "U2.11",
+        "C4.1"
+      ]
+    },
+    {
+      "name": "SC_I2C1_VREF2",
+      "pins": [
+        "U1.7",
+        "U1.8",
+        "R1.2",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "PS_I2C1_SCL",
+      "pins": [
+        "U1.3",
+        "R2.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_I2C1_SDA",
+      "pins": [
+        "U1.4",
+        "R3.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_I2C1_SDA",
+      "pins": [
+        "U1.5",
+        "R5.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_I2C1_SCL",
+      "pins": [
+        "U1.6",
+        "R4.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SPI0_SHIFTER_OE",
+      "pins": [
+        "U2.12",
+        "R6.2"
+      ]
+    },
+    {
+      "name": "PS_SPI0_SCLK",
+      "pins": [
+        "U2.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_SPI0_SS0",
+      "pins": [
+        "U2.3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_SPI0_MOSI",
+      "pins": [
+        "U2.4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PS_SPI0_MISO",
+      "pins": [
+        "U2.5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_SPI0_SCLK",
+      "pins": [
+        "U2.10"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_SPI0_SS0",
+      "pins": [
+        "U2.9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_SPI0_MOSI",
+      "pins": [
+        "U2.8"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "SC_SPI0_MISO",
+      "pins": [
+        "U2.7"
+      ],
+      "class": "port"
+    }
+  ],
+  "unconnected": [],
+  "ports": [
+    {
+      "net": "PS_I2C1_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": "PS_I2C1",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_I2C1_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": "PS_I2C1",
+      "speed_hz": 400000,
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "SC_I2C1_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": "SC_I2C1",
+      "speed_hz": 400000,
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    },
+    {
+      "net": "SC_I2C1_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": "SC_I2C1",
+      "speed_hz": 400000,
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    },
+    {
+      "net": "PS_SPI0_SCLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_SPI0_SS0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_SPI0_MOSI",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "PS_SPI0_MISO",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "SC_SPI0_SCLK",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    },
+    {
+      "net": "SC_SPI0_SS0",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    },
+    {
+      "net": "SC_SPI0_MOSI",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    },
+    {
+      "net": "SC_SPI0_MISO",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "us_stm32_sc"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.002,
+      "note": "3.3 V side of PCA9306 & TXU0304RUTR"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.004,
+      "note": "1.8 V side of I2C1/SPI0 level shifters"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.005,
+      "note": "TXU0304/TXU0202 1.8 V side and JTAG/UART0 pull resistors"
+    },
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.005,
+      "note": "TXU0304 JTAG and TXU0202 UART0 3.3 V side"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "PS_I2C1_SCL",
+      "reason": "Internal PS-to-SC I2C1 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R2"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "PS_I2C1_SDA",
+      "reason": "Internal PS-to-SC I2C1 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R3"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "SC_I2C1_SCL",
+      "reason": "Internal SC-side I2C1 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R4"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "SC_I2C1_SDA",
+      "reason": "Internal SC-side I2C1 bus on compact 50x42mm SoM; probeable at 4k7 pull-up R5"
+    },
+    {
+      "kind": "strap_waivers",
+      "key": "U2",
+      "reason": "TXU0304RUTR OE (pin 12) pulled HIGH to +1V8 (VCCA) via 10k R6 so outputs follow VCCA power-up cleanly per TI SCES940 datasheet"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.2"
+    },
+    {
+      "part": "R1",
+      "role": "set",
+      "pin": "U1.7"
+    },
+    {
+      "part": "C2",
+      "role": "filter",
+      "pin": "U1.7"
+    },
+    {
+      "part": "R2",
+      "role": "pull",
+      "pin": "U1.3"
+    },
+    {
+      "part": "R3",
+      "role": "pull",
+      "pin": "U1.4"
+    },
+    {
+      "part": "R4",
+      "role": "pull",
+      "pin": "U1.6"
+    },
+    {
+      "part": "R5",
+      "role": "pull",
+      "pin": "U1.5"
+    },
+    {
+      "part": "C4",
+      "role": "bypass",
+      "pin": "U2.11"
+    },
+    {
+      "part": "R6",
+      "role": "pull",
+      "pin": "U2.12"
+    }
+  ],
+  "free": []
+}

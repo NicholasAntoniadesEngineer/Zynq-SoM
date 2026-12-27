@@ -1,4 +1,5 @@
 #include "legalize_split_internal.hpp"
+#include <cstring>
 
 namespace schgen {
 
@@ -183,58 +184,93 @@ bool rects_overlap_any(const std::vector<Box4>& probes,
     return false;
 }
 
-std::vector<std::pair<int, int>> mst_manhattan(
-    const std::vector<std::pair<double, double>>& pts) {
-    const int n = static_cast<int>(pts.size());
-    if (n < 2) {
-        return {};
-    }
-    std::vector<char> in_tree(static_cast<std::size_t>(n), 0);
-    in_tree[0] = 1;
-    std::vector<double> best_d(static_cast<std::size_t>(n));
-    std::vector<int> best_u(static_cast<std::size_t>(n), 0);
-    for (int i = 0; i < n; ++i) {
-        best_d[static_cast<std::size_t>(i)] =
-            std::fabs(pts[static_cast<std::size_t>(i)].first - pts[0].first)
-            + std::fabs(pts[static_cast<std::size_t>(i)].second - pts[0].second);
+namespace {
+
+std::vector<std::pair<int, int>> mst_manhattan_soa(
+    const std::vector<std::pair<double, double>>& pts,
+    double* px, double* py, double* bd, int* bu, int* orig) {
+    int m = static_cast<int>(pts.size()) - 1;
+    const double x0 = pts[0].first;
+    const double y0 = pts[0].second;
+    int best_k = 0;
+    double best = 0.0;
+    for (int k = 0; k < m; ++k) {
+        const auto& pt = pts[static_cast<std::size_t>(k + 1)];
+        px[k] = pt.first;
+        py[k] = pt.second;
+        bd[k] = std::fabs(pt.first - x0) + std::fabs(pt.second - y0);
+        bu[k] = 0;
+        orig[k] = k + 1;
+        if (k == 0 || bd[k] < best) {
+            best = bd[k];
+            best_k = k;
+        }
     }
     std::vector<std::pair<int, int>> edges;
-    edges.reserve(static_cast<std::size_t>(n - 1));
-    for (int step = 0; step < n - 1; ++step) {
-        int u = -1;
-        double ud = 0.0;
-        bool have = false;
-        for (int i = 0; i < n; ++i) {
-            if (in_tree[static_cast<std::size_t>(i)]) {
-                continue;
-            }
-            if (!have || best_d[static_cast<std::size_t>(i)] < ud) {
-                ud = best_d[static_cast<std::size_t>(i)];
-                u = i;
-                have = true;
-            }
+    edges.reserve(static_cast<std::size_t>(m));
+    while (m > 0) {
+        const int u = orig[best_k];
+        const double ux = px[best_k];
+        const double uy = py[best_k];
+        edges.emplace_back(bu[best_k], u);
+        const int tail = m - best_k - 1;
+        if (tail > 0) {
+            const std::size_t bytes_d = static_cast<std::size_t>(tail) * sizeof(double);
+            const std::size_t bytes_i = static_cast<std::size_t>(tail) * sizeof(int);
+            std::memmove(px + best_k, px + best_k + 1, bytes_d);
+            std::memmove(py + best_k, py + best_k + 1, bytes_d);
+            std::memmove(bd + best_k, bd + best_k + 1, bytes_d);
+            std::memmove(bu + best_k, bu + best_k + 1, bytes_i);
+            std::memmove(orig + best_k, orig + best_k + 1, bytes_i);
         }
-        if (u < 0) {
+        --m;
+        if (m == 0) {
             break;
         }
-        in_tree[static_cast<std::size_t>(u)] = 1;
-        edges.emplace_back(best_u[static_cast<std::size_t>(u)], u);
-        for (int i = 0; i < n; ++i) {
-            if (in_tree[static_cast<std::size_t>(i)]) {
-                continue;
+        const double d0 = std::fabs(px[0] - ux) + std::fabs(py[0] - uy);
+        if (d0 < bd[0]) {
+            bd[0] = d0;
+            bu[0] = u;
+        }
+        best_k = 0;
+        best = bd[0];
+        for (int k = 1; k < m; ++k) {
+            const double d = std::fabs(px[k] - ux) + std::fabs(py[k] - uy);
+            if (d < bd[k]) {
+                bd[k] = d;
+                bu[k] = u;
             }
-            const double d =
-                std::fabs(pts[static_cast<std::size_t>(i)].first
-                          - pts[static_cast<std::size_t>(u)].first)
-                + std::fabs(pts[static_cast<std::size_t>(i)].second
-                            - pts[static_cast<std::size_t>(u)].second);
-            if (d < best_d[static_cast<std::size_t>(i)]) {
-                best_d[static_cast<std::size_t>(i)] = d;
-                best_u[static_cast<std::size_t>(i)] = u;
+            if (bd[k] < best) {
+                best = bd[k];
+                best_k = k;
             }
         }
     }
     return edges;
+}
+
+}
+
+std::vector<std::pair<int, int>> mst_manhattan(
+    const std::vector<std::pair<double, double>>& pts) {
+    if (pts.size() < 2) {
+        return {};
+    }
+    const std::size_t m = pts.size() - 1;
+    if (m <= 512) {
+        double px[512];
+        double py[512];
+        double bd[512];
+        int bu[512];
+        int orig[512];
+        return mst_manhattan_soa(pts, px, py, bd, bu, orig);
+    }
+    std::vector<double> px(m);
+    std::vector<double> py(m);
+    std::vector<double> bd(m);
+    std::vector<int> bu(m);
+    std::vector<int> orig(m);
+    return mst_manhattan_soa(pts, px.data(), py.data(), bd.data(), bu.data(), orig.data());
 }
 
 double cross_net_cost(

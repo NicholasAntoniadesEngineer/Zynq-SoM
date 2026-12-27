@@ -1,0 +1,2 @@
+connector_pins	order=sheet,ref,pin
+sheet	ref	board_ref	part	pin	pin_name	net	net_type	port	route_class	ohm	declared	protect

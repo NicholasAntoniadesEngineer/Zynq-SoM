@@ -10,13 +10,17 @@ golden renders: DRIFT (explicit --bless to accept):
 bringup_rails: drift 47/256 bits
 debug_boot: drift 23/256 bits
 fan: drift 20/256 bits
+lcd: drift 48/256 bits
+lcd_shifters: NEW sheet (no golden)
 microsd: drift 13/256 bits
-pd_input: drift 43/256 bits
+pd_input: drift 40/256 bits
+power.1: NEW sheet (no golden)
+power.2: NEW sheet (no golden)
+power.3: NEW sheet (no golden)
 power_mon: drift 22/256 bits
 uart_bridge.1: NEW sheet (no golden)
 uart_bridge.2: NEW sheet (no golden)
-usbc_otg.1: NEW sheet (no golden)
-usbc_otg.2: NEW sheet (no golden)
+usbc_otg: drift 46/256 bits
 user_io: drift 54/256 bits
+power: golden exists but no render
 uart_bridge: golden exists but no render
-usbc_otg: golden exists but no render

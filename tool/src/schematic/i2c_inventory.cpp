@@ -20,6 +20,7 @@ const char* const data_role = "sda";
 const char* const clock_role = "scl";
 const char* const pull_role = "pull";
 const char* const space_joiner = "+";
+const int primary_unit = 1;
 
 [[noreturn]] void refuse(const std::string& why) { throw I2cBusError("I2C inventory: " + why); }
 
@@ -89,6 +90,10 @@ const I2cDeviceFact* device_fact(const PartFacts& facts, const CircuitPartIr& pa
 
 const I2cBridgeFact* bridge_fact(const PartFacts& facts, const CircuitPartIr& part) {
     return part_fact_for(facts.i2c_bridges, part.value, part.footprint);
+}
+
+bool non_i2c_unit(const Sheet& sheet, const CircuitPartIr& part, const I2cDeviceFact& fact) {
+    return part.unit > primary_unit && !sheet.net_at(part.ref, fact.data.number) && !sheet.net_at(part.ref, fact.clock.number);
 }
 
 std::string part_name(const PartFacts& facts, const CircuitPartIr& part) {
@@ -189,7 +194,7 @@ I2cInventory build_i2c_inventory(const std::vector<ProjectCircuit>& sources, con
     for (const Sheet& sheet : sheets)
         for (const CircuitPartIr& part : sheet.source->circuit.parts) {
             const I2cDeviceFact* fact = device_fact(facts, part);
-            if (!fact) continue;
+            if (!fact || non_i2c_unit(sheet, part, *fact)) continue;
             const std::string who = instance(sheet.name(), part.ref);
             const CircuitNetIr& data = pin_net(sheet, part, fact->data, "data pin");
             const CircuitNetIr& clock = pin_net(sheet, part, fact->clock, "clock pin");
@@ -362,15 +367,18 @@ std::vector<std::string> verify_i2c_inventory(const I2cInventory& inventory, con
     std::map<std::string, std::size_t> seen;
     for (const I2cDevice& device : inventory.devices) ++seen[instance(device.sheet, device.ref)];
     std::set<std::string> expected;
-    for (const ProjectCircuit& sheet : sheets)
-        for (const CircuitPartIr& part : sheet.circuit.parts) {
-            if (!device_fact(facts, part)) continue;
-            const std::string key = instance(sheet.name, part.ref);
+    for (const ProjectCircuit& source : sheets) {
+        const Sheet sheet(source);
+        for (const CircuitPartIr& part : source.circuit.parts) {
+            const I2cDeviceFact* fact = device_fact(facts, part);
+            if (!fact || non_i2c_unit(sheet, part, *fact)) continue;
+            const std::string key = instance(source.name, part.ref);
             expected.insert(key);
             const auto count = seen.find(key);
             if (count == seen.end()) errors.push_back("I2C device " + key + " is missing from the bus map");
             else if (count->second != 1) errors.push_back("I2C device " + key + " appears " + std::to_string(count->second) + " times in the bus map");
         }
+    }
     for (const auto& [key, count] : seen)
         if (!expected.count(key)) errors.push_back("bus map device " + key + " is not an I2C device of the circuits");
     std::set<std::pair<std::string, std::string>> buses;

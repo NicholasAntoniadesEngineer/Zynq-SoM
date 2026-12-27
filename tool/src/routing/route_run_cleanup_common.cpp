@@ -126,10 +126,32 @@ bool segments_strictly_cross(Point a, Point b, Point q0, Point q1) {
     return ((c1 > 0 && c2 < 0) || (c1 < 0 && c2 > 0)) && ((c3 > 0 && c4 < 0) || (c3 < 0 && c4 > 0));
 }
 
+static bool track_crosses_split_world(const World& world, const Item& item) {
+    const Board& board = world.board();
+    if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net ||
+        !board.nets[static_cast<std::size_t>(item.net)].bound)
+        return false;
+    const Point from = item.shape.core[0], to = item.shape.core[1];
+    int before = world.ground_under(item.first, from);
+    const Box seg_box{std::min(from.x, to.x), std::min(from.y, to.y), std::max(from.x, to.x), std::max(from.y, to.y)};
+    if (before >= 0 && world.plane_box_uniform(item.first, seg_box, before)) return false;
+    const std::int64_t steps =
+        std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(from, to) / constants::split_probe.value) + 1);
+    for (std::int64_t step = 1; step <= steps; ++step) {
+        const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
+        const int here = world.ground_under(item.first, at);
+        if (before > 0 && here == 0 ? !world.gap_holds(item.first, at, item.net)
+                                    : before > 0 ? here != before : before < 0 && here < 0)
+            return true;
+        before = here;
+    }
+    return false;
+}
+
 bool item_placeable(const World& world, const Item& item) {
     const Board& board = world.board();
     return within(item.shape, board.outline, board.rules.edge_clearance) &&
-           !world.conflict(item) && !track_crosses_split(board, item);
+           !world.has_conflict(item) && !track_crosses_split_world(world, item);
 }
 
 Item make_track_seg(const Item& base, Point p_from, Point p_to, Nm rad) {
@@ -147,115 +169,150 @@ bool is_compat_track(const Item& o, int net, std::size_t layer, const Item& ref_
 
 bool is_via_center_at(const World& world, int net, Point v, std::size_t layer, const Item& ref_item) {
     const Item probe{ItemKind::track, net, layer, layer, disc(v, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(probe)) {
+    bool found = false;
+    world.each_meeting(probe, [&](std::size_t oid) -> bool {
         const Item& o = world.item(oid);
         if (o.net == net && o.kind == ItemKind::via && o.first <= layer && layer <= o.last &&
-            NetAudit::compatible(ref_item, o) && v == o.shape.core[0])
-            return true;
-    }
-    return false;
+            NetAudit::compatible(ref_item, o) && v == o.shape.core[0]) {
+            found = true;
+            return false;
+        }
+        return true;
+    }, net);
+    return found;
 }
 
 bool is_anchored_vertex_at(const World& world, int net, Point v, std::size_t layer, const Item& ref_item) {
     const Item probe{ItemKind::track, net, layer, layer, disc(v, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(probe)) {
+    bool anchored = false;
+    world.each_meeting(probe, [&](std::size_t oid) -> bool {
         const Item& o = world.item(oid);
-        if (o.net != net || o.first > layer || layer > o.last || !NetAudit::compatible(ref_item, o)) continue;
-        if (o.kind == ItemKind::pad && touching(disc(v, 0), o.shape)) return true;
-        if (o.kind == ItemKind::via && v == o.shape.core[0]) return true;
-    }
-    return false;
+        if (o.net != net || o.first > layer || layer > o.last || !NetAudit::compatible(ref_item, o)) return true;
+        if ((o.kind == ItemKind::pad && touching(disc(v, 0), o.shape)) ||
+            (o.kind == ItemKind::via && v == o.shape.core[0])) {
+            anchored = true;
+            return false;
+        }
+        return true;
+    }, net);
+    return anchored;
 }
 
 bool is_endpoint_deg1_simple(const World& world, int net, Point ep, std::size_t self_id, std::size_t layer,
                              const Item& ref_item, bool via_touch_any) {
     const Item probe{ItemKind::track, net, layer, layer, disc(ep, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(probe)) {
-        if (oid == self_id) continue;
+    bool deg1 = true;
+    world.each_meeting(probe, [&](std::size_t oid) -> bool {
+        if (oid == self_id) return true;
         const Item& o = world.item(oid);
         if (o.net != net || o.kind == ItemKind::keepout || o.first > layer || layer > o.last ||
             !NetAudit::compatible(ref_item, o))
-            continue;
-        if (o.kind == ItemKind::pad && touching(disc(ep, 0), o.shape)) return false;
-        if (o.kind == ItemKind::via && (via_touch_any ? touching(disc(ep, 0), o.shape) : ep == o.shape.core[0]))
+            return true;
+        if ((o.kind == ItemKind::pad && touching(disc(ep, 0), o.shape)) ||
+            (o.kind == ItemKind::via && (via_touch_any ? touching(disc(ep, 0), o.shape) : ep == o.shape.core[0])) ||
+            (o.kind == ItemKind::track && o.shape.count >= 2 && (o.shape.core[0] == ep || o.shape.core[1] == ep))) {
+            deg1 = false;
             return false;
-        if (o.kind == ItemKind::track && o.shape.count >= 2 && (o.shape.core[0] == ep || o.shape.core[1] == ep))
-            return false;
-    }
-    return true;
+        }
+        return true;
+    }, net);
+    return deg1;
 }
 
 bool no_acute_at(const World& world, int net, Point vertex, Point next_pt, std::size_t layer,
                  const Item& ref_item, std::size_t ig1, std::size_t ig2, bool allow_collinear) {
     if (vertex == next_pt) return true;
     const Item probe{ItemKind::track, net, layer, layer, disc(vertex, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(probe)) {
-        if (oid == ig1 || oid == ig2 || !world.present(oid)) continue;
+    bool ok = true;
+    world.each_meeting(probe, [&](std::size_t oid) -> bool {
+        if (oid == ig1 || oid == ig2 || !world.present(oid)) return true;
         const Item& o = world.item(oid);
-        if (!is_compat_track(o, net, layer, ref_item)) continue;
+        if (!is_compat_track(o, net, layer, ref_item)) return true;
         const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
         if (q0 == vertex || q1 == vertex) {
             const Point q_other = q0 == vertex ? q1 : q0;
             if ((!allow_collinear || cross128(vertex, next_pt, q_other) != 0) &&
-                dot128(vertex, next_pt, vertex, q_other) > 0)
+                dot128(vertex, next_pt, vertex, q_other) > 0) {
+                ok = false;
                 return false;
+            }
         }
-    }
-    return true;
+        return true;
+    }, net);
+    return ok;
 }
 
 bool exact_seg_exists(const World& world, int net, Point a, Point b, std::size_t layer,
                       const Item& ref_item, std::size_t ig1, std::size_t ig2) {
     const Item probe{ItemKind::track, net, layer, layer, disc(a, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(probe)) {
-        if (oid == ig1 || oid == ig2) continue;
+    bool exists = false;
+    world.each_meeting(probe, [&](std::size_t oid) -> bool {
+        if (oid == ig1 || oid == ig2) return true;
         const Item& o = world.item(oid);
-        if (!is_compat_track(o, net, layer, ref_item, false)) continue;
+        if (!is_compat_track(o, net, layer, ref_item, false)) return true;
         const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
-        if ((q0 == a && q1 == b) || (q1 == a && q0 == b)) return true;
-    }
-    return false;
+        if ((q0 == a && q1 == b) || (q1 == a && q0 == b)) {
+            exists = true;
+            return false;
+        }
+        return true;
+    }, net);
+    return exists;
 }
 
 bool strictly_crosses_same_net(const World& world, int net, Point a, Point b, std::size_t layer,
                                const Item& ref_item, std::size_t ig1, std::size_t ig2) {
     const Item probe{ItemKind::track, net, layer, layer, capsule(a, b, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(probe)) {
-        if (oid == ig1 || oid == ig2) continue;
+    bool crosses = false;
+    world.each_meeting(probe, [&](std::size_t oid) -> bool {
+        if (oid == ig1 || oid == ig2) return true;
         const Item& o = world.item(oid);
-        if (!is_compat_track(o, net, layer, ref_item)) continue;
+        if (!is_compat_track(o, net, layer, ref_item)) return true;
         const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
-        if (a == q0 || a == q1 || b == q0 || b == q1) continue;
-        if (segments_strictly_cross(a, b, q0, q1)) return true;
-    }
-    return false;
+        if (a == q0 || a == q1 || b == q0 || b == q1) return true;
+        if (segments_strictly_cross(a, b, q0, q1)) {
+            crosses = true;
+            return false;
+        }
+        return true;
+    }, net);
+    return crosses;
 }
 
 static bool seg_meets_existing_clear(const World& world, int net, Point sa, Point sb, std::size_t layer,
                                      const Item& ref_item, std::size_t ignore_id) {
     const Item seg_probe{ItemKind::track, net, layer, layer, capsule(sa, sb, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(seg_probe)) {
-        if (oid == ignore_id || !world.present(oid)) continue;
+    bool clear = true;
+    world.each_meeting(seg_probe, [&](std::size_t oid) -> bool {
+        if (oid == ignore_id || !world.present(oid)) return true;
         const Item& o = world.item(oid);
-        if (!is_compat_track(o, net, layer, ref_item)) continue;
+        if (!is_compat_track(o, net, layer, ref_item)) return true;
         const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
         for (const Point q : {q0, q1}) {
             if (q != sa && q != sb && segment_distance(q, sa, sb) == 0.0) {
                 if (!no_acute_at(world, net, q, sa, layer, ref_item, ignore_id, invalid_cleanup_id, true) ||
-                    !no_acute_at(world, net, q, sb, layer, ref_item, ignore_id, invalid_cleanup_id, true))
+                    !no_acute_at(world, net, q, sb, layer, ref_item, ignore_id, invalid_cleanup_id, true)) {
+                    clear = false;
                     return false;
+                }
             }
         }
         for (const auto [pt, other] : std::array<std::pair<Point, Point>, 2>{{{sa, sb}, {sb, sa}}}) {
             if (pt != q0 && pt != q1 && segment_distance(pt, q0, q1) == 0.0) {
                 if ((cross128(pt, other, q0) != 0 && dot128(pt, other, pt, q0) > 0) ||
-                    (cross128(pt, other, q1) != 0 && dot128(pt, other, pt, q1) > 0))
+                    (cross128(pt, other, q1) != 0 && dot128(pt, other, pt, q1) > 0)) {
+                    clear = false;
                     return false;
+                }
             }
         }
-        if (segments_strictly_cross(sa, sb, q0, q1) && dot128(sa, sb, q0, q1) != 0) return false;
-    }
-    return true;
+        if (segments_strictly_cross(sa, sb, q0, q1) && dot128(sa, sb, q0, q1) != 0) {
+            clear = false;
+            return false;
+        }
+        return true;
+    }, net);
+    return clear;
 }
 
 bool segs_non_acute_and_clear(const World& world, int net, const std::vector<std::pair<Point, Point>>& segs,
@@ -299,12 +356,13 @@ std::vector<std::size_t> incident_tracks_at(const World& world, int net, Point v
                                             const Item& ref_item, std::size_t ignore_id) {
     std::vector<std::size_t> out;
     const Item probe{ItemKind::track, net, layer, layer, disc(v, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(probe)) {
-        if (oid == ignore_id) continue;
+    world.each_meeting(probe, [&](std::size_t oid) {
+        if (oid == ignore_id) return;
         const Item& o = world.item(oid);
-        if (!is_compat_track(o, net, layer, ref_item, false)) continue;
+        if (!is_compat_track(o, net, layer, ref_item, false)) return;
         if (o.shape.core[0] == v || o.shape.core[1] == v) out.push_back(oid);
-    }
+    }, net);
+    if (out.size() > 1) std::sort(out.begin(), out.end());
     return out;
 }
 
@@ -312,13 +370,13 @@ std::size_t count_acute_at(const World& world, int net, Point v, std::size_t lay
                            const Item& ref_item, double min_cos, bool strict_dot) {
     std::vector<Point> dirs;
     const Item probe{ItemKind::track, net, layer, layer, disc(v, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
-    for (const std::size_t oid : world.meeting(probe)) {
+    world.each_meeting(probe, [&](std::size_t oid) {
         const Item& o = world.item(oid);
-        if (!is_compat_track(o, net, layer, ref_item)) continue;
+        if (!is_compat_track(o, net, layer, ref_item)) return;
         const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
         if (q0 == v) dirs.push_back(q1);
         else if (q1 == v) dirs.push_back(q0);
-    }
+    }, net);
     std::size_t count = 0;
     for (std::size_t a = 0; a < dirs.size(); ++a) {
         for (std::size_t b = a + 1; b < dirs.size(); ++b) {

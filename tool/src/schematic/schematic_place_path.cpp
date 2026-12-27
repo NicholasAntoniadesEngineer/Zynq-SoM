@@ -38,7 +38,7 @@ void Engine::_detect_power_path() {
     std::vector<PathLink> links;
     for (const auto& p : c.parts) {
         std::set<std::string> rails;
-        for (const auto& number : lib.pin_numbers(p.lib_id))
+        for (const auto& number : unit_pin_numbers(lib.get(p.lib_id), p.unit))
             if (const auto* n = net_of(p.ref, number); n && n->net_class == "power") rails.insert(n->name);
         if (rails.size() != 2 || !on_path.count(*rails.begin()) || !on_path.count(*rails.rbegin())) continue;
         links.push_back({p.ref, *rails.begin(), *rails.rbegin(), has(multi, p.ref)});
@@ -67,7 +67,8 @@ void Engine::_detect_power_path() {
         std::optional<std::string> found;
         for (const auto& ref : multi) {
             bool touches = false, plain = true;
-            for (const auto& number : lib.pin_numbers(part(ref).lib_id)) {
+            const auto& mp = part(ref);
+            for (const auto& number : unit_pin_numbers(lib.get(mp.lib_id), mp.unit)) {
                 const auto* n = net_of(ref, number);
                 if (!n) continue;
                 if (n->name == name) touches = true;
@@ -139,7 +140,7 @@ void Engine::_power_path_row(Handled& handled) {
         const auto pitch = [&](const std::string& ref, const std::string& foot_net) {
             const auto& p = part(ref);
             double half = 0;
-            for (const auto v : lib.get(p.lib_id).body) half = std::max(half, std::fabs(v));
+            for (const auto v : symbol_unit_body(lib.get(p.lib_id), p.unit)) half = std::max(half, std::fabs(v));
             const double texts = 2 * half + TEXT_GAP + std::max(text_wh(p.ref).first, text_wh(p.value).first);
             return std::max({sp.cap_pitch, texts + 2 * U, text_wh(foot_net).first + 2 * U});
         };
@@ -190,7 +191,8 @@ void Engine::_power_path_row(Handled& handled) {
             cursor = {r3(ax + out->point.first), r3(ay + out->point.second)};
             lead = std::max(4 * U, _side_reach(next, "right", nullptr, {link.b}));
         } else {
-            const auto& near = pin(lib.get(part(next).lib_id), _pin_of_net(next, name));
+            const auto& np = part(next);
+            const auto& near = pin(lib.get(np.lib_id), _pin_of_net(next, name), np.unit);
             const double off = std::fabs(near.y) > 1e-6 ? std::fabs(near.y) : std::fabs(near.x);
             const auto mark = pl.boxes.size();
             _horizontal_2pin(next, r3(end + off), y, name, "right");

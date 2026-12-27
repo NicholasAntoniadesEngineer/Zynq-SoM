@@ -165,11 +165,34 @@ PourGuard& World::guard() const {
     return *guard_;
 }
 
-bool World::guard_quiet(const Item& drilled) const { return guard().quiet(drilled); }
+void World::note_guard_refresh() const {
+    if (quiet_all_changes_.load(std::memory_order_acquire) != changes_)
+        guard_refresh_gen_.fetch_add(1, std::memory_order_release);
+}
+
+bool World::guard_quiet(const Item& drilled) const {
+    const std::size_t cur = changes_;
+    if (quiet_all_changes_.load(std::memory_order_acquire) == cur) return true;
+    const std::size_t gen = guard_refresh_gen_.load(std::memory_order_acquire);
+    if (quiet_dirty_changes_.load(std::memory_order_acquire) == cur &&
+        quiet_dirty_probe_gen_.load(std::memory_order_relaxed) == gen)
+        return guard().quiet(drilled);
+    const std::size_t last = board_.rules.layers.empty() ? 0 : board_.rules.layers.size() - 1;
+    const Item span_probe{ItemKind::via, no_net, 0, last, rectangle(board_.outline), 1, {}, 0};
+    if (guard().quiet(span_probe)) {
+        quiet_all_changes_.store(cur, std::memory_order_release);
+        return true;
+    }
+    quiet_dirty_probe_gen_.store(gen, std::memory_order_relaxed);
+    quiet_dirty_changes_.store(cur, std::memory_order_release);
+    return guard().quiet(drilled);
+}
 
 bool World::pours_admit(const Item& drilled) const {
     if (drilled.kind == ItemKind::via && !via_connects_plane(drilled)) return false;
-    if (!guard().admits(drilled)) return false;
+    const bool ok = guard().admits(drilled);
+    note_guard_refresh();
+    if (!ok) return false;
     return split_pours_admit(drilled);
 }
 
@@ -177,7 +200,9 @@ bool World::pours_admit_group(const std::vector<Item>& holes) const {
     if (holes.empty()) return true;
     for (const Item& hole : holes)
         if (hole.kind == ItemKind::via && !via_connects_plane(hole)) return false;
-    if (!guard().admits_group(holes)) return false;
+    const bool ok = guard().admits_group(holes);
+    note_guard_refresh();
+    if (!ok) return false;
     for (const Item& hole : holes)
         if (!split_pours_admit(hole)) return false;
     return true;
@@ -187,23 +212,33 @@ bool World::pours_hold_added(const std::vector<Item>& added_vias) const {
     if (added_vias.empty()) return true;
     for (const Item& via_item : added_vias)
         if (via_item.kind == ItemKind::via && !via_connects_plane(via_item)) return false;
-    if (!guard().holds_added(added_vias)) return false;
+    const bool ok = guard().holds_added(added_vias);
+    note_guard_refresh();
+    if (!ok) return false;
     for (const Item& via_item : added_vias)
         if (!split_pours_admit(via_item)) return false;
     return true;
 }
 
-bool World::pour_holds(int net) const { return guard().holds(net); }
+bool World::pour_holds(int net) const {
+    const bool ok = guard().holds(net);
+    note_guard_refresh();
+    return ok;
+}
 
 std::vector<std::size_t> World::pour_pierce_blockers(const Item& drilled, std::size_t soft_from,
                                                      const std::vector<std::size_t>& firm) const {
     if (!guard_) return {};
-    return guard_->piercing_blockers(drilled, soft_from, firm);
+    std::vector<std::size_t> out = guard_->piercing_blockers(drilled, soft_from, firm);
+    note_guard_refresh();
+    return out;
 }
 
 std::vector<SaturatedPourPin> World::saturated_pour_pins(const Item& drilled) const {
     if (!guard_) return {};
-    return guard_->saturated_pins(drilled);
+    std::vector<SaturatedPourPin> out = guard_->saturated_pins(drilled);
+    note_guard_refresh();
+    return out;
 }
 
 void World::verify_guard() const { guard().verify_caches(true); }
@@ -313,31 +348,43 @@ bool World::split_pours_admit(const Item& drilled) const {
     return true;
 }
 
+void World::ensure_main_islands() const {
+    if (main_islands_) return;
+    auto built = std::make_shared<MainIslands>();
+    std::vector<const Item*> fixed_drilled;
+    for (const Item& item : board_.fixed)
+        if (item.kind != ItemKind::keepout && (item.drill > 0 || item.first != item.last)) fixed_drilled.push_back(&item);
+    built->layers.reserve(board_.rules.layers.size());
+    built->largest.resize(board_.rules.layers.size());
+    for (std::size_t idx = 0; idx < board_.rules.layers.size(); ++idx) {
+        built->layers.emplace_back(board_, idx, fixed_drilled);
+        const Islands& isl = built->layers.back();
+        isl.populate_pictures();
+        std::map<int, std::size_t> best_size;
+        for (std::size_t id = 0; id < isl.count(); ++id) {
+            const int net = isl.net(id);
+            const std::size_t sz = isl.cells(id);
+            if (best_size.count(net) == 0 || sz > best_size[net]) {
+                best_size[net] = sz;
+                built->largest[idx][net] = id;
+            }
+        }
+    }
+    main_islands_ = std::move(built);
+}
+
+void World::prepare_readonly() const {
+    PourGuard& pg = guard();
+    pg.refresh_all();
+    quiet_all_changes_.store(changes_, std::memory_order_release);
+    ensure_main_islands();
+    ensure_split_guard_cache(pg);
+}
+
 bool World::lands_on_main_plane(std::size_t layer, const Item& drilled) const {
     if (layer >= board_.rules.layers.size() || board_.rules.layers[layer].kind != LayerKind::plane || drilled.net == no_net)
         return false;
-    if (!main_islands_) {
-        auto built = std::make_shared<MainIslands>();
-        std::vector<const Item*> fixed_drilled;
-        for (const Item& item : board_.fixed)
-            if (item.kind != ItemKind::keepout && (item.drill > 0 || item.first != item.last)) fixed_drilled.push_back(&item);
-        built->layers.reserve(board_.rules.layers.size());
-        built->largest.resize(board_.rules.layers.size());
-        for (std::size_t idx = 0; idx < board_.rules.layers.size(); ++idx) {
-            built->layers.emplace_back(board_, idx, fixed_drilled);
-            const Islands& isl = built->layers.back();
-            std::map<int, std::size_t> best_size;
-            for (std::size_t id = 0; id < isl.count(); ++id) {
-                const int net = isl.net(id);
-                const std::size_t sz = isl.cells(id);
-                if (best_size.count(net) == 0 || sz > best_size[net]) {
-                    best_size[net] = sz;
-                    built->largest[idx][net] = id;
-                }
-            }
-        }
-        main_islands_ = std::move(built);
-    }
+    ensure_main_islands();
     const auto found = main_islands_->largest[layer].find(drilled.net);
     if (found == main_islands_->largest[layer].end()) return false;
     const std::vector<std::size_t> hit = main_islands_->layers[layer].under(drilled);

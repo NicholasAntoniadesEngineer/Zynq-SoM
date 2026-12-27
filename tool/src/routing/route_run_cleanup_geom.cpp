@@ -262,9 +262,27 @@ static void process_layer_butt_joints(CleanupSession& session, LayerUnion& lu, b
             continue;
         }
         if (close_same_comp) {
+            const auto touches_pad = [&](const Item& tr, Point pt) {
+                const Item probe{ItemKind::track, session.net, lu.layer, lu.layer, disc(pt, tr.shape.radius), 0, tr.owner, 0, tr.sense, 0};
+                bool hit = false;
+                world.each_meeting(probe, [&](std::size_t oid) -> bool {
+                    const Item& o = world.item(oid);
+                    if (o.kind == ItemKind::pad && o.net == session.net && o.first <= lu.layer && lu.layer <= o.last &&
+                        NetAudit::compatible(tr, o)) {
+                        hit = true;
+                        return false;
+                    }
+                    return true;
+                }, session.net);
+                return hit;
+            };
+            const auto is_floating_tip = [&](std::size_t id, const Item& tr, Point pt) {
+                return track_degree_at(world, session.net, pt, lu.layer, tr, id) == 0 &&
+                       !is_anchored_vertex_at(world, session.net, pt, lu.layer, tr) &&
+                       !touches_pad(tr, pt);
+            };
             const auto has_open_tip = [&](std::size_t id, const Item& tr) {
-                return track_degree_at(world, session.net, tr.shape.core[0], lu.layer, tr, id) == 0 ||
-                       track_degree_at(world, session.net, tr.shape.core[1], lu.layer, tr, id) == 0;
+                return is_floating_tip(id, tr, tr.shape.core[0]) || is_floating_tip(id, tr, tr.shape.core[1]);
             };
             if (lu.find_root(i) == lu.find_root(j) &&
                 !has_open_tip(lu.tracks[i], ta) && !has_open_tip(lu.tracks[j], tb))

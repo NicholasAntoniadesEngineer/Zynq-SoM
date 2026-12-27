@@ -6,7 +6,7 @@ namespace {
 bool can_lay_pair_item(const World& world, const SearchSetup& spine_setup, const Item& item,
                        bool check_pour, std::string& blocked) {
     const Board& board = world.board();
-    if (item.kind == ItemKind::track && crosses_split(board, item)) {
+    if (item.kind == ItemKind::track && crosses_split(world, item)) {
         blocked = " (track crosses a split in its reference plane)";
         return false;
     }

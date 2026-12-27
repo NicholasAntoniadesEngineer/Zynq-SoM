@@ -12,12 +12,21 @@ namespace schgen::rules {
 namespace {
 
 const std::array<std::string_view, 3> input_heads{"VIN", "PVIN", "IN"};
+const std::array<std::string_view, 3> supply_heads{"VDD", "DVDD", "AVDD"};
 
 bool input_name(const std::string& name) {
     std::string upper = name;
     std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char letter) { return std::toupper(letter); });
     if (upper == input_heads.back()) return true;
     return std::any_of(input_heads.begin(), input_heads.end() - 1, [&](std::string_view head) {
+        return upper.compare(0, head.size(), head) == 0;
+    });
+}
+
+bool supply_name(const std::string& name) {
+    std::string upper = name;
+    std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char letter) { return std::toupper(letter); });
+    return std::any_of(supply_heads.begin(), supply_heads.end(), [&](std::string_view head) {
         return upper.compare(0, head.size(), head) == 0;
     });
 }
@@ -133,6 +142,21 @@ RuleContext::RuleContext(const PcbCheckInput& input, const PcbModel& model, cons
                     entry.capacitors.push_back(service.part);
             nearest_first(owner, pad, entry.capacitors);
             regulator.inputs.push_back(std::move(entry));
+        }
+        if (regulator.inputs.empty()) {
+            for (const auto& [pad, box] : input_.geometry_at(owner).pad_boxes) {
+                (void)box;
+                const std::string name = pin_name(owner, pad);
+                if (!supply_name(name)) continue;
+                RegulatorInput entry{pad, name, {}};
+                for (const auto& service : services_)
+                    if (service.owner == owner && service.pads.front() == pad && capacitor(service.part) &&
+                        service.role == "reservoir")
+                        entry.capacitors.push_back(service.part);
+                if (entry.capacitors.empty()) continue;
+                nearest_first(owner, pad, entry.capacitors);
+                regulator.inputs.push_back(std::move(entry));
+            }
         }
         regulators_.push_back(std::move(regulator));
     }

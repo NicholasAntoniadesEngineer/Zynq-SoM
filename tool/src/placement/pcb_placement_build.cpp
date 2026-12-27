@@ -234,13 +234,11 @@ FloorplanInput prepare_pcb_floorplan(const PcbPlacementInput &input, const PcbZo
     return result;
 }
 static PcbPlacementResult build_pcb_model_once(const PcbPlacementInput &input, ExecutionFailureReceipt* failure,
-                                               bool vertical_compaction) {
-    // Each child failure owns only its operation, except floorplan which
-    // explicitly inherits planning-zone accounting. Keep that transfer visible.
+                                               bool vertical_compaction, PcbZoneCache* cache) {
     ExecutionFailureReceipt child;
     ExecutionAccounting completed;
     try {
-    auto zones = pcb_placement::build_zones_for_search(input,vertical_compaction,&child);
+    auto zones = pcb_placement::build_zones_for_search(input,vertical_compaction,&child,cache);
     completed={zones.quantization_engagements,zones.fallback_events};
     observe_pcb_experiment_checkpoint(input.experiment.get(), [] {
         PcbPlacementObservation row;
@@ -380,9 +378,9 @@ FloorplanSpec pcb_edge_replan_spec(const FloorplanSpec& original,const Floorplan
     return spec;
 }
 static PcbPlacementResult build_pcb_model_strategy(const PcbPlacementInput& input,ExecutionFailureReceipt* failure,
-                                                   bool vertical_compaction) {
+                                                   bool vertical_compaction, PcbZoneCache* cache = nullptr) {
     ExecutionFailureReceipt first;
-    try {return build_pcb_model_once(input,&first,vertical_compaction);}
+    try {return build_pcb_model_once(input,&first,vertical_compaction,cache);}
     catch(const PcbEdgeGeometryMismatch& mismatch) {
         if(failure)*failure=first;
         if(!first.captured||first.unavailable)throw;
@@ -393,8 +391,8 @@ static PcbPlacementResult build_pcb_model_strategy(const PcbPlacementInput& inpu
         for(int round=1;;++round) {
             retry.floorplan.spec=spec;
             retry.floorplan.accounting.fallback_events.push_back("edge_geometry_replan_retry");
-            if(round>=placement_constants::edge_replan_rounds.value)return build_pcb_model_once(retry,failure,vertical_compaction);
-            try {return build_pcb_model_once(retry,failure,vertical_compaction);}
+            if(round>=placement_constants::edge_replan_rounds.value)return build_pcb_model_once(retry,failure,vertical_compaction,cache);
+            try {return build_pcb_model_once(retry,failure,vertical_compaction,cache);}
             catch(const PcbEdgeGeometryMismatch& again) {spec=again.retry_spec;}
         }
     } catch(...) {
@@ -403,7 +401,12 @@ static PcbPlacementResult build_pcb_model_strategy(const PcbPlacementInput& inpu
     }
 }
 PcbPlacementResult build_pcb_model(const PcbPlacementInput& input,ExecutionFailureReceipt* failure) {
-    return build_pcb_model_strategy(input,failure,false);
+    return build_pcb_model_strategy(input,failure,false,nullptr);
+}
+PcbPlacementResult build_pcb_model_cached(const PcbPlacementInput& input,
+                                          ExecutionFailureReceipt* failure,
+                                          PcbZoneCache* cache) {
+    return build_pcb_model_strategy(input,failure,false,cache);
 }
 PcbPlacementSearchResult search_pcb_models(const PcbPlacementInput& input,
     const std::vector<PcbPlacementSearchStrategy>& strategies,ExecutionFailureReceipt* failure) {

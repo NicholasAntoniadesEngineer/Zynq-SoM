@@ -1,15 +1,28 @@
 #include "pcb_placement_internal.hpp"
 #include "schgen/board_decision_policy.hpp"
 
+#include <array>
+
 namespace schgen::pcb_placement {
+namespace {
+constexpr NamedConstant daughter_part_clearance_mm{
+    "daughter_part_clearance_mm", 0.20, "mm", "policy",
+    "courtyard clearance between parts in fixed-outline zones preserving 0.10 mm routing lattice phase"};
+constexpr NamedConstant daughter_zone_pad_mm{
+    "daughter_zone_pad_mm", 0.10, "mm", "policy",
+    "zone boundary padding in fixed-outline mode preserving 0.10 mm routing lattice phase"};
+[[maybe_unused]] constexpr std::array pcb_placement_pack_local_registry{
+    daughter_part_clearance_mm, daughter_zone_pad_mm};
+}
+
 PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
                          const std::vector<std::string> &refs, double aspect,
                          const Rotations &rotations, const std::string &outer,
                          const std::set<std::string> &face,
                          const std::map<std::string, std::string> *sides) {
     const auto &so = sides ? *sides : g.side_of;
-    double pc = ctx.in.floorplan.project.daughter_mode ? 0.25 : ctx.clearance;
-    const double pad = ctx.in.floorplan.project.daughter_mode ? 0.15 : zone_pad;
+    double pc = ctx.in.floorplan.project.daughter_mode ? daughter_part_clearance_mm.value : ctx.clearance;
+    const double pad = ctx.in.floorplan.project.daughter_mode ? daughter_zone_pad_mm.value : zone_pad;
     std::vector<std::string> top, bottom;
     for (const auto &r : refs)
         (face.count(r) || so.at(r) == "bottom" ? bottom : top).push_back(r);

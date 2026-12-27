@@ -23,6 +23,27 @@ public:
 // order only. Local numeric reference suffixes must be <1000. No source reloads.
 std::string board_renamed_ref(const std::string& ref, std::int64_t band,
                               const std::string& sheet = {});
+
+struct BoardPhysicalPackages {
+    std::map<std::pair<std::string, std::string>, std::string> canonical_ref;
+    std::map<std::string, std::string> raw_to_canonical;
+    std::map<std::string, std::set<std::string>> merged_sheets;
+    std::set<std::pair<std::string, std::string>> secondary_units;
+
+    std::string ref_of(const std::string& sheet, const std::string& part_ref,
+                       const std::string& fallback) const;
+    std::string canonical_of_raw(const std::string& raw_ref) const;
+    bool is_secondary(const std::string& sheet, const std::string& part_ref) const;
+    bool owns_or_merges_sheet(const std::string& ref, const std::string& sheet) const;
+};
+
+BoardPhysicalPackages board_physical_packages(
+    const std::vector<CircuitSheetIr>& sheets,
+    const std::map<std::string, std::int64_t>& bands = {});
+KicadNetlist merge_multi_unit_netlist(
+    const KicadNetlist& netlist,
+    const BoardPhysicalPackages& packages);
+
 SchematicDesign uniquify_board_design(const SchematicDesign& design, std::int64_t band);
 void strip_duplicate_board_flags(std::vector<SchematicDesign>& designs, SymbolLibrary& library);
 

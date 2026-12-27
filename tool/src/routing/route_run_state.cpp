@@ -213,7 +213,8 @@ void rank_walls(const std::map<int, double>& tally, const std::vector<int>& cros
     }
 }
 
-void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened, bool senses_only, bool multi_via_only) {
+void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened,
+                 bool senses_only, bool multi_via_only, ClearDeadCache* clear_dead, std::size_t lanes_epoch) {
     if (state.coupled) return;
     if (senses_only && std::all_of(state.taps.begin(), state.taps.end(), [](const std::vector<std::size_t>& tap) { return tap.empty(); })) return;
     std::map<int, double> tally;
@@ -226,9 +227,14 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
     if (state.job.plane) {
         route_plane_state(world, stated, state, fixed, opened, tally, senses_only, multi_via_only);
     } else {
-        route_signal_state(world, stated, state, fixed, opened, tally, crossers, senses_only);
+        route_signal_state(world, stated, state, fixed, opened, tally, crossers, senses_only, clear_dead, lanes_epoch);
     }
     rank_walls(tally, crossers, state);
+}
+
+void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened,
+                 bool senses_only, bool multi_via_only) {
+    route_state(world, stated, state, fixed, opened, senses_only, multi_via_only, nullptr, 0);
 }
 
 }

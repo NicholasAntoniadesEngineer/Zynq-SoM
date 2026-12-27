@@ -27,6 +27,46 @@ std::optional<Leg> Engine::_series_of(const std::string& name) const {
     return result;
 }
 
+namespace {
+
+bool series_inline_spot_ok(Engine& e, const Leg& item, const std::string& name, const std::string& far,
+                           Point tap, int sign, double off, double clear, double cand_shift) {
+    const double clearance = default_engine_config.visual_clearance_mm;
+    const double ax = tap.first + sign * (2 * U + cand_shift + clear + off);
+    const auto& pt = e.part(item.ref);
+    const auto& sym = e.lib.get(pt.lib_id);
+    const auto& p_left = pin(sym, e._pin_of_net(item.ref, sign < 0 ? far : name), pt.unit);
+    const int prot = std::fabs(p_left.y) > 1e-6 ? (p_left.y > 0 ? 90 : 270) : (p_left.x < 0 ? 0 : 180);
+    const auto body = body_box_page(sym, ax, tap.second, prot, "body", item.ref, pt.unit).bounds();
+    if (!e._spot_free(body, clearance)) return false;
+    const double rw = text_wh(item.ref).first, vw = text_wh(pt.value).first;
+    const std::string tside = sign < 0 ? "right" : "left";
+    const double rx = tside == "right" ? body.x1 + TEXT_GAP + rw / 2 : body.x0 - TEXT_GAP - rw / 2;
+    const double vx = tside == "right" ? body.x1 + TEXT_GAP + vw / 2 : body.x0 - TEXT_GAP - vw / 2;
+    const Box4 ref_ab = centered_box(item.ref, ax, body.y0 - U);
+    const Box4 val_ab = centered_box(pt.value, ax, body.y1 + U);
+    const Box4 ref_sd = centered_box(item.ref, rx, tap.second - U);
+    const Box4 val_sd = centered_box(pt.value, vx, tap.second + U);
+    const bool ab_ok = e._spot_free(ref_ab, clearance) && e._spot_free(val_ab, clearance);
+    const bool side_ok = e._spot_free(ref_sd, clearance) && e._spot_free(val_sd, clearance);
+    if (!ab_ok && !side_ok) return false;
+    const int lrot = sign < 0 ? 180 : 0;
+    if (e.net(name).net_class == "signal") {
+        const Box4 stub_lb = llabel_box(name, py_round(tap.first - sign * (e.sp.port_run - U), 3), tap.second, lrot);
+        const auto hits_stub = [&](const Box4& b) {
+            return b.x0 - clearance < stub_lb.x1 && b.x1 + clearance > stub_lb.x0
+                && b.y0 - clearance < stub_lb.y1 && b.y1 + clearance > stub_lb.y0;
+        };
+        if (hits_stub(body) || hits_stub(ref_sd) || hits_stub(val_sd)) return false;
+    }
+    const double far_lx = py_round(ax + sign * (off + 2 * U), 3);
+    const Box4 lbox = e.net(far).net_class == "port" ? glabel_box(far, far_lx, tap.second, lrot)
+                                                     : llabel_box(far, far_lx, tap.second, lrot);
+    return e._spot_free(lbox, clearance);
+}
+
+}
+
 std::pair<double, Box4> Engine::_series_inline(const Leg& leg, const std::string& name,
         Point tap, int sign, std::optional<Box4> avoid, double clear) {
     const Leg item = leg;
@@ -43,9 +83,16 @@ std::pair<double, Box4> Engine::_series_inline(const Leg& leg, const std::string
             shift = gceil(std::max(0.0, (want - lx0) * sign));
         }
     }
+    if (sp.refine) {
+        for (int step = 0; step < SEAT_SEARCH_STEPS; ++step) {
+            if (series_inline_spot_ok(*this, item, name, far, tap, sign, off, clear, shift)) break;
+            shift = py_round(shift + 2 * U, 3);
+        }
+    }
     const double ax = tap.first + sign * (2 * U + shift + clear + off);
     _horizontal_2pin(item.ref, ax, tap.second, sign < 0 ? far : name, sign < 0 ? "right" : "left");
-    const Point near_tip{py_round(tap.first + sign * (2 * U + (clear > 0 ? shift + clear : 0.0)), 3), tap.second};
+    const Point near_tip{py_round(sp.refine ? ax - sign * off
+        : tap.first + sign * (2 * U + (clear > 0 ? shift + clear : 0.0)), 3), tap.second};
     const Point far_tip{py_round(ax + sign * off, 3), tap.second};
     pl.plan(name, {tap, near_tip});
     const double lx = py_round(far_tip.first + sign * 2 * U, 3);
@@ -82,7 +129,7 @@ std::pair<double, double> Engine::_attach_band(const Line& line) {
     double text_width = 0, half = 0;
     for (const auto& ref : attachments(line)) {
         const auto& p = part(ref);
-        for (const auto v : lib.get(p.lib_id).body) half = std::max(half, std::fabs(v));
+        for (const auto v : symbol_unit_body(lib.get(p.lib_id), p.unit)) half = std::max(half, std::fabs(v));
         text_width = std::max({text_width, text_wh(ref).first, text_wh(p.value).first});
     }
     return {std::max(base, half), std::max(base, half + 0.42 + text_width)};
@@ -127,7 +174,7 @@ std::pair<double, double> Engine::_chain_band(const FloatChain& chain, int sign)
     double half = 0, text = 0, tag = 0;
     for (const auto& leg : chain.legs) {
         const auto& p = part(leg.ref);
-        for (const auto v : lib.get(p.lib_id).body) half = std::max(half, std::fabs(v));
+        for (const auto v : symbol_unit_body(lib.get(p.lib_id), p.unit)) half = std::max(half, std::fabs(v));
         text = std::max({text, text_wh(leg.ref).first, text_wh(p.value).first});
         for (const auto& name : {leg.a, leg.b})
             if (name != chain.root && net(name).net_class == "port") tag = std::max(tag, 2 * U + _glabel_len(name));
@@ -165,7 +212,7 @@ void Engine::_divider_ladder(const std::vector<Line>& nodes, const Refs& legs, i
     double half = 0, text = 0;
     for (const auto& ref : legs) {
         const auto& p = part(ref);
-        for (const auto v : lib.get(p.lib_id).body) half = std::max(half, std::fabs(v));
+        for (const auto v : symbol_unit_body(lib.get(p.lib_id), p.unit)) half = std::max(half, std::fabs(v));
         text = std::max({text, text_wh(ref).first, text_wh(p.value).first});
     }
     const double outer = half + TEXT_GAP + text;
@@ -229,7 +276,7 @@ std::vector<Seg2> Engine::_plan_raw_segs(const std::set<std::string>& skip) cons
 
 std::vector<Seg2> Engine::_stem_segs(const std::set<std::string>& skip) {
     std::vector<Seg2> segments;
-    for (const auto& placed : pl.parts) for (const auto& p : lib.get(placed.lib_id).pins) {
+    for (const auto& placed : pl.parts) for (const auto& p : symbol_unit_pins(lib.get(placed.lib_id), placed.unit)) {
         if (p.hidden) continue;
         const auto* n = net_of(placed.ref, p.number);
         if (n && skip.count(n->name)) continue;
@@ -269,13 +316,36 @@ std::vector<std::pair<Point, Point>> Engine::_escape_run_legs(const std::string&
     std::vector<OwnedBox> owned;
     for (const auto& box : pl.boxes) owned.push_back({box.bounds(), box.owner, box.kind});
     const auto parts = _boxes();
+    auto corridor_boxes = parts;
+    if (sp.refine) {
+        for (std::size_t i = 0; i < pl.boxes.size(); ++i) {
+            if (pl.boxes[i].kind == "body" && !pl.boxes[i].rail.empty()) {
+                auto& b = corridor_boxes[i];
+                b = {b.x0 - PIN_CLEAR, b.y0 - PIN_CLEAR, b.x1 + PIN_CLEAR, b.y1 + PIN_CLEAR};
+            }
+        }
+        for (const auto& placed : pl.parts) {
+            for (const auto& ppin : symbol_unit_pins(lib.get(placed.lib_id), placed.unit)) {
+                if (ppin.hidden) continue;
+                const auto* n = net_of(placed.ref, ppin.number);
+                if (n && n->name == name) continue;
+                const auto tip = pin_page_position(ppin, placed.x, placed.y, placed.rotation);
+                const auto [dx, dy] = stem_dir(ppin.rotation, placed.rotation);
+                const double rx = py_round(tip.first + dx * ppin.length, 3);
+                const double ry = py_round(tip.second + dy * ppin.length, 3);
+                owned.push_back({{std::min(tip.first, rx), std::min(tip.second, ry),
+                                  std::max(tip.first, rx), std::max(tip.second, ry)},
+                                 placed.ref, "body"});
+            }
+        }
+    }
     auto corridor = _plan_raw_segs({name});
     const auto stems = _stem_segs({name});
     corridor.insert(corridor.end(), stems.begin(), stems.end());
     std::vector<Box4> stem_boxes;
     for (const auto& s : stems) stem_boxes.push_back({s.x0, s.y0, s.x1, s.y1});
     return escape_run_legs(px, py, tx, U, 0.127, owned, parts, _plan_seg_boxes(), _nc_boxes(),
-                           parts, corridor, stem_boxes, 0.0, 0.3, 0.3, counts);
+                           corridor_boxes, corridor, stem_boxes, 0.0, 0.3, 0.3, counts);
 }
 
 std::optional<double> Engine::_lane_in_dir(int sign, Point pt, double ty, const std::string& name) {
@@ -308,21 +378,23 @@ std::vector<Point> Engine::_bfs_escape(Point pt, double ty, const std::string& n
     const auto result = bfs_escape(pt.first, pt.second, ty, U, extent.x0, extent.y0, extent.x1, extent.y1,
                                    16.0, _boxes(), segments, 0.3, counts);
     if (!result) throw SchematicPlaceError(name + ": no free escape lane from " + point_text(pt));
-    const auto over_text = [&](const std::vector<Point>& path) {
-        for (std::size_t i = 1; i < path.size(); ++i) {
-            const VisualSegment wire{path[i - 1].first, path[i - 1].second, path[i].first, path[i].second, name};
-            for (const auto& box : pl.boxes) if (wire_over_text(wire, box)) return true;
-        }
+    const auto bad_path = [&](const std::vector<Point>& path) {
+        for (std::size_t i = 1; i < path.size(); ++i)
+            if (!segment_clear_of_boxes(*this, name, path[i - 1], path[i])) return true;
         return false;
     };
-    if (!sp.refine || !over_text(*result)) return *result;
+    if (!sp.refine || !bad_path(*result)) return *result;
     auto guarded = _boxes();
-    for (const auto& box : pl.boxes) if (box.kind == "value" || box.kind == "reference" || box.kind == "label")
-        guarded.push_back({box.x0 - ESCAPE_TEXT_CLEAR, box.y0 - ESCAPE_TEXT_CLEAR,
-                           box.x1 + ESCAPE_TEXT_CLEAR, box.y1 + ESCAPE_TEXT_CLEAR});
+    for (const auto& box : pl.boxes) {
+        const bool guard = box.kind == "value" || box.kind == "reference" || box.kind == "label"
+            || (box.kind == "body" && !box.rail.empty());
+        if (guard)
+            guarded.push_back({box.x0 - TAP_STUB_MARGIN, box.y0 - TAP_STUB_MARGIN,
+                               box.x1 + TAP_STUB_MARGIN, box.y1 + TAP_STUB_MARGIN});
+    }
     const auto wide = bfs_escape(pt.first, pt.second, ty, U, extent.x0, extent.y0, extent.x1, extent.y1,
                                  16.0, guarded, segments, 0.3, counts);
-    return wide && !over_text(*wide) ? *wide : *result;
+    return wide && !bad_path(*wide) ? *wide : *result;
 }
 
 }

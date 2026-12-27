@@ -1,8 +1,8 @@
 {
   "schema": "schgen.subsystem/1",
   "name": "power",
-  "title": "Power: +VIN->+5V->+3V3 bucks + +1V8 LDO, PG LEDs",
-  "interface": ["+VIN", "+VOUT_5V_REG", "+VOUT_5V", "+VOUT_3V3_REG", "+VOUT_3V3", "+VOUT_1V8_REG", "+VOUT_1V8", "GND", "EN_VOUT_5V", "EN_VOUT_3V3", "EN_VOUT_1V8"],
+  "title": "Power: +VIN->+5V/+3V3 bucks + +1V8 LDO, PG cascade & LEDs",
+  "interface": ["+VIN", "+VOUT_5V_REG", "+VOUT_5V", "+VOUT_3V3_REG", "+VOUT_3V3", "+VOUT_1V8_REG", "+VOUT_1V8", "GND", "EN_VOUT_5V", "EN_VOUT_3V3", "EN_VOUT_1V8", "PG_VOUT_5V", "PG_VOUT_3V3"],
   "placement": {"region": "board", "silk_label": null, "far_guard_mm": null, "escape_basis": null, "escape_escalates": false, "reserves_edge": false},
   "checks": {
     "dividers": [
@@ -159,29 +159,29 @@
       "ref": "C7",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0402_1005Metric",
-      "fields": {"LCSC": "C307331"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
     },
     {
       "ref": "C29",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0402_1005Metric",
-      "fields": {"LCSC": "C307331"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
     },
     {
       "ref": "C8",
       "symbol": "Device:C",
-      "value": "22u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C45783"}
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_1206_3216Metric",
+      "fields": {"LCSC": "C13585"}
     },
     {
       "ref": "C30",
       "symbol": "Device:C",
-      "value": "22u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C45783"}
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_1206_3216Metric",
+      "fields": {"LCSC": "C13585"}
     },
     {
       "ref": "C31",
@@ -350,7 +350,7 @@
   "nets": [
     {
       "name": "+VIN",
-      "pins": ["U1.8", "U1.12", "C1.1", "C25.1", "C2.1", "C3.1"]
+      "pins": ["U1.8", "U1.12", "C1.1", "C25.1", "C2.1", "C3.1", "U2.8", "U2.12", "C7.1", "C29.1", "C8.1", "C30.1"]
     },
     {
       "name": "GND",
@@ -399,7 +399,17 @@
     },
     {
       "name": "+VOUT_5V",
-      "pins": ["U2.8", "U2.12", "C7.1", "C29.1", "C8.1", "C30.1", "TP1.1"]
+      "pins": ["TP1.1"]
+    },
+    {
+      "name": "PG_VOUT_5V",
+      "class": "port",
+      "pins": ["U1.5"]
+    },
+    {
+      "name": "PG_VOUT_3V3",
+      "class": "port",
+      "pins": ["U2.5"]
     },
     {
       "name": "EN_VOUT_3V3",
@@ -472,7 +482,7 @@
       "pins": ["R9.1", "D3.1"]
     }
   ],
-  "unconnected": ["U1.5", "U2.5", "U3.4"],
+  "unconnected": ["U3.4"],
   "ports": [
     {
       "net": "EN_VOUT_5V",
@@ -486,6 +496,16 @@
     },
     {
       "net": "EN_VOUT_1V8",
+      "kind": "single",
+      "expect": {"instance": "non_empty"}
+    },
+    {
+      "net": "PG_VOUT_5V",
+      "kind": "single",
+      "expect": {"instance": "non_empty"}
+    },
+    {
+      "net": "PG_VOUT_3V3",
       "kind": "single",
       "expect": {"instance": "non_empty"}
     }

@@ -1,0 +1,101 @@
+CONVERGENCE: 2 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 18 repair steps kept of 95 tried; 0 left
+level | rule | subject | action | breaches before>after | kept
+0 | owner of R3002 | R3002 -> U3001 | reseat at the pin on its face | 2>2 | no
+1 | owner of R3002 | R3002 -> U3001 | reseat after moving small parts aside | 2>0 | yes
+2 | exit | C20001 / U20001 | move C20001 to the nearest legal seat | 28>27 | yes
+2 | exit | C20002 / U20001 | move C20002 to the nearest legal seat | 27>26 | yes
+2 | overlap | C22006 / TP1002 | move TP1002 to the nearest legal seat | 26>25 | yes
+2 | overlap | J25001 / U17001 | move U17001 to the nearest legal seat; seats nearby refused by reserved (473 seats), overlap against C17002 (160 seats), overlap against C17008 (52 seats), overlap against C17007 (42 seats), exit against C16001 (16 seats), overlap against C16001 (15 seats), overlap against C17001 (15 seats), exit against C17001 (10 seats), exit against C17007 (8 seats), exit against C16018 (3 seats), exit against C16002 (2 seats) | 25>25 | no
+2 | overlap | J25001 / U17001 | move U17001 with the parts tied to it | 25>25 | no
+3 | overlap | J25001 / U17001 | re-home the cluster of U17001 | 25>25 | no
+2 | exit | J25001 / U20001 | move U20001 to the nearest legal seat; seats nearby refused by off_board (227 seats), exit against J25001 (145 seats), overlap against C20001 (141 seats), fanout against C15001 (115 seats), overlap against C15001 (107 seats), overlap against R8002 (34 seats), exit against C20001 (11 seats), exit against C20002 (9 seats), exit against C19009 (5 seats), contract against C20001 (1 seats), fanout against R8002 (1 seats) | 25>25 | no
+2 | exit | J25001 / U20001 | repack siblings of J25001 / U20001 to clear exit lanes | 25>25 | no
+2 | exit | J25001 / U20001 | move U20001 with the parts tied to it | 25>25 | no
+3 | exit | J25001 / U20001 | re-home the cluster of U20001 | 25>24 | yes
+2 | exit | J25001 / U6001 | move U6001 to the nearest legal seat; seats nearby refused by off_board (351 seats), overlap against C6002 (112 seats), overlap against C6001 (72 seats), fanout against C17015 (69 seats), fanout against C20001 (58 seats), exit against J25001 (29 seats), fanout against C17014 (27 seats), overlap against C20001 (19 seats), fanout against C21005 (13 seats), exit against C6001 (11 seats), fanout against C20002 (9 seats), exit against C20001 (6 seats) | 24>24 | no
+2 | exit | J25001 / U6001 | repack siblings of J25001 / U6001 to clear exit lanes | 24>23 | yes
+2 | exit | J25001 / U6002 | move U6002 to the nearest legal seat; seats nearby refused by off_board (351 seats), overlap against C6004 (80 seats), fanout against C17014 (74 seats), fanout against C17001 (72 seats), overlap against C6002 (66 seats), fanout against C17015 (50 seats), fanout against C17008 (40 seats), fanout against C17007 (37 seats), exit against J25001 (18 seats), exit against C6002 (4 seats), overlap against C17001 (3 seats), exit against C6004 (1 seats) | 23>23 | no
+2 | exit | J25001 / U6002 | repack siblings of J25001 / U6002 to clear exit lanes | 23>23 | no
+2 | exit | J25001 / U6002 | move U6002 with the parts tied to it | 23>23 | no
+3 | exit | J25001 / U6002 | re-home the cluster of U6002 | 23>23 | no
+2 | under_inductor | J27003 / L22001 | move L22001 to the nearest legal seat | 23>22 | yes
+2 | exit | J27003 / U21002 | move U21002 to the nearest legal seat | 22>21 | yes
+2 | under_inductor | L17001 / U19001 | move L17001 to the nearest legal seat; seats nearby refused by under_inductor against U19001 (149 seats), overlap against C17008 (138 seats), overlap against C17002 (135 seats), overlap against U17001 (134 seats), overlap against C17009 (91 seats), overlap against C17013 (69 seats), under_inductor against R19011 (42 seats), under_inductor against R19013 (32 seats), under_inductor against J25001 (5 seats), exit against U17001 (1 seats) | 21>21 | no
+2 | under_inductor | L17001 / U19001 | move U19001 to the nearest legal seat; seats nearby refused by overlap against C17002 (105 seats), exit against C17002 (102 seats), exit against C15001 (97 seats), exit against C15007 (94 seats), exit against C17008 (66 seats), exit against C15003 (58 seats), overlap against C15001 (56 seats), overlap against C18001 (55 seats), exit against C17013 (39 seats), exit against C17009 (33 seats), overlap against C17008 (24 seats), exit against C15002 (20 seats) | 21>21 | no
+2 | under_inductor | L17001 / U19001 | move L17001 with the parts tied to it | 21>21 | no
+3 | under_inductor | L17001 / U19001 | re-home the cluster of L17001 | 21>21 | no
+2 | under_inductor | L17001 / U19001 | move U19001 with the parts tied to it | 21>21 | no
+3 | under_inductor | L17001 / U19001 | re-home the cluster of U19001 | 21>21 | no
+2 | under_inductor | L2001 / U11001 | move L2001 to the nearest legal seat; seats nearby refused by overlap against C2001 (207 seats), off_board (169 seats), overlap against C10012 (80 seats), under_inductor against U11001 (73 seats), overlap against R2002 (63 seats), fanout against U10001 (48 seats), overlap against R2001 (40 seats), overlap against R2004 (23 seats), overlap against C2004 (21 seats), overlap against U10001 (21 seats), overlap against C2003 (19 seats), overlap against C2007 (18 seats) | 21>21 | no
+2 | under_inductor | L2001 / U11001 | move U11001 to the nearest legal seat; seats nearby refused by off_board (418 seats), overlap against C11001 (213 seats), overlap against C11014 (90 seats), overlap against C11013 (45 seats), overlap against C11015 (15 seats), under_inductor against L2001 (14 seats), reserved (1 seats) | 21>21 | no
+2 | under_inductor | L2001 / U11001 | move L2001 with the parts tied to it | 21>21 | no
+3 | under_inductor | L2001 / U11001 | re-home the cluster of L2001 | 21>21 | no
+2 | under_inductor | L2001 / U11001 | move U11001 with the parts tied to it | 21>21 | no
+3 | under_inductor | L2001 / U11001 | re-home the cluster of U11001 | 21>21 | no
+2 | under_inductor | L3001 / R16006 | move L3001 to the nearest legal seat | 21>20 | yes
+2 | under_inductor | L4001 / U5001 | move L4001 to the nearest legal seat; seats nearby refused by overlap against C4001 (155 seats), fanout against U13001 (144 seats), reserved (135 seats), overlap against U13001 (109 seats), overlap against U4002 (88 seats), overlap against C4004 (56 seats), overlap against C16007 (41 seats), overlap against C4003 (40 seats), overlap against U4001 (16 seats), under_inductor against U5001 (11 seats), overlap against C4005 (1 seats) | 20>20 | no
+2 | under_inductor | L4001 / U5001 | move U5001 to the nearest legal seat; seats nearby refused by off_board (382 seats), reserved (215 seats), overlap against C1001 (104 seats), fanout against C1001 (95 seats) | 20>20 | no
+2 | under_inductor | L4001 / U5001 | move L4001 with the parts tied to it | 20>20 | no
+3 | under_inductor | L4001 / U5001 | re-home the cluster of L4001 | 20>20 | no
+2 | under_inductor | L4001 / U5001 | move U5001 with the parts tied to it | 20>20 | no
+3 | under_inductor | L4001 / U5001 | re-home the cluster of U5001 | 20>20 | no
+2 | exit | R11005 / U2001 | move R11005 to the nearest legal seat | 20>19 | yes
+2 | exit | R18004 / U18001 | move R18004 to the nearest legal seat | 19>18 | yes
+2 | exit | R8006 / U21001 | move R8006 to the nearest legal seat | 18>17 | yes
+2 | exit | R8007 / U21001 | move R8007 to the nearest legal seat | 17>16 | yes
+2 | reserved | U10001 | move U10001 to the nearest legal seat; seats nearby refused by reserved (339 seats), off_board (289 seats), overlap against C10001 (168 seats) | 16>16 | no
+2 | reserved | U10001 | move U10001 with the parts tied to it | 16>16 | no
+3 | reserved | U10001 | re-home the cluster of U10001 | 16>16 | no
+2 | overlap | U1001 / U14001 | move U1001 to the nearest legal seat; seats nearby refused by overlap against C1001 (254 seats), overlap against R1002 (113 seats), fanout against C24025 (106 seats), overlap against R1003 (101 seats), fanout against C24001 (72 seats), overlap against R1001 (50 seats), overlap against C24025 (49 seats), overlap against U14001 (25 seats), overlap against C24001 (21 seats), overlap against C1002 (5 seats) | 16>16 | no
+2 | overlap | U1001 / U14001 | move U14001 to the nearest legal seat; seats nearby refused by overlap against C14001 (194 seats), overlap against C1001 (123 seats), fanout against C13005 (90 seats), overlap against C13009 (80 seats), fanout against C22006 (62 seats), fanout against C13009 (56 seats), fanout against C13002 (51 seats), fanout against C24016 (42 seats), fanout against C13001 (24 seats), fanout against C24014 (21 seats), overlap against C14002 (16 seats), overlap against C22006 (12 seats) | 16>16 | no
+2 | overlap | U1001 / U14001 | move U1001 with the parts tied to it | 16>16 | no
+3 | overlap | U1001 / U14001 | re-home the cluster of U1001 | 16>15 | yes
+2 | exit | U11001 / U2001 | move U2001 to the nearest legal seat; seats nearby refused by fanout against C10001 (169 seats), off_board (169 seats), overlap against C10001 (78 seats), overlap against C10012 (76 seats), overlap against C2008 (75 seats), fanout against C10012 (72 seats), overlap against L2001 (70 seats), exit (29 seats), overlap against C2001 (21 seats), exit against C10012 (9 seats), exit against C2001 (7 seats), exit against L2001 (7 seats) | 15>15 | no
+2 | exit | U11001 / U2001 | move U11001 to the nearest legal seat; seats nearby refused by off_board (418 seats), overlap against C11001 (213 seats), overlap against C11014 (90 seats), overlap against C11013 (45 seats), overlap against C11015 (15 seats), under_inductor against L2001 (14 seats), reserved (1 seats) | 15>15 | no
+2 | exit | U11001 / U2001 | repack siblings of U11001 / U2001 to clear exit lanes | 15>14 | yes
+2 | overlap | U14001 / Y18001 | move Y18001 to the nearest legal seat; seats nearby refused by overlap against C18006 (227 seats), overlap against U14001 (125 seats), overlap against C24001 (91 seats), overlap against R1003 (51 seats), overlap against C18009 (48 seats), fanout against R1003 (38 seats), fanout against C1002 (36 seats), fanout against C1001 (34 seats), fanout against C24025 (28 seats), fanout against C24001 (25 seats), overlap against C24025 (25 seats), fanout against R1002 (19 seats) | 14>14 | no
+2 | overlap | U14001 / Y18001 | move U14001 to the nearest legal seat; seats nearby refused by overlap against C14001 (194 seats), fanout against C13005 (90 seats), overlap against C13009 (80 seats), fanout against C13009 (74 seats), fanout against C24016 (64 seats), fanout against C22006 (62 seats), fanout against C24014 (61 seats), fanout against C13002 (51 seats), fanout against C13001 (24 seats), overlap against C24014 (20 seats), overlap against C14002 (18 seats), fanout against C24012 (15 seats) | 14>14 | no
+2 | overlap | U14001 / Y18001 | move Y18001 with the parts tied to it | 14>14 | no
+3 | overlap | U14001 / Y18001 | re-home the cluster of Y18001 | 14>14 | no
+2 | overlap | U14001 / Y18001 | move U14001 with the parts tied to it | 14>14 | no
+3 | overlap | U14001 / Y18001 | re-home the cluster of U14001 | 14>14 | no
+2 | exit | U15001 / U19001 | move U15001 to the nearest legal seat; seats nearby refused by overlap against C15002 (197 seats), fanout against C18003 (130 seats), exit against C18002 (69 seats), overlap against C15001 (64 seats), fanout against C23001 (63 seats), overlap against C15003 (58 seats), overlap against C18003 (40 seats), overlap against C15007 (36 seats), overlap against C23001 (34 seats), exit against C18001 (31 seats), overlap against C18002 (28 seats), exit against C15002 (15 seats) | 14>14 | no
+2 | exit | U15001 / U19001 | move U19001 to the nearest legal seat; seats nearby refused by overlap against C17002 (105 seats), exit against C17002 (102 seats), exit against C15001 (97 seats), exit against C15007 (94 seats), exit against C17008 (66 seats), exit against C15003 (58 seats), overlap against C15001 (56 seats), overlap against C18001 (55 seats), exit against C17013 (39 seats), exit against C17009 (33 seats), overlap against C17008 (24 seats), exit against C15002 (20 seats) | 14>14 | no
+2 | exit | U15001 / U19001 | repack siblings of U15001 / U19001 to clear exit lanes | 14>14 | no
+2 | exit | U15001 / U19001 | move U15001 with the parts tied to it | 14>14 | no
+3 | exit | U15001 / U19001 | re-home the cluster of U15001 | 14>14 | no
+2 | exit | U15001 / U19001 | move U19001 with the parts tied to it | 14>14 | no
+3 | exit | U15001 / U19001 | re-home the cluster of U19001 | 14>14 | no
+2 | reserved | U17001 | move U17001 to the nearest legal seat; seats nearby refused by reserved (473 seats), overlap against C17002 (160 seats), overlap against C17008 (52 seats), overlap against C17007 (42 seats), exit against C16001 (16 seats), overlap against C16001 (15 seats), overlap against C17001 (15 seats), exit against C17001 (10 seats), exit against C17007 (8 seats), exit against C16018 (3 seats), exit against C16002 (2 seats) | 14>14 | no
+2 | reserved | U17001 | move U17001 with the parts tied to it | 14>14 | no
+3 | reserved | U17001 | re-home the cluster of U17001 | 14>14 | no
+2 | overlap | U17001 / U7001 | move U7001 to the nearest legal seat; seats nearby refused by reserved (235 seats), overlap against U17001 (113 seats), exit against C17008 (97 seats), exit against C17014 (52 seats), under_inductor against L17001 (49 seats), fanout against C16001 (48 seats), exit against C17007 (40 seats), overlap against C7001 (35 seats), fanout against C12007 (27 seats), fanout against R17003 (25 seats), exit against C17009 (23 seats), overlap against C16001 (15 seats) | 14>14 | no
+2 | overlap | U17001 / U7001 | move U17001 to the nearest legal seat; seats nearby refused by reserved (473 seats), overlap against C17002 (160 seats), overlap against C17008 (52 seats), overlap against C17007 (42 seats), exit against C16001 (16 seats), overlap against C16001 (15 seats), overlap against C17001 (15 seats), exit against C17001 (10 seats), exit against C17007 (8 seats), exit against C16018 (3 seats), exit against C16002 (2 seats) | 14>14 | no
+2 | overlap | U17001 / U7001 | move U7001 with the parts tied to it | 14>14 | no
+3 | overlap | U17001 / U7001 | re-home the cluster of U7001 | 14>14 | no
+2 | overlap | U17001 / U7001 | move U17001 with the parts tied to it | 14>14 | no
+3 | overlap | U17001 / U7001 | re-home the cluster of U17001 | 14>14 | no
+2 | exit | U17001 / U7002 | move U7002 to the nearest legal seat; seats nearby refused by overlap against R7005 (170 seats), overlap against C13003 (120 seats), fanout against C13003 (112 seats), overlap against C16001 (81 seats), exit against C17002 (77 seats), overlap against U17001 (74 seats), fanout against C16001 (59 seats), reserved (30 seats), fanout against C12006 (27 seats), under_inductor against L17001 (25 seats), exit against C13003 (9 seats), exit against R7005 (6 seats) | 14>14 | no
+2 | exit | U17001 / U7002 | move U17001 to the nearest legal seat; seats nearby refused by reserved (473 seats), overlap against C17002 (160 seats), overlap against C17008 (52 seats), overlap against C17007 (42 seats), exit against C16001 (16 seats), overlap against C16001 (15 seats), overlap against C17001 (15 seats), exit against C17001 (10 seats), exit against C17007 (8 seats), exit against C16018 (3 seats), exit against C16002 (2 seats) | 14>14 | no
+2 | exit | U17001 / U7002 | repack siblings of U17001 / U7002 to clear exit lanes | 14>13 | yes
+2 | overlap | U18001 / U9002 | move U9002 to the nearest legal seat; seats nearby refused by fanout against C18001 (134 seats), overlap against C18001 (123 seats), overlap against C18002 (114 seats), fanout against C14001 (93 seats), overlap against C14001 (64 seats), fanout against C18002 (58 seats), overlap against C18009 (55 seats), fanout against C18005 (47 seats), fanout against C18008 (45 seats), exit against C18007 (33 seats), exit against C18001 (12 seats), exit against C18004 (11 seats) | 13>13 | no
+2 | overlap | U18001 / U9002 | move U18001 to the nearest legal seat; seats nearby refused by overlap against C18002 (126 seats), overlap against C18004 (126 seats), exit against C18001 (108 seats), exit against C14001 (88 seats), exit against C18002 (75 seats), overlap against C18001 (68 seats), overlap against C18006 (67 seats), overlap against C18003 (56 seats), overlap against C14001 (26 seats), overlap against C18005 (22 seats), exit against C18006 (16 seats), exit against C18004 (15 seats) | 13>13 | no
+2 | overlap | U18001 / U9002 | move U9002 with the parts tied to it | 13>13 | no
+3 | overlap | U18001 / U9002 | re-home the cluster of U9002 | 13>13 | no
+2 | overlap | U18001 / U9002 | move U18001 with the parts tied to it | 13>13 | no
+3 | overlap | U18001 / U9002 | re-home the cluster of U18001 | 13>13 | no
+2 | overlap | U19001 / Y17001 | move Y17001 to the nearest legal seat; seats nearby refused by overlap against C17008 (205 seats), overlap against C17009 (85 seats), overlap against L17001 (68 seats), overlap against R19013 (57 seats), overlap against R19011 (50 seats), overlap against C19005 (48 seats), fanout against C19005 (45 seats), fanout against R19011 (34 seats), overlap against U19001 (34 seats), overlap against C17014 (29 seats), fanout against C21005 (28 seats), overlap against C17015 (25 seats) | 13>13 | no
+2 | overlap | U19001 / Y17001 | move U19001 to the nearest legal seat; seats nearby refused by overlap against C17002 (105 seats), exit against C17002 (102 seats), exit against C15001 (97 seats), exit against C15007 (94 seats), exit against C17008 (66 seats), exit against C15003 (58 seats), overlap against C15001 (56 seats), overlap against C18001 (55 seats), exit against C17013 (39 seats), exit against C17009 (33 seats), overlap against C17008 (24 seats), exit against C15002 (20 seats) | 13>13 | no
+2 | overlap | U19001 / Y17001 | move Y17001 with the parts tied to it | 13>13 | no
+3 | overlap | U19001 / Y17001 | re-home the cluster of Y17001 | 13>13 | no
+2 | overlap | U19001 / Y17001 | move U19001 with the parts tied to it | 13>13 | no
+3 | overlap | U19001 / Y17001 | re-home the cluster of U19001 | 13>13 | no
+2 | reserved | U5001 | move U5001 to the nearest legal seat; seats nearby refused by off_board (382 seats), reserved (215 seats), fanout against C17002 (81 seats), overlap against C17002 (42 seats), overlap against C18003 (36 seats), fanout against C18003 (35 seats), fanout against C18007 (5 seats) | 13>13 | no
+2 | reserved | U5001 | move U5001 with the parts tied to it | 13>13 | no
+3 | reserved | U5001 | re-home the cluster of U5001 | 13>13 | no
+2 | test point on +3V3_SC_EXT | TP1005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on PS_POR_B | TP1001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+ILLEGAL handed over: reserved:C10012/C10012 exit:C15003/U19001 overlap:C15007/U19001 exit:C17001/U19001 overlap:C17013/U19001 exit:C17015/U7002 exit:C18002/U18001 exit:C19005/U15001 exit:C20001/U20001 exit:C20002/U20001 overlap:C22006/TP1002 off_board:C6001/C6001 (72)
+ILLEGAL after connector separation: reserved:C10012/C10012 exit:C15003/U19001 overlap:C15007/U19001 exit:C17001/U19001 overlap:C17013/U19001 exit:C17015/U7002 exit:C18002/U18001 exit:C19005/U15001 exit:C20001/U20001 exit:C20002/U20001 overlap:C22006/TP1002 off_board:C6001/C6001 (72)
+ILLEGAL after repair: overlap:J25001/U17001 exit:J25001/U6002 under_inductor:L17001/U19001 under_inductor:L2001/U11001 under_inductor:L4001/U5001 reserved:U10001/U10001 overlap:U14001/Y18001 exit:U15001/U19001 reserved:U17001/U17001 overlap:U17001/U7001 overlap:U18001/U9002 overlap:U19001/Y17001 (13)
+

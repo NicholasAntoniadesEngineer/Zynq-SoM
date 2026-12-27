@@ -1,0 +1,51 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TLV75718PDYDR",
+  "safe_name": "TLV75718PDYDR",
+  "lcsc": "C36976484",
+  "description": "TLV75718PDYDR (SOT-23-5_L2.8-W1.7-P0.95-BL-EP_TI_DYD)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "SOT-23-5_L2.8-W1.7-P0.95-BL-EP_TI_DYD",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C36976484.pdf",
+  "product_url": "",
+  "lib_id": "TLV75718PDYDR:TLV75718PDYDR",
+  "footprint": "TLV75718PDYDR:TLV75718PDYDR",
+  "models_3d": [
+    "TLV75718PDYDR.wrl",
+    "TLV75718PDYDR.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "IN",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "EN",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "EP",
+      "etype": "passive"
+    }
+  ]
+}

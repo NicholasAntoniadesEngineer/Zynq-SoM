@@ -12,8 +12,22 @@ constexpr NamedConstant pair_spurn_retry_step{"pair_spurn_retry_step", 0.5, "rat
     "incremental multiplier added to pair_spurn_radius per repeated failure near the same pair end so retries escape the blocked side of an IC"};
 constexpr NamedConstant pair_spurn_reach_cap{"pair_spurn_reach_cap", 0.85, "ratio", "policy",
     "maximum fraction of end_reach that a widened spurn radius may exclude around one failed endpoint"};
+constexpr NamedConstant fine_pitch_margin_nm{"fine_pitch_margin_nm", 2000000, "nm", "policy",
+    "maximum search window margin permitted for sub-lattice fine-pitch retries so local breakout probes remain tightly bounded"};
+constexpr NamedConstant fine_pitch_budget{"fine_pitch_budget", 25000, "points", "policy",
+    "maximum lattice point budget permitted for sub-lattice fine-pitch retries"};
+constexpr NamedConstant fine_pitch_max_span_nm{"fine_pitch_max_span_nm", 6000000, "nm", "policy",
+    "maximum source-to-goal Manhattan span eligible for quarter-lattice fine-pitch fallback search"};
 [[maybe_unused]] constexpr std::array route_search_driver_local_registry{
-    pair_spurn_base_mult, pair_spurn_retry_step, pair_spurn_reach_cap};
+    pair_spurn_base_mult, pair_spurn_retry_step, pair_spurn_reach_cap,
+    fine_pitch_margin_nm, fine_pitch_budget, fine_pitch_max_span_nm};
+
+Nm span_of(const World& world, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
+    Box box = world.item(sources.front()).shape.bound();
+    for (const std::size_t id : sources) box = layout::united(box, world.item(id).shape.bound());
+    for (const std::size_t id : goals) box = layout::united(box, world.item(id).shape.bound());
+    return (box.x1 - box.x0) + (box.y1 - box.y0);
+}
 
 std::vector<double> build_guide_field(const World& world, const SearchSetup& setup, int net,
                                       const std::vector<std::size_t>& goals, const std::pair<Point, std::size_t>* spot) {
@@ -160,9 +174,12 @@ std::size_t spine_search_budget(const SearchSetup& setup, Point from, Point to) 
     return budget;
 }
 
-std::unique_ptr<Search> make_spine_engine(const World& world, const SearchSetup& wide, int net, const PairShape& shape,
+std::unique_ptr<Search> make_spine_engine(const World& world, SearchSetup& wide, int net, const PairShape& shape,
                                           const PairTips& tips, Point from, Point to, Nm far_spread) {
+    std::vector<Lane> saved_lanes;
+    saved_lanes.swap(wide.lanes);
     auto eng = std::make_unique<Search>(world, wide, net, true);
+    saved_lanes.swap(wide.lanes);
     eng->as_spine(shape);
     eng->orient({tips.near_first.x - tips.near_second.x, tips.near_first.y - tips.near_second.y},
                 {tips.far_first.x - tips.far_second.x, tips.far_first.y - tips.far_second.y});
@@ -325,17 +342,31 @@ std::uint64_t board_flat_slots(const World& world, int net, Nm pitch, bool singl
     return cols * rows * routable_layers;
 }
 
-SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net) {
+SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net,
+                          const std::vector<std::size_t>* sources,
+                          const std::vector<std::size_t>* goals) {
     if (!setup.sense.empty() || setup.narrowest) return setup;
     const Nm width = effective_track_width(world, setup, net);
     if (width < static_cast<Nm>(constants::wide_pitch_floor.value)) return setup;
     SearchSetup coarse = setup;
     coarse.pitch = std::max(setup.pitch, std::min<Nm>(width / 2, static_cast<Nm>(constants::wide_pitch_cap.value)));
+    if (coarse.pitch <= setup.pitch) return setup;
+    const auto has_fine_pad = [&](const std::vector<std::size_t>* ids) {
+        if (ids == nullptr) return false;
+        for (const std::size_t id : *ids) {
+            const Item& item = world.item(id);
+            if (item.kind != ItemKind::pad) continue;
+            const Box b = item.shape.bound();
+            if (std::min(b.x1 - b.x0, b.y1 - b.y0) <= 2 * coarse.pitch) return true;
+        }
+        return false;
+    };
+    if (has_fine_pad(sources) || has_fine_pad(goals)) return setup;
     return coarse;
 }
 
 SearchResult checked_search(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
-    SearchSetup active = pitched_setup(world, setup, net);
+    SearchSetup active = pitched_setup(world, setup, net, &sources, &goals);
     SearchResult exact = search_path(world, active, net, sources, goals, false);
     if (!exact.path && !exact.exhausted && active.pitch > setup.pitch) {
         active.pitch = setup.pitch;
@@ -349,22 +380,29 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
     const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
     const bool wide_power_rail = setup.amps > 0 && setup.sense.empty() && min_w >= wide_floor;
     const bool allow_spot = !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
-    if (allow_spot && !exact.path && !exact.exhausted && active.pitch > finest) {
+    const auto try_fine_pitch = [&](Nm pitch) {
+        if (!allow_spot || exact.path || exact.exhausted || active.pitch <= pitch || pitch <= 0) return;
         SearchSetup fine_setup = active;
-        fine_setup.pitch = finest;
-        const bool capped = board_flat_slots(world, net, finest) > static_cast<std::uint64_t>(constants::flat_limit.value);
-        if (capped) {
-            fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(constants::search_margin.value));
-            fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(constants::probe_budget.value));
+        fine_setup.pitch = pitch;
+        const bool sub_pitch = pitch < setup.pitch;
+        if (sub_pitch) {
+            fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(fine_pitch_margin_nm.value));
+            fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(fine_pitch_budget.value));
             fine_setup.margin_rounds = 1;
         }
         SearchResult fine = search_path(world, fine_setup, net, sources, goals, false);
         fine.opened += exact.opened;
-        if (capped && !fine.path) fine.exhausted = false;
+        if (sub_pitch && !fine.path) {
+            fine.spot_capped_exhausted = fine.spot_capped_exhausted || fine.exhausted || exact.spot_capped_exhausted;
+            fine.exhausted = false;
+        }
         carry_pour_blockers(setup, exact, fine);
         exact = std::move(fine);
         if (exact.path) active = fine_setup;
-    }
+    };
+    try_fine_pitch(finest);
+    if (setup.soft_from == 0 && span_of(world, sources, goals) <= static_cast<Nm>(fine_pitch_max_span_nm.value))
+        try_fine_pitch(finest >> 1);
     if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
     if (sound_path(world, active, *exact.path)) return exact;
     SearchResult guarded = search_path(world, active, net, sources, goals, true);
@@ -380,6 +418,7 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, c
     const Point from{(tips.near_first.x + tips.near_second.x) / 2, (tips.near_first.y + tips.near_second.y) / 2};
     const Point to{(tips.far_first.x + tips.far_second.x) / 2, (tips.far_first.y + tips.far_second.y) / 2};
     SearchSetup wide = setup;
+    wide.need_blockers = false;
     wide.budget = search_detail::spine_search_budget(setup, from, to);
     const std::size_t budget_floor = static_cast<std::size_t>(constants::pair_budget_floor.value);
     const Nm near_reach = std::min(reach * 2 + reach / 2, std::max(reach, static_cast<Nm>(std::llround(length_of(tips.near_first, tips.near_second) / 2)) + reach / 2));

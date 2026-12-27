@@ -1,0 +1,1 @@
+{"schema":"schgen.subsystem-layout/1","name":"us_gtr_clkgen","serves":[{"part":"Y1","role":"timing","pin":"U1.2"},{"part":"C1","role":"timing","pin":"Y1.1"},{"part":"C2","role":"timing","pin":"Y1.3"},{"part":"C3","role":"bypass","pin":"U1.3"},{"part":"C7","role":"reservoir","pin":"U1.3"}],"free":[]}

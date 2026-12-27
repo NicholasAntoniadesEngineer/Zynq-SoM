@@ -160,7 +160,7 @@ void parse_single_pad(const Sexpr& pad, const std::map<int, int>& net_of, Footpr
     if (!assign_pad_layers(pad, drilled, rear, item)) return;
     const Sexpr* mask = child(pad, "solder_mask_margin");
     const Nm mask_margin = mask ? nm(need(*mask, 1, "solder mask margin")) : 0;
-    if (item.net == no_net && !drilled && form == "circle" && (fp.fiducial_ref || mask_margin > 0)) {
+    if (item.net == no_net && !drilled && form == "circle" && (fp.fiducial_ref || (fp.single_pad && mask_margin > 0))) {
         const Nm optical_margin = std::max(mask_margin, static_cast<Nm>(fiducial_min_margin.value));
         item.clearance = std::max(item.clearance, board.rules.classes.front().clearance) + optical_margin;
         item.guard = std::max(item.guard, item.clearance);
@@ -311,7 +311,9 @@ std::vector<PendingBodyKo> parse_footprints(const Sexpr& pcb, const std::map<int
         fp.diode_ref = fp.reference.size() >= 2 && fp.reference[0] == 'D' &&
                        std::isdigit(static_cast<unsigned char>(fp.reference[1])) != 0;
         fp.fiducial_ref = fp.reference.rfind("FID", 0) == 0;
-        for (const Sexpr* pad : children(*footprint, "pad"))
+        const auto pads = children(*footprint, "pad");
+        fp.single_pad = pads.size() == 1;
+        for (const Sexpr* pad : pads)
             parse_single_pad(*pad, net_of, fp, board, read);
         finalize_footprint_keepouts(*footprint, fp, outer_sides, board, read, pending_body_kos);
     }

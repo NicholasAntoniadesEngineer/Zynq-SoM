@@ -231,7 +231,8 @@ void SparseState::expand_pending_single(const Pending& via) {
                 continue;
             use_alt = true;
         }
-        const std::int64_t cost = via.here.cost + engine.via_ + engine.ref_mismatch_toll(via.here.cell.layer, cell.layer, engine.point(via.here.cell)) +
+        const std::int64_t cost = via.here.cost + engine.via_cost_between(via.here.cell.layer, cell.layer) +
+                                  engine.ref_mismatch_toll(via.here.cell.layer, cell.layer, engine.via_hub_for(via.here.cell)) +
                                   engine.crossing(via.here.cell, cell) + engine.drilling(cell, use_alt) + engine.hist_via(via.here.cell) +
                                   engine.dam_toll(via.here.cell, use_alt);
         const Key key = state_key(cell, via.here.side, engine.turned_at(cell, undirected));
@@ -293,7 +294,8 @@ void SparseState::expand_neighbors(const Open& next, const Visit& here, int via_
             if (bend > 0 && !engine.corner_clear(here.cell, here.heading, heading, side)) continue;
         }
         const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
-        const std::int64_t cost = here.cost + step_len + bend * engine.turn_ + via_rev_cost + engine.crossing(here.cell, cell) +
+        const std::int64_t dir_cost = engine.dir_step_cost_[here.cell.layer][static_cast<std::size_t>(heading)];
+        const std::int64_t cost = here.cost + dir_cost + bend * engine.turn_ + via_rev_cost + engine.crossing(here.cell, cell) +
                                   engine.stray(cell, step_len) + engine.hist_step(cell, step_len) + engine.xtalk_step(cell, heading, step_len) +
                                   (split_step ? engine.soft_split_cost_ : std::int64_t{0});
         relax_step(next.key, here, cell, heading, cost, here.drilled ? here.since_via + step_len : 0);
@@ -345,10 +347,11 @@ void SparseState::expand_vias(const Open& next, const Visit& here) {
         queue_spine_pending(next, here);
         return;
     }
-    if (engine.flat_ || engine.setup_.surface || here.start || here.cell.layer < low || here.cell.layer > high) return;
+    const bool start_vip = here.start && engine.vip_hub_for(here.cell.layer, engine.point(here.cell)).has_value();
+    if (engine.flat_ || engine.setup_.surface || (here.start && !start_vip) || here.cell.layer < low || here.cell.layer > high) return;
     if (lazy && engine.drill_.count(cell_key({here.cell.column, here.cell.row, 0})) == 0 && engine.can_defer_via(here.cell)) {
         pending.push_back({here, next.key, serial, false});
-        open.push({here.cost + engine.via_ + engine.greed_ * estimate(here.cell) / greed_base, serial++, 0, 0, pending.size()});
+        open.push({here.cost + engine.min_via_cost_from(here.cell.layer) + engine.greed_ * estimate(here.cell) / greed_base, serial++, 0, 0, pending.size()});
         return;
     }
     dest_cells.clear();
@@ -369,7 +372,8 @@ void SparseState::expand_vias(const Open& next, const Visit& here) {
                 continue;
             use_alt = true;
         }
-        const std::int64_t cost = here.cost + engine.via_ + engine.ref_mismatch_toll(here.cell.layer, cell.layer, engine.point(here.cell)) +
+        const std::int64_t cost = here.cost + engine.via_cost_between(here.cell.layer, cell.layer) +
+                                  engine.ref_mismatch_toll(here.cell.layer, cell.layer, engine.via_hub_for(here.cell)) +
                                   engine.crossing(here.cell, cell) + engine.drilling(cell, use_alt) + engine.hist_via(here.cell) +
                                   engine.dam_toll(here.cell, use_alt);
         relax_step(next.key, here, cell, undirected, cost, 0);
@@ -464,6 +468,13 @@ Path Search::trace(Key end) {
     steps.reserve(chain.size());
     for (const Visit* visit : chain)
         steps.push_back({visit->cell, visit->heading, visit->jumped, visit->jumped ? point(visit->hub) : Point{}, visit->flipped});
+    for (std::size_t i = 1; i < steps.size(); ++i) {
+        if (steps[i].cell.layer == steps[i - 1].cell.layer || steps[i].jumped) continue;
+        if (const std::optional<Point> hub = vip_hub_at(steps[i - 1].cell)) {
+            steps[i].jumped = true;
+            steps[i].hub = *hub;
+        }
+    }
     return build_path_from_steps(steps);
 }
 

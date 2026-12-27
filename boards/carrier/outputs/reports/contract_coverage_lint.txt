@@ -1,5 +1,5 @@
 CONTRACT COVERAGE LINT — every wired-sheet part in >=1 contract structure or explicitly free
-CONTRACT COVERAGE LINT (advisory): 36 sheets, 569 parts — 254 structured / 0 free / 315 UNGATED
+CONTRACT COVERAGE LINT (advisory): 37 sheets, 583 parts — 255 structured / 0 free / 328 UNGATED
 
 board_aux            parts= 18  structured=  0  free= 0  UNGATED= 18  (no contract)
     UNGATED C1     -> C1001    10u                    nets: +3V3, GND
@@ -231,7 +231,7 @@ fan                  parts= 12  structured=  0  free= 0  UNGATED= 12  (no contra
     UNGATED TP1    -> TP36001  +5V_FAN                nets: +5V_FAN
     UNGATED U1     -> U36001   SY6280AAC              nets: +5V, +5V_FAN, FAN_ISET, GND
 fmc                  parts=  8  structured=  7  free= 0  UNGATED=  1
-    UNGATED TP1    -> TP11001  +2V5_VADJ              nets: +2V5_VADJ
+    UNGATED TP1    -> TP11001  +1V8_VADJ              nets: +1V8_VADJ
 hdmi_rx              parts= 10  structured= 10  free= 0  UNGATED=  0
 hdmi_rx_term         parts= 10  structured= 10  free= 0  UNGATED=  0
 hdmi_tx              parts= 12  structured=  9  free= 0  UNGATED=  3
@@ -243,6 +243,20 @@ lcd                  parts= 21  structured= 17  free= 0  UNGATED=  4
     UNGATED TP1    -> TP15001  +5V_LCD                nets: +5V_LCD
     UNGATED TP2    -> TP15002  LCD_CTP_SDA            nets: LCD_CTP_SDA
     UNGATED TP3    -> TP15003  LCD_CTP_SCL            nets: LCD_CTP_SCL
+lcd_shifters         parts= 13  structured=  0  free= 0  UNGATED= 13  (no contract)
+    UNGATED C1     -> C37001   100n                   nets: +1V8, GND
+    UNGATED C2     -> C37002   100n                   nets: +1V8, GND
+    UNGATED C3     -> C37003   100n                   nets: +1V8, GND
+    UNGATED C4     -> C37004   100n                   nets: +1V8, GND
+    UNGATED C5     -> C37005   100n                   nets: +3V3_LCD, GND
+    UNGATED C6     -> C37006   100n                   nets: +3V3_LCD, GND
+    UNGATED C7     -> C37007   100n                   nets: +3V3_LCD, GND
+    UNGATED C8     -> C37008   100n                   nets: +3V3_LCD, GND
+    UNGATED R1     -> R37001   100k                   nets: GND, LCD_DISP
+    UNGATED U1     -> U37001   SN74AXC8T245PWR        nets: +1V8, +3V3_LCD, GND, LCD_R0, LCD_R0_3V3, LCD_R1 (+13 more)
+    UNGATED U2     -> U37002   SN74AXC8T245PWR        nets: +1V8, +3V3_LCD, GND, LCD_G0, LCD_G0_3V3, LCD_G1 (+13 more)
+    UNGATED U3     -> U37003   SN74AXC8T245PWR        nets: +1V8, +3V3_LCD, GND, LCD_B0, LCD_B0_3V3, LCD_B1 (+13 more)
+    UNGATED U4     -> U37004   SN74AXC8T245PWR        nets: +1V8, +3V3_LCD, GND, LCD_BL_PWM, LCD_BL_PWM_3V3, LCD_DE (+9 more)
 mechanical           parts=  4  structured=  0  free= 0  UNGATED=  4  (no contract)
     UNGATED H1     -> H34001   MountingHole_M3        nets: GND
     UNGATED H2     -> H34002   MountingHole_M3        nets: GND
@@ -253,7 +267,7 @@ microsd              parts= 17  structured= 13  free= 0  UNGATED=  4
     UNGATED R7     -> R16007   330R                   nets: GND, LED_SD_PWR_K
     UNGATED TP1    -> TP16001  SDIO_CMD               nets: SDIO_CMD
     UNGATED TP2    -> TP16002  SDIO_CLK               nets: SDIO_CLK
-pd_input             parts= 16  structured= 11  free= 0  UNGATED=  5
+pd_input             parts= 17  structured= 12  free= 0  UNGATED=  5
     UNGATED C4     -> C17004   100n                   nets: +3V3_SC, GND
     UNGATED D2     -> D17002   green                  nets: +VIN, LED_VBUS_OUT_K
     UNGATED R7     -> R17007   10k                    nets: GND, LED_VBUS_OUT_K
@@ -311,7 +325,7 @@ som_j1               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contra
 som_j2               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
     UNGATED J2     -> J25002   DF40C-100DP-0.4V(51)   nets: +3V3, DBG_UART_RXD, DBG_UART_TXD, FAN_PWM, FAN_TACH, GND (+68 more)
 som_j3               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
-    UNGATED J3     -> J26003   DF40C-100DP-0.4V(51)   nets: +2V5_VADJ, +3V3, CAM_CLK_N, CAM_CLK_P, CAM_D0_N, CAM_D0_P (+71 more)
+    UNGATED J3     -> J26003   DF40C-100DP-0.4V(51)   nets: +1V8, CAM_CLK_N, CAM_CLK_P, CAM_D0_N, CAM_D0_P, CAM_D1_N (+70 more)
 uart_bridge          parts= 16  structured=  8  free= 0  UNGATED=  8
     UNGATED D1     -> D27001   green                  nets: LED_USB_VBUS_K, USB_UART_VBUS
     UNGATED D2     -> D27002   green                  nets: +3V3, LED_UART_TX_K

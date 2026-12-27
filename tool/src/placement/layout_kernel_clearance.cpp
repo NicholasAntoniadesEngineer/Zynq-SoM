@@ -1,7 +1,45 @@
 #include "layout_kernel_internal.hpp"
 
 namespace schgen::layout {
+namespace detail {
+bool variant_is_true_2d_bga(const Variant& variant);
+}
 namespace {
+
+constexpr NamedConstant bga_opposite_shadow_margin_nm{"bga_opposite_shadow_margin_nm", 240000, "nm", "physical",
+    "radial via-shadow margin grown around a fine-pitch array or mezzanine pad hull blocking opposite-face multi-pin components"};
+constexpr NamedConstant bga_shadow_multipin_min{"bga_shadow_multipin_min", 8, "pins", "policy",
+    "minimum pad count for an opposite-face component blocked from overlapping a fine-pitch array via shadow while permitting two-pin passives"};
+constexpr NamedConstant bga_shadow_mezzanine_min_pads{"bga_shadow_mezzanine_min_pads", 32, "pads", "physical",
+    "minimum pad count identifying a fixed module mezzanine connector whose opposite-face escape shadow blocks multi-pin components"};
+[[maybe_unused]] constexpr std::array layout_kernel_clearance_registry{
+    bga_opposite_shadow_margin_nm, bga_shadow_multipin_min, bga_shadow_mezzanine_min_pads};
+
+bool via_shadow_conflict(const Problem& problem, std::size_t first, const KernelDetail::Shape& first_shape,
+                         Face first_face, std::size_t second, const KernelDetail::Shape& second_shape,
+                         Face second_face) {
+    const Part& above = problem.parts[first];
+    const Part& below = problem.parts[second];
+    if ((above.fixed && below.fixed) || !first_shape.pads || !second_shape.pads) return false;
+    const Nm margin = static_cast<Nm>(bga_opposite_shadow_margin_nm.value);
+    if (!overlaps(grown(*first_shape.pads, margin), *second_shape.pads)) return false;
+    const Variant& first_var = problem.footprints[above.footprint].on(first_face);
+    const Variant& second_var = problem.footprints[below.footprint].on(second_face);
+    const std::size_t min_multi = static_cast<std::size_t>(bga_shadow_multipin_min.value);
+    const bool first_multi = first_var.pads.size() >= min_multi &&
+                             above.part_class != PartClass::mounting_hole &&
+                             above.part_class != PartClass::fiducial;
+    const bool second_multi = second_var.pads.size() >= min_multi &&
+                              below.part_class != PartClass::mounting_hole &&
+                              below.part_class != PartClass::fiducial;
+    if (!first_multi || !second_multi) return false;
+    const std::size_t min_conn = static_cast<std::size_t>(bga_shadow_mezzanine_min_pads.value);
+    const bool first_caster = (above.fixed && above.module && first_var.pads.size() >= min_conn) ||
+                              detail::variant_is_true_2d_bga(first_var);
+    const bool second_caster = (below.fixed && below.module && second_var.pads.size() >= min_conn) ||
+                               detail::variant_is_true_2d_bga(second_var);
+    return first_caster || second_caster;
+}
 
 bool obstacle_blocks_shape(const KernelDetail::Shape& shape, Face face, const Obstacle& obstacle, Nm need) {
     if (detail::aabb_apart(shape.lane, obstacle.box, need + 1) || gap_at_least(shape.lane, obstacle.box, need + 1))
@@ -100,45 +138,44 @@ bool self_plane_breach(const Problem& problem, const Board& board, const Part& i
 }
 
 bool Kernel::copper_clear(const Shape& shape, Face face) const {
-    if (!has_obstacles_) return true;
+    if (!index_->has_obstacles) return true;
     const Nm need = problem_.rules.copper_clearance;
-    if (detail::aabb_apart(shape.lane, obstacles_bound_, need + 1) ||
-        gap_at_least(shape.lane, obstacles_bound_, need + 1))
+    if (detail::aabb_apart(shape.lane, index_->obstacles_bound, need + 1) ||
+        gap_at_least(shape.lane, index_->obstacles_bound, need + 1))
         return true;
+    const Obstacle* obstacles = problem_.obstacles.data();
+    if (!index_->obstacle_csr_ready) {
+        for (std::size_t index = 0; index < problem_.obstacles.size(); ++index)
+            if (obstacle_blocks_shape(shape, face, obstacles[index], need)) return false;
+        return true;
+    }
+    const Box reach = grown(shape.lane, std::max<Nm>(0, need));
+    const Nm c0 = std::max(index_->obstacle_col0, detail::cell_of(reach.x0));
+    const Nm c1 = std::min(index_->obstacle_col0 + index_->obstacle_cols - 1, detail::cell_of(reach.x1));
+    const Nm r0 = std::max(index_->obstacle_row0, detail::cell_of(reach.y0));
+    const Nm r1 = std::min(index_->obstacle_row0 + index_->obstacle_rows - 1, detail::cell_of(reach.y1));
+    if (c0 > c1 || r0 > r1) return true;
     if (++obstacle_epoch_ == 0) {
         std::fill(seen_obstacle_.begin(), seen_obstacle_.end(), 0);
         obstacle_epoch_ = 1;
     }
     const std::uint32_t mark = obstacle_epoch_;
     std::uint32_t* seen = seen_obstacle_.data();
-    const Obstacle* obstacles = problem_.obstacles.data();
-    const Box reach = grown(shape.lane, std::max<Nm>(0, need));
-    const Nm c0 = detail::cell_of(reach.x0), c1 = detail::cell_of(reach.x1);
-    const Nm r0 = detail::cell_of(reach.y0), r1 = detail::cell_of(reach.y1);
-    if (c0 >= flat_col0_ && c1 < flat_col0_ + flat_cols_ && r0 >= flat_row0_ && r1 < flat_row0_ + flat_rows_) {
-        const auto* flat = obstacle_flat_cells_.data();
-        const Nm row_span = r1 - r0 + 1;
-        for (Nm column = c0; column <= c1; ++column) {
-            const auto* col_cells = flat + static_cast<std::size_t>((column - flat_col0_) * flat_rows_ + (r0 - flat_row0_));
-            for (Nm offset = 0; offset < row_span; ++offset)
-                for (const std::size_t index : col_cells[offset]) {
-                    if (seen[index] == mark) continue;
-                    seen[index] = mark;
-                    if (obstacle_blocks_shape(shape, face, obstacles[index], need)) return false;
-                }
-        }
-        return true;
-    }
-    for (Nm column = c0; column <= c1; ++column)
+    const std::uint32_t* offsets = index_->obstacle_offsets.data();
+    const std::uint32_t* indices = index_->obstacle_indices.data();
+    const Nm rows = index_->obstacle_rows;
+    for (Nm column = c0; column <= c1; ++column) {
+        const std::size_t col_base = static_cast<std::size_t>((column - index_->obstacle_col0) * rows);
         for (Nm row = r0; row <= r1; ++row) {
-            const std::vector<std::size_t>* bucket = find_obstacle_bucket(column, row);
-            if (!bucket) continue;
-            for (const std::size_t index : *bucket) {
+            const std::size_t cell = col_base + static_cast<std::size_t>(row - index_->obstacle_row0);
+            for (std::uint32_t pos = offsets[cell], end = offsets[cell + 1]; pos < end; ++pos) {
+                const std::size_t index = indices[pos];
                 if (seen[index] == mark) continue;
                 seen[index] = mark;
                 if (obstacle_blocks_shape(shape, face, obstacles[index], need)) return false;
             }
         }
+    }
     return true;
 }
 
@@ -409,6 +446,8 @@ std::optional<Breach> KernelDetail::opposite_face_breach(const Kernel& kernel, s
             (above.part_class == PartClass::capacitor &&
              boxes_overlap_courts(second_shape.hot_power_pads, first_shape)))
             return Breach::overlap;
+        if (via_shadow_conflict(kernel.problem(), first, first_shape, first_face, second, second_shape, second_face))
+            return Breach::overlap;
     }
     if (boxes_overlap_courts(first_shape.holes, second_shape) ||
         boxes_overlap_courts(second_shape.holes, first_shape))
@@ -437,9 +476,11 @@ std::optional<Breach> KernelDetail::same_face_breach(const Kernel& kernel, std::
         (!kernel.exits_clear(first_shape, second_shape, true, true) ||
          !kernel.exits_clear(second_shape, first_shape, true, true)))
         return Breach::exit;
-    const Nm spacing = kernel.spacing_needed(first, second);
-    if (spacing > 0 && !courts_apart_bounded(first_shape, second_shape, spacing))
-        return Breach::spacing;
+    if (kernel.index_->has_spacing) {
+        const Nm spacing = kernel.spacing_needed(first, second);
+        if (spacing > 0 && !courts_apart_bounded(first_shape, second_shape, spacing))
+            return Breach::spacing;
+    }
     if (const auto emi = emi_and_standoff_breach(kernel, first, first_shape, second, second_shape, true)) return emi;
     if (a.fanout_subject && kernel.crowds(b, a) && !gap_at_least(first_shape.body, second_shape.body, a.fanout_need) &&
         detail::beside_escape(first_shape.escape, first_shape.body, second_shape.body, guard))
@@ -457,7 +498,7 @@ std::optional<Breach> Kernel::self_breach(std::size_t part, const Shape& shape, 
     if (!item.fixed && !copper_clear(shape, pose.face)) return Breach::copper;
     for (std::size_t reserve = 0; reserve < reserve_boxes_.size(); ++reserve) {
         if (overlaps(shape.bound, reserve_boxes_[reserve]) &&
-            detail::reserve_blocks_part(problem_, *field_state_, index_->tap_rules[part], reserve, part, pose.face,
+            detail::reserve_blocks_part(problem_, *field_state_, index_->reserve_guest, reserve, part, pose.face,
                                         !shape.holes.empty()))
             return Breach::reserved;
     }

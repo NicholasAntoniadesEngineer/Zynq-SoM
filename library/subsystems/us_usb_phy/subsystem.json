@@ -1,0 +1,598 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_usb_phy",
+  "title": "USB 2.0 HS PHY | USB3320C-EZK-TR (ULPI) & 24 MHz crystal",
+  "interface": [
+    "+3V3_SOM",
+    "+1V8",
+    "GND",
+    "ULPI_CLK",
+    "ULPI_NXT",
+    "ULPI_D0",
+    "ULPI_D1",
+    "ULPI_D2",
+    "ULPI_D3",
+    "ULPI_D4",
+    "ULPI_D5",
+    "ULPI_D6",
+    "ULPI_D7",
+    "USB_RST_N",
+    "ULPI_STP",
+    "ULPI_DIR",
+    "USB_D-",
+    "USB_D+",
+    "VBUS_OUT_EN",
+    "USB_ID",
+    "+USB_VBUS"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "USB3320C-EZK-TR"
+    },
+    {
+      "ref": "Y1",
+      "part": "X201624MOB4SI",
+      "value": "24MHz"
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C11702"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "8.06k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25923"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "value": "2.2u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C12530"
+      }
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "2.2u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C12530"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C9",
+      "symbol": "Device:C",
+      "value": "12p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C1547"
+      }
+    },
+    {
+      "ref": "C10",
+      "symbol": "Device:C",
+      "value": "12p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C1547"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "1u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C52923"
+      }
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+3V3_SOM",
+      "pins": [
+        "U1.21",
+        "C3.1",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "U1.11",
+        "U1.32",
+        "R4.1",
+        "C8.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.8",
+        "U1.14",
+        "U1.33",
+        "Y1.2",
+        "Y1.4",
+        "R2.2",
+        "R3.2",
+        "C1.2",
+        "C3.2",
+        "C4.2",
+        "C6.2",
+        "C8.2",
+        "C9.2",
+        "C10.2",
+        "C2.2",
+        "C5.2",
+        "C7.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "ULPI_CLK",
+      "pins": [
+        "U1.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_NXT",
+      "pins": [
+        "U1.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D0",
+      "pins": [
+        "U1.3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D1",
+      "pins": [
+        "U1.4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D2",
+      "pins": [
+        "U1.5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D3",
+      "pins": [
+        "U1.6"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D4",
+      "pins": [
+        "U1.7"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D5",
+      "pins": [
+        "U1.9"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D6",
+      "pins": [
+        "U1.10"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_D7",
+      "pins": [
+        "U1.13"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "USB_RST_N",
+      "pins": [
+        "U1.27",
+        "R3.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_STP",
+      "pins": [
+        "U1.29",
+        "R4.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ULPI_DIR",
+      "pins": [
+        "U1.31"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "USB_D-",
+      "pins": [
+        "U1.19"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "USB_D+",
+      "pins": [
+        "U1.18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "VBUS_OUT_EN",
+      "pins": [
+        "U1.17"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "USB_ID",
+      "pins": [
+        "U1.23"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+USB_VBUS",
+      "pins": [
+        "R1.1"
+      ]
+    },
+    {
+      "name": "USB_VDD33",
+      "pins": [
+        "U1.20",
+        "C4.1",
+        "C5.1"
+      ]
+    },
+    {
+      "name": "USB_VDD18",
+      "pins": [
+        "U1.28",
+        "U1.30",
+        "C6.1",
+        "C7.1"
+      ]
+    },
+    {
+      "name": "USB_VBUS_SENSE",
+      "pins": [
+        "U1.22",
+        "R1.2",
+        "C1.1"
+      ]
+    },
+    {
+      "name": "USB_RBIAS",
+      "pins": [
+        "U1.24",
+        "R2.1"
+      ]
+    },
+    {
+      "name": "USB_24M_XO",
+      "pins": [
+        "U1.25",
+        "Y1.3",
+        "C10.1"
+      ]
+    },
+    {
+      "name": "USB_24M_XI",
+      "pins": [
+        "U1.26",
+        "Y1.1",
+        "C9.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "U1.12",
+    "U1.15",
+    "U1.16"
+  ],
+  "ports": [
+    {
+      "net": "ULPI_CLK",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_NXT",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_D0",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_D1",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_D2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_D3",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_D4",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_D5",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_D6",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_D7",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "USB_RST_N",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_STP",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "ULPI_DIR",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_zynq_ps_mio"
+    },
+    {
+      "net": "USB_D+",
+      "kind": "usb_hs_pair",
+      "pair_with": "USB_D-",
+      "impedance": 90,
+      "expect": "som_j1"
+    },
+    {
+      "net": "VBUS_OUT_EN",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    },
+    {
+      "net": "USB_ID",
+      "kind": "single",
+      "level_v": 3.3,
+      "expect": "som_j1"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+3V3_SOM",
+      "amps": 0.035,
+      "note": "USB3320C-EZK-TR ULPI PHY VBAT"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.02,
+      "note": "USB3320C ULPI VDDIO"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "+USB_VBUS",
+      "reason": "Carrier USB VBUS entering via DF40C J1; directly accessible on carrier board"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "VBUS_OUT_EN",
+      "reason": "USB VBUS enable routed to DF40C J1; directly accessible on carrier board"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "R1",
+      "role": "limit",
+      "pin": "U1.22"
+    },
+    {
+      "part": "R2",
+      "role": "set",
+      "pin": "U1.24"
+    },
+    {
+      "part": "R3",
+      "role": "pull",
+      "pin": "U1.27"
+    },
+    {
+      "part": "R4",
+      "role": "pull",
+      "pin": "U1.29"
+    },
+    {
+      "part": "C1",
+      "role": "filter",
+      "pin": "U1.22"
+    },
+    {
+      "part": "C3",
+      "role": "bypass",
+      "pin": "U1.21"
+    },
+    {
+      "part": "C4",
+      "role": "reservoir",
+      "pin": "U1.20"
+    },
+    {
+      "part": "C6",
+      "role": "reservoir",
+      "pin": "U1.28"
+    },
+    {
+      "part": "C8",
+      "role": "bypass",
+      "pin": "U1.32"
+    },
+    {
+      "part": "C9",
+      "role": "timing",
+      "pin": "Y1.1"
+    },
+    {
+      "part": "C10",
+      "role": "timing",
+      "pin": "Y1.3"
+    },
+    {
+      "part": "C2",
+      "role": "bypass",
+      "pin": "U1.21"
+    },
+    {
+      "part": "C5",
+      "role": "bypass",
+      "pin": "U1.20"
+    },
+    {
+      "part": "C7",
+      "role": "bypass",
+      "pin": "U1.28"
+    }
+  ],
+  "free": []
+}

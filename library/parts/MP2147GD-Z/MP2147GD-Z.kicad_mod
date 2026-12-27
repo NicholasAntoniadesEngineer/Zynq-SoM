@@ -1,0 +1,385 @@
+(footprint
+	"MP2147GD-Z"
+	(version 20260206)
+	(generator "schgen_part_gen")
+	(generator_version "1.0")
+	(layer "F.Cu")
+	(descr
+		"QFN-12_L3.0-W2.0-P0.50_DIO6145QN12 — MP2147GD-Z (QFN-12_L3.0-W2.0-P0.50_DIO6145QN12) (EasyEDA/LCSC C113622, faithful conversion)"
+	)
+	(tags "DC-DC Converters")
+	(attr smd)
+	(property
+		"Reference"
+		"REF**"
+		(at 0 -3.35 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Value"
+		"MP2147GD-Z"
+		(at 0 3.35 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Datasheet"
+		"https://www.lcsc.com/datasheet/C113622.pdf"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Description"
+		"MP2147GD-Z (QFN-12_L3.0-W2.0-P0.50_DIO6145QN12)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"LCSC"
+		"C113622"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text
+		user
+		"${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_line
+		(start 1 1.5)
+		(end 1 -1.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start 1 -1.5)
+		(end -1 -1.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -1 -1.5)
+		(end -1 1.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -1 1.5)
+		(end 1 1.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -1.55 -2.05)
+		(end 1.55 -2.05)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 1.55 -2.05)
+		(end 1.55 2.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 1.55 2.06)
+		(end -1.55 2.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -1.55 2.06)
+		(end -1.55 -2.05)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(pad
+		"1"
+		smd
+		rect
+		(at -0.95 -0.5)
+		(size 0.699999 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"2"
+		smd
+		rect
+		(at -0.95 0.0001)
+		(size 0.699999 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"3"
+		smd
+		rect
+		(at -0.95 0.5)
+		(size 0.699999 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"7"
+		smd
+		rect
+		(at 0.95 0.5)
+		(size 0.699999 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"8"
+		smd
+		rect
+		(at 0.95 0.0001)
+		(size 0.699999 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"9"
+		smd
+		rect
+		(at 0.95 -0.5)
+		(size 0.699999 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"4"
+		smd
+		rect
+		(at -0.4999 1.3501 90)
+		(size 0.899998 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"5"
+		smd
+		rect
+		(at 0 1.3501 90)
+		(size 0.899998 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"6"
+		smd
+		rect
+		(at 0.4999 1.3501 90)
+		(size 0.899998 0.250012)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"13"
+		smd
+		rect
+		(at 0.05 0)
+		(size 0.7 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"12"
+		smd
+		custom
+		(at 0 -1.3499)
+		(size 0.1 0.1)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(options
+			(clearance outline)
+			(anchor rect)
+		)
+		(primitives
+			(gr_poly
+				(pts
+					(xy -0.375 0.0499)
+					(xy -0.375 -0.4501)
+					(xy -0.375 -0.4501)
+					(xy -0.625 -0.4501)
+					(xy -0.625 -0.4501)
+					(xy -0.625 0.0499)
+					(xy -0.625 0.0499)
+					(xy -0.65 0.0499)
+					(xy -0.65 0.0499)
+					(xy -0.65 0.4499)
+					(xy -0.65 0.4499)
+					(xy 0.65 0.4499)
+					(xy 0.65 0.4499)
+					(xy 0.65 0.0499)
+					(xy 0.65 0.0499)
+					(xy 0.625 0.0499)
+					(xy 0.625 0.0499)
+					(xy 0.625 -0.4501)
+					(xy 0.625 -0.4501)
+					(xy 0.375 -0.4501)
+					(xy 0.375 -0.4501)
+					(xy 0.375 0.0499)
+					(xy 0.375 0.0499)
+					(xy 0.125 0.0499)
+					(xy 0.125 0.0499)
+					(xy 0.125 -0.4501)
+					(xy 0.125 -0.4501)
+					(xy -0.125 -0.4501)
+					(xy -0.125 -0.4501)
+					(xy -0.125 0.0499)
+					(xy -0.125 0.0499)
+					(xy -0.375 0.0499)
+				)
+				(width 0)
+				(fill yes)
+			)
+		)
+	)
+	(fp_line
+		(start -1.05 -0.86)
+		(end -1.05 -1.55)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.88 -1.55)
+		(end -1.05 -1.55)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.05 0.86)
+		(end -1.05 1.55)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.88 1.55)
+		(end -1.05 1.55)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.05 -0.86)
+		(end 1.05 -1.55)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 0.88 -1.55)
+		(end 1.05 -1.55)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.05 0.86)
+		(end 1.05 1.55)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 0.88 1.55)
+		(end 1.05 1.55)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_circle
+		(center -1.38 -1.05)
+		(end -1.305 -1.05)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill none)
+		(layer "F.SilkS")
+	)
+	(model
+		"${KIPRJMOD}/../parts/MP2147GD-Z/MP2147GD-Z.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

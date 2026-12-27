@@ -116,6 +116,7 @@ public:
     bool empty() const { return entries_.empty(); }
     std::size_t size() const { return entries_.size(); }
     void clear() { entries_.clear(); }
+    const Entries& entries() const { return entries_; }
 private:
     Entries entries_;
 };
@@ -210,40 +211,50 @@ struct Occupancy {
 class SpatialBoxIndex {
 public:
     void invalidate();
+    void rollback(const SchematicPlacement& pl);
+    void rollback_trusted(const SchematicPlacement& pl);
     bool spot_free(const SchematicPlacement& pl, const Box4& b, double pad);
 
 private:
     struct PlanMark {
         std::string net;
-        std::size_t paths = 0;
-        bool has_last = false;
-        Point last_pt{};
+        std::vector<std::size_t> path_segs;
+        std::vector<std::optional<Point>> path_last;
+    };
+    struct SegOwner {
+        std::size_t plan_idx = 0;
+        std::size_t path_idx = 0;
     };
 
     static int cell_of(double value);
     static std::uint64_t pack_key(int gx, int gy);
-    void insert_box(std::unordered_map<std::uint64_t, std::vector<std::size_t>>& buckets,
-                    std::vector<Box4>& storage, const Box4& box);
-    bool needs_rebuild(const SchematicPlacement& pl) const;
+    static void insert_box(std::unordered_map<std::uint64_t, std::vector<std::size_t>>& buckets,
+                           std::vector<Box4>& storage, const Box4& box);
+    static void pop_box(std::unordered_map<std::uint64_t, std::vector<std::size_t>>& buckets,
+                        std::vector<Box4>& storage);
+    static bool query_buckets(const std::unordered_map<std::uint64_t, std::vector<std::size_t>>& buckets,
+                              const std::vector<Box4>& storage, const Box4& bx, double pad);
+    bool rollback_boxes_and_ncs(const SchematicPlacement& pl);
+    bool rollback_plans(const SchematicPlacement& pl);
     void sync(const SchematicPlacement& pl);
 
-    std::vector<Box4> padded_boxes_;
+    std::vector<Box4> box_boxes_;
+    std::vector<Box4> nc_boxes_;
     std::vector<Box4> seg_boxes_;
-    std::unordered_map<std::uint64_t, std::vector<std::size_t>> padded_buckets_;
+    std::vector<SegOwner> seg_owners_;
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> box_buckets_;
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> nc_buckets_;
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> seg_buckets_;
-    std::size_t box_count_ = 0;
-    std::size_t nc_count_ = 0;
-    Box4 first_box_{};
-    Box4 last_box_{};
-    Point last_nc_{};
+    std::vector<Point> nc_pts_;
     std::vector<PlanMark> plan_marks_;
 };
 
 VisualBox body_box_page(const SymbolDef&, double ax, double ay, int rotation,
-                        const std::string& kind, const std::string& owner);
+                        const std::string& kind, const std::string& owner, int unit = 1);
 Point value_anchor(const SymbolDef&, double ax, double ay, int rotation);
 std::vector<VisualBox> pin_text_boxes(const SymbolDef&, const SchematicPlacedPart&);
-const SymbolPin& pin(const SymbolDef&, const std::string& number);
+const SymbolPin& pin(const SymbolDef&, const std::string& number, int unit = 1);
+std::set<std::string> unit_pin_numbers(const SymbolDef&, int unit);
 std::string side_of_rotation(int rotation);
 std::pair<double, double> text_wh(const std::string& text);
 Box4 centered_box(const std::string& text, double x, double y, bool vertical = false);
@@ -458,8 +469,8 @@ public:
     Checkpoint _checkpoint() const;
     void _rollback(const Checkpoint&);
     Occupancy _occupancy(const PlacementMark& upto, bool guard_pins);
-    std::optional<std::string> _fault_since(const PlacementMark& since, const Occupancy& base);
-    std::optional<std::string> _fault_since(const PlacementMark& since);
+    bool _fault_since(const PlacementMark& since, const Occupancy& base);
+    bool _fault_since(const PlacementMark& since);
     std::vector<Point> _net_points(const std::string& net);
     std::string _graft_tag(const std::string& net, const std::string& ref) const;
     void _graft_end(const std::string& net, const std::string& ref, Point at, Point outward);

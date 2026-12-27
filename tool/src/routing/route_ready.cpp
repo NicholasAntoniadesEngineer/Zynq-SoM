@@ -3,10 +3,12 @@
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_bridge.hpp"
 #include "schgen/route_checkpoint.hpp"
+#include "schgen/route_global.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/sexpr.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -21,9 +23,55 @@
 #include <sstream>
 #include <string_view>
 #include <thread>
+#include <unordered_set>
 
 namespace schgen::route {
+
+namespace run_detail {
+void set_pair_replay_mode(bool allow_replay, bool record_cache);
+std::size_t last_pair_replay_hits();
+std::vector<std::string> last_pair_replay_nets();
+}
+
 namespace {
+
+constexpr NamedConstant global_multilayer_sig_min{"global_multilayer_sig_min", 4, "layers", "policy",
+    "minimum signal layer count above which global planning lowers its layer-change via cost multiplier to utilize inner layers"};
+constexpr NamedConstant global_multilayer_via_ratio{"global_multilayer_via_ratio", 1.5, "ratio", "policy",
+    "via cost multiplier used by the global planner on multilayer boards with at least global_multilayer_sig_min signal layers"};
+[[maybe_unused]] constexpr std::array route_ready_local_registry{global_multilayer_sig_min, global_multilayer_via_ratio};
+
+double global_via_ratio_for(const Board& board) {
+    std::size_t sig_layers = 0;
+    for (const Layer& layer : board.rules.layers)
+        if (layer.kind == LayerKind::signal) ++sig_layers;
+    return sig_layers >= static_cast<std::size_t>(global_multilayer_sig_min.value)
+               ? global_multilayer_via_ratio.value
+               : constants::global_via_ratio.value;
+}
+
+struct PairReplayScope {
+    PairReplayScope(bool allow_replay, bool record_cache) { run_detail::set_pair_replay_mode(allow_replay, record_cache); }
+    ~PairReplayScope() { run_detail::set_pair_replay_mode(false, false); }
+    PairReplayScope(const PairReplayScope&) = delete;
+    PairReplayScope& operator=(const PairReplayScope&) = delete;
+};
+
+bool needs_clean_pairs_fallback(const Readiness& ready, std::size_t replay_hits,
+                                const std::vector<std::string>& replay_nets) {
+    if (replay_hits == 0 || ready.ready() || replay_nets.empty()) return false;
+    static constexpr std::string_view marker = " of the router on ";
+    const std::unordered_set<std::string> net_set(replay_nets.begin(), replay_nets.end());
+    for (const ShutPad& shut : ready.shut) {
+        if (shut.planned) continue;
+        for (const std::string& blocker : shut.blockers) {
+            const std::size_t pos = blocker.find(marker);
+            if (pos == std::string::npos) continue;
+            if (net_set.count(blocker.substr(pos + marker.size())) != 0) return true;
+        }
+    }
+    return false;
+}
 
 Point middle_of(const Item& item) {
     const Box bound = item.shape.bound();
@@ -291,6 +339,109 @@ struct CapturedPairsState {
     RouteCheckpoint ckpt;
 };
 
+bool checkpoint_state_whole(const World& world, const JoinJob& job, const CheckpointState& cs) {
+    if (job.plane) return std::all_of(cs.done.begin(), cs.done.end(), [](char d) { return d != 0; });
+    if (cs.paths.empty() || job.terminals.empty()) return false;
+    std::vector<std::size_t> queue = job.terminals.front();
+    std::unordered_set<std::size_t> seen(queue.begin(), queue.end());
+    for (std::size_t next = 0; next < queue.size(); ++next) {
+        world.each_meeting(world.item(queue[next]), [&](std::size_t id) {
+            const Item& other = world.item(id);
+            if (other.net != job.net || other.sense || !seen.insert(id).second) return;
+            queue.push_back(id);
+        });
+    }
+    return std::all_of(job.terminals.begin(), job.terminals.end(),
+                       [&](const std::vector<std::size_t>& term) { return !term.empty() && seen.count(term.front()) != 0; });
+}
+
+std::vector<GlobalNet> build_deferred_global_nets(const World& world, const RouteCheckpoint& ckpt) {
+    const Board& board = world.board();
+    std::map<std::string, std::size_t> pads_named;
+    for (const Item& item : board.fixed)
+        if (item.kind == ItemKind::pad) ++pads_named[item.owner];
+    std::map<int, JoinJob> jobs_by_net;
+    for (JoinJob& job : join_jobs(world)) jobs_by_net.emplace(job.net, std::move(job));
+    std::vector<GlobalNet> planned;
+    for (const CheckpointState& cs : ckpt.states) {
+        const auto jit = jobs_by_net.find(cs.net);
+        if (jit == jobs_by_net.end()) continue;
+        const JoinJob& job = jit->second;
+        if (cs.coupled || (cs.resumed && checkpoint_state_whole(world, job, cs))) continue;
+        const Net& net_info = board.nets[static_cast<std::size_t>(job.net)];
+        const NetClass& nc = board.rules.classes[net_info.net_class];
+        double peak_amps = 0.0;
+        for (const std::vector<std::size_t>& term_items : job.terminals) {
+            double amps = 0.0;
+            for (const std::size_t id : term_items) {
+                const auto stated_it = board.pin_current.find(board.fixed[id].owner);
+                if (stated_it != board.pin_current.end() && board.taps.count(board.fixed[id].owner) == 0)
+                    amps += stated_it->second / static_cast<double>(std::max<std::size_t>(1, pads_named[board.fixed[id].owner]));
+            }
+            peak_amps = std::max(peak_amps, std::abs(amps));
+        }
+        const Nm outer_w = peak_amps > 0 ? width_for(peak_amps, board.rules.layers.front().copper, false) : 0;
+        const std::size_t need_vias = peak_amps > 0 ? vias_for(peak_amps, board.rules.vias[nc.via].drill) : 1;
+        GlobalNet entry{job.net, job.plane, {}, std::max(nc.track, outer_w), nc.clearance, need_vias, net_info.bound};
+        for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
+            const std::vector<std::size_t>& stub = terminal < cs.stubs.size() ? cs.stubs[terminal] : std::vector<std::size_t>{};
+            const Point centre = stub.empty() ? middle_of(board.fixed[job.terminals[terminal].front()]) : middle_of(world.item(stub.back()));
+            GlobalPin pin{centre, board.rules.layers.size(), 0};
+            for (const std::vector<std::size_t>* ids : {&job.terminals[terminal], &stub})
+                for (const std::size_t id : *ids) {
+                    pin.first = std::min(pin.first, world.item(id).first);
+                    pin.last = std::max(pin.last, world.item(id).last);
+                }
+            entry.pins.push_back(pin);
+        }
+        for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
+            for (const std::size_t id : job.terminals[terminal]) {
+                const auto tap = board.taps.find(board.fixed[id].owner);
+                if (tap == board.taps.end()) continue;
+                if (std::any_of(job.terminals[terminal].begin(), job.terminals[terminal].end(),
+                                [&](std::size_t other) { return board.fixed[other].owner == tap->second; }))
+                    continue;
+                for (std::size_t other = 0; other < board.fixed.size(); ++other) {
+                    if (board.fixed[other].kind != ItemKind::pad || board.fixed[other].owner != tap->second ||
+                        board.fixed[other].net != job.net)
+                        continue;
+                    planned.push_back({job.net, false, {entry.pins[terminal], {middle_of(world.item(other)), world.item(other).first, world.item(other).last}},
+                                       board.rules.least_track, nc.clearance, 1, false});
+                }
+            }
+        }
+        planned.push_back(std::move(entry));
+    }
+    return planned;
+}
+
+void attach_deferred_global_plan(const World& world, const RunSetup& setup, const BoardTextIdentity& identity,
+                                 CapturedPairsState& captured, Readiness& ready) {
+    if (captured.ckpt.has_global || setup.drops_alone) return;
+    const auto started = std::chrono::steady_clock::now();
+    const std::vector<GlobalNet> planned = build_deferred_global_nets(world, captured.ckpt);
+    const Nm global_via = static_cast<Nm>(std::llround(static_cast<double>(setup.search.via) * global_via_ratio_for(world.board())));
+    GlobalPlan global = plan_global(world, planned, global_via);
+    const double global_seconds = seconds_since(started);
+    captured.ckpt.has_global = true;
+    captured.ckpt.global_guide = global.guide;
+    captured.ckpt.global_report = global.report;
+    captured.ckpt.report.global = global.report.text;
+    captured.ckpt.report.global_overuse = global.report.overuse.empty() ? 0 : global.report.overuse[global.report.kept - 1];
+    captured.ckpt.report.crowded_cells = global.report.crowded;
+    captured.ckpt.report.parts.push_back({"global plan", global_seconds, 0});
+    ready.overuse = captured.ckpt.report.global_overuse;
+    ready.crowded = captured.ckpt.report.crowded_cells;
+    save_route_checkpoint(captured.ckpt_key, captured.ckpt);
+    tag_memory_route_checkpoint_board(captured.ckpt_key, identity.size, identity.hash);
+    if (setup.progress) {
+        std::ostringstream msg;
+        msg << std::fixed << std::setprecision(1) << "deferred global plan done (" << global_seconds
+            << "s, overuse=" << ready.overuse << ")";
+        setup.progress(msg.str());
+    }
+}
+
 CapturedPairsState run_captured_pairs_stage(const Board& board, const RunSetup& setup, const ReadyOptions& options,
                                             const BoardTextIdentity& identity, Readiness& ready) {
     Board route_board = board;
@@ -372,8 +523,9 @@ void record_ways_result(Ways&& ways, double elapsed_seconds, Readiness& ready) {
     ready.ways_seconds = elapsed_seconds;
 }
 
-void run_standard_ready_stages(const Board& board, const World& planned, const RunSetup& setup,
-                               const ReadyOptions& options, Readiness& ready) {
+void run_standard_ready_pass(const Board& board, const World& planned, const RunSetup& setup,
+                             const ReadyOptions& options, bool allow_replay, Readiness& ready,
+                             std::size_t& replay_hits, std::vector<std::string>& replay_nets) {
     World world(board);
     std::vector<int> coupled_nets;
     std::vector<Lane> lanes;
@@ -398,7 +550,13 @@ void run_standard_ready_stages(const Board& board, const World& planned, const R
         RunSetup pairs = setup;
         pairs.pairs_only = true;
         const auto paired = std::chrono::steady_clock::now();
-        const RunReport run = route_all(world, pairs);
+        RunReport run;
+        {
+            const PairReplayScope scope(allow_replay, true);
+            run = route_all(world, pairs);
+            replay_hits = run_detail::last_pair_replay_hits();
+            replay_nets = run_detail::last_pair_replay_nets();
+        }
         ready.pairs_seconds = seconds_since(paired);
         ready.pairs = run.pairs;
         ready.coupled = run.coupled_pairs;
@@ -421,6 +579,52 @@ void run_standard_ready_stages(const Board& board, const World& planned, const R
     }
 }
 
+void run_standard_ready_stages(const Board& board, const World& planned, const RunSetup& setup,
+                               const ReadyOptions& options, Readiness& ready) {
+    std::size_t replay_hits = 0;
+    std::vector<std::string> replay_nets;
+    run_standard_ready_pass(board, planned, setup, options, true, ready, replay_hits, replay_nets);
+    if (!options.pairs_only && needs_clean_pairs_fallback(ready, replay_hits, replay_nets)) {
+        if (setup.progress) setup.progress("warm-start pairs blocked a shut pin; retrying clean pairs_only");
+        Readiness clean = ready;
+        clean.shut.clear();
+        clean.laned.clear();
+        clean.unsettled.clear();
+        std::size_t clean_hits = 0;
+        std::vector<std::string> clean_nets;
+        run_standard_ready_pass(board, planned, setup, options, false, clean, clean_hits, clean_nets);
+        if (clean.findings() <= ready.findings()) ready = std::move(clean);
+    }
+}
+
+void run_captured_ready_pass(const Board& board, const RunSetup& setup, const ReadyOptions& options,
+                             const BoardTextIdentity& identity, bool allow_replay, Readiness& ready,
+                             std::size_t& replay_hits, std::vector<std::string>& replay_nets) {
+    CapturedPairsState captured;
+    {
+        const PairReplayScope scope(allow_replay, true);
+        captured = run_captured_pairs_stage(board, setup, options, identity, ready);
+        replay_hits = run_detail::last_pair_replay_hits();
+        replay_nets = run_detail::last_pair_replay_nets();
+    }
+    World ways_world(captured.route_board);
+    for (const Item& item : captured.ckpt.items) ways_world.add(item);
+    World ways_planned(captured.route_board);
+    for (const Item& item : captured.promoted_laid) ways_planned.add(item);
+    std::vector<int> done_nets;
+    std::vector<Lane> lanes;
+    std::vector<TerminalState> terminals;
+    unpack_checkpoint_for_ways(ways_world, captured.ckpt, ready, done_nets, lanes, terminals);
+    const auto searched = std::chrono::steady_clock::now();
+    record_ways_result(ways_out(ways_world, ways_planned, setup.search, done_nets, lanes, terminals, options.threads),
+                       seconds_since(searched), ready);
+    if (ready.ready()) {
+        attach_deferred_global_plan(ways_world, setup, identity, captured, ready);
+        ready.pairs_checkpoint_path = std::move(captured.ckpt_key);
+        ready.pairs_checkpoint_lease = std::move(captured.ckpt_lease);
+    }
+}
+
 Readiness route_ready_impl(const Board& board, const RunSetup& setup, const ReadyOptions& options,
                            std::optional<BoardTextIdentity> board_identity) {
     if (options.pairs_only && options.ways_only) throw RouteError("route ready: pairs_only and ways_only cannot both be set");
@@ -435,21 +639,18 @@ Readiness route_ready_impl(const Board& board, const RunSetup& setup, const Read
                               board_identity.has_value() && !setup.resume && setup.only.empty() &&
                               !setup.drops_alone && !setup.senses_alone && !setup.pairs_only && setup.order == 0;
     if (capture_ckpt) {
-        CapturedPairsState captured = run_captured_pairs_stage(board, setup, options, *board_identity, ready);
-        World ways_world(captured.route_board);
-        for (const Item& item : captured.ckpt.items) ways_world.add(item);
-        World ways_planned(captured.route_board);
-        for (const Item& item : captured.promoted_laid) ways_planned.add(item);
-        std::vector<int> done_nets;
-        std::vector<Lane> lanes;
-        std::vector<TerminalState> terminals;
-        unpack_checkpoint_for_ways(ways_world, captured.ckpt, ready, done_nets, lanes, terminals);
-        const auto searched = std::chrono::steady_clock::now();
-        record_ways_result(ways_out(ways_world, ways_planned, setup.search, done_nets, lanes, terminals, options.threads),
-                           seconds_since(searched), ready);
-        if (ready.ready()) {
-            ready.pairs_checkpoint_path = std::move(captured.ckpt_key);
-            ready.pairs_checkpoint_lease = std::move(captured.ckpt_lease);
+        std::size_t replay_hits = 0;
+        std::vector<std::string> replay_nets;
+        run_captured_ready_pass(board, setup, options, *board_identity, true, ready, replay_hits, replay_nets);
+        if (needs_clean_pairs_fallback(ready, replay_hits, replay_nets)) {
+            if (setup.progress) setup.progress("warm-start pairs blocked a shut pin; retrying clean pairs_only");
+            Readiness clean;
+            clean.split = ready.split;
+            clean.heavy = ready.heavy;
+            std::size_t clean_hits = 0;
+            std::vector<std::string> clean_nets;
+            run_captured_ready_pass(board, setup, options, *board_identity, false, clean, clean_hits, clean_nets);
+            if (clean.findings() <= ready.findings()) ready = std::move(clean);
         }
     } else if (!prescreen_shut) {
         run_standard_ready_stages(board, planned, setup, options, ready);

@@ -111,6 +111,11 @@
     "T1"
   ],
   "external": {
+    "downstream": "rj45_connector",
+    "output_roles": [
+      "bst_r",
+      "bst_c"
+    ],
     "media_faces_near_max": true,
     "near_max": [
       {

@@ -1,0 +1,80 @@
+SEARCH zynq_som: PASS; mode quick; seeds 0 1 2 3 4 5 6 7; screened 8 distinct (4 passed S1-S2); laid out 4; correct 2; threads 4
+axes searched: A1 edge assignment of derived edge sheets, A7 arrangement finalists skipped, A8 base squeeze edge order; seed 0 takes every first candidate; a seed whose edge assignment repeats an earlier one reuses that placement
+  constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
+  constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
+  constant splitmix_second = 10723151780598845931: SplitMix64 second finaliser multiplier (Stafford variant 13)
+  constant splitmix_shift_a = 30: SplitMix64 first xor-shift (Stafford variant 13)
+  constant splitmix_shift_b = 27: SplitMix64 second xor-shift (Stafford variant 13)
+  constant splitmix_shift_c = 31: SplitMix64 final xor-shift (Stafford variant 13)
+  constant axis_edges = 1: search axis A1, the edge assignment of derived edge sheets
+  constant axis_plans = 7: search axis A7, the arrangement finalists a seed skips
+  constant axis_orders = 8: search axis A8, the base edge order the squeeze rotates and reverses
+  constant plan_skips = 4: most arrangement finalists a seed skips: one per board side
+seed | reuses | edge choices | plan skip | order | reached | outline mm | correct | airwire mm | first finding
+0 | - | first | 0 | 0 | S1 | - | no | - | floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+1 | - | first | 1 | 23 | S1 | - | no | - | floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+2 | - | first | 0 | 0 | S1 | - | no | - | floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+3 | - | first | 1 | 0 | S3 | 50 x 42 | yes | 15168.006481 | -
+4 | - | first | 1 | 17 | S1 | - | no | - | floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+5 | - | first | 1 | 4 | S3 | 50 x 42 | yes | 15047.709244 | -
+6 | - | first | 2 | 22 | S3 | - | no | - | layout: the starting placement cannot be made legal: U14001 overlap U5001
+7 | - | first | 3 | 22 | S3 | - | no | - | layout: the starting placement cannot be made legal: U5001 overlap U17001
+DETAIL seed 0:
+floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+  edge assignment:
+  rejected 20x at interior_seating us_power_buck_1v2
+  rejected 10x at interior_seating us_power_core_0v85
+  rejected 8x at interior_seating us_power_buck_1v8
+  rejected 6x at interior_seating us_ddr4_ctrl
+  rejected 6x at interior_seating us_qspi_boot
+  rejected 4x at interior_seating us_ddr4_hi
+  rejected 4x at interior_seating us_emmc
+  rejected 4x at interior_seating us_pl_banks_hd
+  rejected 2x at interior_seating us_pl_core_pwr
+  rejected 2x at interior_seating us_zynq_ps_mio
+DETAIL seed 1:
+floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+  edge assignment:
+  rejected 22x at interior_seating us_power_core_0v85
+  rejected 10x at interior_seating us_qspi_boot
+  rejected 6x at interior_seating us_ddr4_ctrl
+  rejected 6x at interior_seating us_power_buck_1v2
+  rejected 4x at interior_seating us_ddr4_hi
+  rejected 4x at interior_seating us_emmc
+  rejected 4x at interior_seating us_power_buck_1v8
+  rejected 4x at interior_seating us_power_por
+  rejected 2x at interior_seating us_pl_core_pwr
+  rejected 2x at interior_seating us_zynq_ps_pwr
+DETAIL seed 2:
+floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+  edge assignment:
+  rejected 20x at interior_seating us_power_core_0v85
+  rejected 14x at interior_seating us_qspi_boot
+  rejected 12x at interior_seating us_power_buck_1v2
+  rejected 4x at interior_seating us_ddr4_hi
+  rejected 4x at interior_seating us_emmc
+  rejected 4x at interior_seating us_imu
+  rejected 2x at interior_seating us_power_buck_1v8
+  rejected 2x at interior_seating us_power_por
+  rejected 2x at interior_seating us_zynq_ps_pwr
+DETAIL seed 4:
+floorplan: bounded placement search found no valid layout for the requested fixed outline 50x42 under either reservation policy; this does not prove geometric infeasibility.
+  edge assignment:
+  rejected 22x at interior_seating us_power_core_0v85
+  rejected 10x at interior_seating us_qspi_boot
+  rejected 8x at interior_seating us_power_buck_1v2
+  rejected 6x at interior_seating us_ddr4_ctrl
+  rejected 4x at interior_seating us_ddr4_hi
+  rejected 4x at interior_seating us_eth_phy
+  rejected 4x at interior_seating us_pl_core_pwr
+  rejected 4x at interior_seating us_zynq_ps_pwr
+  rejected 2x at interior_seating us_power_buck_1v8
+DETAIL seed 6:
+layout: the starting placement cannot be made legal: U14001 overlap U5001
+DETAIL seed 7:
+layout: the starting placement cannot be made legal: U5001 overlap U17001
+REPLAY seed 6: schgen layout-stage reports/failed_seed_6.layout.json --seed 6 --plan --arrange
+REPLAY seed 7: schgen layout-stage reports/failed_seed_7.layout.json --seed 7 --plan --arrange
+CHOSEN seed 5 by objective among the first batch laid out
+SWEEP: pass rate 2/4; area best 2100 median 2100 worst 2100 mm2; spread 0; FRAGILE against pass rate 0.8 and spread 0.05 (integrator's decision 2026-11-21; revisit after the first sweeps on three boards)
+

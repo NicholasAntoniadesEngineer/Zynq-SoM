@@ -29,7 +29,11 @@ inline constexpr std::array<ViaRating, 5> via_ratings{{
     {{"via_hole_fourth", 12, "mil", "source", "fourth hole size of the same table"}, {"via_amps_fourth", 0.84, "A", "source", "capacity of a 12 mil via in the same table"}},
     {{"via_hole_fifth", 16, "mil", "source", "fifth hole size of the same table"}, {"via_amps_fifth", 1.1, "A", "source", "capacity of a 16 mil via in the same table"}},
 }};
-inline constexpr std::array route_ampacity_registry{ipc_outer, ipc_inner, ipc_rise_power, ipc_area_power, ipc_most_current, mil_length, copper_rise};
+inline constexpr NamedConstant via_hole_metric_min{"via_hole_metric_min", 5.9, "mil", "source",
+    "metric 0.15 mm (5.906 mil) standard multilayer finished via hole floor per JLCPCB capabilities and IPC-2152 barrel scaling below the 6 mil TI SLVA959B table entry"};
+inline constexpr NamedConstant via_amps_metric_min{"via_amps_metric_min", 0.19, "A", "source",
+    "conservative IPC-2152 10 C rise current capacity of a 0.15 mm (5.906 mil) 1 oz plated via barrel scaled from the 6 mil (0.20 A) TI SLVA959B entry"};
+inline constexpr std::array route_ampacity_registry{ipc_outer, ipc_inner, ipc_rise_power, ipc_area_power, ipc_most_current, mil_length, copper_rise, via_hole_metric_min, via_amps_metric_min};
 }
 
 Nm width_for(double amps, Nm copper, bool inner);

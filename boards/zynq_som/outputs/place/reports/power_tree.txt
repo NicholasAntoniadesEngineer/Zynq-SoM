@@ -1,0 +1,114 @@
+schgen power-tree budget gate
+================================================================
+
+sources:
+  +5V_IN       4.7 V (min 4.5 V)  limit 3.00 A  load 2.886 A  (96%)  — Carrier LM61460 power_som 4.65 V supply mating through DF40C J1.1-14 (rebound from module VIN); ZU2CG peak 1.62 A, ZU5EV peak 2.47 A
+  +USB_VBUS    5.0 V  limit 0.50 A  load 0.000 A  (0%)  — Carrier USB_VBUS entering via DF40C J1.22 for USB3320C VBUS sense
+  +3V3_EXT_SENSE   3.3 V  limit 0.01 A  load 0.001 A  (10%)  — Carrier +3V3 rail entering via DF40C J1.24-27 — sense-only into STM32G431 10k/10k ADC divider, isolated from SoM +3V3_SOM buck
+  +1V8_EXT_SENSE   1.8 V  limit 0.01 A  load 0.001 A  (10%)  — Carrier +1V8 rail entering via DF40C J1.56/58/60 — sense-only into STM32G431 10k/10k ADC divider, isolated from SoM +1V8 buck
+  +3V3_VCCO13   3.3 V  limit 0.25 A  load 0.150 A  (60%)  — Carrier Bank 13 VCCO entering via DF40C J2.1-3; directly powers Zynq US+ HD Banks 24 & 25 at 3.3 V native
+  +3V3_VCCO33   3.3 V  limit 0.25 A  load 0.150 A  (60%)  — Carrier Bank 33 VCCO entering via DF40C J2.98-100; directly powers Zynq US+ HD Banks 26 & 44 at 3.3 V native
+  +1V8_VCCO34   1.8 V  limit 0.01 A  load 0.001 A  (10%)  — Carrier Bank 34 VCCO entering via DF40C J3.97/99 — isolated from HP Bank 64 VCCO_64 and routed to STM32G431 ADC OVP lockout (>1.90 V fault)
+  +1V8_VCCO35   1.8 V  limit 0.01 A  load 0.001 A  (10%)  — Carrier Bank 35 VCCO entering via DF40C J3.1/2/4 — isolated from HP Bank 65 VCCO_65 and routed to STM32G431 ADC OVP lockout (>1.90 V fault)
+  +3V3_SC_EXT   3.3 V  limit 0.30 A  load 0.000 A  (0%)  — SoM TPS7A20 always-on SC LDO U13 (J1.37); 300 mA class — the SoM power_architecture sheet says '3V3 (300mA)'. Envelope shared with the SoM-side SC (STM32G431 ~50 mA); carrier tally only here
+
+regulators (12) — numbered as in zynq_som/docs/power_tree.svg:
+  ( 1) us_ddr4_ctrl:U2   TPS51200DRCR    +1V2_DDR -> +0V6_VTT       load 0.150 A / limit 3.000 A (5%)  in 0.150 A [ldo] TI TPS51200DRCR sink/source DDR4 VTT termination regulator (VLDOIN=2 -> VO=3, tracks REFIN=VDDQ/2)
+  ( 2) us_ddr4_term:U1   TLV75725PDYDR     +5V_IN -> +2V5_VPP       load 0.050 A / limit 0.400 A (12%)  in 0.050 A [ldo] 1 A LDO held to 0.4 A continuous (PWR-3: DYD thermal-pad, RthJA ~92.5 C/W EP-to-GND, Tj ~80 C at 0.32 W/Ta=50 C — fmc.md section 3)
+  ( 3) us_gtr_bank505:U3   TLV75718PDYDR   +3V3_SOM -> +1V8_GTR       load 0.080 A / limit 0.400 A (20%)  in 0.080 A [ldo] 1 A 1.8 V LDO held to 0.4 A continuous (DYD thermal-pad, RthJA ~92.5 C/W EP-to-GND, Tj ~98.6 C at 0.35 A / Ta=50 C)
+  ( 4) us_gtr_bank505:U4   TPS74501PDRVR       +1V8 -> +0V85_GTR      load 0.080 A / limit 0.500 A (16%)  in 0.080 A [ldo] TI TPS74501PDRVR 500 mA adjustable 0.55-5.5 V LDO (IN=6 -> OUT=1; Vref=0.55 V)
+  ( 5) us_pl_banks_hd:U2   TPS62826DMQR      +5V_IN -> +3V3_SOM       load 0.295 A / limit 3.000 A (10%)  in 0.240 A [buck] TI TPS62826DMQR 3 A 2.2 MHz synchronous buck (VIN=6 -> SW=5 -> L -> rail; Vref=0.6 V)
+  ( 6) us_pl_banks_hp:U2   TPS22918DBVR        +1V8 -> +1V8_HP64      load 0.050 A / limit 2.000 A (2%)  in 0.050 A [load_switch] TI TPS22918DBVR 2 A 5.5 V 53 mOhm load switch (VIN=1 -> VOUT=6)
+  ( 7) us_pl_banks_hp:U3   TPS22918DBVR        +1V8 -> +1V8_HP65      load 0.050 A / limit 2.000 A (2%)  in 0.050 A [load_switch] TI TPS22918DBVR 2 A 5.5 V 53 mOhm load switch (VIN=1 -> VOUT=6)
+  ( 8) us_pl_core_pwr:U3   TPS7A2033PDBVR    +5V_IN -> +3V3_SC        load 0.057 A / limit 0.300 A (19%)  in 0.057 A [ldo] TI TPS7A20 300 mA ultra-low-noise 3.3 V LDO
+  ( 9) us_power_buck_1v2:U1   TPS62826DMQR      +5V_IN -> +1V2_DDR       load 0.650 A / limit 3.000 A (22%)  in 0.192 A [buck] TI TPS62826DMQR 3 A 2.2 MHz synchronous buck (VIN=6 -> SW=5 -> L -> rail; Vref=0.6 V)
+  (10) us_power_buck_1v2:U2   TPS7A2012PDBVR      +1V8 -> +1V2_PLL       load 0.040 A / limit 0.300 A (13%)  in 0.040 A [ldo] TI TPS7A20 300 mA ultra-low-noise 1.2 V LDO
+  (11) us_power_buck_1v8:U1   TPS62826DMQR      +5V_IN -> +1V8           load 0.649 A / limit 3.000 A (22%)  in 0.288 A [buck] TI TPS62826DMQR 3 A 2.2 MHz synchronous buck (VIN=6 -> SW=5 -> L -> rail; Vref=0.6 V)
+  (12) us_power_core_0v85:U1   MP2147GD-Z        +5V_IN -> +0V85_CORE     load 1.000 A / limit 4.000 A (25%)  in 0.209 A [buck] MPS MP2147GD-Z 4 A 1.2 MHz COT synchronous buck (VIN=8,13 -> SW=1,9 -> L -> rail; Vref=0.6 V)
+
+shunt bridges (series R rail->rail, power_mon):
+
+declared draws (c.draws — every number cites its source):
+  +0V6_VTT            150.0 mA  us_ddr4_term       Fly-by 39R ADD/CMD/CTRL termination to +0V6_VTT
+  +0V85_CORE          550.0 mA  us_pl_core_pwr     XCZU2CG PL VCCINT + VCCINT_IO + VCCBRAM XPE worst-case (47K LUTs)
+  +0V85_CORE          450.0 mA  us_zynq_ps_pwr     XCZU2CG PS LPD+FPD+DDR controller core XPE worst-case
+  +0V85_GTR            80.0 mA  us_gtr_bank505     Bank 505 PS-GTR PS_MGTRAVCC (XCZU2CG XPE worst-case)
+  +1V2_DDR            200.0 mA  us_ddr4_ctrl       XCZU2CG Bank 504 VCCO_PSDDR_504 DDR4-2400 I/O XPE worst-case
+  +1V2_DDR            150.0 mA  us_ddr4_hi         MT40A512M16LY-062E:E (high 16-bit) VDD/VDDQ active worst-case
+  +1V2_DDR            150.0 mA  us_ddr4_lo         MT40A512M16LY-062E:E (low 16-bit) VDD/VDDQ active worst-case
+  +1V2_PLL             40.0 mA  us_zynq_ps_pwr     VCCPSPLL + VCC_PSDDR_PLL low-noise PLL rails
+  +1V8                  5.0 mA  us_ddr4_ctrl       TPS51200DRCR PGOOD pull-up
+  +1V8                 40.0 mA  us_emmc            KLM8G1GETF-B041 eMMC VCCQ (1.8 V) active worst-case
+  +1V8                 20.0 mA  us_eth_phy         RTL8211FI RGMII VDDIO
+  +1V8                 75.0 mA  us_gtr_clkgen      CDCI6214RGER 4-ch clock synthesizer
+  +1V8                  5.0 mA  us_imu             BMI323 VDDIO
+  +1V8                  4.0 mA  us_jtag_uart_shifters 1.8 V side of I2C1/SPI0 level shifters
+  +1V8                  5.0 mA  us_jtag_uart_shifters TXU0304/TXU0202 1.8 V side and JTAG/UART0 pull resistors
+  +1V8                100.0 mA  us_pl_core_pwr     VCCAUX + VCCAUX_IO + HP Bank 66 VCCO_66
+  +1V8                  2.0 mA  us_power_por       1.8 V side of SN74LVC1T45
+  +1V8                 25.0 mA  us_qspi_boot       W25Q256JWEIQ QSPI boot flash (1.8 V) active read
+  +1V8                  4.0 mA  us_shifters_ctrl   1.8 V side of WAKE/IRQ/MODE level shifters
+  +1V8                  4.0 mA  us_shifters_i2c_spi 1.8 V side of I2C1/SPI0 level shifters
+  +1V8                  5.0 mA  us_shifters_i2c_spi TXU0304/TXU0202 1.8 V side and JTAG/UART0 pull resistors
+  +1V8                 20.0 mA  us_usb_phy         USB3320C ULPI VDDIO
+  +1V8                100.0 mA  us_zynq_ps_pwr     PS Banks 500-503 VCCO_PSIO + VCCPSAUX + VCCPSADC
+  +1V8                  5.0 mA  us_zynq_ps_pwr     PS MIO/boot/config pull-up network
+  +1V8                 10.0 mA  us_zynq_ps_pwr     X1G0041710120 33.3333 MHz XO
+  +1V8_EXT_SENSE        1.0 mA  us_stm32_sc        10k/10k STM32 ADC divider (sense-only, isolated from +1V8)
+  +1V8_GTR             80.0 mA  us_gtr_bank505     Bank 505 PS-GTR PS_MGTRAVTT (XCZU2CG XPE worst-case)
+  +1V8_HP64            50.0 mA  us_pl_core_pwr     HP Bank 64 (34 carrier I/O, STM32-gated 1.8 V MAX)
+  +1V8_HP65            50.0 mA  us_pl_core_pwr     HP Bank 65 (40 carrier I/O, STM32-gated 1.8 V MAX)
+  +1V8_VCCO34           1.0 mA  us_shifters_ctrl   10k/10k STM32 ADC OVP sense divider (isolated from HP Bank 64)
+  +1V8_VCCO35           1.0 mA  us_shifters_ctrl   10k/10k STM32 ADC OVP sense divider (isolated from HP Bank 65)
+  +2V5_VPP             10.0 mA  us_ddr4_ctrl       TPS51200DRCR VIN bias (2.5V > 2.375V UVLO)
+  +2V5_VPP             20.0 mA  us_ddr4_hi         MT40A512M16LY-062E:E (high 16-bit) VPP wordline boost
+  +2V5_VPP             20.0 mA  us_ddr4_lo         MT40A512M16LY-062E:E (low 16-bit) VPP wordline boost
+  +3V3_EXT_SENSE        1.0 mA  us_stm32_sc        10k/10k STM32 ADC divider (sense-only, isolated from +3V3_SOM)
+  +3V3_SC               2.0 mA  us_jtag_uart_shifters 3.3 V side of PCA9306 & TXU0304RUTR
+  +3V3_SC               5.0 mA  us_jtag_uart_shifters TXU0304 JTAG and TXU0202 UART0 3.3 V side
+  +3V3_SC               2.5 mA  us_pl_banks_hd     PG_3V3_SOM pull-up to +3V3_SC
+  +3V3_SC               2.5 mA  us_power_core_0v85 PG_0V85 Thevenin pull-up to +3V3_SC
+  +3V3_SC               5.0 mA  us_power_por       TPS3808G01DBVR reset supervisor and PG pull-up logic
+  +3V3_SC               1.0 mA  us_power_por       3.3 V side of SN74LVC1T45
+  +3V3_SC               2.0 mA  us_shifters_ctrl   3.3 V side of TXU0202 & TXU0104
+  +3V3_SC               2.0 mA  us_shifters_i2c_spi 3.3 V side of PCA9306 & TXU0304RUTR
+  +3V3_SC               5.0 mA  us_shifters_i2c_spi TXU0304 JTAG and TXU0202 UART0 3.3 V side
+  +3V3_SC              30.0 mA  us_stm32_sc        STM32G431CBU6 system controller
+  +3V3_SOM             60.0 mA  us_emmc            KLM8G1GETF-B041 eMMC NAND core VCC (3.3 V) active worst-case
+  +3V3_SOM            115.0 mA  us_eth_phy         RTL8211FI-CG GbE PHY (~110 mA) + 25 MHz osc (~5 mA)
+  +3V3_SOM              5.0 mA  us_imu             BMI323 6-axis IMU VDD
+  +3V3_SOM             35.0 mA  us_usb_phy         USB3320C-EZK-TR ULPI PHY VBAT
+  +3V3_VCCO13         150.0 mA  us_pl_banks_hd     HD Banks 24 (24 I/O) + 25 (19 I/O) at 3.3 V native
+  +3V3_VCCO33         150.0 mA  us_pl_banks_hd     HD Banks 26 (24 I/O) + 44 (15 I/O) at 3.3 V native
+  +5V_IN             1850.0 mA  som_j1             SoM worst case 8.35 W at the 4.65 V input (1.80 A), 1.85 A at the -3 % 4.51 V set-point: XC7Z020-1CLG484 from NXP AN4991 Rev 2.0 worst-case XPE (Fig 6, process max, +5 % rails) plus hot static (Fig 5); DDR3L IDD7 147 mA (Micron 4Gb DDR3L Rev Q Table 22); eMMC, USB3318, W25Q128JV, oscillator and STM32G431 datasheet maxima; RTL8211F 240 mA at 3.3 V (Realtek Rev 1.1 9.1.4 plus RTL8214FC per-port figure, +50 % allowance); through the TPSM82864A, MPM3822C and MPM3834C efficiency curves at 5 V input. Typical 2.96 W (0.64 A)
+
+rail totals (declared + child regulator inputs):
+  +0V6_VREF          0.000 A  @ 0.6 V
+  +0V6_VTT           0.150 A  @ 0.6 V
+  +0V85_CORE         1.000 A  @ 0.8 V
+  +0V85_GTR          0.080 A  @ 0.8 V
+  +1V2_DDR           0.650 A  @ 1.2 V
+  +1V2_PLL           0.040 A  @ 1.2 V
+  +1V8               0.649 A  @ 1.8 V
+  +1V8_EXT_SENSE     0.001 A  @ 1.8 V
+  +1V8_GTR           0.080 A  @ 1.8 V
+  +1V8_HP64          0.050 A  @ 1.8 V
+  +1V8_HP65          0.050 A  @ 1.8 V
+  +1V8_VCCO34        0.001 A  @ 1.8 V
+  +1V8_VCCO35        0.001 A  @ 1.8 V
+  +2V5_VPP           0.050 A  @ 2.5 V
+  +3V3_EXT_SENSE     0.001 A  @ 3.3 V
+  +3V3_SC            0.057 A  @ 3.3 V
+  +3V3_SC_EXT        0.000 A  @ 3.3 V
+  +3V3_SOM           0.295 A  @ 3.3 V
+  +3V3_VCCO13        0.150 A  @ 3.3 V
+  +3V3_VCCO33        0.150 A  @ 3.3 V
+  +5V_IN             2.886 A  @ 4.7 V (min 4.5 V)
+  +USB_VBUS          0.000 A  @ 5.0 V
+
+FINDINGS — decisions needed (1):
+  * UNSOURCED RAIL +0V6_VREF (declared load 0.000 A): no regulator output, no source contract — needs a gate/tie decision before layout
+
+errors: none
+
+POWER TREE: PASS (0 errors, 1 findings, 0 warnings)

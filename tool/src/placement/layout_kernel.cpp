@@ -249,11 +249,13 @@ std::unordered_set<std::size_t> collect_bridge_nets(const Problem& problem,
     return bridge_nets;
 }
 
-std::unordered_set<std::size_t> expand_iso_bridge_allowed(const Problem& problem, std::size_t a, std::size_t b,
-                                                          std::unordered_set<std::size_t>& bridge_nets) {
+std::vector<char> expand_iso_bridge_allowed(const Problem& problem, std::size_t a, std::size_t b,
+                                            std::unordered_set<std::size_t>& bridge_nets) {
     const auto small_pins = static_cast<std::size_t>(layout_iso_bridge_small_pins.value);
     const int passes = static_cast<int>(layout_iso_bridge_passes.value);
-    std::unordered_set<std::size_t> allowed{a, b};
+    std::vector<char> allowed(problem.parts.size(), 0);
+    allowed[a] = 1;
+    allowed[b] = 1;
     for (int pass = 0; pass < passes; ++pass) {
         for (std::size_t p = 0; p < problem.parts.size(); ++p) {
             const Part& candidate = problem.parts[p];
@@ -271,7 +273,7 @@ std::unordered_set<std::size_t> expand_iso_bridge_allowed(const Problem& problem
                 }
             }
             if (!touches_bridge || !valid_categories) continue;
-            allowed.insert(p);
+            allowed[p] = 1;
             for (const int net_id : candidate.pad_nets) {
                 if (net_id == no_net) continue;
                 const std::size_t unet = static_cast<std::size_t>(net_id);
@@ -280,6 +282,44 @@ std::unordered_set<std::size_t> expand_iso_bridge_allowed(const Problem& problem
         }
     }
     return allowed;
+}
+
+Nm compute_max_court_overhang(const Problem& problem) {
+    Nm overhang = 0;
+    for (const Footprint& footprint : problem.footprints) {
+        for (const Variant* variant : {&footprint.top, &footprint.bottom}) {
+            if (variant->court_boxes.empty() && variant->court_discs.empty()) continue;
+            const Box bound = variant->pad_hull ? united(variant->gate_box, *variant->pad_hull) : variant->gate_box;
+            Box court_bound{};
+            bool has_court = false;
+            for (const Box& box : variant->court_boxes) {
+                court_bound = has_court ? united(court_bound, box) : box;
+                has_court = true;
+            }
+            for (const Disc& disc : variant->court_discs) {
+                const Box dbox = detail::seat_box(disc);
+                court_bound = has_court ? united(court_bound, dbox) : dbox;
+                has_court = true;
+            }
+            overhang = std::max({overhang, bound.x0 - court_bound.x0, court_bound.x1 - bound.x1,
+                                 bound.y0 - court_bound.y0, court_bound.y1 - bound.y1});
+        }
+    }
+    return overhang;
+}
+
+void build_reserve_guests(const Problem& problem, std::size_t part_count, KernelDetail::StaticIndex& table) {
+    table.reserve_guest.assign(problem.reserves.size() * part_count, 0);
+    for (std::size_t reserve = 0; reserve < problem.reserves.size(); ++reserve) {
+        const Reserve& spec = problem.reserves[reserve];
+        const std::size_t row = reserve * part_count;
+        for (const std::size_t guest : spec.guests)
+            if (guest < part_count) table.reserve_guest[row + guest] = 1;
+        for (std::size_t part = 0; part < part_count; ++part)
+            if (!table.reserve_guest[row + part] &&
+                detail::part_taps_member(problem, table.tap_rules[part], part, spec))
+                table.reserve_guest[row + part] = 1;
+    }
 }
 
 void build_iso_bridges(const Problem& problem, KernelDetail::StaticIndex& table) {
@@ -357,7 +397,9 @@ Kernel::Kernel(const Problem& problem, Placement placement)
             initial_fields->fields.at(member).push_back(reserve);
     }
     field_state_ = std::move(initial_fields);
-    proto_shapes_.resize(placement_.size());
+    proto_cache_ = std::make_shared<ProtoCache>(placement_.size() * 2 * static_cast<std::size_t>(turn_count));
+    seen_obstacle_.assign(problem_.obstacles.size(), 0);
+    obstacle_epoch_ = 0;
     seen_neighbour_.assign(placement_.size(), 0);
     scratch_moved_.assign(placement_.size(), 0);
     taps_met_before_.assign(problem_.constraints.taps.size(), 0);
@@ -365,6 +407,11 @@ Kernel::Kernel(const Problem& problem, Placement placement)
     std::map<std::string, std::size_t> group_ids;
     build_part_groups_and_nets(problem_, placement_.size(), table, group_ids);
     build_rule_indices(problem_, placement_.size(), group_ids, table);
+    build_reserve_guests(problem_, placement_.size(), table);
+    table.has_spacing = std::any_of(problem_.parts.begin(), problem_.parts.end(),
+                                    [](const Part& part) { return part.spacing > 0; });
+    table.max_court_overhang = compute_max_court_overhang(problem_);
+    KernelDetail::build_obstacle_grid(problem_, table);
     const bool any_diff_peer = build_diff_peers(problem_, placement_.size(), table);
     reach_ = compute_part_reaches(problem_, placement_.size(), base, any_diff_peer, table);
     build_iso_bridges(problem_, table);
@@ -382,7 +429,7 @@ Kernel::Kernel(const Kernel& other)
       taps_met_before_(other.taps_met_before_),
       placement_(other.placement_),
       index_(other.index_),
-      proto_shapes_(other.proto_shapes_),
+      proto_cache_(other.proto_cache_),
       shapes_(other.shapes_),
       cells_(other.cells_),
       flat_cells_(other.flat_cells_),
@@ -390,17 +437,8 @@ Kernel::Kernel(const Kernel& other)
       flat_row0_(other.flat_row0_),
       flat_cols_(other.flat_cols_),
       flat_rows_(other.flat_rows_),
-      has_obstacles_(other.has_obstacles_),
-      obstacle_grid_ready_(other.obstacle_grid_ready_),
-      obstacle_col0_(other.obstacle_col0_),
-      obstacle_row0_(other.obstacle_row0_),
-      obstacle_cols_(other.obstacle_cols_),
-      obstacle_rows_(other.obstacle_rows_),
-      obstacles_bound_(other.obstacles_bound_),
-      obstacle_cells_(other.obstacle_cells_),
-      obstacle_flat_cells_(other.obstacle_flat_cells_),
-      seen_obstacle_(other.seen_obstacle_),
-      obstacle_epoch_(other.obstacle_epoch_),
+      seen_obstacle_(other.seen_obstacle_.size(), 0),
+      obstacle_epoch_(0),
       net_lengths_(other.net_lengths_),
       net_dirty_(other.net_dirty_),
       dirty_net_list_(other.dirty_net_list_),
@@ -410,7 +448,7 @@ Kernel::Kernel(const Kernel& other)
       tap_epochs_(other.tap_epochs_),
       where_(other.where_.size()),
       where_range_(other.where_range_),
-      spares_(other.spares_),
+      spares_(other.spares_.size()),
       scratch_used_(other.scratch_used_),
       scratch_moved_(other.scratch_moved_),
       seen_neighbour_(other.seen_neighbour_),

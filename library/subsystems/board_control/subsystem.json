@@ -4,7 +4,7 @@
   "title": "Board control: TCA9535 status expander | I2C 0x20, rail DIP, user LEDs and button, PUDC strap",
   "interface": [
     "+3V3_SC",
-    "+3V3",
+    "+1V8",
     "GND",
     "I2C_SCL",
     "I2C_SDA",
@@ -252,7 +252,7 @@
       ]
     },
     {
-      "name": "+3V3",
+      "name": "+1V8",
       "pins": [
         "R8.1"
       ]

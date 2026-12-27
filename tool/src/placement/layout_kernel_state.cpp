@@ -54,7 +54,7 @@ bool part_taps_member(const Problem& problem, const std::vector<std::size_t>& ta
     return false;
 }
 
-bool reserve_blocks_part(const Problem& problem, const FieldState& state, const std::vector<std::size_t>& tap_rules,
+bool reserve_blocks_part(const Problem& problem, const FieldState& state, const std::vector<char>& reserve_guest,
                          std::size_t reserve, std::size_t part, Face face, bool has_holes) {
     if (owns_reserve(state, reserve, part)) return false;
     const Reserve& spec = problem.reserves[reserve];
@@ -62,8 +62,7 @@ bool reserve_blocks_part(const Problem& problem, const FieldState& state, const 
     if (!faced && !has_holes) return false;
     const auto& part_freed = state.freed[part];
     if (std::find(part_freed.begin(), part_freed.end(), reserve) != part_freed.end()) return false;
-    const bool guest = std::find(spec.guests.begin(), spec.guests.end(), part) != spec.guests.end() ||
-                       part_taps_member(problem, tap_rules, part, spec);
+    const bool guest = reserve_guest[reserve * problem.parts.size() + part] != 0;
     return !(guest && !has_holes);
 }
 
@@ -121,7 +120,10 @@ bool KernelDetail::check_single_reserve_follow(const Kernel& kernel, std::size_t
 void Kernel::restore(const Snapshot& snapshot) {
     ++epoch_;
     const bool same_outline = board_.outline() == snapshot.board.outline();
+    const bool had_body = board_.module_body.has_value();
     board_ = snapshot.board;
+    if (had_body != board_.module_body.has_value())
+        proto_cache_ = std::make_shared<ProtoCache>(placement_.size() * 2 * static_cast<std::size_t>(turn_count));
     if (reserve_boxes_ != snapshot.reserves) reserve_boxes_ = snapshot.reserves;
     restore_epochs_and_states(snapshot, placement_.size(), field_state_, field_version_, next_field_version_,
                               pad_limits_, pad_limit_version_, next_pad_limit_version_);
@@ -217,6 +219,7 @@ bool Kernel::seat(std::size_t part, const Pose& pose) {
     if (pose.face != placement_[part].face && !problem_.footprints[item.footprint].flippable) return false;
     const ProtoShape& proto = proto_of(part, pose.face, pose.turn);
     if (fast_self_reject(part, proto, pose) || fast_rule_reject(part, proto, pose, nullptr) ||
+        KernelDetail::proto_reserve_blocks(*this, part, proto, pose) ||
         same_face_courts_clash(part, proto, pose))
         return false;
     fill_shape(part, pose, scratch_shape_);
@@ -335,7 +338,10 @@ bool Kernel::owns(std::size_t reserve, std::size_t part) const {
 }
 
 void Kernel::set_board(const Board& board) {
+    const bool had_body = board_.module_body.has_value();
     board_ = board;
+    if (had_body != board_.module_body.has_value())
+        proto_cache_ = std::make_shared<ProtoCache>(placement_.size() * 2 * static_cast<std::size_t>(turn_count));
     for (std::size_t reserve = 0; reserve < problem_.reserves.size(); ++reserve) {
         const std::optional<PourRule>& pour = problem_.reserves[reserve].pour;
         if (pour) reserve_boxes_[reserve] = pour_box(*pour, placement_[pour->owner], board_);
@@ -383,21 +389,36 @@ void Kernel::carry_waiting(const std::vector<Move>& waiting) {
 }
 
 bool Kernel::force(const std::vector<Move>& all) {
-    std::vector<Move> moves;
-    const std::vector<Move> waiting = waiting_moves(all, moves);
+    if (all.size() == 1) {
+        const std::size_t part = all.front().part;
+        if (!absent_.at(part) && field_state_->fields[part].empty()) {
+            place(part, all.front().pose);
+            mark_nets_dirty_part(part);
+            ++epoch_;
+            if (checking_) verify();
+            return true;
+        }
+    }
+    std::vector<Move>& moves = scratch_moves_;
+    std::vector<Move>& waiting = scratch_waiting_;
+    moves.clear();
+    waiting.clear();
+    for (const auto& move : all) (absent_.at(move.part) ? waiting : moves).push_back(move);
     bool has_reserve = false;
     for (const auto& move : moves)
         if (!field_state_->fields.at(move.part).empty()) has_reserve = true;
-    std::vector<Box> boxes;
+    std::vector<Box>& boxes = scratch_boxes_;
     if (has_reserve) {
-        std::vector<char> moved(placement_.size(), 0);
+        std::vector<char>& moved = scratch_moved_;
         for (const auto& move : moves) moved[move.part] = 1;
         boxes = reserve_boxes_;
-        std::vector<std::size_t> carried;
-        if (!reserves_follow(moves, moved, boxes, carried)) return false;
+        scratch_carried_.clear();
+        const bool ok = reserves_follow(moves, moved, boxes, scratch_carried_);
+        for (const auto& move : moves) moved[move.part] = 0;
+        if (!ok) return false;
     }
     for (const auto& move : moves) place(move.part, move.pose);
-    if (has_reserve) reserve_boxes_ = std::move(boxes);
+    if (has_reserve) std::swap(reserve_boxes_, boxes);
     if (moves.size() == 1) mark_nets_dirty_part(moves.front().part);
     else if (!moves.empty()) mark_nets_dirty(moves);
     carry_waiting(waiting);

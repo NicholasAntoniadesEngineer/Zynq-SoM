@@ -1,62 +1,62 @@
 TEST POINT GATE: PASS
   a test point sits within its limit of another pad of its net, or adds no more than its limit to the path between two of them, on either face;
   beside a module connector pin the limit counts from the edge of the area kept clear for that connector (the module on top, its escape corridor on the rear)
-  test points on routed nets: 57 (0 over their limit, 44 on the rear face); test points on plane nets connect by a via and are not listed
-    OK   TP1001 (rear) on +3V3_AUX: stub 0.825 mm to C1003, detour 0.628213 mm, limit 3 mm
-    OK   TP1002 (rear) on AUX_I2C_SCL: stub 1.72664 mm to U3002, detour 0.00304909 mm, limit 3 mm
-    OK   TP1003 (rear) on AUX_I2C_SDA: stub 1.91167 mm to U1002, detour 3.68161 mm, limit 3 mm
-    OK   TP11001 (rear) on +2V5_VADJ: stub 1.90695 mm to J26003, detour 1.57948 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP14001 (rear) on +5V_HDMI_TX: stub 24.429 mm to D6009, detour 0.0343826 mm, limit 3 mm
-    OK   TP14002 (rear) on ZYNQ_HDMI_TX_SCL: stub 3.92064 mm to J25002, detour 1.27636 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP14003 (rear) on ZYNQ_HDMI_TX_SDA: stub 7.63047 mm to U14001, detour 2.23575 mm, limit 3 mm
-    OK   TP15001 (top) on +5V_LCD: stub 1.0039 mm to C15001, detour 2.21708 mm, limit 3 mm
-    OK   TP15002 (rear) on LCD_CTP_SDA: stub 4.09425 mm to J25002, detour 0.97296 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP15003 (rear) on LCD_CTP_SCL: stub 3.775 mm to J25002, detour 2.58438 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP16001 (rear) on SDIO_CMD: stub 20.435 mm to J24001, detour 0.0265067 mm, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP16002 (rear) on SDIO_CLK: stub 3.61135 mm to J24001, detour 3.59665 mm, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP17001 (top) on +VBUS_IN: stub 2.30773 mm to R17003, detour 5.38497 mm, limit 3 mm
-    OK   TP17002 (rear) on +VIN: stub 0.9216 mm to C17002, detour 1.33158 mm, limit 3 mm
-    OK   TP19001 (rear) on +3V3_PMODX: stub 1.03818 mm to C19005, detour 1.12673 mm, limit 3 mm
-    OK   TP20001 (top) on +5V: stub 0.965322 mm to U20002, detour 0.402684 mm, limit 3 mm
-    OK   TP20002 (rear) on +3V3: stub 3.45618 mm to SW19001, detour 0.000101666 mm, limit 3 mm
-    OK   TP20003 (rear) on +1V8: stub 2.20043 mm to C16001, detour 6.29362 mm, limit 3 mm
-    OK   TP22001 (rear) on +5V_SOM: stub 4.95658 mm to R22017, detour 1.68494 mm, limit 3 mm
-    OK   TP27001 (rear) on ZYNQ_PS_UART0_TXD: stub 1.065 mm to J24001, detour 3.32116 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP27002 (rear) on ZYNQ_PS_UART0_RXD: stub 22.5522 mm to J24001, detour 0.335774 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP28001 (top) on +3V3_DBG: stub 0.832 mm to C28004, detour 0.000618527 mm, limit 3 mm
-    OK   TP28002 (rear) on DBG_UART_TXD: stub 21.4578 mm to U28001, detour 0.954924 mm, limit 3 mm
-    OK   TP28003 (rear) on DBG_UART_RXD: stub 23.5578 mm to U28001, detour 1.02409 mm, limit 3 mm
-    OK   TP29001 (rear) on +5V_DBG: stub 0.7768 mm to C29001, detour 0.0379294 mm, limit 3 mm
-    OK   TP32001 (rear) on VBUS_OUT_EN: stub 5.34691 mm to J24001, detour 9.95782 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP36001 (rear) on +5V_FAN: stub 1.075 mm to J36001, detour 0.312578 mm, limit 3 mm
-    OK   TP4001 (rear) on EN_5V0: stub 1.92729 mm to U20001, detour 6.55501 mm, limit 3 mm
-    OK   TP4002 (top) on EN_3V3: stub 12.1195 mm to U20002, detour 1.91755 mm, limit 3 mm
-    OK   TP4003 (top) on EN_1V8: stub 0 mm to U20003, detour 2.05817 mm, limit 3 mm
-    OK   TP5001 (top) on EN_HDMI_TX: stub 0 mm to U5001, detour 0.168001 mm, limit 3 mm
-    OK   TP5002 (rear) on EN_HDMI_RX: stub 0.825098 mm to U6002, detour 3.38744e-05 mm, limit 3 mm
-    OK   TP5003 (rear) on EN_LCD: stub 0.85 mm to U5003, detour 0.0653943 mm, limit 3 mm
-    OK   TP5004 (rear) on EN_CAM: stub 1.18542 mm to U5004, detour 1.09553 mm, limit 3 mm
-    OK   TP5005 (rear) on EN_SD: stub 2.98805 mm to U5005, detour 4.24525 mm, limit 3 mm
-    OK   TP5006 (rear) on EN_USB: stub 0.850445 mm to U5006, detour 0.187342 mm, limit 3 mm
-    OK   TP5007 (top) on EN_PMOD: stub 1.575 mm to U5007, detour 4.54431 mm, limit 3 mm
-    OK   TP5008 (rear) on EN_USER_LED: stub 1.98992 mm to U6008, detour 6.908 mm, limit 3 mm
-    OK   TP5009 (top) on EN_LCD_BL: stub 0 mm to U5009, limit 3 mm
-    OK   TP5010 (top) on EN_HDMI_TX_5V: stub 0 mm to U5010, detour 0.0167676 mm, limit 3 mm
-    OK   TP5011 (top) on EN_LCD_5V: stub 1.05 mm to U5011, detour 4.01859 mm, limit 3 mm
-    OK   TP6001 (rear) on +3V3_HDMI_TX: stub 15.4029 mm to R14001, detour 0.00454169 mm, limit 3 mm
-    OK   TP6002 (rear) on +3V3_HDMI_RX: stub 0.805 mm to C6004, detour 3.32382 mm, limit 3 mm
-    OK   TP6003 (rear) on +3V3_LCD: stub 1.8356 mm to J15001, detour 4.21911 mm, limit 3 mm
-    OK   TP6004 (rear) on +3V3_CAM: stub 2.2 mm to C6008, detour 3.34899 mm, limit 3 mm
-    OK   TP6005 (rear) on +3V3_SD: stub 27.965 mm to R16005, detour 0.24921 mm, limit 3 mm
-    OK   TP6006 (rear) on +5V_USB: stub 0.8879 mm to C32001, detour 1.41124 mm, limit 3 mm
-    OK   TP6007 (rear) on +3V3_PMOD: stub 2.0986 mm to C18003, detour 1.6094e-07 mm, limit 3 mm
-    OK   TP6008 (rear) on +3V3_USER_LED: stub 0.89 mm to C33001, detour 3.34838 mm, limit 3 mm
-    OK   TP6009 (rear) on +5V_HDMI_TX: stub 0.6775 mm to U14001, detour 0.77439 mm, limit 3 mm
-    OK   TP6010 (rear) on +5V_LCD: stub 2.37 mm to C15001, detour 1.82014 mm, limit 3 mm
-    OK   TP7001 (rear) on +3V3_SC: stub 0.677501 mm to C1004, detour 2.49515 mm, limit 3 mm
-    OK   TP7002 (top) on STM32_I2C2_SDA: stub 7.61258 mm to J24001, detour 0.00136643 mm, limit 3 mm plus 6.645 mm to leave the module connector's keep-out
-    OK   TP7003 (top) on STM32_I2C2_SCL: stub 7.08502 mm to J24001, detour 0.532787 mm, limit 3 mm plus 6.645 mm to leave the module connector's keep-out
-    OK   TP8001 (rear) on CAM_SCL: stub 1.065 mm to J26003, detour 2.92841 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP8002 (rear) on CAM_SDA: stub 2.565 mm to J26003, detour 2.434 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP8003 (rear) on CAM_EN: stub 3.62111 mm to J26003, detour 6.55799 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+  test points on routed nets: 57 (0 over their limit, 54 on the rear face); test points on plane nets connect by a via and are not listed
+    OK   TP1001 (rear) on +3V3_AUX: stub 0.2298 mm to R1006, detour 0.0123585 mm, limit 3 mm
+    OK   TP1002 (rear) on AUX_I2C_SCL: stub 3.69454 mm to U1002, detour 0.400235 mm, limit 3 mm
+    OK   TP1003 (rear) on AUX_I2C_SDA: stub 1.5702 mm to U1002, detour 2.63534 mm, limit 3 mm
+    OK   TP11001 (rear) on +1V8_VADJ: stub 4.54357 mm to C11005, detour 2.98788 mm, limit 3 mm
+    OK   TP14001 (rear) on +5V_HDMI_TX: stub 1.34406 mm to C14002, detour 4.94911 mm, limit 3 mm
+    OK   TP14002 (rear) on ZYNQ_HDMI_TX_SCL: stub 4.29707 mm to J25002, detour 10.1574 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP14003 (rear) on ZYNQ_HDMI_TX_SDA: stub 2.815 mm to J25002, detour 0.0958766 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP15001 (rear) on +5V_LCD: stub 0.971 mm to C15001, detour 2.36403 mm, limit 3 mm
+    OK   TP15002 (rear) on LCD_CTP_SDA: stub 4.55937 mm to J25002, detour 4.15284 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP15003 (rear) on LCD_CTP_SCL: stub 4.34804 mm to J25002, detour 7.26532 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP16001 (rear) on SDIO_CMD: stub 3.61268 mm to J24001, detour 8.87163 mm, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP16002 (rear) on SDIO_CLK: stub 2.93504 mm to J24001, detour 5.25942 mm, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP17001 (rear) on +VBUS_IN: stub 2.7883 mm to R17003, detour 0.00483528 mm, limit 3 mm
+    OK   TP17002 (rear) on +VIN: stub 20.2013 mm to D17002, detour 2.98389 mm, limit 3 mm
+    OK   TP19001 (rear) on +3V3_PMODX: stub 2.861 mm to C19004, detour 5.74788 mm, limit 3 mm
+    OK   TP20001 (rear) on +5V: stub 2.5588 mm to U36001, detour 4.96835 mm, limit 3 mm
+    OK   TP20002 (rear) on +3V3: stub 12.955 mm to U1001, detour 4.77599e-06 mm, limit 3 mm
+    OK   TP20003 (rear) on +1V8: stub 1.8929 mm to C16001, detour 1.18868 mm, limit 3 mm
+    OK   TP22001 (rear) on +5V_SOM: stub 1.805 mm to C22019, detour 4.90507 mm, limit 3 mm
+    OK   TP27001 (rear) on ZYNQ_PS_UART0_TXD: stub 4.36686 mm to J24001, detour 10.6385 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP27002 (rear) on ZYNQ_PS_UART0_RXD: stub 9.18846 mm to J24001, detour 1.81291 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP28001 (rear) on +3V3_DBG: stub 2.4354 mm to C28002, detour 0.00766057 mm, limit 3 mm
+    OK   TP28002 (rear) on DBG_UART_TXD: stub 7.03384 mm to J25002, detour 0.813343 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP28003 (rear) on DBG_UART_RXD: stub 7.77161 mm to J25002, detour 0.0546334 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP29001 (rear) on +5V_DBG: stub 1.10057 mm to U29001, detour 0.000128369 mm, limit 3 mm
+    OK   TP32001 (rear) on VBUS_OUT_EN: stub 7.51794 mm to J24001, detour 2.93768 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP36001 (rear) on +5V_FAN: stub 2.4678 mm to U36001, detour 3.30792 mm, limit 3 mm
+    OK   TP4001 (rear) on EN_5V0: stub 15.256 mm to U20001, detour 2.06977 mm, limit 3 mm
+    OK   TP4002 (rear) on EN_3V3: stub 3.45326 mm to U4002, detour 0.000841161 mm, limit 3 mm
+    OK   TP4003 (rear) on EN_1V8: stub 2.57002 mm to U4003, detour 5.3399 mm, limit 3 mm
+    OK   TP5001 (top) on EN_HDMI_TX: stub 7.75919 mm to U5001, detour 1.09841 mm, limit 3 mm
+    OK   TP5002 (rear) on EN_HDMI_RX: stub 1.85 mm to U5002, detour 3.99621 mm, limit 3 mm
+    OK   TP5003 (rear) on EN_LCD: stub 5.58598 mm to U5003, detour 2.12984 mm, limit 3 mm
+    OK   TP5004 (top) on EN_CAM: stub 3.435 mm to U6004, detour 1.52711 mm, limit 3 mm
+    OK   TP5005 (rear) on EN_SD: stub 2.51728 mm to U6005, detour 8.21478 mm, limit 3 mm
+    OK   TP5006 (top) on EN_USB: stub 0 mm to U5006, detour 0.07802 mm, limit 3 mm
+    OK   TP5007 (rear) on EN_PMOD: stub 2.50194 mm to U6007, detour 7.81273 mm, limit 3 mm
+    OK   TP5008 (rear) on EN_USER_LED: stub 1.42201 mm to U5008, detour 0.0304043 mm, limit 3 mm
+    OK   TP5009 (rear) on EN_LCD_BL: stub 0 mm to U5009, limit 3 mm
+    OK   TP5010 (rear) on EN_HDMI_TX_5V: stub 1.59174 mm to U5010, detour 6.54393 mm, limit 3 mm
+    OK   TP5011 (rear) on EN_LCD_5V: stub 6.51448 mm to U5011, detour 2.46182 mm, limit 3 mm
+    OK   TP6001 (rear) on +3V3_HDMI_TX: stub 0 mm to U14001, detour 0.626399 mm, limit 3 mm
+    OK   TP6002 (rear) on +3V3_HDMI_RX: stub 17.9938 mm to D6002, detour 0.00115103 mm, limit 3 mm
+    OK   TP6003 (rear) on +3V3_LCD: stub 5.6156 mm to R15006, detour 0.530231 mm, limit 3 mm
+    OK   TP6004 (rear) on +3V3_CAM: stub 0.100002 mm to J8001, detour 3.63601 mm, limit 3 mm
+    OK   TP6005 (rear) on +3V3_SD: stub 0.838 mm to C16003, detour 0.00411328 mm, limit 3 mm
+    OK   TP6006 (rear) on +5V_USB: stub 0.8713 mm to C6012, detour 0.000547078 mm, limit 3 mm
+    OK   TP6007 (rear) on +3V3_PMOD: stub 0.986 mm to C18002, detour 0.00422912 mm, limit 3 mm
+    OK   TP6008 (rear) on +3V3_USER_LED: stub 1.7 mm to D33002, detour 1.59658 mm, limit 3 mm
+    OK   TP6009 (rear) on +5V_HDMI_TX: stub 8.22166 mm to C6018, detour 0.863698 mm, limit 3 mm
+    OK   TP6010 (rear) on +5V_LCD: stub 1.345 mm to C15005, detour 0.0937991 mm, limit 3 mm
+    OK   TP7001 (rear) on +3V3_SC: stub 2.4764 mm to C1004, detour 4.65225 mm, limit 3 mm
+    OK   TP7002 (rear) on STM32_I2C2_SDA: stub 3.54088 mm to J24001, detour 0.318044 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP7003 (rear) on STM32_I2C2_SCL: stub 6.57639 mm to J24001, detour 0.107859 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP8001 (rear) on CAM_SCL: stub 2.52041 mm to J26003, detour 3.49759 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP8002 (rear) on CAM_SDA: stub 5.275 mm to J26003, detour 0.349441 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP8003 (rear) on CAM_EN: stub 8.025 mm to J26003, detour 0.980856 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
 

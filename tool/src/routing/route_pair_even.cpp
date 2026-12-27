@@ -4,6 +4,13 @@ namespace schgen::route {
 using namespace pair_detail;
 namespace {
 
+constexpr NamedConstant pair_bump_extended_cap{"pair_bump_extended_cap", 4, "pair gaps", "policy",
+    "last-resort differential-pair intra-pair bump height cap in multiples of pair gap tried only when lower-profile tiers up to pair_flat cannot close skew"};
+constexpr NamedConstant pair_bump_sub_scale{"pair_bump_sub_scale", 0.5, "ratio", "policy",
+    "half-height fallback scale on single-gap differential-pair bumps when full pair-gap amplitude is blocked by adjacent tracks in dense buses"};
+[[maybe_unused]] constexpr std::array route_pair_even_local_registry{
+    pair_bump_extended_cap, pair_bump_sub_scale};
+
 struct EvenParams {
     double limit = 0.0;
     double target = 0.0;
@@ -83,67 +90,83 @@ void splice_laid_segments(std::vector<std::size_t>& vec, std::size_t target_id, 
     vec.insert(vec.begin() + static_cast<std::ptrdiff_t>(where), laid.begin(), laid.end());
 }
 
-bool try_bump_with_mult(World& world, PairResult& result, std::size_t run_id, const Item& straight,
-                        Point from, Point to, double span, double along_x, double along_y,
-                        double out_x, double out_y, std::size_t mult, const EvenParams& params,
-                        double owed, bool lengthen_first, double& out_delta) {
+bool try_lay_bump_line(World& world, PairResult& result, std::size_t run_id, const Item& straight,
+                       Point from, Point to, double span, double along_x, double along_y,
+                       double out_x, double out_y, std::size_t count, double rise, double stride,
+                       double base_offset, const EvenParams& params, bool lengthen_first, double& out_delta) {
     const Board& board = world.board();
-    const double gain_unit = 2.0 * (std::sqrt(2.0) - 1.0);
-    const double height = static_cast<double>(mult) * params.base_height;
-    const double gain = height * gain_unit;
-    const double stride = 2.0 * height + 2.0 * params.flat;
-    if (span < params.flat + stride) return false;
     const auto at = [&](double along, double out) {
         return Point{from.x + static_cast<Nm>(std::llround(along_x * along + out_x * out)),
                      from.y + static_cast<Nm>(std::llround(along_y * along + out_y * out))};
     };
+    std::vector<Point> line;
+    line.reserve(2 + count * (2 + 2));
+    line.push_back(from);
+    for (std::size_t bump = 0; bump < count; ++bump) {
+        const double start = base_offset + static_cast<double>(bump) * stride;
+        line.push_back(at(start, 0.0));
+        line.push_back(at(start + rise, rise));
+        line.push_back(at(start + rise + params.flat, rise));
+        line.push_back(at(start + 2.0 * rise + params.flat, 0.0));
+    }
+    line.push_back(to);
+    line = clean_pair_polyline(line);
+    if (line.size() <= 2) return false;
+    const std::size_t mark = world.mark();
+    world.remove(run_id);
+    std::vector<std::size_t> laid;
+    laid.reserve(line.size());
+    double total = 0.0;
+    bool clear = true;
+    for (std::size_t point = 0; clear && point + 1 < line.size(); ++point) {
+        const double seg_len = length_of(line[point], line[point + 1]);
+        if (seg_len < constants::min_pair_segment.value) continue;
+        const Item piece{ItemKind::track, straight.net, straight.first, straight.last,
+                         capsule(line[point], line[point + 1], straight.shape.radius), 0, {}, 0};
+        clear = within(piece.shape, board.outline, board.rules.edge_clearance) && world.clear_of(piece) && !crosses_split(world, piece);
+        if (!clear) break;
+        laid.push_back(world.add(piece));
+        total += seg_len;
+    }
+    if (!clear || laid.size() <= 1) {
+        world.rollback(mark);
+        return false;
+    }
     std::vector<std::size_t>& items = lengthen_first ? result.first_items : result.second_items;
     std::vector<std::size_t>& trunk = lengthen_first ? result.first_trunk : result.second_trunk;
     double& length = lengthen_first ? result.first_length : result.second_length;
+    splice_laid_segments(items, run_id, laid);
+    splice_laid_segments(trunk, run_id, laid);
+    const double added = total - span;
+    length += added;
+    result.bumps += count;
+    out_delta = added;
+    return true;
+}
+
+bool try_bump_with_height(World& world, PairResult& result, std::size_t run_id, const Item& straight,
+                          Point from, Point to, double span, double along_x, double along_y,
+                          double out_x, double out_y, double height, const EvenParams& params,
+                          double owed, bool lengthen_first, double& out_delta) {
+    const double gain_unit = 2.0 * (std::sqrt(2.0) - 1.0);
+    const double gain = height * gain_unit;
+    const double stride = 2.0 * height + 2.0 * params.flat;
+    if (height < constants::min_bump_amplitude.value || span < params.flat + stride) return false;
     const std::size_t wanted = static_cast<std::size_t>(std::ceil(owed / gain));
     for (std::size_t count = std::min(wanted, static_cast<std::size_t>((span - params.flat) / stride)); count > 0; --count) {
         const double rise = std::min(height, owed / (static_cast<double>(count) * gain_unit));
         if (rise < constants::min_bump_amplitude.value) continue;
-        std::vector<Point> line;
-        line.reserve(2 + count * (2 + 2));
-        line.push_back(from);
-        for (std::size_t bump = 0; bump < count; ++bump) {
-            const double start = params.flat + static_cast<double>(bump) * stride;
-            line.push_back(at(start, 0.0));
-            line.push_back(at(start + rise, rise));
-            line.push_back(at(start + rise + params.flat, rise));
-            line.push_back(at(start + 2.0 * rise + params.flat, 0.0));
+        const double total_used = static_cast<double>(count - 1) * stride + 2.0 * rise + params.flat;
+        const double max_offset = span - params.flat - total_used;
+        std::vector<double> offsets{params.flat};
+        if (max_offset > params.flat) {
+            offsets.push_back((params.flat + max_offset) / 2.0);
+            offsets.push_back(max_offset);
         }
-        line.push_back(to);
-        line = clean_pair_polyline(line);
-        if (line.size() <= 2) continue;
-        const std::size_t mark = world.mark();
-        world.remove(run_id);
-        std::vector<std::size_t> laid;
-        laid.reserve(line.size());
-        double total = 0.0;
-        bool clear = true;
-        for (std::size_t point = 0; clear && point + 1 < line.size(); ++point) {
-            const double seg_len = length_of(line[point], line[point + 1]);
-            if (seg_len < constants::min_pair_segment.value) continue;
-            const Item piece{ItemKind::track, straight.net, straight.first, straight.last,
-                             capsule(line[point], line[point + 1], straight.shape.radius), 0, {}, 0};
-            clear = within(piece.shape, board.outline, board.rules.edge_clearance) && world.clear_of(piece) && !crosses_split(board, piece);
-            if (!clear) break;
-            laid.push_back(world.add(piece));
-            total += seg_len;
-        }
-        if (!clear || laid.size() <= 1) {
-            world.rollback(mark);
-            continue;
-        }
-        splice_laid_segments(items, run_id, laid);
-        splice_laid_segments(trunk, run_id, laid);
-        const double added = total - span;
-        length += added;
-        result.bumps += count;
-        out_delta = added;
-        return true;
+        for (const double base_offset : offsets)
+            if (try_lay_bump_line(world, result, run_id, straight, from, to, span, along_x, along_y,
+                                  out_x, out_y, count, rise, stride, base_offset, params, lengthen_first, out_delta))
+                return true;
     }
     return false;
 }
@@ -158,7 +181,8 @@ bool bump_run(World& world, PairResult& result, const EvenParams& params, std::s
     const Item& partner = world.item(run[1 - slot]);
     const Point from = straight.shape.core[dir_from_near ? 0 : 1], to = straight.shape.core[dir_from_near ? 1 : 0];
     const double span = length_of(from, to);
-    if (span < params.flat + 2.0 * params.base_height + 2.0 * params.flat) return false;
+    const double min_height = std::max(constants::min_bump_amplitude.value, pair_bump_sub_scale.value * params.base_height);
+    if (span < params.flat + 2.0 * min_height + 2.0 * params.flat) return false;
     const double along_x = static_cast<double>(to.x - from.x) / span, along_y = static_cast<double>(to.y - from.y) / span;
     double out_x = -along_y, out_y = along_x;
     const Point beside = partner.shape.core[0];
@@ -168,9 +192,12 @@ bool bump_run(World& world, PairResult& result, const EvenParams& params, std::s
     }
     const std::vector<std::size_t> mults = build_bump_mults(cap, params.base_height, params.flat, span, owed);
     for (const std::size_t mult : mults)
-        if (try_bump_with_mult(world, result, run[slot], straight, from, to, span, along_x, along_y, out_x, out_y, mult, params, owed, lengthen_first, out_delta))
+        if (try_bump_with_height(world, result, run[slot], straight, from, to, span, along_x, along_y,
+                                 out_x, out_y, static_cast<double>(mult) * params.base_height, params, owed, lengthen_first, out_delta))
             return true;
-    return false;
+    const double sub_height = pair_bump_sub_scale.value * params.base_height;
+    return try_bump_with_height(world, result, run[slot], straight, from, to, span, along_x, along_y,
+                                out_x, out_y, sub_height, params, owed, lengthen_first, out_delta);
 }
 
 BumpScore run_single_even(World& world, PairResult& result, const EvenBackup& backup, const EvenParams& params, std::size_t cap) {
@@ -237,10 +264,12 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
                             constants::pair_flat.value * static_cast<double>(entry.pair_width), first_short_at_near, near_skew};
     const std::size_t max_mult = static_cast<std::size_t>(constants::pair_flat.value);
     const std::size_t soft_cap = std::min(max_mult, static_cast<std::size_t>(constants::pair_bump_cap.value));
+    const std::size_t ext_cap = static_cast<std::size_t>(pair_bump_extended_cap.value);
     const EvenBackup backup = EvenBackup::capture(world, result);
     std::vector<std::size_t> tiers{1};
     if (soft_cap > 1) tiers.push_back(soft_cap);
     if (max_mult > soft_cap) tiers.push_back(max_mult);
+    if (ext_cap > max_mult) tiers.push_back(ext_cap);
     BumpScore best_score{std::abs(orig_gap), near_skew ? std::max(std::abs(*near_skew), std::abs(orig_gap)) : std::abs(orig_gap)};
     std::size_t best_cap = 0, last_cap = 0;
     bool best_local = false, last_local = false;

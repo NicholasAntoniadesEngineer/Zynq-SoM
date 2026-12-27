@@ -1,0 +1,120 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_power_buck_1v2",
+  "sheet": "us_power_buck_1v2",
+  "citations": [
+    "TI SLVSF12 (TPS62826DMQR 3A 2.2MHz DCS-Control buck)",
+    "TI TLV757P & TPS7A20 LDO Datasheets",
+    "TI SBVS389 (TPS7A20 low-noise LDO)",
+    "TI SBVS345 (TPS745 adjustable LDO)"
+  ],
+  "roles": {
+    "U1": "buck_1v2",
+    "C1": "cin_hf_1v2",
+    "L1": "ind_1v2",
+    "C2": "cout_1v2",
+    "C3": "cout_hf_1v2",
+    "R1": "fb_top_1v2",
+    "R2": "fb_bot_1v2",
+    "C4": "cff_1v2",
+    "R3": "pg_1v2",
+    "U2": "ldo_pll",
+    "C5": "out_cap",
+    "C6": "hf_cap"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "6",
+        "4"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 2.5,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +1V2_DDR HF input cap tight to VIN(6)/GND(4)|judgment:2.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "5"
+      ],
+      "members": [
+        "L1"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +1V2_DDR 0.47uH inductor tight to SW(5)|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "3"
+      ],
+      "members": [
+        "R1",
+        "R2",
+        "C4"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +1V2_DDR FB/Cff close to FB(3) away from SW(5)/L2|judgment:4.5",
+      "min_from": [
+        {
+          "part": "U1",
+          "pin": "5",
+          "min_mm": 1.0
+        },
+        {
+          "part": "L1",
+          "min_mm": 1.5
+        }
+      ]
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "R3"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "TPS62826 +1V2_DDR PG pullup near pin 2|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "L1",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "C2",
+        "C3"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "SLVSF12 TPS62826 +1V2_DDR output caps (2x22u 0603 + 10u + 100n) adjacent to L1 pad 2|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "members": [
+        "C5",
+        "C6"
+      ],
+      "max_mm": 4.0,
+      "basis": "TPS7A2012 input/output caps adjacent to LDO|judgment:4.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ]
+}

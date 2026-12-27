@@ -1,0 +1,25 @@
+CONTRACT COVERAGE: 1 wired(gated) / 6 inert-met / 17 inert-VIOLATED  (authored SI/PI intent not yet placer-enforced)
+  us_ddr4_ctrl           inert-VIOLATED   7 chk  3 viol  proximity U2 R1: 9.92mm > 6mm to U2 any pad
+  us_ddr4_hi             inert-VIOLATED   7 chk  1 viol  proximity U1 C9: 5.77mm > 4.5mm to U1 pins B1/R9
+  us_ddr4_lo             inert-VIOLATED   5 chk  1 viol  proximity U1 C9: 5.31mm > 4.5mm to U1 pins B1/R9
+  us_ddr4_term           inert-met        4 chk  0 viol  
+  us_emmc                inert-met        7 chk  0 viol  
+  us_eth_phy             inert-VIOLATED   6 chk  7 viol  proximity U1 Y1: 10.52mm > 6.5mm to U1 pins 35/36
+  us_gtr_bank505         inert-VIOLATED   7 chk  5 viol  proximity U3 R1: 12.18mm > 8mm to U3 any pad
+  us_gtr_clkgen          inert-VIOLATED   2 chk  3 viol  proximity U1 Y1: 9.00mm > 6mm to U1 any pad
+  us_imu                 inert-met        2 chk  0 viol  
+  us_jtag_uart_shifters  inert-VIOLATED   6 chk  1 viol  proximity U1 U2: 12.34mm > 10mm to U1 any pad
+  us_pl_banks_hd         inert-met        8 chk  0 viol  
+  us_pl_banks_hp         inert-VIOLATED   5 chk  3 viol  proximity U2 R1: 17.11mm > 6mm to U2 any pad
+  us_pl_core_pwr         inert-VIOLATED   6 chk  5 viol  proximity U3 C4: 26.39mm > 12mm to U3 any pad
+  us_power_buck_1v2      inert-VIOLATED   6 chk  2 viol  proximity U1 L1: 5.28mm > 3mm to U1 pins 5
+  us_power_buck_1v8      inert-VIOLATED   6 chk  1 viol  proximity U1 R3: on bottom but anchor U1 is top (same_side)
+  us_power_core_0v85     inert-VIOLATED   7 chk  2 viol  proximity U1 L1: 10.65mm > 3.5mm to U1 pins 1/9
+  us_power_por           inert-VIOLATED   6 chk  4 viol  proximity U1 R3: on bottom but anchor U1 is top (same_side)
+  us_qspi_boot           inert-met        4 chk  0 viol  
+  us_shifters_ctrl       inert-VIOLATED   2 chk  8 viol  proximity U1 C5: 9.59mm > 8mm to U1 any pad
+  us_shifters_i2c_spi    inert-VIOLATED   7 chk  1 viol  proximity U1 R3: 5.80mm > 4.5mm to U1 pins 3/4
+  us_stm32_sc            WIRED-gated      6 chk  0 viol  
+  us_usb_phy             inert-VIOLATED   9 chk  6 viol  proximity U1 Y1: 15.25mm > 4.5mm to U1 pins 25/26
+  us_zynq_ps_mio         inert-met        0 chk  0 viol  
+  us_zynq_ps_pwr         inert-VIOLATED   6 chk  10 viol  proximity Y1 R1: 15.26mm > 8mm to Y1 any pad

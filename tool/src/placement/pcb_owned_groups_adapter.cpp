@@ -62,6 +62,8 @@ TrustedOwnedGroupInputs resolve_owned_group_inputs(const ProjectPaths& paths,
             demand(extracted.emplace(std::make_pair(pin.ref, pin.pin), net).second,
                    "multiply-netted extracted pin " + pin.ref + "." + pin.pin);
     }
+    std::map<std::string, std::int64_t> bands64(bands.begin(), bands.end());
+    const BoardPhysicalPackages packages = board_physical_packages(in.floorplan.sheets, bands64);
     for (const auto& sheet : paths.owned_groups) {
         auto t = std::make_shared<TrustedOwnedGroups>();
         // Missing/malformed required manifests fail. No catch-and-empty path.
@@ -74,7 +76,7 @@ TrustedOwnedGroupInputs resolve_owned_group_inputs(const ProjectPaths& paths,
         demand(source && bands.count(sheet), "missing live sheet/band " + sheet);
         t->circuit = source->circuit;
         for (const auto& p : t->circuit.parts)
-            demand(t->refs.emplace(p.ref, board_renamed_ref(p.ref, bands.at(sheet), sheet)).second,
+            demand(t->refs.emplace(p.ref, packages.ref_of(sheet, p.ref, board_renamed_ref(p.ref, bands.at(sheet), sheet))).second,
                    "duplicate live reference");
         for (const auto& net : t->circuit.nets) {
             for (const auto& pin : net.pins) {

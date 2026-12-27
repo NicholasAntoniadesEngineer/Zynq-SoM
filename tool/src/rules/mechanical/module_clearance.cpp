@@ -24,13 +24,14 @@ RuleResult check(const RuleContext& context) {
             if (!context.rear(part)) continue;
             const auto& instance = context.parts()[part];
             const PartClass cls = part_class_of(instance);
-            const bool low_passive =
-                (cls == PartClass::resistor || cls == PartClass::capacitor) &&
+            const bool low_profile =
+                layout::daughter_rear_class(cls) &&
+                !drilled_part(instance) &&
                 instance.height &&
                 instance.height->mm <= layout::constants::daughter_rear_height_limit.value + constants::judging_resolution.value;
-            if (low_passive) continue;
+            if (low_profile) continue;
             result.findings.push_back(
-                {context.label(part), "is on the bottom face; in daughter mode only module connectors and low-profile resistors or capacitors within the underside stack height may occupy the underside facing the carrier"});
+                {context.label(part), "is on the bottom face; in daughter mode only module connectors and low-profile SMD components within the underside stack clearance limit may occupy the underside facing the carrier"});
         }
         return result;
     }

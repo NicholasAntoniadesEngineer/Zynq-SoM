@@ -2,6 +2,7 @@
 #include "pcb_placement_orientations.hpp"
 #include "schgen/pcb_placement_gates.hpp"
 #include "contract_rigid_groups_internal.hpp"
+#include <sstream>
 
 namespace schgen::pcb_placement {
 std::optional<Shape> opposite_primary_reservation(const Shape& source) {
@@ -673,7 +674,8 @@ std::vector<Shape> bottom_shapes(Context &ctx, const Geometry &g, const std::str
                                  const std::set<std::string> &face,
                                  const std::optional<PcbStageResult> &tmpl,
                                  const std::set<std::string> &members,
-                                 std::vector<std::string> &events) {
+                                 std::vector<std::string> &events,
+                                 const std::vector<double> *extra_aspects) {
     auto mirror = [&](PcbStageResult p, const std::string &tag) {
         Shape s;
         s.w = p.w;
@@ -794,18 +796,21 @@ std::vector<Shape> bottom_shapes(Context &ctx, const Geometry &g, const std::str
     auto all_top = g.side_of;
     for (const auto &r : g.refs_by_sheet.at(sheet))
         all_top[r] = "top";
-    for (bool split : {false, true})
-        for (double aspect : {1., 2.2, .45}) {
+    const std::vector<double> default_aspects{1., 2.2, .45};
+    for (bool split : {false, true}) {
+        const auto &aspect_list = (!split && extra_aspects && !extra_aspects->empty())
+            ? *extra_aspects : default_aspects;
+        for (double aspect : aspect_list) {
             auto p = pack_zone(ctx, g, g.refs_by_sheet.at(sheet), aspect, {}, "", face,
                                split ? nullptr : &all_top);
-            std::string a = aspect == 1 ? "1" : aspect == 2.2 ? "2.2" : "0.45";
-            auto candidate=mirror(p, (split ? "bottom-split-a" : "bottom-a") + a);
-            // Equal envelopes need not occupy the same space on each face or
-            // place the same pins. Retain distinct physical arrangements.
+            std::ostringstream tag;
+            tag << (split ? "bottom-split-a" : "bottom-a") << aspect;
+            auto candidate=mirror(p, tag.str());
             if(std::none_of(result.begin(),result.end(),[&](const auto& prior) {
                 return same_zone_shape_geometry(prior,candidate);
             })) result.push_back(std::move(candidate));
         }
+    }
     return result;
 }
 } // namespace schgen::pcb_placement

@@ -1,6 +1,7 @@
 #include "route_run_driver_internal.hpp"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <random>
 #include <set>
@@ -9,6 +10,17 @@ namespace schgen::route {
 using namespace run_detail;
 
 namespace {
+
+constexpr NamedConstant congestion_cell_pitch_mult{"congestion_cell_pitch_mult", 4, "ratio", "policy",
+    "lattice pitch multiplier sizing each 3D spatial congestion history cell adaptively to routing resolution"};
+constexpr NamedConstant congestion_cell_min_nm{"congestion_cell_min_nm", 300000, "nm", "policy",
+    "minimum cell side for the adaptive 3D spatial congestion history grid"};
+constexpr NamedConstant congestion_cell_max_nm{"congestion_cell_max_nm", 1000000, "nm", "policy",
+    "maximum cell side for the adaptive 3D spatial congestion history grid"};
+constexpr NamedConstant global_overuse_corridor_ratio{"global_overuse_corridor_ratio", 0.5, "ratio", "policy",
+    "global overuse per link threshold above which strict global corridor enforcement is relaxed"};
+[[maybe_unused]] constexpr std::array route_run_top_local_registry{
+    congestion_cell_pitch_mult, congestion_cell_min_nm, congestion_cell_max_nm, global_overuse_corridor_ratio};
 
 std::vector<State> build_initial_states(const World& world, const RunSetup& stated) {
     const Board& board = world.board();
@@ -102,11 +114,15 @@ RunReport route_all(World& world, const RunSetup& stated) {
         return stopped_report;
     }
     const auto start_now = std::chrono::steady_clock::now();
+    const Nm cong_cell = std::clamp(
+        stated.search.pitch * static_cast<Nm>(congestion_cell_pitch_mult.value),
+        static_cast<Nm>(congestion_cell_min_nm.value),
+        static_cast<Nm>(congestion_cell_max_nm.value));
     DriverContext ctx{
         world, board, stated, stated, RunReport{}, std::move(initial_states), {}, {}, {}, {},
         RouteStage::start, board.fixed.size(), std::nullopt,
         std::vector<double>(board.nets.size(), 1),
-        CongestionMap(board, static_cast<Nm>(constants::congestion_cell.value)),
+        CongestionMap(board, cong_cell),
         std::nullopt, std::nullopt, {}, {}, {}, {}, {}, true,
         start_now, start_now, 0, 0, CheckReport{}, std::nullopt, {}, {}, {}, {}
     };
@@ -130,6 +146,11 @@ RunReport route_all(World& world, const RunSetup& stated) {
     }
     if (auto out = maybe_stop_after(ctx, RouteStage::senses)) return *out;
     if (ctx.start_stage < RouteStage::first_pass) {
+        if (ctx.global_holder && ctx.global_holder->report.links > 0 &&
+            ctx.report.global_overuse >
+                global_overuse_corridor_ratio.value * static_cast<double>(ctx.global_holder->report.links)) {
+            ctx.setup.search.guide = nullptr;
+        }
         if (!run_first_pass_stage(ctx)) return ctx.report;
     }
     if (auto out = maybe_stop_after(ctx, RouteStage::first_pass)) return *out;

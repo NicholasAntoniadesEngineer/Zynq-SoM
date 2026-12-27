@@ -59,7 +59,6 @@ bool has_cross_layer_hairpin(const World& world, const std::vector<std::size_t>&
 BreakoutFail validate_breakout_path(const World& world, const std::vector<std::size_t>& pads, Point anchor, Point trunk_next,
                                     std::size_t on, double breakout_cap, double max_detour_cap, const Path& path,
                                     std::string& reason, bool track_detour, BreakoutState& state) {
-    const Board& board = world.board();
     if (path.length > breakout_cap) {
         if (track_detour) {
             if (path.length <= 2.0 * constants::breakout_reach.value) state.tight_exceeded = true;
@@ -94,7 +93,7 @@ BreakoutFail validate_breakout_path(const World& world, const std::vector<std::s
         break;
     }
     for (const Item& item : path.items) {
-        if (item.kind == ItemKind::track && crosses_split(board, item)) {
+        if (item.kind == ItemKind::track && crosses_split(world, item)) {
             reason = world.item(pads.front()).owner + " (track crosses a split in its reference plane)";
             return BreakoutFail::copper;
         }
@@ -152,7 +151,7 @@ bool retry_trunk_fold_breakout(World& world, const SearchSetup& leg_setup, const
         for (const std::size_t dir : dirs) {
             const Point lead_pt{anchor.x + compass_x[dir] * step, anchor.y + compass_y[dir] * step};
             const Item tail{ItemKind::track, net, on, on, capsule(lead_pt, anchor, tail_half), 0, {}, 0};
-            if (!within(tail.shape, board.outline, board.rules.edge_clearance) || crosses_split(board, tail) || !world.clear_of(tail))
+            if (!within(tail.shape, board.outline, board.rules.edge_clearance) || crosses_split(world, tail) || !world.clear_of(tail))
                 continue;
             const auto try_commit = [&](Path cand) -> bool {
                 cand.items.push_back(tail);
@@ -285,7 +284,7 @@ bool retry_exit_fold_breakout(World& world, const SearchSetup& leg_setup, const 
         for (const std::size_t dir : dirs) {
             const Point lead_start{s0.x + compass_x[dir] * step, s0.y + compass_y[dir] * step};
             const Item head{ItemKind::track, net, s_layer, s_layer, capsule(s0, lead_start, head_half), 0, {}, 0};
-            if (!within(head.shape, board.outline, board.rules.edge_clearance) || crosses_split(board, head) || !world.clear_of(head))
+            if (!within(head.shape, board.outline, board.rules.edge_clearance) || crosses_split(world, head) || !world.clear_of(head))
                 continue;
             const std::size_t head_mark = world.mark();
             world.add(head);
@@ -338,7 +337,20 @@ SearchResult find_breakout_candidate(const World& world, const SearchSetup& base
         used_setup = via_setup;
         return run(via_setup);
     }
+    if (allow_via_fallback && !base.narrowest) {
+        SearchSetup narrow_setup = base;
+        narrow_setup.narrowest = true;
+        used_setup = narrow_setup;
+        return run(narrow_setup);
+    }
     return run(base);
+}
+
+bool pads_touch_layer(const World& world, const std::vector<std::size_t>& pads, std::size_t on) {
+    return std::any_of(pads.begin(), pads.end(), [&](const std::size_t pid) {
+        const Item& pad = world.item(pid);
+        return pad.first <= on && on <= pad.last;
+    });
 }
 
 bool join_single_breakout(World& world, const SearchSetup& own, int net, const std::vector<std::size_t>& pads,
@@ -463,15 +475,16 @@ EndTrial run_end_trial(World& world, const SearchSetup& own, int first, int seco
 
 const EndTrial* pick_best_trial(const EndTrial& direct, const EndTrial& swapped) {
     if (direct.ok && swapped.ok) {
+        const bool direct_sym = direct.first_vias == direct.second_vias;
+        const bool swapped_sym = swapped.first_vias == swapped.second_vias;
+        if (direct_sym != swapped_sym) return swapped_sym ? &swapped : &direct;
         const int direct_asym = std::abs(direct.first_vias - direct.second_vias);
         const int swapped_asym = std::abs(swapped.first_vias - swapped.second_vias);
         const int direct_vias = direct.first_vias + direct.second_vias;
         const int swapped_vias = swapped.first_vias + swapped.second_vias;
         if (swapped_asym != direct_asym) return swapped_asym < direct_asym ? &swapped : &direct;
         if (swapped_vias != direct_vias) return swapped_vias < direct_vias ? &swapped : &direct;
-        if (direct_asym == 0)
-            return std::abs(swapped.first_len - swapped.second_len) < std::abs(direct.first_len - direct.second_len) ? &swapped : &direct;
-        return &direct;
+        return std::abs(swapped.first_len - swapped.second_len) < std::abs(direct.first_len - direct.second_len) ? &swapped : &direct;
     }
     if (direct.ok) return &direct;
     if (swapped.ok) return &swapped;
@@ -501,20 +514,22 @@ bool join_pair_end(World& world, const SearchSetup& own, int first, int second,
     EndTrial direct, swapped;
     const EndTrial* pick = run_pair_orders(false, direct, swapped);
     EndTrial via_direct, via_swapped;
-    if (!pick && !own.surface) {
+    const bool need_fallback = !pick || pick->first_vias != pick->second_vias;
+    const bool can_fallback = !own.surface && (pads_touch_layer(world, first_pads, on) || pads_touch_layer(world, second_pads, on) || !own.narrowest);
+    if (need_fallback && can_fallback) {
         const EndTrial* via_pick = run_pair_orders(true, via_direct, via_swapped);
-        if (via_pick && (allow_asym_vias || via_pick->first_vias == via_pick->second_vias)) pick = via_pick;
+        if (via_pick) pick = pick ? pick_best_trial(*pick, *via_pick) : via_pick;
     }
     if (!pick) {
-        state.stuck = direct.why;
-        out_tight = direct.tight_exceeded || swapped.tight_exceeded;
-        out_headroom = direct.headroom_exceeded || swapped.headroom_exceeded;
+        state.stuck = !direct.why.empty() ? direct.why : (!swapped.why.empty() ? swapped.why : via_direct.why);
+        out_tight = direct.tight_exceeded || swapped.tight_exceeded || via_direct.tight_exceeded || via_swapped.tight_exceeded;
+        out_headroom = direct.headroom_exceeded || swapped.headroom_exceeded || via_direct.headroom_exceeded || via_swapped.headroom_exceeded;
         return false;
     }
     if (!allow_asym_vias && pick->first_vias != pick->second_vias) {
         state.stuck = world.item(first_pads.front()).owner + " (asymmetric breakout vias)";
-        out_tight = false;
-        out_headroom = false;
+        out_tight = direct.tight_exceeded || swapped.tight_exceeded;
+        out_headroom = direct.headroom_exceeded || swapped.headroom_exceeded;
         return false;
     }
     out_tight = false;

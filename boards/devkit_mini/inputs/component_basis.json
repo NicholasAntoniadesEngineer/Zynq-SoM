@@ -416,6 +416,13 @@
     },
     {
       "sheet": "pd_input",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.PD_INPUT_PGTH_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "pd_input",
       "target": "C3",
       "attribute": "value",
       "declaration": "subsystems.PD_INPUT_DVDT_CAP",
@@ -424,6 +431,13 @@
     {
       "sheet": "pd_input",
       "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.PD_INPUT_FAULT_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "pd_input",
+      "target": "R9",
       "attribute": "value",
       "declaration": "subsystems.PD_INPUT_FAULT_PULL",
       "type": "Device:R"
@@ -586,14 +600,14 @@
       "sheet": "power",
       "target": "C8",
       "attribute": "value",
-      "declaration": "subsystems.POWER_5V_BULK",
+      "declaration": "subsystems.POWER_VIN_BULK",
       "type": "Device:C"
     },
     {
       "sheet": "power",
       "target": "C30",
       "attribute": "value",
-      "declaration": "subsystems.POWER_5V_BULK",
+      "declaration": "subsystems.POWER_VIN_BULK",
       "type": "Device:C"
     },
     {
@@ -895,6 +909,20 @@
       "target": "R103",
       "attribute": "value",
       "declaration": "subsystems.POWER_GATE_PULLDOWN",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "power",
+      "target": "R104",
+      "attribute": "value",
+      "declaration": "subsystems.POWER_PG_CASCADE_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "power",
+      "target": "R105",
+      "attribute": "value",
+      "declaration": "subsystems.POWER_PG_CASCADE_R",
       "type": "Device:R"
     }
   ],

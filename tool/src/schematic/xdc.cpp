@@ -345,10 +345,13 @@ XdcOutput generate_xdc(const XdcInput& in) {
                 if (volts != 3.3) throw XdcError(e.net + ": TMDS_33 needs a 3.3 V bank, bank " +
                                                e.bank + " runs " + rail);
                 e.iostd = "TMDS_33";
-            } else {
-                if (volts != 2.5) throw XdcError(e.net + ": LVDS_25 needs a 2.5 V bank, bank " +
-                    e.bank + " runs " + rail + " (bank " + e.bank + ")");
+            } else if (volts == 2.5) {
                 e.iostd = "LVDS_25";
+            } else if (volts == 1.8) {
+                e.iostd = "LVDS";
+            } else {
+                throw XdcError(e.net + ": LVDS/LVDS_25 needs a 1.8 V or 2.5 V bank, bank " +
+                    e.bank + " runs " + rail + " (bank " + e.bank + ")");
             }
         } else if (volts == 3.3) e.iostd = "LVCMOS33";
         else if (volts == 2.5) e.iostd = "LVCMOS25";

@@ -1,0 +1,869 @@
+schgen link report
+============================================================
+sheets (27): som_j1, som_j2, som_j3, us_ddr4_ctrl, us_ddr4_hi, us_ddr4_lo, us_ddr4_term, us_emmc, us_eth_phy, us_gtr_bank505, us_gtr_clkgen, us_imu, us_jtag_uart_shifters, us_pl_banks_hd, us_pl_banks_hp, us_pl_core_pwr, us_power_buck_1v2, us_power_buck_1v8, us_power_core_0v85, us_power_por, us_qspi_boot, us_shifters_ctrl, us_shifters_i2c_spi, us_stm32_sc, us_usb_phy, us_zynq_ps_mio, us_zynq_ps_pwr
+
+alias map (rails only, exact, enumerated):
+  (no pure spelling aliases)
+  carrier '+1V8_EXT_SENSE' == SoM '+1V8'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
+  carrier '+3V3_EXT_SENSE' == SoM '+3V3'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
+  carrier '+3V3_SC_EXT' == SoM '+3V3_SC'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
+  carrier '+5V_IN' == SoM 'VIN'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
+  carrier '+USB_VBUS' == SoM 'USB_VBUS'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
+  (identity rails +3V3 / +1V8 / GND need no entry; signals are never aliased)
+
+bound ports (822):
+  som_j1:STM32_USB_D_P [usb_hs_pair] -> sheet us_stm32_sc:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
+  som_j1:USB_ID -> sheet us_usb_phy:USB_ID; SoM USB_ID (J1.20)
+  som_j1:STM32_USB_D_N [usb_hs_pair] -> sheet us_stm32_sc:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
+  som_j1:STM32_USB_CC1 -> sheet us_stm32_sc:STM32_USB_CC1; SoM STM32_USB_CC1 (J1.29)
+  som_j1:USB_D- [usb_hs_pair] -> sheet us_usb_phy:USB_D-; SoM USB_D- (J1.30)
+  som_j1:STM32_USB_CC2 -> sheet us_stm32_sc:STM32_USB_CC2; SoM STM32_USB_CC2 (J1.31)
+  som_j1:USB_D+ [usb_hs_pair] -> sheet us_usb_phy:USB_D+; SoM USB_D+ (J1.32)
+  som_j1:STM32_GPIO1 -> sheet us_stm32_sc:STM32_GPIO1; SoM STM32_GPIO1 (J1.33)
+  som_j1:STM32_GPIO2 -> sheet us_stm32_sc:STM32_GPIO2; SoM STM32_GPIO2 (J1.35)
+  som_j1:ZYNQ_PS_MIO8\VM1 -> SoM ZYNQ_PS_MIO8\VM1 (J1.36)
+  som_j1:VBUS_OUT_EN -> sheet us_usb_phy:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
+  som_j1:ZYNQ_PS_MIO7/VM0 -> SoM ZYNQ_PS_MIO7/VM0 (J1.40)
+  som_j1:STM32_GPIO4 -> sheet us_stm32_sc:STM32_GPIO4; SoM STM32_GPIO4 (J1.41)
+  som_j1:UART0_RX_3V3 -> sheet us_jtag_uart_shifters:UART0_RX_3V3
+  som_j1:STM32_GPIO3 -> sheet us_stm32_sc:STM32_GPIO3; SoM STM32_GPIO3 (J1.43)
+  som_j1:STM32_GPIO6 -> sheet us_stm32_sc:STM32_GPIO6; SoM STM32_GPIO6 (J1.45)
+  som_j1:PS_MIO38_CAN0_TX -> sheet us_zynq_ps_mio:PS_MIO38_CAN0_TX
+  som_j1:STM32_NRST -> sheet us_stm32_sc:STM32_NRST; SoM STM32_NRST (J1.47)
+  som_j1:UART0_TX_3V3 -> sheet us_jtag_uart_shifters:UART0_TX_3V3
+  som_j1:STM32_I2C2_SDA -> sheet us_stm32_sc:STM32_I2C2_SDA
+  som_j1:PS_MIO36_1V8 -> sheet us_zynq_ps_mio:PS_MIO36_1V8
+  som_j1:PS_MIO37_1V8 -> sheet us_zynq_ps_mio:PS_MIO37_1V8
+  som_j1:STM32_GPIO5 -> sheet us_stm32_sc:STM32_GPIO5; SoM STM32_GPIO5 (J1.53)
+  som_j1:STM32_GPIO8 -> sheet us_stm32_sc:STM32_GPIO8; SoM STM32_GPIO8 (J1.54)
+  som_j1:STM32_I2C2_SCL -> sheet us_stm32_sc:STM32_I2C2_SCL
+  som_j1:STM32_BOOT0 -> sheet us_stm32_sc:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
+  som_j1:STM32_GPIO7 -> sheet us_stm32_sc:STM32_GPIO7; SoM STM32_GPIO7 (J1.59)
+  som_j1:SDIO_D1 [sd_bus] -> sheet us_zynq_ps_mio:SDIO_D1; SoM SDIO_D1 (J1.61)
+  som_j1:JTAG_TCK_3V3 -> sheet us_jtag_uart_shifters:JTAG_TCK_3V3
+  som_j1:SDIO_D0 [sd_bus] -> sheet us_zynq_ps_mio:SDIO_D0; SoM SDIO_D0 (J1.65)
+  som_j1:JTAG_TMS_3V3 -> sheet us_jtag_uart_shifters:JTAG_TMS_3V3
+  som_j1:SDIO_CLK [sd_bus] -> sheet us_zynq_ps_mio:SDIO_CLK; SoM SDIO_CLK (J1.67)
+  som_j1:JTAG_TDO_3V3 -> sheet us_jtag_uart_shifters:JTAG_TDO_3V3
+  som_j1:SDIO_CMD [sd_bus] -> sheet us_zynq_ps_mio:SDIO_CMD; SoM SDIO_CMD (J1.69)
+  som_j1:JTAG_TDI_3V3 -> sheet us_jtag_uart_shifters:JTAG_TDI_3V3
+  som_j1:SDIO_D3 [sd_bus] -> sheet us_zynq_ps_mio:SDIO_D3; SoM SDIO_D3 (J1.71)
+  som_j1:SDIO_D2 [sd_bus] -> sheet us_zynq_ps_mio:SDIO_D2; SoM SDIO_D2 (J1.73)
+  som_j1:HP65_IO00 -> sheet us_pl_banks_hp:HP65_IO00
+  som_j1:HP65_IO01 -> sheet us_pl_banks_hp:HP65_IO01
+  som_j1:ETH_PHY_MDI3_N [diff_pair] -> sheet us_eth_phy:ETH_PHY_MDI3_N; SoM ETH_PHY_MDI3_N (J1.77)
+  som_j1:HP65_IO02 -> sheet us_pl_banks_hp:HP65_IO02
+  som_j1:ETH_PHY_MDI3_P [diff_pair] -> sheet us_eth_phy:ETH_PHY_MDI3_P; SoM ETH_PHY_MDI3_P (J1.79)
+  som_j1:HP65_IO03 -> sheet us_pl_banks_hp:HP65_IO03
+  som_j1:ETH_PHY_MDI2_N [diff_pair] -> sheet us_eth_phy:ETH_PHY_MDI2_N; SoM ETH_PHY_MDI2_N (J1.83)
+  som_j1:HP65_IO04 -> sheet us_pl_banks_hp:HP65_IO04
+  som_j1:ETH_PHY_MDI2_P [diff_pair] -> sheet us_eth_phy:ETH_PHY_MDI2_P; SoM ETH_PHY_MDI2_P (J1.85)
+  som_j1:HP65_IO05 -> sheet us_pl_banks_hp:HP65_IO05
+  som_j1:HP65_IO06 -> sheet us_pl_banks_hp:HP65_IO06
+  som_j1:ETH_PHY_MDI1_N [diff_pair] -> sheet us_eth_phy:ETH_PHY_MDI1_N; SoM ETH_PHY_MDI1_N (J1.89)
+  som_j1:HP65_IO07 -> sheet us_pl_banks_hp:HP65_IO07
+  som_j1:ETH_PHY_MDI1_P [diff_pair] -> sheet us_eth_phy:ETH_PHY_MDI1_P; SoM ETH_PHY_MDI1_P (J1.91)
+  som_j1:HP65_IO08 -> sheet us_pl_banks_hp:HP65_IO08
+  som_j1:ETH_LED2 -> sheet us_eth_phy:ETH_LED2; SoM ETH_LED2 (J1.94)
+  som_j1:ETH_PHY_MDI0_N [diff_pair] -> sheet us_eth_phy:ETH_PHY_MDI0_N; SoM ETH_PHY_MDI0_N (J1.95)
+  som_j1:ETH_PHY_MDI0_P [diff_pair] -> sheet us_eth_phy:ETH_PHY_MDI0_P; SoM ETH_PHY_MDI0_P (J1.97)
+  som_j1:ETH_LED1 -> sheet us_eth_phy:ETH_LED1; SoM ETH_LED1 (J1.98)
+  som_j1:HP65_IO09 -> sheet us_pl_banks_hp:HP65_IO09
+  som_j2:HD24_IO00 -> sheet us_pl_banks_hd:HD24_IO00
+  som_j2:HD24_IO01 -> sheet us_pl_banks_hd:HD24_IO01
+  som_j2:HD24_IO02 -> sheet us_pl_banks_hd:HD24_IO02
+  som_j2:HD24_IO03 -> sheet us_pl_banks_hd:HD24_IO03
+  som_j2:HD24_IO04 -> sheet us_pl_banks_hd:HD24_IO04
+  som_j2:HD24_IO05 -> sheet us_pl_banks_hd:HD24_IO05
+  som_j2:HD24_IO06 -> sheet us_pl_banks_hd:HD24_IO06
+  som_j2:HD24_IO07 -> sheet us_pl_banks_hd:HD24_IO07
+  som_j2:HD24_IO08 -> sheet us_pl_banks_hd:HD24_IO08
+  som_j2:HD24_IO09 -> sheet us_pl_banks_hd:HD24_IO09
+  som_j2:HD24_IO10 -> sheet us_pl_banks_hd:HD24_IO10
+  som_j2:HD24_IO11 -> sheet us_pl_banks_hd:HD24_IO11
+  som_j2:HD24_IO12 -> sheet us_pl_banks_hd:HD24_IO12
+  som_j2:HD26_IO00 -> sheet us_pl_banks_hd:HD26_IO00
+  som_j2:HD24_IO13 -> sheet us_pl_banks_hd:HD24_IO13
+  som_j2:HD24_IO14 -> sheet us_pl_banks_hd:HD24_IO14
+  som_j2:HD24_IO15 -> sheet us_pl_banks_hd:HD24_IO15
+  som_j2:HD24_IO16 -> sheet us_pl_banks_hd:HD24_IO16
+  som_j2:HD24_IO17 -> sheet us_pl_banks_hd:HD24_IO17
+  som_j2:HD24_IO18 -> sheet us_pl_banks_hd:HD24_IO18
+  som_j2:HD24_IO19 -> sheet us_pl_banks_hd:HD24_IO19
+  som_j2:HD24_IO20 -> sheet us_pl_banks_hd:HD24_IO20
+  som_j2:HD24_IO21 -> sheet us_pl_banks_hd:HD24_IO21
+  som_j2:HD24_IO22 -> sheet us_pl_banks_hd:HD24_IO22
+  som_j2:HD24_IO23 -> sheet us_pl_banks_hd:HD24_IO23
+  som_j2:HD25_IO00 -> sheet us_pl_banks_hd:HD25_IO00
+  som_j2:HD25_IO01 -> sheet us_pl_banks_hd:HD25_IO01
+  som_j2:HD25_IO02 -> sheet us_pl_banks_hd:HD25_IO02
+  som_j2:HD25_IO03 -> sheet us_pl_banks_hd:HD25_IO03
+  som_j2:HD25_IO04 -> sheet us_pl_banks_hd:HD25_IO04
+  som_j2:HD25_IO05 -> sheet us_pl_banks_hd:HD25_IO05
+  som_j2:HD26_IO01 -> sheet us_pl_banks_hd:HD26_IO01
+  som_j2:HD25_IO06 -> sheet us_pl_banks_hd:HD25_IO06
+  som_j2:HD25_IO07 -> sheet us_pl_banks_hd:HD25_IO07
+  som_j2:HD25_IO08 -> sheet us_pl_banks_hd:HD25_IO08
+  som_j2:HD25_IO09 -> sheet us_pl_banks_hd:HD25_IO09
+  som_j2:HD25_IO10 -> sheet us_pl_banks_hd:HD25_IO10
+  som_j2:HD26_IO02 -> sheet us_pl_banks_hd:HD26_IO02
+  som_j2:HD25_IO11 -> sheet us_pl_banks_hd:HD25_IO11
+  som_j2:HD26_IO03 -> sheet us_pl_banks_hd:HD26_IO03
+  som_j2:HD25_IO12 -> sheet us_pl_banks_hd:HD25_IO12
+  som_j2:HD25_IO13 -> sheet us_pl_banks_hd:HD25_IO13
+  som_j2:HD26_IO04 -> sheet us_pl_banks_hd:HD26_IO04
+  som_j2:HD25_IO14 -> sheet us_pl_banks_hd:HD25_IO14
+  som_j2:HD25_IO15 -> sheet us_pl_banks_hd:HD25_IO15
+  som_j2:HD25_IO16 -> sheet us_pl_banks_hd:HD25_IO16
+  som_j2:HD25_IO17 -> sheet us_pl_banks_hd:HD25_IO17
+  som_j2:HD25_IO18 -> sheet us_pl_banks_hd:HD25_IO18
+  som_j2:HD26_IO05 -> sheet us_pl_banks_hd:HD26_IO05
+  som_j2:HD26_IO06 -> sheet us_pl_banks_hd:HD26_IO06
+  som_j2:HD26_IO07 -> sheet us_pl_banks_hd:HD26_IO07
+  som_j2:HD26_IO08 -> sheet us_pl_banks_hd:HD26_IO08
+  som_j2:HD26_IO09 -> sheet us_pl_banks_hd:HD26_IO09
+  som_j2:HD26_IO10 -> sheet us_pl_banks_hd:HD26_IO10
+  som_j2:HD26_IO11 -> sheet us_pl_banks_hd:HD26_IO11
+  som_j2:HD26_IO12 -> sheet us_pl_banks_hd:HD26_IO12
+  som_j2:HD26_IO13 -> sheet us_pl_banks_hd:HD26_IO13
+  som_j2:HD26_IO14 -> sheet us_pl_banks_hd:HD26_IO14
+  som_j2:HD26_IO15 -> sheet us_pl_banks_hd:HD26_IO15
+  som_j2:HD26_IO16 -> sheet us_pl_banks_hd:HD26_IO16
+  som_j2:HD26_IO17 -> sheet us_pl_banks_hd:HD26_IO17
+  som_j2:HD26_IO18 -> sheet us_pl_banks_hd:HD26_IO18
+  som_j2:HD26_IO19 -> sheet us_pl_banks_hd:HD26_IO19
+  som_j2:HD26_IO20 -> sheet us_pl_banks_hd:HD26_IO20
+  som_j2:HD26_IO21 -> sheet us_pl_banks_hd:HD26_IO21
+  som_j2:HD26_IO22 -> sheet us_pl_banks_hd:HD26_IO22
+  som_j2:HD26_IO23 -> sheet us_pl_banks_hd:HD26_IO23
+  som_j2:HD44_IO00 -> sheet us_pl_banks_hd:HD44_IO00
+  som_j2:HD44_IO01 -> sheet us_pl_banks_hd:HD44_IO01
+  som_j2:HD44_IO02 -> sheet us_pl_banks_hd:HD44_IO02
+  som_j2:HD44_IO03 -> sheet us_pl_banks_hd:HD44_IO03
+  som_j2:HD44_IO04 -> sheet us_pl_banks_hd:HD44_IO04
+  som_j3:HP65_IO10 -> sheet us_pl_banks_hp:HP65_IO10
+  som_j3:HP65_IO11 -> sheet us_pl_banks_hp:HP65_IO11
+  som_j3:HP65_IO12 -> sheet us_pl_banks_hp:HP65_IO12
+  som_j3:HP65_IO13 -> sheet us_pl_banks_hp:HP65_IO13
+  som_j3:HP65_IO14 -> sheet us_pl_banks_hp:HP65_IO14
+  som_j3:HP65_IO15 -> sheet us_pl_banks_hp:HP65_IO15
+  som_j3:HP65_IO16 -> sheet us_pl_banks_hp:HP65_IO16
+  som_j3:HP65_IO17 -> sheet us_pl_banks_hp:HP65_IO17
+  som_j3:HP65_IO18 -> sheet us_pl_banks_hp:HP65_IO18
+  som_j3:HP65_IO19 -> sheet us_pl_banks_hp:HP65_IO19
+  som_j3:HP64_IO00 -> sheet us_pl_banks_hp:HP64_IO00
+  som_j3:HP65_IO20 -> sheet us_pl_banks_hp:HP65_IO20
+  som_j3:HP64_IO01 -> sheet us_pl_banks_hp:HP64_IO01
+  som_j3:HP65_IO21 -> sheet us_pl_banks_hp:HP65_IO21
+  som_j3:HP65_IO22 -> sheet us_pl_banks_hp:HP65_IO22
+  som_j3:HP65_IO23 -> sheet us_pl_banks_hp:HP65_IO23
+  som_j3:HP65_IO24 -> sheet us_pl_banks_hp:HP65_IO24
+  som_j3:HP65_IO25 -> sheet us_pl_banks_hp:HP65_IO25
+  som_j3:HP65_IO26 -> sheet us_pl_banks_hp:HP65_IO26
+  som_j3:HP64_IO02 -> sheet us_pl_banks_hp:HP64_IO02
+  som_j3:HP65_IO27 -> sheet us_pl_banks_hp:HP65_IO27
+  som_j3:HP65_IO28 -> sheet us_pl_banks_hp:HP65_IO28
+  som_j3:HP65_IO29 -> sheet us_pl_banks_hp:HP65_IO29
+  som_j3:HP65_IO30 -> sheet us_pl_banks_hp:HP65_IO30
+  som_j3:HP64_IO03 -> sheet us_pl_banks_hp:HP64_IO03
+  som_j3:HP65_IO31 -> sheet us_pl_banks_hp:HP65_IO31
+  som_j3:HP64_IO04 -> sheet us_pl_banks_hp:HP64_IO04
+  som_j3:HP64_IO05 -> sheet us_pl_banks_hp:HP64_IO05
+  som_j3:HP64_IO06 -> sheet us_pl_banks_hp:HP64_IO06
+  som_j3:HP65_IO32 -> sheet us_pl_banks_hp:HP65_IO32
+  som_j3:HP65_IO33 -> sheet us_pl_banks_hp:HP65_IO33
+  som_j3:HP65_IO34 -> sheet us_pl_banks_hp:HP65_IO34
+  som_j3:HP64_IO07 -> sheet us_pl_banks_hp:HP64_IO07
+  som_j3:HP65_IO35 -> sheet us_pl_banks_hp:HP65_IO35
+  som_j3:HP65_IO36 -> sheet us_pl_banks_hp:HP65_IO36
+  som_j3:HP65_IO37 -> sheet us_pl_banks_hp:HP65_IO37
+  som_j3:HP65_IO38 -> sheet us_pl_banks_hp:HP65_IO38
+  som_j3:HP65_IO39 -> sheet us_pl_banks_hp:HP65_IO39
+  som_j3:HP64_IO08 -> sheet us_pl_banks_hp:HP64_IO08
+  som_j3:HP64_IO09 -> sheet us_pl_banks_hp:HP64_IO09
+  som_j3:HP64_IO10 -> sheet us_pl_banks_hp:HP64_IO10
+  som_j3:HP64_IO11 -> sheet us_pl_banks_hp:HP64_IO11
+  som_j3:HP64_IO12 -> sheet us_pl_banks_hp:HP64_IO12
+  som_j3:HP64_IO13 -> sheet us_pl_banks_hp:HP64_IO13
+  som_j3:HP64_IO14 -> sheet us_pl_banks_hp:HP64_IO14
+  som_j3:HP64_IO15 -> sheet us_pl_banks_hp:HP64_IO15
+  som_j3:HP64_IO16 -> sheet us_pl_banks_hp:HP64_IO16
+  som_j3:HP64_IO17 -> sheet us_pl_banks_hp:HP64_IO17
+  som_j3:HP64_IO18 -> sheet us_pl_banks_hp:HP64_IO18
+  som_j3:HP64_IO19 -> sheet us_pl_banks_hp:HP64_IO19
+  som_j3:HP64_IO20 -> sheet us_pl_banks_hp:HP64_IO20
+  som_j3:HP64_IO21 -> sheet us_pl_banks_hp:HP64_IO21
+  som_j3:HP64_IO22 -> sheet us_pl_banks_hp:HP64_IO22
+  som_j3:HP64_IO23 -> sheet us_pl_banks_hp:HP64_IO23
+  som_j3:HP64_IO24 -> sheet us_pl_banks_hp:HP64_IO24
+  som_j3:HP64_IO25 -> sheet us_pl_banks_hp:HP64_IO25
+  som_j3:HP64_IO26 -> sheet us_pl_banks_hp:HP64_IO26
+  som_j3:HP64_IO27 -> sheet us_pl_banks_hp:HP64_IO27
+  som_j3:HP64_IO28 -> sheet us_pl_banks_hp:HP64_IO28
+  som_j3:HP64_IO29 -> sheet us_pl_banks_hp:HP64_IO29
+  som_j3:HP64_IO30 -> sheet us_pl_banks_hp:HP64_IO30
+  som_j3:HP64_IO31 -> sheet us_pl_banks_hp:HP64_IO31
+  som_j3:HP64_IO32 -> sheet us_pl_banks_hp:HP64_IO32
+  som_j3:HD44_IO05 -> sheet us_pl_banks_hd:HD44_IO05
+  som_j3:HD44_IO06 -> sheet us_pl_banks_hd:HD44_IO06
+  som_j3:HD44_IO07 -> sheet us_pl_banks_hd:HD44_IO07
+  som_j3:HP64_IO33 -> sheet us_pl_banks_hp:HP64_IO33
+  som_j3:HD44_IO08 -> sheet us_pl_banks_hd:HD44_IO08
+  som_j3:HD44_IO09 -> sheet us_pl_banks_hd:HD44_IO09
+  som_j3:HD44_IO10 -> sheet us_pl_banks_hd:HD44_IO10
+  som_j3:HD44_IO11 -> sheet us_pl_banks_hd:HD44_IO11
+  som_j3:HD44_IO12 -> sheet us_pl_banks_hd:HD44_IO12
+  som_j3:HD44_IO13 -> sheet us_pl_banks_hd:HD44_IO13
+  som_j3:HD44_IO14 -> sheet us_pl_banks_hd:HD44_IO14
+  us_ddr4_ctrl:DDR4_DQ0 -> sheet us_ddr4_lo:DDR4_DQ0
+  us_ddr4_ctrl:DDR4_DQ16 -> sheet us_ddr4_hi:DDR4_DQ16
+  us_ddr4_ctrl:DDR4_DQ1 -> sheet us_ddr4_lo:DDR4_DQ1
+  us_ddr4_ctrl:DDR4_DQ17 -> sheet us_ddr4_hi:DDR4_DQ17
+  us_ddr4_ctrl:DDR4_DQ2 -> sheet us_ddr4_lo:DDR4_DQ2
+  us_ddr4_ctrl:DDR4_DQ18 -> sheet us_ddr4_hi:DDR4_DQ18
+  us_ddr4_ctrl:DDR4_DQ3 -> sheet us_ddr4_lo:DDR4_DQ3
+  us_ddr4_ctrl:DDR4_DQ19 -> sheet us_ddr4_hi:DDR4_DQ19
+  us_ddr4_ctrl:DDR4_DQ4 -> sheet us_ddr4_lo:DDR4_DQ4
+  us_ddr4_ctrl:DDR4_DQ20 -> sheet us_ddr4_hi:DDR4_DQ20
+  us_ddr4_ctrl:DDR4_DQ5 -> sheet us_ddr4_lo:DDR4_DQ5
+  us_ddr4_ctrl:DDR4_DQ21 -> sheet us_ddr4_hi:DDR4_DQ21
+  us_ddr4_ctrl:DDR4_DQ6 -> sheet us_ddr4_lo:DDR4_DQ6
+  us_ddr4_ctrl:DDR4_DQ22 -> sheet us_ddr4_hi:DDR4_DQ22
+  us_ddr4_ctrl:DDR4_DQ7 -> sheet us_ddr4_lo:DDR4_DQ7
+  us_ddr4_ctrl:DDR4_DQ23 -> sheet us_ddr4_hi:DDR4_DQ23
+  us_ddr4_ctrl:DDR4_DQ8 -> sheet us_ddr4_lo:DDR4_DQ8
+  us_ddr4_ctrl:DDR4_DQ24 -> sheet us_ddr4_hi:DDR4_DQ24
+  us_ddr4_ctrl:DDR4_DQ9 -> sheet us_ddr4_lo:DDR4_DQ9
+  us_ddr4_ctrl:DDR4_DQ25 -> sheet us_ddr4_hi:DDR4_DQ25
+  us_ddr4_ctrl:DDR4_DQ10 -> sheet us_ddr4_lo:DDR4_DQ10
+  us_ddr4_ctrl:DDR4_DQ26 -> sheet us_ddr4_hi:DDR4_DQ26
+  us_ddr4_ctrl:DDR4_DQ11 -> sheet us_ddr4_lo:DDR4_DQ11
+  us_ddr4_ctrl:DDR4_DQ27 -> sheet us_ddr4_hi:DDR4_DQ27
+  us_ddr4_ctrl:DDR4_DQ12 -> sheet us_ddr4_lo:DDR4_DQ12
+  us_ddr4_ctrl:DDR4_DQ28 -> sheet us_ddr4_hi:DDR4_DQ28
+  us_ddr4_ctrl:DDR4_DQ13 -> sheet us_ddr4_lo:DDR4_DQ13
+  us_ddr4_ctrl:DDR4_DQ29 -> sheet us_ddr4_hi:DDR4_DQ29
+  us_ddr4_ctrl:DDR4_DQ14 -> sheet us_ddr4_lo:DDR4_DQ14
+  us_ddr4_ctrl:DDR4_DQ30 -> sheet us_ddr4_hi:DDR4_DQ30
+  us_ddr4_ctrl:DDR4_DQ15 -> sheet us_ddr4_lo:DDR4_DQ15
+  us_ddr4_ctrl:DDR4_DQ31 -> sheet us_ddr4_hi:DDR4_DQ31
+  us_ddr4_ctrl:DDR4_DQS0_T -> sheet us_ddr4_lo:DDR4_DQS0_T
+  us_ddr4_ctrl:DDR4_DQS0_C -> sheet us_ddr4_lo:DDR4_DQS0_C
+  us_ddr4_ctrl:DDR4_DM0_N -> sheet us_ddr4_lo:DDR4_DM0_N
+  us_ddr4_ctrl:DDR4_DQS1_T -> sheet us_ddr4_lo:DDR4_DQS1_T
+  us_ddr4_ctrl:DDR4_DQS1_C -> sheet us_ddr4_lo:DDR4_DQS1_C
+  us_ddr4_ctrl:DDR4_DM1_N -> sheet us_ddr4_lo:DDR4_DM1_N
+  us_ddr4_ctrl:DDR4_DQS2_T -> sheet us_ddr4_hi:DDR4_DQS2_T
+  us_ddr4_ctrl:DDR4_DQS2_C -> sheet us_ddr4_hi:DDR4_DQS2_C
+  us_ddr4_ctrl:DDR4_DM2_N -> sheet us_ddr4_hi:DDR4_DM2_N
+  us_ddr4_ctrl:DDR4_DQS3_T -> sheet us_ddr4_hi:DDR4_DQS3_T
+  us_ddr4_ctrl:DDR4_DQS3_C -> sheet us_ddr4_hi:DDR4_DQS3_C
+  us_ddr4_ctrl:DDR4_DM3_N -> sheet us_ddr4_hi:DDR4_DM3_N
+  us_ddr4_ctrl:DDR4_A0 -> sheet us_ddr4_hi:DDR4_A0; sheet us_ddr4_lo:DDR4_A0; sheet us_ddr4_term:DDR4_A0
+  us_ddr4_ctrl:DDR4_A1 -> sheet us_ddr4_hi:DDR4_A1; sheet us_ddr4_lo:DDR4_A1; sheet us_ddr4_term:DDR4_A1
+  us_ddr4_ctrl:DDR4_A2 -> sheet us_ddr4_hi:DDR4_A2; sheet us_ddr4_lo:DDR4_A2; sheet us_ddr4_term:DDR4_A2
+  us_ddr4_ctrl:DDR4_A3 -> sheet us_ddr4_hi:DDR4_A3; sheet us_ddr4_lo:DDR4_A3; sheet us_ddr4_term:DDR4_A3
+  us_ddr4_ctrl:DDR4_A4 -> sheet us_ddr4_hi:DDR4_A4; sheet us_ddr4_lo:DDR4_A4; sheet us_ddr4_term:DDR4_A4
+  us_ddr4_ctrl:DDR4_A5 -> sheet us_ddr4_hi:DDR4_A5; sheet us_ddr4_lo:DDR4_A5; sheet us_ddr4_term:DDR4_A5
+  us_ddr4_ctrl:DDR4_A6 -> sheet us_ddr4_hi:DDR4_A6; sheet us_ddr4_lo:DDR4_A6; sheet us_ddr4_term:DDR4_A6
+  us_ddr4_ctrl:DDR4_A7 -> sheet us_ddr4_hi:DDR4_A7; sheet us_ddr4_lo:DDR4_A7; sheet us_ddr4_term:DDR4_A7
+  us_ddr4_ctrl:DDR4_A8 -> sheet us_ddr4_hi:DDR4_A8; sheet us_ddr4_lo:DDR4_A8; sheet us_ddr4_term:DDR4_A8
+  us_ddr4_ctrl:DDR4_A9 -> sheet us_ddr4_hi:DDR4_A9; sheet us_ddr4_lo:DDR4_A9; sheet us_ddr4_term:DDR4_A9
+  us_ddr4_ctrl:DDR4_A10 -> sheet us_ddr4_hi:DDR4_A10; sheet us_ddr4_lo:DDR4_A10; sheet us_ddr4_term:DDR4_A10
+  us_ddr4_ctrl:DDR4_A11 -> sheet us_ddr4_hi:DDR4_A11; sheet us_ddr4_lo:DDR4_A11; sheet us_ddr4_term:DDR4_A11
+  us_ddr4_ctrl:DDR4_A12 -> sheet us_ddr4_hi:DDR4_A12; sheet us_ddr4_lo:DDR4_A12; sheet us_ddr4_term:DDR4_A12
+  us_ddr4_ctrl:DDR4_A13 -> sheet us_ddr4_hi:DDR4_A13; sheet us_ddr4_lo:DDR4_A13; sheet us_ddr4_term:DDR4_A13
+  us_ddr4_ctrl:DDR4_A14_WE_N -> sheet us_ddr4_hi:DDR4_A14_WE_N; sheet us_ddr4_lo:DDR4_A14_WE_N
+  us_ddr4_ctrl:DDR4_A15_CAS_N -> sheet us_ddr4_hi:DDR4_A15_CAS_N; sheet us_ddr4_lo:DDR4_A15_CAS_N
+  us_ddr4_ctrl:DDR4_A16_RAS_N -> sheet us_ddr4_hi:DDR4_A16_RAS_N; sheet us_ddr4_lo:DDR4_A16_RAS_N
+  us_ddr4_ctrl:DDR4_BA0 -> sheet us_ddr4_hi:DDR4_BA0; sheet us_ddr4_lo:DDR4_BA0
+  us_ddr4_ctrl:DDR4_BA1 -> sheet us_ddr4_hi:DDR4_BA1; sheet us_ddr4_lo:DDR4_BA1
+  us_ddr4_ctrl:DDR4_BG0 -> sheet us_ddr4_hi:DDR4_BG0; sheet us_ddr4_lo:DDR4_BG0
+  us_ddr4_ctrl:DDR4_ACT_N -> sheet us_ddr4_hi:DDR4_ACT_N; sheet us_ddr4_lo:DDR4_ACT_N
+  us_ddr4_ctrl:DDR4_CS0_N -> sheet us_ddr4_hi:DDR4_CS0_N; sheet us_ddr4_lo:DDR4_CS0_N
+  us_ddr4_ctrl:DDR4_CKE0 -> sheet us_ddr4_hi:DDR4_CKE0; sheet us_ddr4_lo:DDR4_CKE0
+  us_ddr4_ctrl:DDR4_ODT0 -> sheet us_ddr4_hi:DDR4_ODT0; sheet us_ddr4_lo:DDR4_ODT0
+  us_ddr4_ctrl:DDR4_CK0_T -> sheet us_ddr4_hi:DDR4_CK0_T; sheet us_ddr4_lo:DDR4_CK0_T
+  us_ddr4_ctrl:DDR4_CK0_C -> sheet us_ddr4_hi:DDR4_CK0_C; sheet us_ddr4_lo:DDR4_CK0_C
+  us_ddr4_ctrl:DDR4_RESET_N -> sheet us_ddr4_hi:DDR4_RESET_N; sheet us_ddr4_lo:DDR4_RESET_N
+  us_ddr4_ctrl:DDR4_ALERT_N -> sheet us_ddr4_hi:DDR4_ALERT_N; sheet us_ddr4_lo:DDR4_ALERT_N
+  us_ddr4_ctrl:PG_1V2 -> sheet us_pl_banks_hd:PG_1V2; sheet us_power_buck_1v2:PG_1V2
+  us_ddr4_ctrl:DDR4_VTT_PG -> sheet us_shifters_ctrl:DDR4_VTT_PG
+  us_ddr4_hi:DDR4_DQ16 -> sheet us_ddr4_ctrl:DDR4_DQ16
+  us_ddr4_hi:DDR4_DQ17 -> sheet us_ddr4_ctrl:DDR4_DQ17
+  us_ddr4_hi:DDR4_DQ18 -> sheet us_ddr4_ctrl:DDR4_DQ18
+  us_ddr4_hi:DDR4_DQ19 -> sheet us_ddr4_ctrl:DDR4_DQ19
+  us_ddr4_hi:DDR4_DQ20 -> sheet us_ddr4_ctrl:DDR4_DQ20
+  us_ddr4_hi:DDR4_DQ21 -> sheet us_ddr4_ctrl:DDR4_DQ21
+  us_ddr4_hi:DDR4_DQ22 -> sheet us_ddr4_ctrl:DDR4_DQ22
+  us_ddr4_hi:DDR4_DQ23 -> sheet us_ddr4_ctrl:DDR4_DQ23
+  us_ddr4_hi:DDR4_DQ24 -> sheet us_ddr4_ctrl:DDR4_DQ24
+  us_ddr4_hi:DDR4_DQ25 -> sheet us_ddr4_ctrl:DDR4_DQ25
+  us_ddr4_hi:DDR4_DQ26 -> sheet us_ddr4_ctrl:DDR4_DQ26
+  us_ddr4_hi:DDR4_DQ27 -> sheet us_ddr4_ctrl:DDR4_DQ27
+  us_ddr4_hi:DDR4_DQ28 -> sheet us_ddr4_ctrl:DDR4_DQ28
+  us_ddr4_hi:DDR4_DQ29 -> sheet us_ddr4_ctrl:DDR4_DQ29
+  us_ddr4_hi:DDR4_DQ30 -> sheet us_ddr4_ctrl:DDR4_DQ30
+  us_ddr4_hi:DDR4_DQ31 -> sheet us_ddr4_ctrl:DDR4_DQ31
+  us_ddr4_hi:DDR4_DQS2_T -> sheet us_ddr4_ctrl:DDR4_DQS2_T
+  us_ddr4_hi:DDR4_DQS2_C -> sheet us_ddr4_ctrl:DDR4_DQS2_C
+  us_ddr4_hi:DDR4_DM2_N -> sheet us_ddr4_ctrl:DDR4_DM2_N
+  us_ddr4_hi:DDR4_DQS3_T -> sheet us_ddr4_ctrl:DDR4_DQS3_T
+  us_ddr4_hi:DDR4_DQS3_C -> sheet us_ddr4_ctrl:DDR4_DQS3_C
+  us_ddr4_hi:DDR4_DM3_N -> sheet us_ddr4_ctrl:DDR4_DM3_N
+  us_ddr4_hi:DDR4_A0 -> sheet us_ddr4_ctrl:DDR4_A0; sheet us_ddr4_lo:DDR4_A0; sheet us_ddr4_term:DDR4_A0
+  us_ddr4_hi:DDR4_A1 -> sheet us_ddr4_ctrl:DDR4_A1; sheet us_ddr4_lo:DDR4_A1; sheet us_ddr4_term:DDR4_A1
+  us_ddr4_hi:DDR4_A2 -> sheet us_ddr4_ctrl:DDR4_A2; sheet us_ddr4_lo:DDR4_A2; sheet us_ddr4_term:DDR4_A2
+  us_ddr4_hi:DDR4_A3 -> sheet us_ddr4_ctrl:DDR4_A3; sheet us_ddr4_lo:DDR4_A3; sheet us_ddr4_term:DDR4_A3
+  us_ddr4_hi:DDR4_A4 -> sheet us_ddr4_ctrl:DDR4_A4; sheet us_ddr4_lo:DDR4_A4; sheet us_ddr4_term:DDR4_A4
+  us_ddr4_hi:DDR4_A5 -> sheet us_ddr4_ctrl:DDR4_A5; sheet us_ddr4_lo:DDR4_A5; sheet us_ddr4_term:DDR4_A5
+  us_ddr4_hi:DDR4_A6 -> sheet us_ddr4_ctrl:DDR4_A6; sheet us_ddr4_lo:DDR4_A6; sheet us_ddr4_term:DDR4_A6
+  us_ddr4_hi:DDR4_A7 -> sheet us_ddr4_ctrl:DDR4_A7; sheet us_ddr4_lo:DDR4_A7; sheet us_ddr4_term:DDR4_A7
+  us_ddr4_hi:DDR4_A8 -> sheet us_ddr4_ctrl:DDR4_A8; sheet us_ddr4_lo:DDR4_A8; sheet us_ddr4_term:DDR4_A8
+  us_ddr4_hi:DDR4_A9 -> sheet us_ddr4_ctrl:DDR4_A9; sheet us_ddr4_lo:DDR4_A9; sheet us_ddr4_term:DDR4_A9
+  us_ddr4_hi:DDR4_A10 -> sheet us_ddr4_ctrl:DDR4_A10; sheet us_ddr4_lo:DDR4_A10; sheet us_ddr4_term:DDR4_A10
+  us_ddr4_hi:DDR4_A11 -> sheet us_ddr4_ctrl:DDR4_A11; sheet us_ddr4_lo:DDR4_A11; sheet us_ddr4_term:DDR4_A11
+  us_ddr4_hi:DDR4_A12 -> sheet us_ddr4_ctrl:DDR4_A12; sheet us_ddr4_lo:DDR4_A12; sheet us_ddr4_term:DDR4_A12
+  us_ddr4_hi:DDR4_A13 -> sheet us_ddr4_ctrl:DDR4_A13; sheet us_ddr4_lo:DDR4_A13; sheet us_ddr4_term:DDR4_A13
+  us_ddr4_hi:DDR4_A14_WE_N -> sheet us_ddr4_ctrl:DDR4_A14_WE_N; sheet us_ddr4_lo:DDR4_A14_WE_N
+  us_ddr4_hi:DDR4_A15_CAS_N -> sheet us_ddr4_ctrl:DDR4_A15_CAS_N; sheet us_ddr4_lo:DDR4_A15_CAS_N
+  us_ddr4_hi:DDR4_A16_RAS_N -> sheet us_ddr4_ctrl:DDR4_A16_RAS_N; sheet us_ddr4_lo:DDR4_A16_RAS_N
+  us_ddr4_hi:DDR4_BA0 -> sheet us_ddr4_ctrl:DDR4_BA0; sheet us_ddr4_lo:DDR4_BA0
+  us_ddr4_hi:DDR4_BA1 -> sheet us_ddr4_ctrl:DDR4_BA1; sheet us_ddr4_lo:DDR4_BA1
+  us_ddr4_hi:DDR4_BG0 -> sheet us_ddr4_ctrl:DDR4_BG0; sheet us_ddr4_lo:DDR4_BG0
+  us_ddr4_hi:DDR4_ACT_N -> sheet us_ddr4_ctrl:DDR4_ACT_N; sheet us_ddr4_lo:DDR4_ACT_N
+  us_ddr4_hi:DDR4_CS0_N -> sheet us_ddr4_ctrl:DDR4_CS0_N; sheet us_ddr4_lo:DDR4_CS0_N
+  us_ddr4_hi:DDR4_CKE0 -> sheet us_ddr4_ctrl:DDR4_CKE0; sheet us_ddr4_lo:DDR4_CKE0
+  us_ddr4_hi:DDR4_ODT0 -> sheet us_ddr4_ctrl:DDR4_ODT0; sheet us_ddr4_lo:DDR4_ODT0
+  us_ddr4_hi:DDR4_CK0_T -> sheet us_ddr4_ctrl:DDR4_CK0_T; sheet us_ddr4_lo:DDR4_CK0_T
+  us_ddr4_hi:DDR4_CK0_C -> sheet us_ddr4_ctrl:DDR4_CK0_C; sheet us_ddr4_lo:DDR4_CK0_C
+  us_ddr4_hi:DDR4_RESET_N -> sheet us_ddr4_ctrl:DDR4_RESET_N; sheet us_ddr4_lo:DDR4_RESET_N
+  us_ddr4_hi:DDR4_ALERT_N -> sheet us_ddr4_ctrl:DDR4_ALERT_N; sheet us_ddr4_lo:DDR4_ALERT_N
+  us_ddr4_lo:DDR4_DQ0 -> sheet us_ddr4_ctrl:DDR4_DQ0
+  us_ddr4_lo:DDR4_DQ1 -> sheet us_ddr4_ctrl:DDR4_DQ1
+  us_ddr4_lo:DDR4_DQ2 -> sheet us_ddr4_ctrl:DDR4_DQ2
+  us_ddr4_lo:DDR4_DQ3 -> sheet us_ddr4_ctrl:DDR4_DQ3
+  us_ddr4_lo:DDR4_DQ4 -> sheet us_ddr4_ctrl:DDR4_DQ4
+  us_ddr4_lo:DDR4_DQ5 -> sheet us_ddr4_ctrl:DDR4_DQ5
+  us_ddr4_lo:DDR4_DQ6 -> sheet us_ddr4_ctrl:DDR4_DQ6
+  us_ddr4_lo:DDR4_DQ7 -> sheet us_ddr4_ctrl:DDR4_DQ7
+  us_ddr4_lo:DDR4_DQ8 -> sheet us_ddr4_ctrl:DDR4_DQ8
+  us_ddr4_lo:DDR4_DQ9 -> sheet us_ddr4_ctrl:DDR4_DQ9
+  us_ddr4_lo:DDR4_DQ10 -> sheet us_ddr4_ctrl:DDR4_DQ10
+  us_ddr4_lo:DDR4_DQ11 -> sheet us_ddr4_ctrl:DDR4_DQ11
+  us_ddr4_lo:DDR4_DQ12 -> sheet us_ddr4_ctrl:DDR4_DQ12
+  us_ddr4_lo:DDR4_DQ13 -> sheet us_ddr4_ctrl:DDR4_DQ13
+  us_ddr4_lo:DDR4_DQ14 -> sheet us_ddr4_ctrl:DDR4_DQ14
+  us_ddr4_lo:DDR4_DQ15 -> sheet us_ddr4_ctrl:DDR4_DQ15
+  us_ddr4_lo:DDR4_DQS0_T -> sheet us_ddr4_ctrl:DDR4_DQS0_T
+  us_ddr4_lo:DDR4_DQS0_C -> sheet us_ddr4_ctrl:DDR4_DQS0_C
+  us_ddr4_lo:DDR4_DM0_N -> sheet us_ddr4_ctrl:DDR4_DM0_N
+  us_ddr4_lo:DDR4_DQS1_T -> sheet us_ddr4_ctrl:DDR4_DQS1_T
+  us_ddr4_lo:DDR4_DQS1_C -> sheet us_ddr4_ctrl:DDR4_DQS1_C
+  us_ddr4_lo:DDR4_DM1_N -> sheet us_ddr4_ctrl:DDR4_DM1_N
+  us_ddr4_lo:DDR4_A0 -> sheet us_ddr4_ctrl:DDR4_A0; sheet us_ddr4_hi:DDR4_A0; sheet us_ddr4_term:DDR4_A0
+  us_ddr4_lo:DDR4_A1 -> sheet us_ddr4_ctrl:DDR4_A1; sheet us_ddr4_hi:DDR4_A1; sheet us_ddr4_term:DDR4_A1
+  us_ddr4_lo:DDR4_A2 -> sheet us_ddr4_ctrl:DDR4_A2; sheet us_ddr4_hi:DDR4_A2; sheet us_ddr4_term:DDR4_A2
+  us_ddr4_lo:DDR4_A3 -> sheet us_ddr4_ctrl:DDR4_A3; sheet us_ddr4_hi:DDR4_A3; sheet us_ddr4_term:DDR4_A3
+  us_ddr4_lo:DDR4_A4 -> sheet us_ddr4_ctrl:DDR4_A4; sheet us_ddr4_hi:DDR4_A4; sheet us_ddr4_term:DDR4_A4
+  us_ddr4_lo:DDR4_A5 -> sheet us_ddr4_ctrl:DDR4_A5; sheet us_ddr4_hi:DDR4_A5; sheet us_ddr4_term:DDR4_A5
+  us_ddr4_lo:DDR4_A6 -> sheet us_ddr4_ctrl:DDR4_A6; sheet us_ddr4_hi:DDR4_A6; sheet us_ddr4_term:DDR4_A6
+  us_ddr4_lo:DDR4_A7 -> sheet us_ddr4_ctrl:DDR4_A7; sheet us_ddr4_hi:DDR4_A7; sheet us_ddr4_term:DDR4_A7
+  us_ddr4_lo:DDR4_A8 -> sheet us_ddr4_ctrl:DDR4_A8; sheet us_ddr4_hi:DDR4_A8; sheet us_ddr4_term:DDR4_A8
+  us_ddr4_lo:DDR4_A9 -> sheet us_ddr4_ctrl:DDR4_A9; sheet us_ddr4_hi:DDR4_A9; sheet us_ddr4_term:DDR4_A9
+  us_ddr4_lo:DDR4_A10 -> sheet us_ddr4_ctrl:DDR4_A10; sheet us_ddr4_hi:DDR4_A10; sheet us_ddr4_term:DDR4_A10
+  us_ddr4_lo:DDR4_A11 -> sheet us_ddr4_ctrl:DDR4_A11; sheet us_ddr4_hi:DDR4_A11; sheet us_ddr4_term:DDR4_A11
+  us_ddr4_lo:DDR4_A12 -> sheet us_ddr4_ctrl:DDR4_A12; sheet us_ddr4_hi:DDR4_A12; sheet us_ddr4_term:DDR4_A12
+  us_ddr4_lo:DDR4_A13 -> sheet us_ddr4_ctrl:DDR4_A13; sheet us_ddr4_hi:DDR4_A13; sheet us_ddr4_term:DDR4_A13
+  us_ddr4_lo:DDR4_A14_WE_N -> sheet us_ddr4_ctrl:DDR4_A14_WE_N; sheet us_ddr4_hi:DDR4_A14_WE_N
+  us_ddr4_lo:DDR4_A15_CAS_N -> sheet us_ddr4_ctrl:DDR4_A15_CAS_N; sheet us_ddr4_hi:DDR4_A15_CAS_N
+  us_ddr4_lo:DDR4_A16_RAS_N -> sheet us_ddr4_ctrl:DDR4_A16_RAS_N; sheet us_ddr4_hi:DDR4_A16_RAS_N
+  us_ddr4_lo:DDR4_BA0 -> sheet us_ddr4_ctrl:DDR4_BA0; sheet us_ddr4_hi:DDR4_BA0
+  us_ddr4_lo:DDR4_BA1 -> sheet us_ddr4_ctrl:DDR4_BA1; sheet us_ddr4_hi:DDR4_BA1
+  us_ddr4_lo:DDR4_BG0 -> sheet us_ddr4_ctrl:DDR4_BG0; sheet us_ddr4_hi:DDR4_BG0
+  us_ddr4_lo:DDR4_ACT_N -> sheet us_ddr4_ctrl:DDR4_ACT_N; sheet us_ddr4_hi:DDR4_ACT_N
+  us_ddr4_lo:DDR4_CS0_N -> sheet us_ddr4_ctrl:DDR4_CS0_N; sheet us_ddr4_hi:DDR4_CS0_N
+  us_ddr4_lo:DDR4_CKE0 -> sheet us_ddr4_ctrl:DDR4_CKE0; sheet us_ddr4_hi:DDR4_CKE0
+  us_ddr4_lo:DDR4_ODT0 -> sheet us_ddr4_ctrl:DDR4_ODT0; sheet us_ddr4_hi:DDR4_ODT0
+  us_ddr4_lo:DDR4_CK0_T -> sheet us_ddr4_ctrl:DDR4_CK0_T; sheet us_ddr4_hi:DDR4_CK0_T
+  us_ddr4_lo:DDR4_CK0_C -> sheet us_ddr4_ctrl:DDR4_CK0_C; sheet us_ddr4_hi:DDR4_CK0_C
+  us_ddr4_lo:DDR4_RESET_N -> sheet us_ddr4_ctrl:DDR4_RESET_N; sheet us_ddr4_hi:DDR4_RESET_N
+  us_ddr4_lo:DDR4_ALERT_N -> sheet us_ddr4_ctrl:DDR4_ALERT_N; sheet us_ddr4_hi:DDR4_ALERT_N
+  us_ddr4_term:DDR4_A0 -> sheet us_ddr4_ctrl:DDR4_A0; sheet us_ddr4_hi:DDR4_A0; sheet us_ddr4_lo:DDR4_A0
+  us_ddr4_term:DDR4_A1 -> sheet us_ddr4_ctrl:DDR4_A1; sheet us_ddr4_hi:DDR4_A1; sheet us_ddr4_lo:DDR4_A1
+  us_ddr4_term:DDR4_A2 -> sheet us_ddr4_ctrl:DDR4_A2; sheet us_ddr4_hi:DDR4_A2; sheet us_ddr4_lo:DDR4_A2
+  us_ddr4_term:DDR4_A3 -> sheet us_ddr4_ctrl:DDR4_A3; sheet us_ddr4_hi:DDR4_A3; sheet us_ddr4_lo:DDR4_A3
+  us_ddr4_term:DDR4_A4 -> sheet us_ddr4_ctrl:DDR4_A4; sheet us_ddr4_hi:DDR4_A4; sheet us_ddr4_lo:DDR4_A4
+  us_ddr4_term:DDR4_A5 -> sheet us_ddr4_ctrl:DDR4_A5; sheet us_ddr4_hi:DDR4_A5; sheet us_ddr4_lo:DDR4_A5
+  us_ddr4_term:DDR4_A6 -> sheet us_ddr4_ctrl:DDR4_A6; sheet us_ddr4_hi:DDR4_A6; sheet us_ddr4_lo:DDR4_A6
+  us_ddr4_term:DDR4_A7 -> sheet us_ddr4_ctrl:DDR4_A7; sheet us_ddr4_hi:DDR4_A7; sheet us_ddr4_lo:DDR4_A7
+  us_ddr4_term:DDR4_A8 -> sheet us_ddr4_ctrl:DDR4_A8; sheet us_ddr4_hi:DDR4_A8; sheet us_ddr4_lo:DDR4_A8
+  us_ddr4_term:DDR4_A9 -> sheet us_ddr4_ctrl:DDR4_A9; sheet us_ddr4_hi:DDR4_A9; sheet us_ddr4_lo:DDR4_A9
+  us_ddr4_term:DDR4_A10 -> sheet us_ddr4_ctrl:DDR4_A10; sheet us_ddr4_hi:DDR4_A10; sheet us_ddr4_lo:DDR4_A10
+  us_ddr4_term:DDR4_A11 -> sheet us_ddr4_ctrl:DDR4_A11; sheet us_ddr4_hi:DDR4_A11; sheet us_ddr4_lo:DDR4_A11
+  us_ddr4_term:DDR4_A12 -> sheet us_ddr4_ctrl:DDR4_A12; sheet us_ddr4_hi:DDR4_A12; sheet us_ddr4_lo:DDR4_A12
+  us_ddr4_term:DDR4_A13 -> sheet us_ddr4_ctrl:DDR4_A13; sheet us_ddr4_hi:DDR4_A13; sheet us_ddr4_lo:DDR4_A13
+  us_ddr4_term:PG_1V8 -> sheet us_gtr_bank505:PG_1V8; sheet us_power_buck_1v2:PG_1V8; sheet us_power_buck_1v8:PG_1V8
+  us_emmc:EMMC_DATA0 -> sheet us_zynq_ps_mio:EMMC_DATA0
+  us_emmc:EMMC_DATA1 -> sheet us_zynq_ps_mio:EMMC_DATA1
+  us_emmc:EMMC_DATA2 -> sheet us_zynq_ps_mio:EMMC_DATA2
+  us_emmc:EMMC_DATA3 -> sheet us_zynq_ps_mio:EMMC_DATA3
+  us_emmc:EMMC_DATA4 -> sheet us_zynq_ps_mio:EMMC_DATA4
+  us_emmc:EMMC_DATA5 -> sheet us_zynq_ps_mio:EMMC_DATA5
+  us_emmc:EMMC_DATA6 -> sheet us_zynq_ps_mio:EMMC_DATA6
+  us_emmc:EMMC_DATA7 -> sheet us_zynq_ps_mio:EMMC_DATA7
+  us_emmc:EMMC_CMD -> sheet us_zynq_ps_mio:EMMC_CMD
+  us_emmc:EMMC_RST_N -> sheet us_zynq_ps_mio:EMMC_RST_N
+  us_emmc:EMMC_CLK -> sheet us_zynq_ps_mio:EMMC_CLK
+  us_eth_phy:ETH_PHY_MDI0_N [diff_pair] -> sheet som_j1:ETH_PHY_MDI0_N; SoM ETH_PHY_MDI0_N (J1.95)
+  us_eth_phy:ETH_PHY_MDI0_P [diff_pair] -> sheet som_j1:ETH_PHY_MDI0_P; SoM ETH_PHY_MDI0_P (J1.97)
+  us_eth_phy:ETH_PHY_MDI1_N [diff_pair] -> sheet som_j1:ETH_PHY_MDI1_N; SoM ETH_PHY_MDI1_N (J1.89)
+  us_eth_phy:ETH_PHY_MDI1_P [diff_pair] -> sheet som_j1:ETH_PHY_MDI1_P; SoM ETH_PHY_MDI1_P (J1.91)
+  us_eth_phy:ETH_PHY_MDI2_N [diff_pair] -> sheet som_j1:ETH_PHY_MDI2_N; SoM ETH_PHY_MDI2_N (J1.83)
+  us_eth_phy:ETH_PHY_MDI2_P [diff_pair] -> sheet som_j1:ETH_PHY_MDI2_P; SoM ETH_PHY_MDI2_P (J1.85)
+  us_eth_phy:ETH_PHY_MDI3_N [diff_pair] -> sheet som_j1:ETH_PHY_MDI3_N; SoM ETH_PHY_MDI3_N (J1.77)
+  us_eth_phy:ETH_PHY_MDI3_P [diff_pair] -> sheet som_j1:ETH_PHY_MDI3_P; SoM ETH_PHY_MDI3_P (J1.79)
+  us_eth_phy:ETH_RST_N -> sheet us_zynq_ps_mio:ETH_RST_N
+  us_eth_phy:ETH_MDC -> sheet us_zynq_ps_mio:ETH_MDC
+  us_eth_phy:ETH_MDIO -> sheet us_zynq_ps_mio:ETH_MDIO
+  us_eth_phy:RGMII_TXD3 -> sheet us_zynq_ps_mio:RGMII_TXD3
+  us_eth_phy:RGMII_TXD2 -> sheet us_zynq_ps_mio:RGMII_TXD2
+  us_eth_phy:RGMII_TXD1 -> sheet us_zynq_ps_mio:RGMII_TXD1
+  us_eth_phy:RGMII_TXD0 -> sheet us_zynq_ps_mio:RGMII_TXD0
+  us_eth_phy:RGMII_TX_CTL -> sheet us_zynq_ps_mio:RGMII_TX_CTL
+  us_eth_phy:RGMII_TX_CLK -> sheet us_zynq_ps_mio:RGMII_TX_CLK
+  us_eth_phy:RGMII_RXD3 -> sheet us_zynq_ps_mio:RGMII_RXD3
+  us_eth_phy:RGMII_RXD2 -> sheet us_zynq_ps_mio:RGMII_RXD2
+  us_eth_phy:RGMII_RXD1 -> sheet us_zynq_ps_mio:RGMII_RXD1
+  us_eth_phy:RGMII_RXD0 -> sheet us_zynq_ps_mio:RGMII_RXD0
+  us_eth_phy:RGMII_RX_CTL -> sheet us_zynq_ps_mio:RGMII_RX_CTL
+  us_eth_phy:RGMII_RX_CLK -> sheet us_zynq_ps_mio:RGMII_RX_CLK
+  us_eth_phy:ETH_INT_N -> sheet us_zynq_ps_mio:ETH_INT_N
+  us_eth_phy:ETH_LED1 -> sheet som_j1:ETH_LED1; SoM ETH_LED1 (J1.98)
+  us_eth_phy:ETH_LED2 -> sheet som_j1:ETH_LED2; SoM ETH_LED2 (J1.94)
+  us_gtr_bank505:PG_1V8 -> sheet us_ddr4_term:PG_1V8; sheet us_power_buck_1v2:PG_1V8; sheet us_power_buck_1v8:PG_1V8
+  us_gtr_bank505:PG_0V85 -> sheet us_power_buck_1v8:PG_0V85; sheet us_power_core_0v85:PG_0V85
+  us_gtr_bank505:GTR_CLK0_P -> sheet us_gtr_clkgen:GTR_CLK0_P
+  us_gtr_bank505:GTR_CLK0_N -> sheet us_gtr_clkgen:GTR_CLK0_N
+  us_gtr_bank505:GTR_CLK1_P -> sheet us_gtr_clkgen:GTR_CLK1_P
+  us_gtr_bank505:GTR_CLK1_N -> sheet us_gtr_clkgen:GTR_CLK1_N
+  us_gtr_bank505:GTR_CLK2_P -> sheet us_gtr_clkgen:GTR_CLK2_P
+  us_gtr_bank505:GTR_CLK2_N -> sheet us_gtr_clkgen:GTR_CLK2_N
+  us_gtr_bank505:GTR_CLK3_P -> sheet us_gtr_clkgen:GTR_CLK3_P
+  us_gtr_bank505:GTR_CLK3_N -> sheet us_gtr_clkgen:GTR_CLK3_N
+  us_gtr_clkgen:PS_I2C0_SCL [i2c] -> sheet us_imu:PS_I2C0_SCL; sheet us_zynq_ps_mio:PS_I2C0_SCL; sheet us_zynq_ps_pwr:PS_I2C0_SCL
+  us_gtr_clkgen:PS_I2C0_SDA [i2c] -> sheet us_imu:PS_I2C0_SDA; sheet us_zynq_ps_mio:PS_I2C0_SDA; sheet us_zynq_ps_pwr:PS_I2C0_SDA
+  us_gtr_clkgen:GTR_CLK0_P -> sheet us_gtr_bank505:GTR_CLK0_P
+  us_gtr_clkgen:GTR_CLK0_N -> sheet us_gtr_bank505:GTR_CLK0_N
+  us_gtr_clkgen:GTR_CLK1_P -> sheet us_gtr_bank505:GTR_CLK1_P
+  us_gtr_clkgen:GTR_CLK1_N -> sheet us_gtr_bank505:GTR_CLK1_N
+  us_gtr_clkgen:GTR_CLK2_P -> sheet us_gtr_bank505:GTR_CLK2_P
+  us_gtr_clkgen:GTR_CLK2_N -> sheet us_gtr_bank505:GTR_CLK2_N
+  us_gtr_clkgen:GTR_CLK3_P -> sheet us_gtr_bank505:GTR_CLK3_P
+  us_gtr_clkgen:GTR_CLK3_N -> sheet us_gtr_bank505:GTR_CLK3_N
+  us_gtr_clkgen:CDCI_PDN_N -> sheet us_zynq_ps_mio:CDCI_PDN_N
+  us_gtr_clkgen:CDCI_STAT -> sheet us_zynq_ps_mio:CDCI_STAT
+  us_imu:BMI323_INT1 -> sheet us_zynq_ps_mio:BMI323_INT1
+  us_imu:PS_I2C0_SCL [i2c] -> sheet us_gtr_clkgen:PS_I2C0_SCL; sheet us_zynq_ps_mio:PS_I2C0_SCL; sheet us_zynq_ps_pwr:PS_I2C0_SCL
+  us_imu:PS_I2C0_SDA [i2c] -> sheet us_gtr_clkgen:PS_I2C0_SDA; sheet us_zynq_ps_mio:PS_I2C0_SDA; sheet us_zynq_ps_pwr:PS_I2C0_SDA
+  us_jtag_uart_shifters:PS_UART0_1V8_RX -> sheet us_zynq_ps_mio:PS_UART0_1V8_RX
+  us_jtag_uart_shifters:PS_UART0_1V8_TX -> sheet us_zynq_ps_mio:PS_UART0_1V8_TX
+  us_jtag_uart_shifters:UART0_RX_3V3 -> sheet som_j1:UART0_RX_3V3
+  us_jtag_uart_shifters:UART0_TX_3V3 -> sheet som_j1:UART0_TX_3V3
+  us_jtag_uart_shifters:JTAG_TCK_3V3 -> sheet som_j1:JTAG_TCK_3V3
+  us_jtag_uart_shifters:JTAG_TMS_3V3 -> sheet som_j1:JTAG_TMS_3V3
+  us_jtag_uart_shifters:JTAG_TDI_3V3 -> sheet som_j1:JTAG_TDI_3V3
+  us_jtag_uart_shifters:JTAG_TDO_3V3 -> sheet som_j1:JTAG_TDO_3V3
+  us_jtag_uart_shifters:PS_JTAG_1V8_TCK -> sheet us_zynq_ps_mio:PS_JTAG_1V8_TCK
+  us_jtag_uart_shifters:PS_JTAG_1V8_TMS -> sheet us_zynq_ps_mio:PS_JTAG_1V8_TMS
+  us_jtag_uart_shifters:PS_JTAG_1V8_TDI -> sheet us_zynq_ps_mio:PS_JTAG_1V8_TDI
+  us_jtag_uart_shifters:PS_JTAG_1V8_TDO -> sheet us_zynq_ps_mio:PS_JTAG_1V8_TDO
+  us_pl_banks_hd:HD24_IO00 -> sheet som_j2:HD24_IO00
+  us_pl_banks_hd:HD24_IO01 -> sheet som_j2:HD24_IO01
+  us_pl_banks_hd:HD24_IO02 -> sheet som_j2:HD24_IO02
+  us_pl_banks_hd:HD24_IO03 -> sheet som_j2:HD24_IO03
+  us_pl_banks_hd:HD24_IO04 -> sheet som_j2:HD24_IO04
+  us_pl_banks_hd:HD24_IO05 -> sheet som_j2:HD24_IO05
+  us_pl_banks_hd:HD24_IO06 -> sheet som_j2:HD24_IO06
+  us_pl_banks_hd:HD24_IO07 -> sheet som_j2:HD24_IO07
+  us_pl_banks_hd:HD24_IO08 -> sheet som_j2:HD24_IO08
+  us_pl_banks_hd:HD24_IO09 -> sheet som_j2:HD24_IO09
+  us_pl_banks_hd:HD24_IO10 -> sheet som_j2:HD24_IO10
+  us_pl_banks_hd:HD24_IO11 -> sheet som_j2:HD24_IO11
+  us_pl_banks_hd:HD24_IO12 -> sheet som_j2:HD24_IO12
+  us_pl_banks_hd:HD24_IO13 -> sheet som_j2:HD24_IO13
+  us_pl_banks_hd:HD24_IO14 -> sheet som_j2:HD24_IO14
+  us_pl_banks_hd:HD24_IO15 -> sheet som_j2:HD24_IO15
+  us_pl_banks_hd:HD24_IO16 -> sheet som_j2:HD24_IO16
+  us_pl_banks_hd:HD24_IO17 -> sheet som_j2:HD24_IO17
+  us_pl_banks_hd:HD24_IO18 -> sheet som_j2:HD24_IO18
+  us_pl_banks_hd:HD24_IO19 -> sheet som_j2:HD24_IO19
+  us_pl_banks_hd:HD24_IO20 -> sheet som_j2:HD24_IO20
+  us_pl_banks_hd:HD24_IO21 -> sheet som_j2:HD24_IO21
+  us_pl_banks_hd:HD24_IO22 -> sheet som_j2:HD24_IO22
+  us_pl_banks_hd:HD24_IO23 -> sheet som_j2:HD24_IO23
+  us_pl_banks_hd:HD25_IO00 -> sheet som_j2:HD25_IO00
+  us_pl_banks_hd:HD25_IO01 -> sheet som_j2:HD25_IO01
+  us_pl_banks_hd:HD25_IO02 -> sheet som_j2:HD25_IO02
+  us_pl_banks_hd:HD25_IO03 -> sheet som_j2:HD25_IO03
+  us_pl_banks_hd:HD25_IO04 -> sheet som_j2:HD25_IO04
+  us_pl_banks_hd:HD25_IO05 -> sheet som_j2:HD25_IO05
+  us_pl_banks_hd:HD25_IO06 -> sheet som_j2:HD25_IO06
+  us_pl_banks_hd:HD25_IO07 -> sheet som_j2:HD25_IO07
+  us_pl_banks_hd:HD25_IO08 -> sheet som_j2:HD25_IO08
+  us_pl_banks_hd:HD25_IO09 -> sheet som_j2:HD25_IO09
+  us_pl_banks_hd:HD25_IO10 -> sheet som_j2:HD25_IO10
+  us_pl_banks_hd:HD25_IO11 -> sheet som_j2:HD25_IO11
+  us_pl_banks_hd:HD25_IO12 -> sheet som_j2:HD25_IO12
+  us_pl_banks_hd:HD25_IO13 -> sheet som_j2:HD25_IO13
+  us_pl_banks_hd:HD25_IO14 -> sheet som_j2:HD25_IO14
+  us_pl_banks_hd:HD25_IO15 -> sheet som_j2:HD25_IO15
+  us_pl_banks_hd:HD25_IO16 -> sheet som_j2:HD25_IO16
+  us_pl_banks_hd:HD25_IO17 -> sheet som_j2:HD25_IO17
+  us_pl_banks_hd:HD25_IO18 -> sheet som_j2:HD25_IO18
+  us_pl_banks_hd:HD26_IO00 -> sheet som_j2:HD26_IO00
+  us_pl_banks_hd:HD26_IO01 -> sheet som_j2:HD26_IO01
+  us_pl_banks_hd:HD26_IO02 -> sheet som_j2:HD26_IO02
+  us_pl_banks_hd:HD26_IO03 -> sheet som_j2:HD26_IO03
+  us_pl_banks_hd:HD26_IO04 -> sheet som_j2:HD26_IO04
+  us_pl_banks_hd:HD26_IO05 -> sheet som_j2:HD26_IO05
+  us_pl_banks_hd:HD26_IO06 -> sheet som_j2:HD26_IO06
+  us_pl_banks_hd:HD26_IO07 -> sheet som_j2:HD26_IO07
+  us_pl_banks_hd:HD26_IO08 -> sheet som_j2:HD26_IO08
+  us_pl_banks_hd:HD26_IO09 -> sheet som_j2:HD26_IO09
+  us_pl_banks_hd:HD26_IO10 -> sheet som_j2:HD26_IO10
+  us_pl_banks_hd:HD26_IO11 -> sheet som_j2:HD26_IO11
+  us_pl_banks_hd:HD26_IO12 -> sheet som_j2:HD26_IO12
+  us_pl_banks_hd:HD26_IO13 -> sheet som_j2:HD26_IO13
+  us_pl_banks_hd:HD26_IO14 -> sheet som_j2:HD26_IO14
+  us_pl_banks_hd:HD26_IO15 -> sheet som_j2:HD26_IO15
+  us_pl_banks_hd:HD26_IO16 -> sheet som_j2:HD26_IO16
+  us_pl_banks_hd:HD26_IO17 -> sheet som_j2:HD26_IO17
+  us_pl_banks_hd:HD26_IO18 -> sheet som_j2:HD26_IO18
+  us_pl_banks_hd:HD26_IO19 -> sheet som_j2:HD26_IO19
+  us_pl_banks_hd:HD26_IO20 -> sheet som_j2:HD26_IO20
+  us_pl_banks_hd:HD26_IO21 -> sheet som_j2:HD26_IO21
+  us_pl_banks_hd:HD26_IO22 -> sheet som_j2:HD26_IO22
+  us_pl_banks_hd:HD26_IO23 -> sheet som_j2:HD26_IO23
+  us_pl_banks_hd:HD44_IO00 -> sheet som_j2:HD44_IO00
+  us_pl_banks_hd:HD44_IO01 -> sheet som_j2:HD44_IO01
+  us_pl_banks_hd:HD44_IO02 -> sheet som_j2:HD44_IO02
+  us_pl_banks_hd:HD44_IO03 -> sheet som_j2:HD44_IO03
+  us_pl_banks_hd:HD44_IO04 -> sheet som_j2:HD44_IO04
+  us_pl_banks_hd:HD44_IO05 -> sheet som_j3:HD44_IO05
+  us_pl_banks_hd:HD44_IO06 -> sheet som_j3:HD44_IO06
+  us_pl_banks_hd:HD44_IO07 -> sheet som_j3:HD44_IO07
+  us_pl_banks_hd:HD44_IO08 -> sheet som_j3:HD44_IO08
+  us_pl_banks_hd:HD44_IO09 -> sheet som_j3:HD44_IO09
+  us_pl_banks_hd:HD44_IO10 -> sheet som_j3:HD44_IO10
+  us_pl_banks_hd:HD44_IO11 -> sheet som_j3:HD44_IO11
+  us_pl_banks_hd:HD44_IO12 -> sheet som_j3:HD44_IO12
+  us_pl_banks_hd:HD44_IO13 -> sheet som_j3:HD44_IO13
+  us_pl_banks_hd:HD44_IO14 -> sheet som_j3:HD44_IO14
+  us_pl_banks_hd:PG_1V2 -> sheet us_ddr4_ctrl:PG_1V2; sheet us_power_buck_1v2:PG_1V2
+  us_pl_banks_hd:PG_3V3_SOM -> sheet us_power_por:PG_3V3_SOM
+  us_pl_banks_hp:HP64_IO00 -> sheet som_j3:HP64_IO00
+  us_pl_banks_hp:HP64_IO01 -> sheet som_j3:HP64_IO01
+  us_pl_banks_hp:HP64_IO02 -> sheet som_j3:HP64_IO02
+  us_pl_banks_hp:HP64_IO03 -> sheet som_j3:HP64_IO03
+  us_pl_banks_hp:HP64_IO04 -> sheet som_j3:HP64_IO04
+  us_pl_banks_hp:HP64_IO05 -> sheet som_j3:HP64_IO05
+  us_pl_banks_hp:HP64_IO06 -> sheet som_j3:HP64_IO06
+  us_pl_banks_hp:HP64_IO07 -> sheet som_j3:HP64_IO07
+  us_pl_banks_hp:HP64_IO08 -> sheet som_j3:HP64_IO08
+  us_pl_banks_hp:HP64_IO09 -> sheet som_j3:HP64_IO09
+  us_pl_banks_hp:HP64_IO10 -> sheet som_j3:HP64_IO10
+  us_pl_banks_hp:HP64_IO11 -> sheet som_j3:HP64_IO11
+  us_pl_banks_hp:HP64_IO12 -> sheet som_j3:HP64_IO12
+  us_pl_banks_hp:HP64_IO13 -> sheet som_j3:HP64_IO13
+  us_pl_banks_hp:HP64_IO14 -> sheet som_j3:HP64_IO14
+  us_pl_banks_hp:HP64_IO15 -> sheet som_j3:HP64_IO15
+  us_pl_banks_hp:HP64_IO16 -> sheet som_j3:HP64_IO16
+  us_pl_banks_hp:HP64_IO17 -> sheet som_j3:HP64_IO17
+  us_pl_banks_hp:HP64_IO18 -> sheet som_j3:HP64_IO18
+  us_pl_banks_hp:HP64_IO19 -> sheet som_j3:HP64_IO19
+  us_pl_banks_hp:HP64_IO20 -> sheet som_j3:HP64_IO20
+  us_pl_banks_hp:HP64_IO21 -> sheet som_j3:HP64_IO21
+  us_pl_banks_hp:HP64_IO22 -> sheet som_j3:HP64_IO22
+  us_pl_banks_hp:HP64_IO23 -> sheet som_j3:HP64_IO23
+  us_pl_banks_hp:HP64_IO24 -> sheet som_j3:HP64_IO24
+  us_pl_banks_hp:HP64_IO25 -> sheet som_j3:HP64_IO25
+  us_pl_banks_hp:HP64_IO26 -> sheet som_j3:HP64_IO26
+  us_pl_banks_hp:HP64_IO27 -> sheet som_j3:HP64_IO27
+  us_pl_banks_hp:HP64_IO28 -> sheet som_j3:HP64_IO28
+  us_pl_banks_hp:HP64_IO29 -> sheet som_j3:HP64_IO29
+  us_pl_banks_hp:HP64_IO30 -> sheet som_j3:HP64_IO30
+  us_pl_banks_hp:HP64_IO31 -> sheet som_j3:HP64_IO31
+  us_pl_banks_hp:HP64_IO32 -> sheet som_j3:HP64_IO32
+  us_pl_banks_hp:HP64_IO33 -> sheet som_j3:HP64_IO33
+  us_pl_banks_hp:HP65_IO00 -> sheet som_j1:HP65_IO00
+  us_pl_banks_hp:HP65_IO01 -> sheet som_j1:HP65_IO01
+  us_pl_banks_hp:HP65_IO02 -> sheet som_j1:HP65_IO02
+  us_pl_banks_hp:HP65_IO03 -> sheet som_j1:HP65_IO03
+  us_pl_banks_hp:HP65_IO04 -> sheet som_j1:HP65_IO04
+  us_pl_banks_hp:HP65_IO05 -> sheet som_j1:HP65_IO05
+  us_pl_banks_hp:HP65_IO06 -> sheet som_j1:HP65_IO06
+  us_pl_banks_hp:HP65_IO07 -> sheet som_j1:HP65_IO07
+  us_pl_banks_hp:HP65_IO08 -> sheet som_j1:HP65_IO08
+  us_pl_banks_hp:HP65_IO09 -> sheet som_j1:HP65_IO09
+  us_pl_banks_hp:HP65_IO10 -> sheet som_j3:HP65_IO10
+  us_pl_banks_hp:HP65_IO11 -> sheet som_j3:HP65_IO11
+  us_pl_banks_hp:HP65_IO12 -> sheet som_j3:HP65_IO12
+  us_pl_banks_hp:HP65_IO13 -> sheet som_j3:HP65_IO13
+  us_pl_banks_hp:HP65_IO14 -> sheet som_j3:HP65_IO14
+  us_pl_banks_hp:HP65_IO15 -> sheet som_j3:HP65_IO15
+  us_pl_banks_hp:HP65_IO16 -> sheet som_j3:HP65_IO16
+  us_pl_banks_hp:HP65_IO17 -> sheet som_j3:HP65_IO17
+  us_pl_banks_hp:HP65_IO18 -> sheet som_j3:HP65_IO18
+  us_pl_banks_hp:HP65_IO19 -> sheet som_j3:HP65_IO19
+  us_pl_banks_hp:HP65_IO20 -> sheet som_j3:HP65_IO20
+  us_pl_banks_hp:HP65_IO21 -> sheet som_j3:HP65_IO21
+  us_pl_banks_hp:HP65_IO22 -> sheet som_j3:HP65_IO22
+  us_pl_banks_hp:HP65_IO23 -> sheet som_j3:HP65_IO23
+  us_pl_banks_hp:HP65_IO24 -> sheet som_j3:HP65_IO24
+  us_pl_banks_hp:HP65_IO25 -> sheet som_j3:HP65_IO25
+  us_pl_banks_hp:HP65_IO26 -> sheet som_j3:HP65_IO26
+  us_pl_banks_hp:HP65_IO27 -> sheet som_j3:HP65_IO27
+  us_pl_banks_hp:HP65_IO28 -> sheet som_j3:HP65_IO28
+  us_pl_banks_hp:HP65_IO29 -> sheet som_j3:HP65_IO29
+  us_pl_banks_hp:HP65_IO30 -> sheet som_j3:HP65_IO30
+  us_pl_banks_hp:HP65_IO31 -> sheet som_j3:HP65_IO31
+  us_pl_banks_hp:HP65_IO32 -> sheet som_j3:HP65_IO32
+  us_pl_banks_hp:HP65_IO33 -> sheet som_j3:HP65_IO33
+  us_pl_banks_hp:HP65_IO34 -> sheet som_j3:HP65_IO34
+  us_pl_banks_hp:HP65_IO35 -> sheet som_j3:HP65_IO35
+  us_pl_banks_hp:HP65_IO36 -> sheet som_j3:HP65_IO36
+  us_pl_banks_hp:HP65_IO37 -> sheet som_j3:HP65_IO37
+  us_pl_banks_hp:HP65_IO38 -> sheet som_j3:HP65_IO38
+  us_pl_banks_hp:HP65_IO39 -> sheet som_j3:HP65_IO39
+  us_pl_banks_hp:SC_HP64_EN -> sheet us_stm32_sc:SC_HP64_EN
+  us_pl_banks_hp:SC_HP65_EN -> sheet us_stm32_sc:SC_HP65_EN
+  us_power_buck_1v2:PG_1V8 -> sheet us_ddr4_term:PG_1V8; sheet us_gtr_bank505:PG_1V8; sheet us_power_buck_1v8:PG_1V8
+  us_power_buck_1v2:PG_1V2 -> sheet us_ddr4_ctrl:PG_1V2; sheet us_pl_banks_hd:PG_1V2
+  us_power_buck_1v8:PG_0V85 -> sheet us_gtr_bank505:PG_0V85; sheet us_power_core_0v85:PG_0V85
+  us_power_buck_1v8:PG_1V8 -> sheet us_ddr4_term:PG_1V8; sheet us_gtr_bank505:PG_1V8; sheet us_power_buck_1v2:PG_1V8
+  us_power_core_0v85:SC_PWR_EN -> sheet us_stm32_sc:SC_PWR_EN
+  us_power_core_0v85:PG_0V85 -> sheet us_gtr_bank505:PG_0V85; sheet us_power_buck_1v8:PG_0V85
+  us_power_por:PG_3V3_SOM -> sheet us_pl_banks_hd:PG_3V3_SOM
+  us_power_por:SC_POR_ALLOW -> sheet us_stm32_sc:SC_POR_ALLOW
+  us_power_por:PS_POR_B -> sheet us_zynq_ps_mio:PS_POR_B
+  us_qspi_boot:QSPI_CS_B -> sheet us_zynq_ps_mio:QSPI_CS_B
+  us_qspi_boot:QSPI_IO1 -> sheet us_zynq_ps_mio:QSPI_IO1
+  us_qspi_boot:QSPI_IO2 -> sheet us_zynq_ps_mio:QSPI_IO2
+  us_qspi_boot:QSPI_IO0 -> sheet us_zynq_ps_mio:QSPI_IO0
+  us_qspi_boot:QSPI_SCLK -> sheet us_zynq_ps_mio:QSPI_SCLK
+  us_qspi_boot:QSPI_IO3 -> sheet us_zynq_ps_mio:QSPI_IO3
+  us_qspi_boot:QSPI_FBCLK -> sheet us_zynq_ps_mio:QSPI_FBCLK
+  us_shifters_ctrl:SC_PS_MODE0 -> sheet us_stm32_sc:SC_PS_MODE0
+  us_shifters_ctrl:SC_PS_MODE1 -> sheet us_stm32_sc:SC_PS_MODE1
+  us_shifters_ctrl:SC_PS_MODE2 -> sheet us_stm32_sc:SC_PS_MODE2
+  us_shifters_ctrl:PS_MODE0 -> sheet us_zynq_ps_mio:PS_MODE0; sheet us_zynq_ps_pwr:PS_MODE0
+  us_shifters_ctrl:PS_MODE1 -> sheet us_zynq_ps_mio:PS_MODE1; sheet us_zynq_ps_pwr:PS_MODE1
+  us_shifters_ctrl:PS_MODE2 -> sheet us_zynq_ps_mio:PS_MODE2; sheet us_zynq_ps_pwr:PS_MODE2
+  us_shifters_ctrl:PS_TO_SC_WAKE -> sheet us_zynq_ps_mio:PS_TO_SC_WAKE
+  us_shifters_ctrl:PS_TO_SC_WAKE_3V3 -> sheet us_stm32_sc:PS_TO_SC_WAKE_3V3
+  us_shifters_ctrl:SC_PS_MODE3 -> sheet us_stm32_sc:SC_PS_MODE3
+  us_shifters_ctrl:PS_MODE3 -> sheet us_zynq_ps_mio:PS_MODE3; sheet us_zynq_ps_pwr:PS_MODE3
+  us_shifters_ctrl:SC_TO_PS_IRQ_3V3 -> sheet us_stm32_sc:SC_TO_PS_IRQ_3V3
+  us_shifters_ctrl:SC_TO_PS_IRQ -> sheet us_zynq_ps_mio:SC_TO_PS_IRQ
+  us_shifters_ctrl:DDR4_VTT_PG -> sheet us_ddr4_ctrl:DDR4_VTT_PG
+  us_shifters_ctrl:SC_DDR4_VTT_PG -> sheet us_stm32_sc:SC_DDR4_VTT_PG
+  us_shifters_ctrl:ADC_VCCO13 -> sheet us_stm32_sc:ADC_VCCO13
+  us_shifters_ctrl:ADC_VCCO33 -> sheet us_stm32_sc:ADC_VCCO33
+  us_shifters_ctrl:ADC_VCCO34 -> sheet us_stm32_sc:ADC_VCCO34
+  us_shifters_ctrl:ADC_VCCO35 -> sheet us_stm32_sc:ADC_VCCO35
+  us_shifters_i2c_spi:PS_I2C1_SCL [i2c] -> sheet us_zynq_ps_mio:PS_I2C1_SCL
+  us_shifters_i2c_spi:PS_I2C1_SDA [i2c] -> sheet us_zynq_ps_mio:PS_I2C1_SDA
+  us_shifters_i2c_spi:SC_I2C1_SDA [i2c] -> sheet us_stm32_sc:SC_I2C1_SDA
+  us_shifters_i2c_spi:SC_I2C1_SCL [i2c] -> sheet us_stm32_sc:SC_I2C1_SCL
+  us_shifters_i2c_spi:PS_SPI0_SCLK -> sheet us_zynq_ps_mio:PS_SPI0_SCLK
+  us_shifters_i2c_spi:PS_SPI0_SS0 -> sheet us_zynq_ps_mio:PS_SPI0_SS0
+  us_shifters_i2c_spi:PS_SPI0_MOSI -> sheet us_zynq_ps_mio:PS_SPI0_MOSI
+  us_shifters_i2c_spi:PS_SPI0_MISO -> sheet us_zynq_ps_mio:PS_SPI0_MISO
+  us_shifters_i2c_spi:SC_SPI0_SCLK -> sheet us_stm32_sc:SC_SPI0_SCLK
+  us_shifters_i2c_spi:SC_SPI0_SS0 -> sheet us_stm32_sc:SC_SPI0_SS0
+  us_shifters_i2c_spi:SC_SPI0_MOSI -> sheet us_stm32_sc:SC_SPI0_MOSI
+  us_shifters_i2c_spi:SC_SPI0_MISO -> sheet us_stm32_sc:SC_SPI0_MISO
+  us_stm32_sc:STM32_NRST -> sheet som_j1:STM32_NRST; SoM STM32_NRST (J1.47)
+  us_stm32_sc:STM32_BOOT0 -> sheet som_j1:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
+  us_stm32_sc:STM32_USB_D_N [usb_hs_pair] -> sheet som_j1:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
+  us_stm32_sc:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
+  us_stm32_sc:STM32_USB_CC1 -> sheet som_j1:STM32_USB_CC1; SoM STM32_USB_CC1 (J1.29)
+  us_stm32_sc:STM32_USB_CC2 -> sheet som_j1:STM32_USB_CC2; SoM STM32_USB_CC2 (J1.31)
+  us_stm32_sc:STM32_I2C2_SDA [i2c] -> sheet som_j1:STM32_I2C2_SDA
+  us_stm32_sc:STM32_I2C2_SCL [i2c] -> sheet som_j1:STM32_I2C2_SCL
+  us_stm32_sc:STM32_GPIO1 -> sheet som_j1:STM32_GPIO1; SoM STM32_GPIO1 (J1.33)
+  us_stm32_sc:STM32_GPIO2 -> sheet som_j1:STM32_GPIO2; SoM STM32_GPIO2 (J1.35)
+  us_stm32_sc:STM32_GPIO3 -> sheet som_j1:STM32_GPIO3; SoM STM32_GPIO3 (J1.43)
+  us_stm32_sc:STM32_GPIO4 -> sheet som_j1:STM32_GPIO4; SoM STM32_GPIO4 (J1.41)
+  us_stm32_sc:STM32_GPIO5 -> sheet som_j1:STM32_GPIO5; SoM STM32_GPIO5 (J1.53)
+  us_stm32_sc:STM32_GPIO6 -> sheet som_j1:STM32_GPIO6; SoM STM32_GPIO6 (J1.45)
+  us_stm32_sc:STM32_GPIO7 -> sheet som_j1:STM32_GPIO7; SoM STM32_GPIO7 (J1.59)
+  us_stm32_sc:STM32_GPIO8 -> sheet som_j1:STM32_GPIO8; SoM STM32_GPIO8 (J1.54)
+  us_stm32_sc:SC_PWR_EN -> sheet us_power_core_0v85:SC_PWR_EN
+  us_stm32_sc:SC_POR_ALLOW -> sheet us_power_por:SC_POR_ALLOW
+  us_stm32_sc:SC_HP64_EN -> sheet us_pl_banks_hp:SC_HP64_EN
+  us_stm32_sc:SC_HP65_EN -> sheet us_pl_banks_hp:SC_HP65_EN
+  us_stm32_sc:ADC_VCCO13 -> sheet us_shifters_ctrl:ADC_VCCO13
+  us_stm32_sc:ADC_VCCO33 -> sheet us_shifters_ctrl:ADC_VCCO33
+  us_stm32_sc:ADC_VCCO34 -> sheet us_shifters_ctrl:ADC_VCCO34
+  us_stm32_sc:ADC_VCCO35 -> sheet us_shifters_ctrl:ADC_VCCO35
+  us_stm32_sc:SC_I2C1_SDA [i2c] -> sheet us_shifters_i2c_spi:SC_I2C1_SDA
+  us_stm32_sc:SC_I2C1_SCL [i2c] -> sheet us_shifters_i2c_spi:SC_I2C1_SCL
+  us_stm32_sc:SC_SPI0_SCLK -> sheet us_shifters_i2c_spi:SC_SPI0_SCLK
+  us_stm32_sc:SC_SPI0_SS0 -> sheet us_shifters_i2c_spi:SC_SPI0_SS0
+  us_stm32_sc:SC_SPI0_MOSI -> sheet us_shifters_i2c_spi:SC_SPI0_MOSI
+  us_stm32_sc:SC_SPI0_MISO -> sheet us_shifters_i2c_spi:SC_SPI0_MISO
+  us_stm32_sc:PS_TO_SC_WAKE_3V3 -> sheet us_shifters_ctrl:PS_TO_SC_WAKE_3V3
+  us_stm32_sc:SC_TO_PS_IRQ_3V3 -> sheet us_shifters_ctrl:SC_TO_PS_IRQ_3V3
+  us_stm32_sc:SC_PS_MODE0 -> sheet us_shifters_ctrl:SC_PS_MODE0
+  us_stm32_sc:SC_PS_MODE1 -> sheet us_shifters_ctrl:SC_PS_MODE1
+  us_stm32_sc:SC_PS_MODE2 -> sheet us_shifters_ctrl:SC_PS_MODE2
+  us_stm32_sc:SC_PS_MODE3 -> sheet us_shifters_ctrl:SC_PS_MODE3
+  us_stm32_sc:SC_DDR4_VTT_PG -> sheet us_shifters_ctrl:SC_DDR4_VTT_PG
+  us_usb_phy:ULPI_CLK -> sheet us_zynq_ps_mio:ULPI_CLK
+  us_usb_phy:ULPI_NXT -> sheet us_zynq_ps_mio:ULPI_NXT
+  us_usb_phy:ULPI_D0 -> sheet us_zynq_ps_mio:ULPI_D0
+  us_usb_phy:ULPI_D1 -> sheet us_zynq_ps_mio:ULPI_D1
+  us_usb_phy:ULPI_D2 -> sheet us_zynq_ps_mio:ULPI_D2
+  us_usb_phy:ULPI_D3 -> sheet us_zynq_ps_mio:ULPI_D3
+  us_usb_phy:ULPI_D4 -> sheet us_zynq_ps_mio:ULPI_D4
+  us_usb_phy:ULPI_D5 -> sheet us_zynq_ps_mio:ULPI_D5
+  us_usb_phy:ULPI_D6 -> sheet us_zynq_ps_mio:ULPI_D6
+  us_usb_phy:ULPI_D7 -> sheet us_zynq_ps_mio:ULPI_D7
+  us_usb_phy:USB_RST_N -> sheet us_zynq_ps_mio:USB_RST_N
+  us_usb_phy:ULPI_STP -> sheet us_zynq_ps_mio:ULPI_STP
+  us_usb_phy:ULPI_DIR -> sheet us_zynq_ps_mio:ULPI_DIR
+  us_usb_phy:USB_D- [usb_hs_pair] -> sheet som_j1:USB_D-; SoM USB_D- (J1.30)
+  us_usb_phy:USB_D+ [usb_hs_pair] -> sheet som_j1:USB_D+; SoM USB_D+ (J1.32)
+  us_usb_phy:VBUS_OUT_EN -> sheet som_j1:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
+  us_usb_phy:USB_ID -> sheet som_j1:USB_ID; SoM USB_ID (J1.20)
+  us_zynq_ps_mio:QSPI_SCLK -> sheet us_qspi_boot:QSPI_SCLK
+  us_zynq_ps_mio:QSPI_IO1 -> sheet us_qspi_boot:QSPI_IO1
+  us_zynq_ps_mio:QSPI_IO2 -> sheet us_qspi_boot:QSPI_IO2
+  us_zynq_ps_mio:QSPI_IO3 -> sheet us_qspi_boot:QSPI_IO3
+  us_zynq_ps_mio:QSPI_IO0 -> sheet us_qspi_boot:QSPI_IO0
+  us_zynq_ps_mio:QSPI_CS_B -> sheet us_qspi_boot:QSPI_CS_B
+  us_zynq_ps_mio:QSPI_FBCLK -> sheet us_qspi_boot:QSPI_FBCLK
+  us_zynq_ps_mio:EMMC_RST_N -> sheet us_emmc:EMMC_RST_N
+  us_zynq_ps_mio:EMMC_DATA0 -> sheet us_emmc:EMMC_DATA0
+  us_zynq_ps_mio:EMMC_DATA1 -> sheet us_emmc:EMMC_DATA1
+  us_zynq_ps_mio:EMMC_DATA2 -> sheet us_emmc:EMMC_DATA2
+  us_zynq_ps_mio:EMMC_DATA3 -> sheet us_emmc:EMMC_DATA3
+  us_zynq_ps_mio:EMMC_DATA4 -> sheet us_emmc:EMMC_DATA4
+  us_zynq_ps_mio:EMMC_DATA5 -> sheet us_emmc:EMMC_DATA5
+  us_zynq_ps_mio:EMMC_DATA6 -> sheet us_emmc:EMMC_DATA6
+  us_zynq_ps_mio:EMMC_DATA7 -> sheet us_emmc:EMMC_DATA7
+  us_zynq_ps_mio:EMMC_CMD -> sheet us_emmc:EMMC_CMD
+  us_zynq_ps_mio:EMMC_CLK -> sheet us_emmc:EMMC_CLK
+  us_zynq_ps_mio:USB_RST_N -> sheet us_usb_phy:USB_RST_N
+  us_zynq_ps_mio:ETH_RST_N -> sheet us_eth_phy:ETH_RST_N
+  us_zynq_ps_mio:PS_I2C0_SCL [i2c] -> sheet us_gtr_clkgen:PS_I2C0_SCL; sheet us_imu:PS_I2C0_SCL; sheet us_zynq_ps_pwr:PS_I2C0_SCL
+  us_zynq_ps_mio:PS_I2C0_SDA [i2c] -> sheet us_gtr_clkgen:PS_I2C0_SDA; sheet us_imu:PS_I2C0_SDA; sheet us_zynq_ps_pwr:PS_I2C0_SDA
+  us_zynq_ps_mio:BMI323_INT1 -> sheet us_imu:BMI323_INT1
+  us_zynq_ps_mio:ETH_INT_N -> sheet us_eth_phy:ETH_INT_N
+  us_zynq_ps_mio:PS_I2C1_SCL [i2c] -> sheet us_shifters_i2c_spi:PS_I2C1_SCL
+  us_zynq_ps_mio:PS_I2C1_SDA [i2c] -> sheet us_shifters_i2c_spi:PS_I2C1_SDA
+  us_zynq_ps_mio:PS_SPI0_SCLK -> sheet us_shifters_i2c_spi:PS_SPI0_SCLK
+  us_zynq_ps_mio:PS_SPI0_SS0 -> sheet us_shifters_i2c_spi:PS_SPI0_SS0
+  us_zynq_ps_mio:PS_SPI0_MISO -> sheet us_shifters_i2c_spi:PS_SPI0_MISO
+  us_zynq_ps_mio:PS_SPI0_MOSI -> sheet us_shifters_i2c_spi:PS_SPI0_MOSI
+  us_zynq_ps_mio:SC_TO_PS_IRQ -> sheet us_shifters_ctrl:SC_TO_PS_IRQ
+  us_zynq_ps_mio:PS_TO_SC_WAKE -> sheet us_shifters_ctrl:PS_TO_SC_WAKE
+  us_zynq_ps_mio:PS_UART0_1V8_RX -> sheet us_jtag_uart_shifters:PS_UART0_1V8_RX
+  us_zynq_ps_mio:PS_UART0_1V8_TX -> sheet us_jtag_uart_shifters:PS_UART0_1V8_TX
+  us_zynq_ps_mio:PS_MIO36_1V8 -> sheet som_j1:PS_MIO36_1V8
+  us_zynq_ps_mio:PS_MIO37_1V8 -> sheet som_j1:PS_MIO37_1V8
+  us_zynq_ps_mio:PS_MIO38_CAN0_TX -> sheet som_j1:PS_MIO38_CAN0_TX
+  us_zynq_ps_mio:CDCI_PDN_N -> sheet us_gtr_clkgen:CDCI_PDN_N
+  us_zynq_ps_mio:CDCI_STAT -> sheet us_gtr_clkgen:CDCI_STAT
+  us_zynq_ps_mio:SDIO_D0 [sd_bus] -> sheet som_j1:SDIO_D0; SoM SDIO_D0 (J1.65)
+  us_zynq_ps_mio:SDIO_D1 [sd_bus] -> sheet som_j1:SDIO_D1; SoM SDIO_D1 (J1.61)
+  us_zynq_ps_mio:SDIO_D2 [sd_bus] -> sheet som_j1:SDIO_D2; SoM SDIO_D2 (J1.73)
+  us_zynq_ps_mio:SDIO_D3 [sd_bus] -> sheet som_j1:SDIO_D3; SoM SDIO_D3 (J1.71)
+  us_zynq_ps_mio:SDIO_CMD [sd_bus] -> sheet som_j1:SDIO_CMD; SoM SDIO_CMD (J1.69)
+  us_zynq_ps_mio:SDIO_CLK [sd_bus] -> sheet som_j1:SDIO_CLK; SoM SDIO_CLK (J1.67)
+  us_zynq_ps_mio:ULPI_CLK -> sheet us_usb_phy:ULPI_CLK
+  us_zynq_ps_mio:ULPI_DIR -> sheet us_usb_phy:ULPI_DIR
+  us_zynq_ps_mio:ULPI_D2 -> sheet us_usb_phy:ULPI_D2
+  us_zynq_ps_mio:ULPI_NXT -> sheet us_usb_phy:ULPI_NXT
+  us_zynq_ps_mio:ULPI_D0 -> sheet us_usb_phy:ULPI_D0
+  us_zynq_ps_mio:ULPI_D1 -> sheet us_usb_phy:ULPI_D1
+  us_zynq_ps_mio:ULPI_STP -> sheet us_usb_phy:ULPI_STP
+  us_zynq_ps_mio:ULPI_D3 -> sheet us_usb_phy:ULPI_D3
+  us_zynq_ps_mio:ULPI_D4 -> sheet us_usb_phy:ULPI_D4
+  us_zynq_ps_mio:ULPI_D5 -> sheet us_usb_phy:ULPI_D5
+  us_zynq_ps_mio:ULPI_D6 -> sheet us_usb_phy:ULPI_D6
+  us_zynq_ps_mio:ULPI_D7 -> sheet us_usb_phy:ULPI_D7
+  us_zynq_ps_mio:RGMII_TX_CLK -> sheet us_eth_phy:RGMII_TX_CLK
+  us_zynq_ps_mio:RGMII_TXD0 -> sheet us_eth_phy:RGMII_TXD0
+  us_zynq_ps_mio:RGMII_TXD1 -> sheet us_eth_phy:RGMII_TXD1
+  us_zynq_ps_mio:RGMII_TXD2 -> sheet us_eth_phy:RGMII_TXD2
+  us_zynq_ps_mio:RGMII_TXD3 -> sheet us_eth_phy:RGMII_TXD3
+  us_zynq_ps_mio:RGMII_TX_CTL -> sheet us_eth_phy:RGMII_TX_CTL
+  us_zynq_ps_mio:RGMII_RX_CLK -> sheet us_eth_phy:RGMII_RX_CLK
+  us_zynq_ps_mio:RGMII_RXD0 -> sheet us_eth_phy:RGMII_RXD0
+  us_zynq_ps_mio:RGMII_RXD1 -> sheet us_eth_phy:RGMII_RXD1
+  us_zynq_ps_mio:RGMII_RXD2 -> sheet us_eth_phy:RGMII_RXD2
+  us_zynq_ps_mio:RGMII_RXD3 -> sheet us_eth_phy:RGMII_RXD3
+  us_zynq_ps_mio:RGMII_RX_CTL -> sheet us_eth_phy:RGMII_RX_CTL
+  us_zynq_ps_mio:ETH_MDC -> sheet us_eth_phy:ETH_MDC
+  us_zynq_ps_mio:ETH_MDIO -> sheet us_eth_phy:ETH_MDIO
+  us_zynq_ps_mio:PS_REF_CLK -> sheet us_zynq_ps_pwr:PS_REF_CLK
+  us_zynq_ps_mio:PS_POR_B -> sheet us_power_por:PS_POR_B
+  us_zynq_ps_mio:PS_SRST_B -> sheet us_zynq_ps_pwr:PS_SRST_B
+  us_zynq_ps_mio:PS_MODE0 -> sheet us_shifters_ctrl:PS_MODE0; sheet us_zynq_ps_pwr:PS_MODE0
+  us_zynq_ps_mio:PS_MODE1 -> sheet us_shifters_ctrl:PS_MODE1; sheet us_zynq_ps_pwr:PS_MODE1
+  us_zynq_ps_mio:PS_MODE2 -> sheet us_shifters_ctrl:PS_MODE2; sheet us_zynq_ps_pwr:PS_MODE2
+  us_zynq_ps_mio:PS_MODE3 -> sheet us_shifters_ctrl:PS_MODE3; sheet us_zynq_ps_pwr:PS_MODE3
+  us_zynq_ps_mio:PS_PROG_B_PU -> sheet us_zynq_ps_pwr:PS_PROG_B_PU
+  us_zynq_ps_mio:PS_INIT_B_PU -> sheet us_zynq_ps_pwr:PS_INIT_B_PU
+  us_zynq_ps_mio:PS_DONE_PU -> sheet us_zynq_ps_pwr:PS_DONE_PU
+  us_zynq_ps_mio:PS_JTAG_1V8_TCK -> sheet us_jtag_uart_shifters:PS_JTAG_1V8_TCK
+  us_zynq_ps_mio:PS_JTAG_1V8_TMS -> sheet us_jtag_uart_shifters:PS_JTAG_1V8_TMS
+  us_zynq_ps_mio:PS_JTAG_1V8_TDI -> sheet us_jtag_uart_shifters:PS_JTAG_1V8_TDI
+  us_zynq_ps_mio:PS_JTAG_1V8_TDO -> sheet us_jtag_uart_shifters:PS_JTAG_1V8_TDO
+  us_zynq_ps_pwr:PS_I2C0_SCL [i2c] -> sheet us_gtr_clkgen:PS_I2C0_SCL; sheet us_imu:PS_I2C0_SCL; sheet us_zynq_ps_mio:PS_I2C0_SCL
+  us_zynq_ps_pwr:PS_I2C0_SDA [i2c] -> sheet us_gtr_clkgen:PS_I2C0_SDA; sheet us_imu:PS_I2C0_SDA; sheet us_zynq_ps_mio:PS_I2C0_SDA
+  us_zynq_ps_pwr:PS_MODE0 -> sheet us_shifters_ctrl:PS_MODE0; sheet us_zynq_ps_mio:PS_MODE0
+  us_zynq_ps_pwr:PS_MODE1 -> sheet us_shifters_ctrl:PS_MODE1; sheet us_zynq_ps_mio:PS_MODE1
+  us_zynq_ps_pwr:PS_MODE2 -> sheet us_shifters_ctrl:PS_MODE2; sheet us_zynq_ps_mio:PS_MODE2
+  us_zynq_ps_pwr:PS_MODE3 -> sheet us_shifters_ctrl:PS_MODE3; sheet us_zynq_ps_mio:PS_MODE3
+  us_zynq_ps_pwr:PS_PROG_B_PU -> sheet us_zynq_ps_mio:PS_PROG_B_PU
+  us_zynq_ps_pwr:PS_INIT_B_PU -> sheet us_zynq_ps_mio:PS_INIT_B_PU
+  us_zynq_ps_pwr:PS_DONE_PU -> sheet us_zynq_ps_mio:PS_DONE_PU
+  us_zynq_ps_pwr:PS_REF_CLK -> sheet us_zynq_ps_mio:PS_REF_CLK
+  us_zynq_ps_pwr:PS_SRST_B -> sheet us_zynq_ps_mio:PS_SRST_B
+
+rails (23):
+  +0V6_VREF — carrier-local rail (sheets: us_ddr4_ctrl, us_ddr4_hi, us_ddr4_lo)
+  +0V6_VTT — carrier-local rail (sheets: us_ddr4_ctrl, us_ddr4_hi, us_ddr4_term)
+  +0V85_CORE — carrier-local rail (sheets: us_pl_core_pwr, us_power_core_0v85, us_zynq_ps_pwr)
+  +0V85_GTR — carrier-local rail (sheets: us_gtr_bank505)
+  +1V2_DDR — carrier-local rail (sheets: us_ddr4_ctrl, us_ddr4_hi, us_ddr4_lo, us_pl_core_pwr, us_power_buck_1v2)
+  +1V2_PLL — carrier-local rail (sheets: us_pl_core_pwr, us_power_buck_1v2, us_zynq_ps_pwr)
+  +1V8 <- sheets: us_ddr4_ctrl, us_emmc, us_eth_phy, us_gtr_bank505, us_gtr_clkgen, us_imu, us_jtag_uart_shifters, us_pl_banks_hp, us_pl_core_pwr, us_power_buck_1v2, us_power_buck_1v8, us_power_por, us_qspi_boot, us_shifters_ctrl, us_shifters_i2c_spi, us_usb_phy, us_zynq_ps_pwr -> SoM 3 pins
+  +1V8_EXT_SENSE — P0 REBIND of SoM '+1V8' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, us_stm32_sc -> SoM 3 pins
+  +1V8_GTR — carrier-local rail (sheets: us_gtr_bank505)
+  +1V8_HP64 — carrier-local rail (sheets: us_pl_banks_hp, us_pl_core_pwr)
+  +1V8_HP65 — carrier-local rail (sheets: us_pl_banks_hp, us_pl_core_pwr)
+  +1V8_VCCO34 — carrier-local rail (sheets: som_j3, us_shifters_ctrl)
+  +1V8_VCCO35 — carrier-local rail (sheets: som_j3, us_shifters_ctrl)
+  +2V5_VPP — carrier-local rail (sheets: us_ddr4_ctrl, us_ddr4_hi, us_ddr4_lo, us_ddr4_term)
+  +3V3_EXT_SENSE — P0 REBIND of SoM '+3V3' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, us_stm32_sc -> SoM 4 pins
+  +3V3_SC <- sheets: us_jtag_uart_shifters, us_pl_banks_hd, us_pl_core_pwr, us_power_core_0v85, us_power_por, us_shifters_ctrl, us_shifters_i2c_spi, us_stm32_sc -> SoM 1 pins
+  +3V3_SC_EXT — P0 REBIND of SoM '+3V3_SC' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, us_power_por -> SoM 1 pins
+  +3V3_SOM — carrier-local rail (sheets: us_emmc, us_eth_phy, us_gtr_bank505, us_imu, us_pl_banks_hd, us_power_por, us_usb_phy)
+  +3V3_VCCO13 — carrier-local rail (sheets: som_j2, us_pl_banks_hd, us_pl_core_pwr, us_shifters_ctrl)
+  +3V3_VCCO33 — carrier-local rail (sheets: som_j2, us_pl_banks_hd, us_pl_core_pwr, us_shifters_ctrl)
+  +5V_IN — P0 REBIND of SoM 'VIN' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, us_ddr4_term, us_pl_banks_hd, us_pl_core_pwr, us_power_buck_1v2, us_power_buck_1v8, us_power_core_0v85, us_stm32_sc -> SoM 14 pins
+  +USB_VBUS — P0 REBIND of SoM 'USB_VBUS' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, us_usb_phy -> SoM 1 pins
+  GND <- sheets: som_j1, som_j2, som_j3, us_ddr4_ctrl, us_ddr4_hi, us_ddr4_lo, us_ddr4_term, us_emmc, us_eth_phy, us_gtr_bank505, us_gtr_clkgen, us_imu, us_jtag_uart_shifters, us_pl_banks_hd, us_pl_banks_hp, us_pl_core_pwr, us_power_buck_1v2, us_power_buck_1v8, us_power_core_0v85, us_power_por, us_qspi_boot, us_shifters_ctrl, us_shifters_i2c_spi, us_stm32_sc, us_usb_phy, us_zynq_ps_pwr -> SoM 63 pins
+
+deferred ports — author-declared, awaiting later waves (0) [WARNING]:
+
+unbound SoM nets — no consumer yet, later waves (0) [WARNING]:
+
+errors: none
+
+LINK: PASS (0 errors, 0 warnings)

@@ -1,4 +1,6 @@
 #include "layout_squeeze_internal.hpp"
+#include "schgen/layout_adapter.hpp"
+#include "schgen/layout_construct.hpp"
 
 namespace schgen::layout::squeeze_detail {
 
@@ -52,13 +54,15 @@ std::size_t Squeezer::fall_unit(const Faller& faller, bool along_x, Nm pivot, Nm
     const bool fast = unit_reserve_free(faller.unit);
     MoveCheckpoint guard(kernel_, fast ? unit_poses(faller.unit) : std::vector<Move>{}, fast);
     std::size_t moved = 0;
+    std::vector<Move> moves_buf;
     while (stride > 0 && left > 0) {
         if (stride > left) {
             stride /= 2;
             continue;
         }
         const Nm by = step * stride;
-        if (kernel_.move_many(carried(faller.unit, along_x ? Point{by, 0} : Point{0, by}))) {
+        carried_into(faller.unit, along_x ? Point{by, 0} : Point{0, by}, moves_buf);
+        if (kernel_.move_many(moves_buf)) {
             if (kernel_.pulled_length() <= start_pulled + wire_slack) {
                 moved += static_cast<std::size_t>(stride);
                 left -= stride;
@@ -216,26 +220,364 @@ bool Squeezer::take_step(Attempt& attempt) {
     return kept;
 }
 
-bool Squeezer::try_rehome_breach(std::size_t mover, Nm step) {
+namespace {
+
+bool rehome_flipped(Kernel& kernel, const std::vector<std::size_t>& members, Nm pitch) {
+    const Problem& problem = kernel.problem();
+    std::vector<std::size_t> active;
+    for (const std::size_t part : members) {
+        if (kernel.parked(part)) continue;
+        const Part& item = problem.parts[part];
+        if (item.fixed || item.edge || item.corner) return false;
+        const Face target = opposite(kernel.placement()[part].face);
+        if (!problem.footprints[item.footprint].flippable || (target == Face::bottom && item.top_only))
+            return false;
+        active.push_back(part);
+    }
+    if (active.empty()) return false;
+    const Snapshot saved = kernel.snapshot();
+    for (const std::size_t part : active) kernel.free_field(part);
+    const Box hull = hull_at(problem, kernel.placement(), active);
+    const Nm pivot = hull.x0 + hull.x1;
+    std::vector<Move> flipped;
+    flipped.reserve(active.size());
+    for (const std::size_t part : active) {
+        const Pose& from = kernel.placement()[part];
+        const auto across = mirrors_across_x(problem.footprints[problem.parts[part].footprint]);
+        if (active.size() > 1 && !across) return false;
+        const int back =
+            across ? (turn_count - static_cast<int>(from.turn) + (*across ? 0 : 2)) % turn_count
+                   : static_cast<int>(from.turn);
+        const Point at = active.size() > 1 ? Point{pivot - from.at.x, from.at.y} : from.at;
+        flipped.push_back({part, {at, static_cast<Turn>(back), opposite(from.face)}});
+    }
+    if (!kernel.force(flipped)) {
+        kernel.restore(saved);
+        return false;
+    }
+    if (rehome(kernel, active, pitch)) return true;
+    kernel.restore(saved);
+    return false;
+}
+
+std::vector<std::size_t> breach_movers(const Kernel& kernel, std::size_t part, const Violation& breach) {
+    const Problem& problem = kernel.problem();
+    std::vector<std::size_t> movers{part};
+    const std::size_t partner = breach.part == part ? breach.other : breach.part;
+    if (partner != part && partner < problem.parts.size()) movers.push_back(partner);
+    if (breach.kind == Breach::reserved && !kernel.parked(part)) {
+        const Box pbox = gate_at(problem, part, kernel.placement()[part]);
+        for (const Reserve& reserve : problem.reserves) {
+            if (!reserve.pour) continue;
+            const std::size_t owner = reserve.pour->owner;
+            if (owner == part || owner >= problem.parts.size() || kernel.parked(owner)) continue;
+            if (overlaps(pbox, pour_box(*reserve.pour, kernel.placement()[owner], kernel.board())) &&
+                std::find(movers.begin(), movers.end(), owner) == movers.end())
+                movers.push_back(owner);
+        }
+    }
+    return movers;
+}
+
+bool has_owned_pour(const Problem& problem, const std::vector<std::size_t>& members) {
+    for (const Reserve& reserve : problem.reserves)
+        if (reserve.pour && std::find(members.begin(), members.end(), reserve.pour->owner) != members.end())
+            return true;
+    return false;
+}
+
+std::vector<std::size_t> relax_scope_derived_holds(Kernel& kernel, const std::vector<char>& scope) {
+    const Problem& problem = kernel.problem();
+    std::vector<std::size_t> relaxed;
+    const Nm span = kernel.board().width + kernel.board().height;
+    for (std::size_t ri = 0; ri < problem.constraints.pad_gaps.size(); ++ri) {
+        const PadGap& hold = problem.constraints.pad_gaps[ri];
+        if (!hold.derived || !hold.rigid || hold.path || hold.sense != Sense::at_most) continue;
+        if ((hold.member < scope.size() && scope[hold.member]) ||
+            (hold.anchor < scope.size() && scope[hold.anchor])) {
+            relaxed.push_back(ri);
+            kernel.set_derived_hold(ri, std::max(kernel.pad_gap_limit(ri), span));
+        }
+    }
+    return relaxed;
+}
+
+void retighten_derived_holds(Kernel& kernel, const std::vector<std::size_t>& relaxed) {
+    const Problem& problem = kernel.problem();
+    const Nm slack = hold_policy().hold_slack;
+    for (const std::size_t ri : relaxed) {
+        const PadGap& hold = problem.constraints.pad_gaps[ri];
+        const Nm tightened =
+            std::max(hold.limit, std::max(hold.reach, pad_gap_length(problem, hold, kernel.placement())) + slack);
+        kernel.set_derived_hold(ri, tightened);
+    }
+}
+
+bool small_movable_blockers(const Problem& problem, const std::vector<std::size_t>& blockers, std::size_t max_count) {
+    if (blockers.size() > max_count) return false;
+    const int max_pins = static_cast<int>(problem.rules.exit_pins);
+    return std::all_of(blockers.begin(), blockers.end(), [&](std::size_t b) {
+        const Part& item = problem.parts[b];
+        return !item.fixed && !item.edge && !item.corner && !item.connector && !item.field_source &&
+               !item.thermal_hot && item.fanout_pins <= max_pins;
+    });
+}
+
+std::vector<Point> eviction_candidate_points(const Board& board, Point from, const std::vector<Point>& near) {
+    const Box outline = board.outline();
+    const Nm step = static_cast<Nm>(constants::construct_sweep.value);
+    std::vector<Point> points;
+    for (const Point by : near) {
+        const Point p = shifted(from, by);
+        if (p.x > outline.x0 && p.x < outline.x1 && p.y > outline.y0 && p.y < outline.y1) points.push_back(p);
+    }
+    std::vector<Point> grid;
+    for (Nm x = outline.x0 + step; x < outline.x1; x += step)
+        for (Nm y = outline.y0 + step; y < outline.y1; y += step) grid.push_back({x, y});
+    std::sort(grid.begin(), grid.end(), [&](Point a, Point b) {
+        const Nm da = squared(a.x - from.x) + squared(a.y - from.y);
+        const Nm db = squared(b.x - from.x) + squared(b.y - from.y);
+        return da < db;
+    });
+    points.insert(points.end(), grid.begin(), grid.end());
+    return points;
+}
+
+bool try_rehome_with_relaxed_holds(Kernel& kernel, std::size_t mover, const std::vector<std::size_t>& u, Nm pitch);
+
+bool evict_blockers_and_seat(Kernel& kernel, std::size_t root, const Pose& pose,
+                             const std::vector<std::size_t>& blockers, const RingSet& ring_set, Nm pitch) {
+    if (blockers.empty()) return kernel.move(root, pose);
+    const Snapshot before = kernel.snapshot();
+    if (!kernel.force({{root, pose}})) return false;
+    for (const std::size_t b : blockers) {
+        const bool free = kernel.movable_alone(b) || kernel.release(b);
+        const bool moved = free && (steps_aside(kernel, b, ring_set.far) || steps_aside(kernel, b, ring_set.wide) ||
+                                    rehome(kernel, {b}, pitch) || rehome_flipped(kernel, {b}, pitch) ||
+                                    try_rehome_with_relaxed_holds(kernel, b, {b}, pitch));
+        if (!moved || kernel.breach(b)) {
+            kernel.restore(before);
+            return false;
+        }
+    }
+    if (kernel.breach(root)) {
+        kernel.restore(before);
+        return false;
+    }
+    return true;
+}
+
+struct EvictCandidate {
+    Pose pose;
+    std::vector<std::size_t> blockers;
+    Nm dist2 = 0;
+};
+
+std::vector<EvictCandidate> collect_evict_candidates(Kernel& kernel, std::size_t root, const Pose& from,
+                                                     const std::vector<Face>& faces, const std::vector<Point>& points,
+                                                     std::size_t max_blockers) {
+    const Problem& problem = kernel.problem();
+    std::vector<EvictCandidate> cands;
+    for (const Face face : faces) {
+        for (const Point at : points) {
+            const Nm dist2 = squared(at.x - from.at.x) + squared(at.y - from.at.y);
+            for (int q = 0; q < turn_count; ++q) {
+                const Pose pose{at, static_cast<Turn>(q), face};
+                const Probe probe = kernel.probe({{root, pose}});
+                if (!probe.placeable || !small_movable_blockers(problem, probe.blockers, max_blockers)) continue;
+                cands.push_back({pose, probe.blockers, dist2});
+                if (probe.blockers.empty()) break;
+            }
+        }
+    }
+    std::sort(cands.begin(), cands.end(), [](const EvictCandidate& a, const EvictCandidate& b) {
+        return std::make_tuple(a.blockers.size(), a.dist2) < std::make_tuple(b.blockers.size(), b.dist2);
+    });
+    return cands;
+}
+
+bool seat_parked_part(Kernel& kernel, std::size_t p, Point anchor, const std::vector<Point>& ring) {
+    const Problem& problem = kernel.problem();
+    const Part& item = problem.parts[p];
+    const Pose from = kernel.placement()[p];
+    if (kernel.seat(p, from)) return true;
+    std::vector<Face> faces{from.face};
+    const Face opp = opposite(from.face);
+    if (problem.footprints[item.footprint].flippable && (opp == Face::top || !item.top_only)) faces.push_back(opp);
+    for (const Face face : faces)
+        for (const Point by : ring)
+            for (int q = 0; q < turn_count; ++q)
+                if (kernel.seat(p, {shifted(anchor, by), static_cast<Turn>(q), face})) return true;
+    return false;
+}
+
+bool seat_remaining_owned(Kernel& kernel, std::size_t root, const std::vector<char>& owned,
+                          Nm pitch, Nm reach, const RingSet& ring_set) {
+    const ConstructReport rep = construct_owned(kernel, pitch, reach, false, &owned);
+    if (rep.unseated.empty()) return true;
+    const Problem& problem = kernel.problem();
+    const Point root_at = kernel.placement()[root].at;
+    const Point anchor{root_at.x - root_at.x % pitch, root_at.y - root_at.y % pitch};
+    for (std::size_t p = 0; p < owned.size(); ++p) {
+        if (!owned[p] || !kernel.parked(p)) continue;
+        const Part& item = problem.parts[p];
+        const bool local_only =
+            item.part_class == PartClass::crystal || item.part_class == PartClass::inductor || item.field_source;
+        if (!(seat_parked_part(kernel, p, anchor, ring_set.far) ||
+              (!local_only && seat_parked_part(kernel, p, anchor, ring_set.wide))))
+            return false;
+    }
+    return true;
+}
+
+bool try_evict_reconstruct_root(Kernel& kernel, std::size_t mover, std::size_t root,
+                                const std::vector<char>& owned, const std::vector<char>& scope,
+                                Nm pitch, const RingSet& ring_set) {
+    const Problem& problem = kernel.problem();
+    if (problem.parts[root].fixed || problem.parts[root].edge || problem.parts[root].corner) return false;
+    const Pose from = kernel.placement()[root];
+    const Nm reach = static_cast<Nm>(constants::construct_reach.value);
+    const std::size_t max_tries = static_cast<std::size_t>(constants::construct_trials.value);
+    const std::size_t ev = static_cast<std::size_t>(constants::construct_evictions.value);
+    const std::size_t max_blockers = ev + ev + ev;
+    const std::size_t before = kernel.violations().size();
+    const bool any_owned = std::any_of(owned.begin(), owned.end(), [](char f) { return f != 0; });
+    std::vector<Face> faces;
+    const Face opp = opposite(from.face);
+    if (problem.footprints[problem.parts[root].footprint].flippable &&
+        (opp == Face::top || !problem.parts[root].top_only))
+        faces.push_back(opp);
+    faces.push_back(from.face);
+    const std::vector<Point> points = eviction_candidate_points(kernel.board(), from.at, ring_set.near);
+    const Snapshot saved = kernel.snapshot();
+    const auto relaxed = relax_scope_derived_holds(kernel, scope);
+    kernel.free_field(root);
+    if (any_owned) park_owned(kernel, owned);
+    const Snapshot parked_state = kernel.snapshot();
+    const auto cands = collect_evict_candidates(kernel, root, from, faces, points, max_blockers);
+    const std::size_t limit = std::min(cands.size(), max_tries);
+    for (std::size_t idx = 0; idx < limit; ++idx) {
+        if (!evict_blockers_and_seat(kernel, root, cands[idx].pose, cands[idx].blockers, ring_set, pitch)) {
+            kernel.restore(parked_state);
+            continue;
+        }
+        const bool kids_ok = !any_owned || seat_remaining_owned(kernel, root, owned, pitch, reach, ring_set);
+        if (kids_ok && !kernel.breach(mover) && kernel.violations().size() < before) {
+            retighten_derived_holds(kernel, relaxed);
+            return true;
+        }
+        kernel.restore(parked_state);
+    }
+    kernel.restore(saved);
+    return false;
+}
+
+bool try_reconstruct_breach(Kernel& kernel, std::size_t mover, Nm pitch, const RingSet& ring_set) {
+    const Problem& problem = kernel.problem();
+    const std::size_t root = owner_root(problem, mover);
+    if (mover != root) {
+        std::vector<char> empty(problem.parts.size(), 0);
+        std::vector<char> self_scope(problem.parts.size(), 0);
+        self_scope[mover] = 1;
+        if (try_evict_reconstruct_root(kernel, mover, mover, empty, self_scope, pitch, ring_set)) return true;
+    }
+    if (problem.parts[root].fixed || problem.parts[root].edge || problem.parts[root].corner) return false;
+    std::vector<char> owned = owned_under(problem, root);
+    std::vector<char> scope = owned;
+    scope[root] = 1;
+    const std::size_t before = kernel.violations().size();
+    const Nm reach = static_cast<Nm>(constants::construct_reach.value);
+    const Snapshot saved = kernel.snapshot();
+    {
+        const auto relaxed = relax_scope_derived_holds(kernel, scope);
+        const ConstructReport rebuilt = construct_afresh(kernel, pitch, reach, root);
+        if (rebuilt.unseated.empty() && !kernel.breach(mover) && kernel.violations().size() < before) {
+            retighten_derived_holds(kernel, relaxed);
+            return true;
+        }
+        kernel.restore(saved);
+    }
+    const auto relaxed = relax_scope_derived_holds(kernel, scope);
+    kernel.free_field(root);
+    park_owned(kernel, owned);
+    const bool moved = rehome_flipped(kernel, {root}, pitch) || rehome(kernel, {root}, pitch);
+    if (moved) {
+        const ConstructReport rebuilt = construct_owned(kernel, pitch, reach, false, &owned);
+        if (rebuilt.unseated.empty() && !kernel.breach(mover) && kernel.violations().size() < before) {
+            retighten_derived_holds(kernel, relaxed);
+            return true;
+        }
+    }
+    kernel.restore(saved);
+    return try_evict_reconstruct_root(kernel, mover, root, owned, scope, pitch, ring_set);
+}
+
+bool try_rehome_with_relaxed_holds(Kernel& kernel, std::size_t mover, const std::vector<std::size_t>& u, Nm pitch) {
+    const Problem& problem = kernel.problem();
+    std::vector<char> scope(problem.parts.size(), 0);
+    scope[mover] = 1;
+    const Snapshot saved = kernel.snapshot();
+    const auto relaxed = relax_scope_derived_holds(kernel, scope);
+    if (relaxed.empty()) return false;
+    const bool ok = (u.size() > 1 && rehome(kernel, {mover}, pitch)) || rehome(kernel, u, pitch) ||
+                    (u.size() > 1 && rehome_flipped(kernel, {mover}, pitch)) || rehome_flipped(kernel, u, pitch);
+    if (!ok) {
+        kernel.restore(saved);
+        return false;
+    }
+    retighten_derived_holds(kernel, relaxed);
+    return true;
+}
+
+}
+
+bool Squeezer::try_rehome_breach(std::size_t mover, Nm step, const RingSet& ring_set) {
     const auto& u = bundles_.units[bundles_.unit_of[mover]];
-    if (rehome(kernel_, u) || (u.size() > 1 && rehome(kernel_, {mover}))) return true;
-    return step == 0 && (rehome(kernel_, u, options_.pitch) || (u.size() > 1 && rehome(kernel_, {mover}, options_.pitch)));
+    const auto attempt_all = [&]() {
+        if (rehome(kernel_, u) || (u.size() > 1 && rehome(kernel_, {mover}))) return true;
+        if (step != 0) return false;
+        if (rehome(kernel_, u, options_.pitch) || (u.size() > 1 && rehome(kernel_, {mover}, options_.pitch)))
+            return true;
+        return rehome_flipped(kernel_, u, 0) || (u.size() > 1 && rehome_flipped(kernel_, {mover}, 0)) ||
+               rehome_flipped(kernel_, u, options_.pitch) ||
+               (u.size() > 1 && rehome_flipped(kernel_, {mover}, options_.pitch));
+    };
+    if (attempt_all()) return true;
+    if (has_owned_pour(problem_, u)) {
+        const Snapshot saved = kernel_.snapshot();
+        for (const std::size_t part : u) kernel_.free_field(part);
+        if (attempt_all()) return true;
+        kernel_.restore(saved);
+    }
+    if (step == 0 && (try_rehome_with_relaxed_holds(kernel_, mover, u, options_.pitch) ||
+                      try_reconstruct_breach(kernel_, mover, options_.pitch, ring_set)))
+        return true;
+    return false;
 }
 
 bool Squeezer::try_free_breach(std::size_t part, const Violation& breach, const RingSet& ring_set, Attempt& attempt) {
-    const std::size_t partner = breach.part == part ? breach.other : breach.part;
-    for (const std::size_t mover : {part, partner}) {
+    const std::vector<std::size_t> movers = breach_movers(kernel_, part, breach);
+    for (const std::size_t mover : movers) {
         if (mover >= problem_.parts.size() || problem_.parts[mover].fixed) continue;
         const std::size_t mover_unit = bundles_.unit_of[mover];
         if (move_unit(mover_unit, ring_set.wide) || slide_edge_unit(mover_unit) ||
             move_part(mover, ring_set.far, true) || move_part(mover, ring_set.wide, true) ||
+            (attempt.step == 0 && move_part_near_owner(mover, ring_set.far)) ||
             sink_part(kernel_, mover, ring_set.wide))
             return true;
     }
-    for (const std::size_t mover : {part, partner}) {
+    for (const std::size_t mover : movers) {
         if (mover >= problem_.parts.size() || problem_.parts[mover].fixed) continue;
         std::vector<char> busy(bundles_.units.size(), 0);
         std::size_t budget = static_cast<std::size_t>(constants::eject_budget.value);
+        if (attempt.step == 0 &&
+            eject(bundles_.unit_of[mover], static_cast<std::size_t>(constants::eject_depth.value), busy,
+                  ring_set.far, budget)) {
+            ++attempt.ejected;
+            return true;
+        }
+        std::fill(busy.begin(), busy.end(), 0);
+        budget = static_cast<std::size_t>(constants::eject_budget.value);
         if (eject(bundles_.unit_of[mover], static_cast<std::size_t>(constants::eject_depth.value), busy,
                   ring_set.wide, budget)) {
             ++attempt.ejected;
@@ -243,16 +585,25 @@ bool Squeezer::try_free_breach(std::size_t part, const Violation& breach, const 
         }
         std::vector<char> busy_parts(problem_.parts.size(), 0);
         budget = static_cast<std::size_t>(constants::eject_budget.value);
-        if (eject_part(mover, static_cast<std::size_t>(constants::eject_depth.value), busy_parts, ring_set.wide,
+        if (attempt.step == 0 &&
+            eject_part(mover, static_cast<std::size_t>(constants::eject_depth.value), busy_parts, ring_set.far,
                        budget, breach.kind == Breach::exit)) {
+            ++attempt.ejected;
+            return true;
+        }
+        std::fill(busy_parts.begin(), busy_parts.end(), 0);
+        budget = static_cast<std::size_t>(constants::eject_budget.value);
+        if (eject_part(mover, static_cast<std::size_t>(constants::eject_depth.value), busy_parts, ring_set.wide,
+                       budget, breach.kind == Breach::exit) ||
+            (attempt.step == 0 && eject_part_near_owner(mover, ring_set.far))) {
             ++attempt.ejected;
             return true;
         }
     }
     if (attempt.step != 0 && attempt.step > options_.first_step / 2) return false;
-    for (const std::size_t mover : {part, partner}) {
+    for (const std::size_t mover : movers) {
         if (mover >= problem_.parts.size() || problem_.parts[mover].fixed) continue;
-        if (try_rehome_breach(mover, attempt.step)) {
+        if (try_rehome_breach(mover, attempt.step, ring_set)) {
             ++attempt.rehomed;
             return true;
         }
@@ -297,10 +648,14 @@ void Squeezer::settle_part(std::size_t part, const RingSet& ring_set, SettleQueu
         ++attempt.relocated;
         return;
     }
+    if (attempt.step == 0 && try_free_breach(part, *breach, ring_set, attempt)) {
+        ++attempt.freed;
+        return;
+    }
     auto blockers = (settled_[unit] && !unit_edge_side(unit)) ? std::nullopt : push_unit(unit, ring_set.far);
     if (!blockers && !settled_parts_[part])
         blockers = push_part(part, ring_set.far, breach->kind == Breach::exit);
-    if (!blockers && try_free_breach(part, *breach, ring_set, attempt)) {
+    if (!blockers && attempt.step != 0 && try_free_breach(part, *breach, ring_set, attempt)) {
         ++attempt.freed;
         return;
     }
@@ -322,7 +677,8 @@ bool Squeezer::settle(Attempt& attempt) {
     const RingSet& ring_set = rings_[slot];
     settled_parts_.assign(problem_.parts.size(), 0);
     SettleQueue queue{{}, {}, std::vector<char>(problem_.parts.size(), 0), std::vector<char>(problem_.parts.size(), 0)};
-    for (std::size_t round = 0; round < options_.rounds; ++round) {
+    const std::size_t round_limit = attempt.step == 0 ? options_.rounds * options_.rounds : options_.rounds;
+    for (std::size_t round = 0; round < round_limit; ++round) {
         const auto found = kernel_.violations();
         if (found.empty()) return true;
         bool any = false;
@@ -334,6 +690,7 @@ bool Squeezer::settle(Attempt& attempt) {
             if (attempt.blocker.empty()) attempt.blocker = named(found.front());
             return false;
         }
+        const std::size_t viol_before = found.size();
         const std::size_t moves_before = attempt.relocated + attempt.sunk + attempt.pushed + attempt.freed;
         while (!queue.fresh.empty() || !queue.held.empty()) {
             auto& source = queue.fresh.empty() ? queue.held : queue.fresh;
@@ -342,8 +699,13 @@ bool Squeezer::settle(Attempt& attempt) {
             queue.queued[part] = 0;
             settle_part(part, ring_set, queue, attempt);
         }
-        if (attempt.relocated + attempt.sunk + attempt.pushed + attempt.freed > moves_before)
+        const std::size_t moves_after = attempt.relocated + attempt.sunk + attempt.pushed + attempt.freed;
+        if (moves_after > moves_before) {
             std::fill(queue.stuck.begin(), queue.stuck.end(), 0);
+            if (kernel_.violations().size() < viol_before) attempt.blocker.clear();
+        } else {
+            break;
+        }
     }
     const auto left = kernel_.violations();
     if (!left.empty() && attempt.blocker.empty()) attempt.blocker = named(left.front());

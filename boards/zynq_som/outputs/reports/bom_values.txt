@@ -1,0 +1,4 @@
+bom value gate (LCSC actual value == declared value)
+============================================================
+catalog: 182 LCSC codes; 250 inline-passive checks
+mismatches: none

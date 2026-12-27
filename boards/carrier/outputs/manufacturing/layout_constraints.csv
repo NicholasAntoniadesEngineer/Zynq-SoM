@@ -1,10 +1,10 @@
 net,sheet,kind,net_class,impedance_ohm,track_width_mm,pair_gap_mm,pair_with,length_match_group,match_tolerance_mm,notes
-CAM_CLK_N,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_CLK_P,PAIR:CAM_CLK_N/CAM_CLK_P,0.508,"deferred: som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; HS-RX 100Ω diff termination at receiver; clock-to-data lane skew is the timing reference, intra-pair tight (~±0.5 mm / 20 mil)"
-CAM_CLK_P,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_CLK_N,PAIR:CAM_CLK_N/CAM_CLK_P,0.508,"deferred: som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; HS-RX 100Ω diff termination at receiver; clock-to-data lane skew is the timing reference, intra-pair tight (~±0.5 mm / 20 mil)"
-CAM_D0_N,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_D0_P,PAIR:CAM_D0_N/CAM_D0_P,0.508,"deferred: som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; lane-to-clock skew budget governs inter-lane match; intra-pair ~±0.5 mm"
-CAM_D0_P,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_D0_N,PAIR:CAM_D0_N/CAM_D0_P,0.508,"deferred: som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; lane-to-clock skew budget governs inter-lane match; intra-pair ~±0.5 mm"
-CAM_D1_N,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_D1_P,PAIR:CAM_D1_N/CAM_D1_P,0.508,"deferred: som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; intra-pair ~±0.5 mm; inter-lane match to clock"
-CAM_D1_P,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_D1_N,PAIR:CAM_D1_N/CAM_D1_P,0.508,"deferred: som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; intra-pair ~±0.5 mm; inter-lane match to clock"
+CAM_CLK_N,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_CLK_P,PAIR:CAM_CLK_N/CAM_CLK_P,0.508,"deferred: som_j3_connector (PL bank 35, +VCCO_35=1.8V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; HS-RX 100Ω diff termination at receiver; clock-to-data lane skew is the timing reference, intra-pair tight (~±0.5 mm / 20 mil)"
+CAM_CLK_P,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_CLK_N,PAIR:CAM_CLK_N/CAM_CLK_P,0.508,"deferred: som_j3_connector (PL bank 35, +VCCO_35=1.8V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; HS-RX 100Ω diff termination at receiver; clock-to-data lane skew is the timing reference, intra-pair tight (~±0.5 mm / 20 mil)"
+CAM_D0_N,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_D0_P,PAIR:CAM_D0_N/CAM_D0_P,0.508,"deferred: som_j3_connector (PL bank 35, +VCCO_35=1.8V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; lane-to-clock skew budget governs inter-lane match; intra-pair ~±0.5 mm"
+CAM_D0_P,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_D0_N,PAIR:CAM_D0_N/CAM_D0_P,0.508,"deferred: som_j3_connector (PL bank 35, +VCCO_35=1.8V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; lane-to-clock skew budget governs inter-lane match; intra-pair ~±0.5 mm"
+CAM_D1_N,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_D1_P,PAIR:CAM_D1_N/CAM_D1_P,0.508,"deferred: som_j3_connector (PL bank 35, +VCCO_35=1.8V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; intra-pair ~±0.5 mm; inter-lane match to clock"
+CAM_D1_P,camera,diff_pair,DP100_DIFF,100,0.1458,0.2032,CAM_D1_N,PAIR:CAM_D1_N/CAM_D1_P,0.508,"deferred: som_j3_connector (PL bank 35, +VCCO_35=1.8V); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: MIPI D-PHY (CSI-2): Zdiff=100Ω±20%; intra-pair ~±0.5 mm; inter-lane match to clock"
 ETH_LINE_MDI_0_N,ethernet,diff_pair,DP100_DIFF,100,0.1458,0.2032,ETH_LINE_MDI_0_P,PAIR:ETH_LINE_MDI_0_N/ETH_LINE_MDI_0_P,1.27,"deferred: rj45_connector (wave 2); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: IEEE 802.3 Clause 40 (100Ω±15% MDI); TIA-568 1000BASE-T pair order; Bob-Smith term IEEE 802.3 Sec 40.7.1"
 ETH_LINE_MDI_0_P,ethernet,diff_pair,DP100_DIFF,100,0.1458,0.2032,ETH_LINE_MDI_0_N,PAIR:ETH_LINE_MDI_0_N/ETH_LINE_MDI_0_P,1.27,"deferred: rj45_connector (wave 2); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: IEEE 802.3 Clause 40 (100Ω±15% MDI); TIA-568 1000BASE-T pair order; Bob-Smith term IEEE 802.3 Sec 40.7.1"
 ETH_LINE_MDI_1_N,ethernet,diff_pair,DP100_DIFF,100,0.1458,0.2032,ETH_LINE_MDI_1_P,PAIR:ETH_LINE_MDI_1_N/ETH_LINE_MDI_1_P,1.27,"deferred: rj45_connector (wave 2); field solve on JLCPCB parameters, 2116 outer prepreg, pressed thickness inferred; skew: IEEE 802.3 Clause 40 (100Ω±15%); TIA-568; 802.3 Sec 40.7.1"
@@ -259,38 +259,98 @@ HDMI_RX_D2_N,hdmi_rx_term,single,Default,,,,,,,deferred: som_j2_j3_connector (FP
 HDMI_RX_D2_P,hdmi_rx_term,single,Default,,,,,,,deferred: som_j2_j3_connector (FPGA bank 33 — TMDS RX receiver end)
 ZYNQ_HDMI_TX_CEC,hdmi_tx,single,Default,,,,,,,deferred: som_j2_connector (wave 3 PL function map)
 ZYNQ_HDMI_TX_HPD,hdmi_tx,single,Default,,,,,,,deferred: som_j2_connector (wave 3 PL function map)
-LCD_B0,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_B1,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_B2,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_B3,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_B4,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_B5,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_B6,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_B7,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_BL_PWM,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
+LCD_B0_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_B1_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_B2_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_B3_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_B4_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_B5_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_B6_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_B7_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_BL_PWM_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
 LCD_CTP_INT,lcd,single,Default,,,,,,,deferred: som_j2_connector (PL bank 13 — touch I2C only)
 LCD_CTP_RST,lcd,single,Default,,,,,,,deferred: som_j2_connector (PL bank 13 — touch I2C only)
-LCD_DE,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_DISP,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_G0,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_G1,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_G2,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_G3,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_G4,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_G5,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_G6,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_G7,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_HSYNC,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_PCLK,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_R0,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_R1,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_R2,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_R3,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_R4,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_R5,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_R6,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_R7,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
-LCD_VSYNC,lcd,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=3.3V)"
+LCD_DE_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_DISP_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_G0_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_G1_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_G2_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_G3_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_G4_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_G5_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_G6_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_G7_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_HSYNC_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_PCLK_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_R0_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_R1_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_R2_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_R3_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_R4_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_R5_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_R6_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_R7_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_VSYNC_3V3,lcd,single,Default,,,,,,,deferred: lcd_shifters (3.3V translated)
+LCD_B0,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_B0_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_B1,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_B1_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_B2,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_B2_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_B3,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_B3_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_B4,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_B4_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_B5,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_B5_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_B6,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_B6_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_B7,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_B7_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_BL_PWM,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_BL_PWM_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (SY7201 backlight EN/PWM)
+LCD_DE,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_DE_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_DISP,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_DISP_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_G0,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_G0_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_G1,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_G1_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_G2,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_G2_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_G3,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_G3_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_G4,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_G4_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_G5,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_G5_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_G6,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_G6_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_G7,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_G7_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_HSYNC,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_HSYNC_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_PCLK,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_PCLK_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_R0,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_R0_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_R1,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_R1_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_R2,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_R2_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_R3,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_R3_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_R4,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_R4_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_R5,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_R5_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_R6,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_R6_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_R7,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_R7_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
+LCD_VSYNC,lcd_shifters,single,Default,,,,,,,"deferred: som_j3_connector (PL bank 34, +VCCO_34=1.8V)"
+LCD_VSYNC_3V3,lcd_shifters,single,Default,,,,,,,deferred: lcd (panel FFC 3.3V bus)
 SD_CARD_DETECT,microsd,single,Default,,,,,,,deferred: som_j1_connector (STM32 GPIO function map)
 PD_FLT_N,pd_input,single,Default,,,,,,,deferred: bringup (TCA9535 expander port P15)
 STM32_USB_CC1,pd_input,single,Default,,,,,,,
@@ -322,6 +382,8 @@ PMODX_IO8,pmod_expansion,single,Default,,,,,,,"deferred: som_j2_connector (PL ba
 EN_1V8,power,single,Default,,,,,,,"deferred: bringup (wave 2 rail-enable cells, dossier section 3.1)"
 EN_3V3,power,single,Default,,,,,,,"deferred: bringup (wave 2 rail-enable cells, dossier section 3.1)"
 EN_5V0,power,single,Default,,,,,,,"deferred: bringup (wave 2 rail-enable cells, dossier section 3.1)"
+STM32_RAIL_EN_1V8,power,single,Default,,,,,,,deferred: bringup_en (PG->EN wire-AND cascade onto STM32_RAIL_EN_1V8)
+STM32_RAIL_EN_3V3,power,single,Default,,,,,,,deferred: bringup_en (PG->EN wire-AND cascade onto STM32_RAIL_EN_3V3)
 PMON_ALERT_N,power_mon,single,Default,,,,,,,deferred: bringup (TCA9535 spare port P11)
 ETH_LED1,som_j1,single,Default,,,,,,,
 ETH_LED2,som_j1,single,Default,,,,,,,

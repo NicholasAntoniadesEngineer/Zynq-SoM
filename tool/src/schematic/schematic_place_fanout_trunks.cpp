@@ -30,7 +30,8 @@ bool setup_trunk_zone(Engine& e, Trunk& trunk, std::vector<double>& nodes) {
     for (const auto& r : trunk.rungs) if (r.kind == "bottom_far") --votes;
     trunk.zone = votes > 0 ? "above" : "below";
     const auto extent = e._extent();
-    double ty = trunk.zone == "above" ? e.gfloor(extent.y0 - 4 * U) : e.gceil(extent.y1 + 4 * U);
+    const double zone_gap = (e.sp.compact && e.sp.refine) ? 2 * U : 4 * U;
+    double ty = trunk.zone == "above" ? e.gfloor(extent.y0 - zone_gap) : e.gceil(extent.y1 + zone_gap);
     if (trunk.zone == "below" && !trunk.rungs.empty()) {
         std::size_t max_legs = 0;
         double max_y = -std::numeric_limits<double>::infinity();
@@ -42,7 +43,7 @@ bool setup_trunk_zone(Engine& e, Trunk& trunk, std::vector<double>& nodes) {
         ty = std::max(ty, py_round(bar + 7.62 * max_legs, 3));
     }
     const bool passive_node = e.sp.refine && trunk.direct.empty() && trunk.rungs.empty() && e.pull.contains(trunk.net);
-    if (passive_node) ty = e.gceil(ty + PASSIVE_SPAN + 2 * RAIL_SYMBOL_SPAN);
+    if (passive_node) ty = e.gceil(ty + PASSIVE_SPAN + (e.sp.compact ? RAIL_SYMBOL_SPAN : 2 * RAIL_SYMBOL_SPAN));
     trunk.y = ty;
     if (passive_node) {
         double x = e.gsnap(extent.x0 + 8 * U);
@@ -57,6 +58,35 @@ bool setup_trunk_zone(Engine& e, Trunk& trunk, std::vector<double>& nodes) {
     return passive_node;
 }
 
+bool trunk_direct_islet(Engine& e, const std::string& net_name, Point pt, const std::string& side) {
+    const bool horiz = side == "left" || side == "right";
+    const double dx = side == "left" ? -1.0 : side == "right" ? 1.0 : 0.0;
+    const double dy = side == "top" ? -1.0 : side == "bottom" ? 1.0 : 0.0;
+    const bool is_port = e.net(net_name).net_class == "port";
+    const std::array<int, 2> rots = side == "left" ? std::array<int, 2>{180, 0} : std::array<int, 2>{0, 180};
+    for (int step = 1; step <= TAP_STUB_STEPS; ++step) {
+        const Point end{py_round(pt.first + dx * step * GRAFT_STEP, 3),
+                        py_round(pt.second + dy * step * GRAFT_STEP, 3)};
+        const bool wire_ok = horiz
+            ? e._corridor_free(pt.second, pt.first + dx * PIN_CLEAR, end.first, {net_name})
+            : (e._corridor_clear_vert(pt.first, pt.second, end.second, net_name)
+               && e._vband_stem_free(pt.first, std::min(pt.second, end.second) + HOOK_PROBE.value,
+                                     std::max(pt.second, end.second) - HOOK_PROBE.value, {net_name}));
+        if (!wire_ok || !e._cell_free(end.first, end.second, net_name)) continue;
+        for (const int rot : rots) {
+            const Box4 lb = is_port ? glabel_box(net_name, end.first, end.second, rot)
+                                    : llabel_box(net_name, end.first, end.second, rot);
+            if (!e._spot_free(lb)) continue;
+            e.pl.plan(net_name, {pt, end});
+            if (is_port) e.label(net_name, end.first, end.second, rot);
+            else e.llabel(net_name, end.first, end.second, rot);
+            e._bridge(net_name);
+            return true;
+        }
+    }
+    return false;
+}
+
 void collect_trunk_jobs(Engine& e, Trunk& trunk, double ty, std::vector<double>& nodes,
                         std::vector<TrunkTap>& taps, std::vector<TrunkJob>& jobs) {
     for (const auto& d : trunk.direct) {
@@ -65,9 +95,14 @@ void collect_trunk_jobs(Engine& e, Trunk& trunk, double ty, std::vector<double>&
                 e.pl.plan(trunk.net, {d.pin_pt, {d.pin_pt.first, ty}});
                 nodes.push_back(d.pin_pt.first);
             } else {
-                const auto way = e._escape_path(1, d.pin_pt, ty, trunk.net);
-                e.pl.plan(trunk.net, way);
-                nodes.push_back(way.back().first);
+                try {
+                    const auto way = e._escape_path(1, d.pin_pt, ty, trunk.net);
+                    e.pl.plan(trunk.net, way);
+                    nodes.push_back(way.back().first);
+                } catch (const SchematicPlaceError&) {
+                    if (!e.sp.refine || !trunk_direct_islet(e, trunk.net, d.pin_pt, d.side)) throw;
+                    continue;
+                }
             }
             taps.push_back({last_planned_index(e, trunk.net), nodes.back(), d.pin_pt, d.side});
         } else {
@@ -98,10 +133,14 @@ void collect_trunk_jobs(Engine& e, Trunk& trunk, double ty, std::vector<double>&
 void place_trunk_job(Engine& e, Trunk& trunk, const TrunkJob& j, double ty,
                      std::vector<double>& nodes, std::vector<TrunkTap>& taps) {
     if (j.kind == "direct") {
-        const auto way = e._escape_path(j.sign, j.pt, ty, trunk.net);
-        e.pl.plan(trunk.net, way);
-        nodes.push_back(way.back().first);
-        taps.push_back({last_planned_index(e, trunk.net), nodes.back(), j.pt, j.sign < 0 ? "left" : "right"});
+        try {
+            const auto way = e._escape_path(j.sign, j.pt, ty, trunk.net);
+            e.pl.plan(trunk.net, way);
+            nodes.push_back(way.back().first);
+            taps.push_back({last_planned_index(e, trunk.net), nodes.back(), j.pt, j.sign < 0 ? "left" : "right"});
+        } catch (const SchematicPlaceError&) {
+            if (!e.sp.refine || !trunk_direct_islet(e, trunk.net, j.pt, j.sign < 0 ? "left" : "right")) throw;
+        }
         return;
     }
     if (j.kind == "ladder") {
@@ -199,7 +238,8 @@ void finalize_trunk_wires_and_labels(Engine& e, Trunk& trunk, double ty, std::ve
     for (const double x : nodes) unique.insert(py_round(x, 3));
     if (unique.size() == 1) for (const double x : e._trunk_leg_taps(trunk, *unique.begin())) unique.insert(py_round(x, 3));
     nodes.assign(unique.begin(), unique.end());
-    if (stubbed && nodes.size() < 2) {
+    const bool bridged_trunk = stubbed || (e.sp.refine && e.pl.label_bridged.count(trunk.net) != 0);
+    if (bridged_trunk && nodes.size() < 2) {
         if (!nodes.empty()) e.llabel(trunk.net, nodes.front(), ty, 0);
         return;
     }

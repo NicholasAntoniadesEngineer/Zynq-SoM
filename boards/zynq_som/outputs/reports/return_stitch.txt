@@ -1,0 +1,26 @@
+RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm, HARD, class-blind)
+  remediation set (v1-failing contacts): 0
+  covered by som_escape GND vias        : 0
+  worst contact->via distance           : 0.0000 mm
+  som_escape stitch vias                : 0
+  som_interface hash                    : ok
+  emitted-file parity                   : ok
+  per-connector (contacts, uncovered):
+    J1: 0 contacts, 0 uncovered
+    J2: 0 contacts, 0 uncovered
+    J3: 0 contacts, 0 uncovered
+  triage-ranked coverage (GENUINE first — ordering only, never a waiver):
+
+  ---- return-path v1 verdict (SoM-design fact, quoted verbatim; NOT waived by this gate) ----
+  | RETURN-PATH GATE (HS pairs): PASS (K=2 contact steps)
+  |   HS pairs crossing DF40s : 69
+  |   HS-pair contacts        : 138
+  |   failing contacts        : 0
+  |   worst nearest-GND dist  : 2 (budget K=2)
+  |   nearest-GND distance distribution (dist: count):
+  |      1 steps : 110
+  |      2 steps : 28
+  |   per-connector (pairs, pair-contacts, failing):
+  |     J1: 8 pairs, 16 pair-contacts, 0 failing
+  |     J2: 28 pairs, 56 pair-contacts, 0 failing
+  |     J3: 33 pairs, 66 pair-contacts, 0 failing

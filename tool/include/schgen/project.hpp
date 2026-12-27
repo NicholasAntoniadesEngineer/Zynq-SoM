@@ -47,6 +47,7 @@ struct ProjectConfig {
     std::string name, stackup, file_stem;
     bool labels = true, arrange = false, construct = false, plan = false, route = false, seed_boards = false, daughter_mode = false;
     std::optional<std::string> module_connector_part;
+    std::optional<double> signal_via_drill_mm, default_track_mm, default_clearance_mm, power_clearance_mm;
     std::size_t route_seeds = 0;
     std::filesystem::path warm_start;
     int density = 0;

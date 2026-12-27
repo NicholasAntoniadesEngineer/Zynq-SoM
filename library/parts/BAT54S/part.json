@@ -1,0 +1,36 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "BAT54S,215",
+  "safe_name": "BAT54S",
+  "lcsc": "C47546",
+  "description": "BAT54S,215",
+  "manufacturer": "Nexperia(安世)",
+  "package": "SOT-23-3_L3.0-W1.7-P0.95-LS2.9-BR",
+  "jlc_class": "Extended Part",
+  "prefix": "D",
+  "datasheet": "https://www.lcsc.com/datasheet/C47546.pdf",
+  "product_url": "https://lcsc.com/product-detail/Schottky-Barrier-Diodes-SBD_NXP_BAT54S_BAT54S-215_C47546.html",
+  "lib_id": "BAT54S:BAT54S",
+  "footprint": "BAT54S:BAT54S",
+  "models_3d": [
+    "BAT54S.wrl",
+    "BAT54S.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "A",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "AK",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "K",
+      "etype": "passive"
+    }
+  ]
+}

@@ -68,7 +68,7 @@ std::map<std::string,std::size_t> edge_choice_of(const FloorplanInput& in,std::u
     return out;
 }
 struct SearchAttempt {
-    std::uint64_t seed=0;std::size_t order=0;std::map<std::string,std::size_t> choice;layout::SearchChoice tuning;std::size_t permutation=0;std::optional<std::size_t> same_as,placed_by;
+    std::uint64_t seed=0;std::size_t order=0;std::map<std::string,std::size_t> choice;std::size_t daughter_seed=0,daughter_stride=1;layout::SearchChoice tuning;std::size_t permutation=0;std::optional<std::size_t> same_as,placed_by;
     std::string reached="-",first_finding,detail,handed;bool correct=false,promoted=false;
     std::optional<PcbPlacementResult> placement;std::optional<layout::StageResult> layout;ExecutionFailureReceipt receipt;
     double screen_area=0,area=0,long_side=0,airwire=0;std::size_t rear=0;
@@ -236,6 +236,8 @@ void carrier_surface_requirements_stage(Context& c) {
                 throw ProjectError("duplicate pin in independent hierarchy extraction");
         const PcbCheckInput model(c.pcb->placement.model);
         bool hard_ok=true;std::string reports,hard_report;
+        std::map<std::string,std::int64_t> bands64(bands.begin(),bands.end());
+        const BoardPhysicalPackages packages=board_physical_packages(c.pcb->inputs.floorplan.sheets,bands64);
         if(c.paths.owned_groups.empty())throw ProjectError("placement requirements are applicable but the board file lists no owned_groups sheet");
         for(const auto& sheet_name:c.paths.owned_groups) {
             const auto live=std::find_if(c.circuits.begin(),c.circuits.end(),[&](const auto& s){return s.name==sheet_name;});
@@ -252,7 +254,7 @@ void carrier_surface_requirements_stage(Context& c) {
                 catalog.emplace(owner.second,lookup_part_catalog(owner.second));
             std::map<std::string,std::string> refs,nets;
             for(const auto& part:live->circuit.parts)
-                if(!refs.emplace(part.ref,board_renamed_ref(part.ref,band->second,sheet_name)).second)
+                if(!refs.emplace(part.ref,packages.ref_of(sheet_name,part.ref,board_renamed_ref(part.ref,band->second,sheet_name))).second)
                     throw ProjectError("duplicate live part: "+sheet_name+":"+part.ref);
             for(const auto& net:live->circuit.nets) {
                 std::optional<std::string> name;
@@ -313,18 +315,24 @@ std::vector<SearchAttempt> build_search_attempts(const FloorplanInput& floorplan
         a.seed=*only_seed;
         a.order=0;
         a.choice=edge_choice_of(floorplan,a.seed);
+        if(floorplan.project.daughter_mode&&a.choice.empty()&&use_layout&&layout_seeds>1){
+            a.daughter_stride=layout_seeds;
+            a.daughter_seed=static_cast<std::size_t>(a.seed%layout_seeds);
+        }
         std::tie(a.tuning,a.permutation)=layout::search_choice_of(a.seed);
         if(!use_layout||!arrange)a.tuning.plan_skip=0;
         attempts.push_back(std::move(a));
         return attempts;
     }
     const std::size_t seeds=use_layout?layout_seeds:1;
+    const bool daughter_diversify=floorplan.project.daughter_mode&&use_layout&&seeds>1;
     for(std::size_t k=0;k<seeds;++k){
         SearchAttempt a;a.seed=k;a.order=k;a.choice=edge_choice_of(floorplan,a.seed);
+        if(daughter_diversify&&a.choice.empty()){a.daughter_stride=seeds;a.daughter_seed=k;}
         std::tie(a.tuning,a.permutation)=layout::search_choice_of(a.seed);
         if(!use_layout||!arrange)a.tuning.plan_skip=0;
-        for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&!attempts[j].placed_by){a.placed_by=j;break;}
-        for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&attempts[j].tuning.order==a.tuning.order&&
+        for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&attempts[j].daughter_seed==a.daughter_seed&&!attempts[j].placed_by){a.placed_by=j;break;}
+        for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&attempts[j].daughter_seed==a.daughter_seed&&attempts[j].tuning.order==a.tuning.order&&
                                        attempts[j].tuning.plan_skip==a.tuning.plan_skip&&!attempts[j].same_as){a.same_as=j;break;}
         attempts.push_back(std::move(a));
     }
@@ -429,6 +437,7 @@ void pcb_stages(Context& c){
         const SearchConfig search=load_run_config(run_file).search;
         const PerfConfig& perf=active_perf_config();
         const std::size_t layout_threads=perf.layout_threads_for(search.threads);
+        const std::size_t total_layout_budget=perf.source_file.empty()?perf.clamp_threads(search.threads):perf.clamp_threads(perf.runtime.max_threads);
         const std::size_t power_threads=perf.power_workers_for(search.threads);
         c.route_threads=perf.route_workers_for(search.threads);
         std::mutex log_mu;
@@ -443,18 +452,22 @@ void pcb_stages(Context& c){
         const bool fast_pass=c.options.fast_pass||cli_overrides.fast_pass;
         std::vector<SearchAttempt> attempts=build_search_attempts(stage.inputs.floorplan,c.options.layout.has_value(),stage.inputs.floorplan.project.arrange,search.layout_seeds,only_seed);
         const auto batch=[&](const std::vector<std::size_t>& work,auto&& job){
-            for(std::size_t at=0;at<work.size();at+=layout_threads){
-                std::vector<std::future<void>> running;
-                for(std::size_t k=at;k<work.size()&&k<at+layout_threads;++k)running.push_back(std::async(std::launch::async,[&,k]{job(attempts[work[k]]);}));
-                for(auto& f:running)f.get();
-            }
+            ScopedThreadBudget budget(total_layout_budget);
+            int caller_ctx=0;
+            run_parallel_indexed(work.size(),layout_threads,caller_ctx,[]{return 0;},[&](std::size_t idx,int&){
+                job(attempts[work[idx]]);
+            });
         };
         std::vector<std::size_t> unique,placers;
         for(std::size_t k=0;k<attempts.size();++k){if(!attempts[k].same_as)unique.push_back(k);if(!attempts[k].placed_by)placers.push_back(k);}
         c.measure("pcb_build_model_with_internal_checks",[&]{
+            auto zone_cache=make_pcb_zone_cache();
             batch(placers,[&](SearchAttempt& a){
                 auto input=stage.inputs;input.floorplan.edge_choice=a.choice;
-                try{a.placement=build_pcb_model(input,&a.receipt);a.reached="S2";a.screen_area=a.placement->model.board_w*a.placement->model.board_h;}
+                input.floorplan.daughter_seed=a.daughter_seed;
+                input.floorplan.daughter_stride=a.daughter_stride;
+                input.floorplan.worker_threads=total_layout_budget;
+                try{a.placement=build_pcb_model_cached(input,&a.receipt,zone_cache.get());a.reached="S2";a.screen_area=a.placement->model.board_w*a.placement->model.board_h;}
                 catch(const std::exception& error){a.reached="S1";a.first_finding=first_line(error.what());a.detail=error.what();}
             });
             for(auto& a:attempts)if(a.placed_by&&!a.same_as){const auto& b=attempts[*a.placed_by];
@@ -517,9 +530,7 @@ void pcb_stages(Context& c){
                 std::size_t done=0;
                 for(std::size_t take=first;done<screened.size();take=std::min(screened.size(),done+layout_threads)){
                     if(out_of_time()){incomplete=true;break;}
-                    const std::size_t active_seeds=std::max<std::size_t>(1,std::min(layout_threads,take-done));
-                    const std::size_t nested_workers=perf.layout_workers_for(search.threads,active_seeds);
-                    for(std::size_t k=done;k<take;++k)attempts[screened[k]].tuning.workers=nested_workers;
+                    for(std::size_t k=done;k<take;++k)attempts[screened[k]].tuning.workers=total_layout_budget;
                     batch(std::vector<std::size_t>(screened.begin()+static_cast<std::ptrdiff_t>(done),screened.begin()+static_cast<std::ptrdiff_t>(take)),lay);
                     done=take;
                     for(std::size_t k=0;k<done;++k){const auto& a=attempts[screened[k]];

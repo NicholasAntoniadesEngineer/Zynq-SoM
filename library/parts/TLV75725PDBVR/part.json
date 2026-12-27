@@ -1,0 +1,46 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TLV75725PDBVR",
+  "safe_name": "TLV75725PDBVR",
+  "lcsc": "C2872563",
+  "description": "TLV75725PDBVR (SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BR)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "SOT-23-5_L2.9-W1.6-P0.95-LS2.8-BR",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2872563.pdf",
+  "product_url": "",
+  "lib_id": "TLV75725PDBVR:TLV75725PDBVR",
+  "footprint": "TLV75725PDBVR:TLV75725PDBVR",
+  "models_3d": [
+    "TLV75725PDBVR.wrl",
+    "TLV75725PDBVR.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "IN",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "EN",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "NC",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "OUT",
+      "etype": "passive"
+    }
+  ]
+}

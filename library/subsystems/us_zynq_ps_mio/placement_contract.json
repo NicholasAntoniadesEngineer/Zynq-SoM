@@ -1,0 +1,17 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_zynq_ps_mio",
+  "sheet": "us_zynq_ps_mio",
+  "citations": [
+    "AMD/Xilinx UG1085 Zynq UltraScale+ PS MIO / JTAG / Boot Mode"
+  ],
+  "roles": {
+    "U1": "fpga_ps_mio",
+    "U10": "fpga_ps_cfg"
+  },
+  "structures": [],
+  "stage_order": [
+    "U10",
+    "U1"
+  ]
+}

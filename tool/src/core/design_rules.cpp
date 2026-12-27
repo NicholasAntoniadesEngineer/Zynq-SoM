@@ -489,9 +489,10 @@ JsonNode jo(const std::vector<std::pair<std::string, T>>& values, F convert) {
 }  // namespace
 
 struct DesignRuleIndex::Impl {
+    using SymbolKey = std::pair<std::string, int>;
     std::vector<CircuitSheetIr> sheets;
     std::vector<SheetIndex> indices;
-    std::unordered_map<std::string, Pins> symbols;
+    std::map<SymbolKey, Pins> symbols;
     std::unordered_map<std::string, std::vector<std::size_t>> net_sheets;
     std::map<std::string, std::string> i2c_nets, reset_nets;
     NetLocations pulls, resistors, capacitors;
@@ -507,14 +508,17 @@ struct DesignRuleIndex::Impl {
         catch (const UnnettedTestpoint& error) { unnetted_testpoint = error.what(); }
         // Resolve/classify once per library ID, independent of part quantity.
         for (const auto& sc : sheets) for (const auto& part : sc.parts) {
-            if (symbols.count(part.lib_id)) continue;
+            const SymbolKey key{part.lib_id, part.unit};
+            if (symbols.count(key)) continue;
             Pins pins;
             const SymbolDef* definition = nullptr;
-            try { definition = &resolve(part.lib_id); }
+            try {
+                definition = &resolve(part.lib_id);
+                pins.all = symbol_unit_pins(*definition, part.unit);
+            }
             catch (const std::bad_alloc&) { throw; }
             catch (const std::system_error&) { throw; }
-            catch (const std::exception&) { /* Python unresolved-symbol skip. */ }
-            if (definition) pins.all = definition->pins;
+            catch (const std::exception&) { pins.all.clear(); }
             std::unordered_set<std::string> numbers;
             for (std::size_t i = 0; i < pins.all.size(); ++i) {
                 const auto& p = pins.all[i];
@@ -528,7 +532,7 @@ struct DesignRuleIndex::Impl {
             pins.multipin = numbers.size() > 2 && !ends(part.lib_id, ":R")
                 && !ends(part.lib_id, ":C") && !ends(part.lib_id, ":L");
             for (auto& supply : pins.supplies) std::sort(supply.second.begin(), supply.second.end());
-            symbols.emplace(part.lib_id, std::move(pins));
+            symbols.emplace(key, std::move(pins));
         }
         for (std::size_t i = 0; i < sheets.size(); ++i) {
             const auto& sc = sheets[i];
@@ -549,7 +553,7 @@ struct DesignRuleIndex::Impl {
                     idx.net_by_pin.emplace(PinKey{pr.ref, pr.pin}, &net);
                     const auto op = idx.part_by_ref.find(pr.ref);
                     if (op != idx.part_by_ref.end()
-                        && symbols.at(op->second->lib_id).drivers.count(pr.pin))
+                        && symbols.at({op->second->lib_id, op->second->unit}).drivers.count(pr.pin))
                         idx.drivers[&net].emplace(pr.ref, pr.pin);
                 }
             }
@@ -558,7 +562,7 @@ struct DesignRuleIndex::Impl {
                 if (!cap && !res) continue;
                 std::map<std::string, bool> names; // name -> any POWER occurrence
                 bool grounded = false;
-                for (const auto& pin : symbols.at(part->lib_id).all) {
+                for (const auto& pin : symbols.at({part->lib_id, part->unit}).all) {
                     const auto* net = idx.net(part->ref, pin.number);
                     if (!net) continue;
                     names[net->name] = names[net->name] || net->net_class == "power";
@@ -594,7 +598,7 @@ struct DesignRuleIndex::Impl {
         for (std::size_t i = 0; i < sheets.size(); ++i) {
             const auto& sc = sheets[i]; const auto& idx = indices[i];
             for (const auto* part : idx.parts) {
-                const auto& pins = symbols.at(part->lib_id);
+                const auto& pins = symbols.at({part->lib_id, part->unit});
                 if (!pins.multipin) continue;
                 for (const auto& supply : pins.supplies) {
                     std::map<std::string, Strings> rails;
@@ -646,7 +650,7 @@ struct DesignRuleIndex::Impl {
         for (std::size_t i = 0; i < sheets.size(); ++i) {
             const auto& sc = sheets[i]; const auto& idx = indices[i];
             for (const auto* part : idx.parts) {
-                const auto& pins = symbols.at(part->lib_id);
+                const auto& pins = symbols.at({part->lib_id, part->unit});
                 if (!pins.multipin) continue;
                 for (const auto pin_index : pins.config) {
                     const auto& p = pins.all[pin_index];
@@ -673,7 +677,7 @@ struct DesignRuleIndex::Impl {
         for (std::size_t i = 0; i < sheets.size(); ++i) {
             const auto& sc = sheets[i]; const auto& idx = indices[i];
             for (const auto* part : idx.parts) {
-                const auto& pins = symbols.at(part->lib_id);
+                const auto& pins = symbols.at({part->lib_id, part->unit});
                 for (const auto pin_index : pins.ep) {
                     const auto& p = pins.all[pin_index]; ++ep_count;
                     const auto* n = idx.net(part->ref, p.number);

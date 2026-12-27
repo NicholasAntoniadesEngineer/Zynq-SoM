@@ -1,0 +1,44 @@
+schgen per-device thermal (Tj) gate
+==============================================================================
+
+model: Tj = Ta + Pd*RthJA ; Ta = 50 C ; FAIL when Tj > Tj_max - 10 C margin
+  Pd(LDO) = (Vin-Vout)*Iout ; Pd(buck) = (1/eff-1)*Vout*Iout, eff=0.85 ; Pd(switch/eFuse) = Iout^2*Rds_on
+  RthJA = bare JEDEC, unless '*' = pour-aware effective RthJA (EP/power pads -> GND copper + vias; basis cited below)
+  pour credits are granted ONLY against copper VERIFIED in the emitted board
+  emitted-copper evidence source: boards/zynq_som/outputs/Zynq_US_SoM.kicad_pcb
+
+  device                 package                  kind        in->out               Iout/A   Pd/mW   RthJA    Tj/C   limit   mgn/C  verdict
+  -----------------------------------------------------------------------------------------------------------------------------------------
+  us_pl_core_pwr:U3      SOT-23-5                 ldo         +5V_IN->+3V3_SC        0.057      77  212.9     66.4   115.0    48.6  ok
+  us_power_buck_1v8:U1   VSON-6 (1.5x1.5mm)       buck        +5V_IN->+1V8           0.649     130   87.3     61.3   115.0    53.7  ok
+  us_gtr_bank505:U3      SOT-23-5 (DYD, EP+vias->In1 plane) ldo         +3V3_SOM->+1V8_GTR     0.080     120   92.5*    61.1   115.0    53.9  ok
+  us_ddr4_term:U1        SOT-23-5 (DYD, EP+vias->In1 plane) ldo         +5V_IN->+2V5_VPP       0.050     108   92.5*    59.9   115.0    55.1  ok
+  us_pl_banks_hd:U2      VSON-6 (1.5x1.5mm)       buck        +5V_IN->+3V3_SOM       0.295     108   87.3     59.4   115.0    55.6  ok
+  us_power_buck_1v2:U1   VSON-6 (1.5x1.5mm)       buck        +5V_IN->+1V2_DDR       0.650      87   87.3     57.6   115.0    57.4  ok
+  us_gtr_bank505:U4      WSON-6-EP (2x2mm)        ldo         +1V8->+0V85_GTR        0.080      76   84.8     56.4   115.0    58.6  ok
+  us_power_core_0v85:U1  QFN-12 (2x3mm)           buck        +5V_IN->+0V85_CORE     1.000      94   55.0     55.2   115.0    59.8  ok
+  us_power_buck_1v2:U2   SOT-23-5                 ldo         +1V8->+1V2_PLL         0.040      24  212.9     55.1   115.0    59.9  ok
+  us_ddr4_ctrl:U2        VSON-10-EP (3x3mm)       ldo         +1V2_DDR->+0V6_VTT     0.150      90   47.0     54.2   115.0    60.8  ok
+  us_pl_banks_hp:U2      SOT-23-6                 load_switch +1V8->+1V8_HP64        0.050       0  195.8     50.0   115.0    65.0  ok
+  us_pl_banks_hp:U3      SOT-23-6                 load_switch +1V8->+1V8_HP65        0.050       0  195.8     50.0   115.0    65.0  ok
+
+datasheet provenance (every RthJA / Tj_max / Rds_on cited):
+  MP2147GD-Z       QFN-12 (2x3mm)             MPS MP2147 datasheet Rev 1.0 (QFN-12 2x3mm JESD51-7 RthJA ~55 C/W; Tj_max 125 C recommended)
+  TLV75718PDYDR    SOT-23-5 (DYD, EP+vias->In1 plane) TI TLV757P DS (DYD thermal-pad RthJA ~92.5 C/W JESD51-7 WITH JESD51-5 vias; Tj_max 125 C); no-copper fallback = DBV bare 231 C/W
+  TLV75725PDYDR    SOT-23-5 (DYD, EP+vias->In1 plane) TI TLV757P DS / fmc.md section 3 + PWR-3 (DYD thermal-pad RthJA ~92.5 C/W JESD51-7 WITH JESD51-5 vias; Tj_max 125 C); no-copper fallback = DBV bare 231 C/W
+  TPS22918DBVR     SOT-23-6                   TI TPS22918 SLVSD37 (DBV SOT-23-6 RthJA 195.8 C/W, RDS(on) 53 mOhm; Tj_max 125 C)
+  TPS51200DRCR     VSON-10-EP (3x3mm)         TI TPS51200 SLUS812 (DRC 10-pin 3x3mm EP RthJA ~47 C/W; Tj_max 125 C)
+  TPS62826DMQR     VSON-6 (1.5x1.5mm)         TI TPS62826 SLVSEF9 (DMQ 6-pin 1.5x1.5mm RthJA 87.3 C/W; Tj_max 125 C)
+  TPS74501PDRVR    WSON-6-EP (2x2mm)          TI TPS745 SBVS376 (DRV WSON-6 2x2mm EP RthJA 84.8 C/W; Tj_max 125 C)
+  TPS7A2012PDBVR   SOT-23-5                   TI TPS7A20 SBVS345 (DBV SOT-23-5 RthJA 212.9 C/W; Tj_max 125 C)
+  TPS7A2033PDBVR   SOT-23-5                   TI TPS7A20 SBVS345 (DBV SOT-23-5 RthJA 212.9 C/W; Tj_max 125 C)
+
+pour-aware effective RthJA (* rows) — basis, per part (bare->credited, cited; conservative, bench-verify at bring-up):
+  TLV75718PDYDR    bare 231 -> eff 92.5 C/W ; DS DYD RthJA 92.5 C/W presumes the JESD51-5 stackup (thermal pad soldered + vias into a buried plane). Credit gated on EMITTED copper, verified per build: In1.Cu GND plane + >=2 GND vias beside the pad + local F.Cu pour. Fallback without it: DBV bare 231 C/W
+                   emitted-copper evidence (verified in the board file): In1 GND plane + U16003: 3/2 GND vias<=3mm, local B pour YES
+  TLV75725PDYDR    bare 231 -> eff 92.5 C/W ; DS DYD RthJA 92.5 C/W presumes the JESD51-5 stackup (thermal pad soldered + vias into a buried plane). Credit gated on EMITTED copper, verified per build: In1.Cu GND plane + >=2 GND vias beside the pad + local F.Cu pour. Fallback without it: DBV bare 231 C/W (no pad benefit claimable)
+                   emitted-copper evidence (verified in the board file): In1 GND plane + U12001: 3/2 GND vias<=3mm, local B pour YES
+
+errors: none
+
+THERMAL: PASS (12 devices speced, 0 over-limit, 0 unspeced, 0 waived); hottest us_pl_core_pwr:U3 (TPS7A2033PDBVR) Tj 66.4 C

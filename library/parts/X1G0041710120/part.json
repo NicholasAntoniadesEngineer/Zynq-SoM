@@ -1,0 +1,41 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "X1G0041710120",
+  "safe_name": "X1G0041710120",
+  "lcsc": "C255999",
+  "description": "X1G004171012000 (OSC-SMD_4P-L2.5-W2.0-BL)",
+  "manufacturer": "EPSON(爱普生)",
+  "package": "OSC-SMD_4P-L2.5-W2.0-BL",
+  "jlc_class": "Extended Part",
+  "prefix": "X",
+  "datasheet": "https://www.lcsc.com/datasheet/C255999.pdf",
+  "product_url": "https://lcsc.com/product-detail/Others_Seiko-Epson_X1G004171012000_Seiko-Epson-X1G004171012000_C255999.html",
+  "lib_id": "X1G0041710120:X1G0041710120",
+  "footprint": "X1G0041710120:X1G0041710120",
+  "models_3d": [
+    "X1G0041710120.wrl",
+    "X1G0041710120.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "ST#",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "VCC",
+      "etype": "passive"
+    }
+  ]
+}

@@ -11,8 +11,10 @@ JsonNode authored_circuit_json(const CircuitSheetIr& c) {
         for(const auto& f:p.fields)fields.object_value.emplace_back(f.key,j(f.value));
         for(const auto& n:p.pin_names)names.object_value.emplace_back(n.name,strings(n.numbers));
         auto numbers=p.pin_numbers;std::sort(numbers.begin(),numbers.end());
-        parts.array_value.push_back(obj({{"ref",j(p.ref)},{"lib_id",j(p.lib_id)},{"value",j(p.value)},
-            {"footprint",j(p.footprint)},{"fields",fields},{"pin_names",names},{"pin_numbers",strings(numbers)}}));
+        auto row=obj({{"ref",j(p.ref)},{"lib_id",j(p.lib_id)},{"value",j(p.value)},
+            {"footprint",j(p.footprint)},{"fields",fields},{"pin_names",names},{"pin_numbers",strings(numbers)}});
+        if(p.unit!=1)row.object_value.emplace_back("unit",j(double(p.unit)));
+        parts.array_value.push_back(std::move(row));
     }
     for(const auto& n:c.nets) {
         auto pins=arr();for(const auto& p:n.pins)pins.array_value.push_back(j(p.ref+"."+p.pin));

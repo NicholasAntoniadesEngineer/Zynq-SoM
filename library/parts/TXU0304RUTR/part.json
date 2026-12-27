@@ -1,0 +1,81 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TXU0304RUTR",
+  "safe_name": "TXU0304RUTR",
+  "lcsc": "C2959768",
+  "description": "TXU0304RUTR (UQFN-12_L2.0-W1.7-P0.40-BL)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "UQFN-12_L2.0-W1.7-P0.40-BL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2959768.pdf",
+  "product_url": "",
+  "lib_id": "TXU0304RUTR:TXU0304RUTR",
+  "footprint": "TXU0304RUTR:TXU0304RUTR",
+  "models_3d": [
+    "TXU0304RUTR.wrl",
+    "TXU0304RUTR.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "VCCA",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "A1",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "A2",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "A3",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "A4Y",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "B4",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "B3Y",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "B2Y",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "B1Y",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "VCCB",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "OE",
+      "etype": "passive"
+    }
+  ]
+}

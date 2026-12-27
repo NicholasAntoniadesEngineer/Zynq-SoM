@@ -1,0 +1,302 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_power_buck_1v2",
+  "title": "Power Buck +1V2_DDR & +1V2_PLL | TPS62826 & TPS7A2012",
+  "interface": [
+    "PG_1V8",
+    "+5V_IN",
+    "GND",
+    "+1V8",
+    "PG_1V2",
+    "+1V2_DDR",
+    "+1V2_PLL"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "TPS62826DMQR"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "L1",
+      "symbol": "Device:L",
+      "value": "0.47uH",
+      "footprint": "Inductor_SMD:L_Changjiang_FNR252012S",
+      "fields": {
+        "LCSC": "C88530"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "22u",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C361061"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "value": "16p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C77590"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "U2",
+      "part": "TPS7A2012PDBVR"
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "PG_1V8",
+      "pins": [
+        "U1.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "+5V_IN",
+      "pins": [
+        "U1.6",
+        "C1.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.4",
+        "C1.2",
+        "C2.2",
+        "C3.2",
+        "R2.2",
+        "U2.2",
+        "C5.2",
+        "C6.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "R3.1",
+        "U2.1"
+      ]
+    },
+    {
+      "name": "PG_1V2",
+      "pins": [
+        "U1.2",
+        "R3.2",
+        "U2.3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "FB_1V2",
+      "pins": [
+        "U1.3",
+        "R1.2",
+        "R2.1",
+        "C4.2"
+      ]
+    },
+    {
+      "name": "SW_1V2",
+      "pins": [
+        "U1.5",
+        "L1.1"
+      ]
+    },
+    {
+      "name": "+1V2_DDR",
+      "pins": [
+        "L1.2",
+        "C2.1",
+        "C3.1",
+        "R1.1",
+        "C4.1"
+      ]
+    },
+    {
+      "name": "+1V2_PLL",
+      "pins": [
+        "U2.5",
+        "C5.1",
+        "C6.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "U2.4"
+  ],
+  "ports": [
+    {
+      "net": "PG_1V8",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_ddr4_term"
+    },
+    {
+      "net": "PG_1V2",
+      "kind": "single",
+      "level_v": 1.8,
+      "expect": "us_ddr4_ctrl"
+    }
+  ],
+  "hints": [
+    {
+      "net": "SW_1V2",
+      "style": "label"
+    }
+  ],
+  "draws": [],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "+1V8",
+      "reason": "Primary +1V8 buck rail on compact 50x42mm SoM; probeable at TPS62826 output cap C3"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "+1V2_DDR",
+      "reason": "DDR4 +1V2 buck rail on compact 50x42mm SoM; probeable at TPS62826 output cap C3"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "+1V2_PLL",
+      "reason": "PS +1V2_PLL LDO rail on compact 50x42mm SoM; probeable at TPS7A2012 output cap"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.6"
+    },
+    {
+      "part": "L1",
+      "role": "switching",
+      "pin": "U1.5"
+    },
+    {
+      "part": "C2",
+      "role": "reservoir",
+      "pin": "L1.2"
+    },
+    {
+      "part": "C3",
+      "role": "bypass",
+      "pin": "L1.2"
+    },
+    {
+      "part": "R1",
+      "role": "feedback",
+      "pin": "U1.3"
+    },
+    {
+      "part": "R2",
+      "role": "feedback",
+      "pin": "U1.3"
+    },
+    {
+      "part": "C4",
+      "role": "feedback",
+      "pin": "U1.3"
+    },
+    {
+      "part": "R3",
+      "role": "pull",
+      "pin": "U1.2"
+    },
+    {
+      "part": "C5",
+      "role": "reservoir",
+      "pin": "U2.5"
+    },
+    {
+      "part": "C6",
+      "role": "bypass",
+      "pin": "U2.5"
+    }
+  ],
+  "free": []
+}

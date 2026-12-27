@@ -328,7 +328,7 @@ void run_signal_link_loop(SignalCtx& ctx, std::size_t plain) {
 
 void route_signal_state(World& world, const RunSetup& setup, State& state, std::size_t fixed,
                         std::size_t& opened, std::map<int, double>& tally, std::vector<int>& crossers,
-                        bool senses_only) {
+                        bool senses_only, ClearDeadCache* clear_dead, std::size_t lanes_epoch) {
     const Job& job = state.job;
     state.outcome.links = job.terminals.size() - 1;
     state.outcome.least_width = 0;
@@ -341,7 +341,8 @@ void route_signal_state(World& world, const RunSetup& setup, State& state, std::
         bal.fed, bal.drawn, bal.whole, bal.balanced, bal.load_floor,
         std::move(fed_of), std::move(drawn_of), std::move(carried),
         std::vector<char>(job.terminals.size(), 0), {},
-        job.terminals.size(), {}, {}, !state.paths.empty(), false, senses_only
+        job.terminals.size(), {}, {}, !state.paths.empty(), false, senses_only,
+        clear_dead, lanes_epoch
     };
     const std::size_t taken = route_signal_senses(ctx);
     std::size_t plain = 0;

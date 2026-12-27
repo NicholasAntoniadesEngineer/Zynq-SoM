@@ -1,0 +1,51 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TPS62826DMQR",
+  "safe_name": "TPS62826DMQR",
+  "lcsc": "C2073319",
+  "description": "TPS62826DMQR (VSON-6_L1.5-W1.5-P0.50-TL)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "VSON-6_L1.5-W1.5-P0.50-TL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2073319.pdf",
+  "product_url": "",
+  "lib_id": "TPS62826DMQR:TPS62826DMQR",
+  "footprint": "TPS62826DMQR:TPS62826DMQR",
+  "models_3d": [
+    "TPS62826DMQR.wrl",
+    "TPS62826DMQR.step"
+  ],
+  "pins": [
+    {
+      "num": "6",
+      "name": "VIN",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "SW",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "FB",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "PG",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "EN",
+      "etype": "passive"
+    }
+  ]
+}

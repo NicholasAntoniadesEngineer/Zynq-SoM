@@ -63,6 +63,19 @@ bool rect_eq(const Rect& a, const Rect& b) {
         && a.mask == b.mask && a.pmask == b.pmask && a.main == b.main;
 }
 
+bool is_zero_halo(const Halo& h) noexcept {
+    return h.w == 0.0 && h.e == 0.0 && h.n == 0.0 && h.s == 0.0;
+}
+
+int fine_bin(double v, const std::array<double, 16>& s) noexcept {
+    int b = 0;
+    if (v >= s[static_cast<std::size_t>(b + 8)]) b += 8;
+    if (v >= s[static_cast<std::size_t>(b + 4)]) b += 4;
+    if (v >= s[static_cast<std::size_t>(b + 2)]) b += 2;
+    if (v >= s[static_cast<std::size_t>(b + 1)]) b += 1;
+    return b;
+}
+
 struct HeapNode {
     double d;
     int i;
@@ -513,16 +526,112 @@ Occupancy::Occupancy(double board_w, double board_h, double clear,
       bucket_(bucket),
       reach_bound_(reach_bound),
       step_(step),
-      frontier_half_(frontier_half) {}
+      frontier_half_(frontier_half),
+      fine_(std::make_shared<FineGrid>()) {
+    init_splits();
+}
+
+void Occupancy::init_splits() {
+    double bw = (std::isfinite(board_w_) && board_w_ > 0.0) ? board_w_ : 1.0;
+    double bh = (std::isfinite(board_h_) && board_h_ > 0.0) ? board_h_ : 1.0;
+    double sx = bw / 16.0;
+    double sy = bh / 16.0;
+    for (int i = 0; i < 16; ++i) {
+        split_x_[static_cast<std::size_t>(i)] = static_cast<double>(i) * sx;
+        split_y_[static_cast<std::size_t>(i)] = static_cast<double>(i) * sy;
+    }
+}
+
+void Occupancy::detach_fine() {
+    if (!fine_) {
+        fine_ = std::make_shared<FineGrid>();
+    } else if (fine_.use_count() > 1) {
+        fine_ = std::make_shared<FineGrid>(*fine_);
+    }
+}
+
+Occupancy::BinEntry Occupancy::make_bin_entry(const Rect& r, std::uint32_t idx) const {
+    double c_pos = std::max(clear_, 0.0);
+    double neg_in = std::max({0.0, -r.inset.w, -r.inset.e, -r.inset.n, -r.inset.s});
+    double scale = std::max({std::abs(r.x), std::abs(r.y), std::abs(r.w), std::abs(r.h)});
+    double eps = std::max(1e-9, scale * 1e-12);
+    double rx0 = std::min(r.x, r.x + r.w);
+    double rx1 = std::max(r.x, r.x + r.w);
+    double ry0 = std::min(r.y, r.y + r.h);
+    double ry1 = std::max(r.y, r.y + r.h);
+    return BinEntry{
+        rx0 - std::max(r.reach.w, 0.0) - c_pos - neg_in - eps,
+        rx1 + std::max(r.reach.e, 0.0) + c_pos + neg_in + eps,
+        ry0 - std::max(r.reach.n, 0.0) - c_pos - neg_in - eps,
+        ry1 + std::max(r.reach.s, 0.0) + c_pos + neg_in + eps,
+        idx, 0};
+}
+
+void Occupancy::insert_fine_entry(const Rect& r, std::uint32_t idx) {
+    const BinEntry e = make_bin_entry(r, idx);
+    const int fx0 = fine_bin(e.bx0, split_x_);
+    const int fx1 = fine_bin(e.bx1, split_x_);
+    const int fy0 = fine_bin(e.by0, split_y_);
+    const int fy1 = fine_bin(e.by1, split_y_);
+    for (int fy = fy0; fy <= fy1; ++fy) {
+        for (int fx = fx0; fx <= fx1; ++fx) {
+            FineCell& cell = fine_->bins[static_cast<std::size_t>(fy * 16 + fx)];
+            auto& vec = (r.mask == 1) ? cell.top : (r.mask == 2 ? cell.bot : cell.both);
+            vec.push_back(e);
+        }
+    }
+}
+
+void Occupancy::erase_fine_entry(const Rect& r, std::uint32_t idx) {
+    const BinEntry e = make_bin_entry(r, idx);
+    const int fx0 = fine_bin(e.bx0, split_x_);
+    const int fx1 = fine_bin(e.bx1, split_x_);
+    const int fy0 = fine_bin(e.by0, split_y_);
+    const int fy1 = fine_bin(e.by1, split_y_);
+    for (int fy = fy0; fy <= fy1; ++fy) {
+        for (int fx = fx0; fx <= fx1; ++fx) {
+            FineCell& cell = fine_->bins[static_cast<std::size_t>(fy * 16 + fx)];
+            auto& vec = (r.mask == 1) ? cell.top : (r.mask == 2 ? cell.bot : cell.both);
+            for (std::size_t k = 0; k < vec.size(); ++k) {
+                if (vec[k].idx == idx) {
+                    vec.erase(vec.begin() + static_cast<std::ptrdiff_t>(k));
+                    break;
+                }
+            }
+        }
+    }
+}
+
+void Occupancy::compact_storage() {
+    std::vector<Rect> next_rects;
+    next_rects.reserve(live_count_);
+    for (std::size_t i = 0; i < rects_.size(); ++i) {
+        if (alive_[i]) {
+            next_rects.push_back(rects_[i]);
+        }
+    }
+    rects_.swap(next_rects);
+    alive_.assign(rects_.size(), 1);
+    live_count_ = rects_.size();
+    fine_ = std::make_shared<FineGrid>();
+    for (std::size_t i = 0; i < rects_.size(); ++i) {
+        if (rects_[i].mask != 0) {
+            insert_fine_entry(rects_[i], static_cast<std::uint32_t>(i));
+        }
+    }
+}
 
 void Occupancy::set_board(double board_w, double board_h) {
     board_w_ = board_w;
     board_h_ = board_h;
+    if (live_count_ == 0) {
+        init_splits();
+    }
 }
 
 void Occupancy::add_one(double x, double y, double w, double h,
                         const Halo& reach, const Halo& inset, int mask,
-                        int pmask, bool main, QuantizationCounts* counts) {
+                        int pmask, bool main, OccupancyCellCounter cell_count) {
     const Halo h4 = halo4(reach, inset);
     for (const double c : {h4.w, h4.e, h4.n, h4.s}) {
         if (c > reach_bound_) {
@@ -533,68 +642,71 @@ void Occupancy::add_one(double x, double y, double w, double h,
     }
     const Rect rect{x, y, w, h, reach, inset, mask, pmask, main};
     const double b = bucket_;
-    OccupancyCellSlot cell_count(counts);
-    const int iy0 = occupancy_cell_index(y - h4.n - clear_, b, cell_count);
-    const int iy1 = occupancy_cell_index(y + h + h4.s + clear_, b, cell_count);
-    const int ix0 = occupancy_cell_index(x - h4.w - clear_, b, cell_count);
-    const int ix1 = occupancy_cell_index(x + w + h4.e + clear_, b, cell_count);
+    (void)occupancy_cell_index(y - h4.n - clear_, b, cell_count);
+    (void)occupancy_cell_index(y + h + h4.s + clear_, b, cell_count);
+    (void)occupancy_cell_index(x - h4.w - clear_, b, cell_count);
+    (void)occupancy_cell_index(x + w + h4.e + clear_, b, cell_count);
+    const std::uint32_t idx = static_cast<std::uint32_t>(rects_.size());
     rects_.push_back(rect);
-    for (std::int64_t ix = ix0; ix <= ix1; ++ix) {
-        for (std::int64_t iy = iy0; iy <= iy1; ++iy) {
-            cells_[CellKey{static_cast<int>(ix), static_cast<int>(iy)}].push_back(rect);
-        }
+    alive_.push_back(1);
+    ++live_count_;
+    if (rect.mask != 0) {
+        detach_fine();
+        insert_fine_entry(rect, idx);
     }
 }
 
 void Occupancy::remove_one(double x, double y, double w, double h,
                            const Halo& reach, const Halo& inset, int mask,
-                           int pmask, bool main, QuantizationCounts* counts) {
+                           int pmask, bool main, OccupancyCellCounter cell_count) {
     const Rect want{x, y, w, h, reach, inset, mask, pmask, main};
-    auto it = std::find_if(rects_.begin(), rects_.end(),
-                           [&](const Rect& r) { return rect_eq(r, want); });
-    if (it == rects_.end()) {
+    std::size_t found = rects_.size();
+    for (std::size_t i = 0; i < rects_.size(); ++i) {
+        if (alive_[i] && rect_eq(rects_[i], want)) {
+            found = i;
+            break;
+        }
+    }
+    if (found == rects_.size()) {
         return;
     }
     const Halo h4 = halo4(reach, inset);
     const double b = bucket_;
-    OccupancyCellSlot cell_count(counts);
-    const int iy0 = occupancy_cell_index(y - h4.n - clear_, b, cell_count);
-    const int iy1 = occupancy_cell_index(y + h + h4.s + clear_, b, cell_count);
-    const int ix0 = occupancy_cell_index(x - h4.w - clear_, b, cell_count);
-    const int ix1 = occupancy_cell_index(x + w + h4.e + clear_, b, cell_count);
-    rects_.erase(it);
-    for (std::int64_t ix = ix0; ix <= ix1; ++ix) {
-        for (std::int64_t iy = iy0; iy <= iy1; ++iy) {
-            auto cit = cells_.find(CellKey{static_cast<int>(ix), static_cast<int>(iy)});
-            if (cit == cells_.end()) {
-                continue;
-            }
-            auto& lst = cit->second;
-            auto lit = std::find_if(lst.begin(), lst.end(),
-                                    [&](const Rect& r) { return rect_eq(r, want); });
-            if (lit != lst.end()) {
-                lst.erase(lit);
-            }
-        }
+    (void)occupancy_cell_index(y - h4.n - clear_, b, cell_count);
+    (void)occupancy_cell_index(y + h + h4.s + clear_, b, cell_count);
+    (void)occupancy_cell_index(x - h4.w - clear_, b, cell_count);
+    (void)occupancy_cell_index(x + w + h4.e + clear_, b, cell_count);
+    alive_[found] = 0;
+    --live_count_;
+    if (want.mask != 0) {
+        detach_fine();
+        erase_fine_entry(want, static_cast<std::uint32_t>(found));
+    }
+    if (rects_.size() > 2 * live_count_ + 64) {
+        compact_storage();
     }
 }
 
 void Occupancy::add(double x, double y, double w, double h, const Halo& reach,
                     const Halo& inset, int mask, const std::vector<Comp>& comps, QuantizationCounts* counts) {
-    add_one(x, y, w, h, reach, inset, mask, mask, true, counts);
+    OccupancyCellSlot cell_count(counts);
+    add_one(x, y, w, h, reach, inset, mask, mask, true, cell_count);
     for (const Comp& c : comps) {
-        add_one(occupancy_component_precision4dp(x + c.dx, counts), occupancy_component_precision4dp(y + c.dy, counts), c.w, c.h,
-                c.reach, c.inset, c.mask, mask, false, counts);
+        add_one(occupancy_component_precision4dp(x + c.dx, counts),
+                occupancy_component_precision4dp(y + c.dy, counts), c.w, c.h,
+                c.reach, c.inset, c.mask, mask, false, cell_count);
     }
 }
 
 void Occupancy::remove(double x, double y, double w, double h,
                        const Halo& reach, const Halo& inset, int mask,
                        const std::vector<Comp>& comps, QuantizationCounts* counts) {
-    remove_one(x, y, w, h, reach, inset, mask, mask, true, counts);
+    OccupancyCellSlot cell_count(counts);
+    remove_one(x, y, w, h, reach, inset, mask, mask, true, cell_count);
     for (const Comp& c : comps) {
-        remove_one(occupancy_component_precision4dp(x + c.dx, counts), occupancy_component_precision4dp(y + c.dy, counts), c.w, c.h,
-                   c.reach, c.inset, c.mask, mask, false, counts);
+        remove_one(occupancy_component_precision4dp(x + c.dx, counts),
+                   occupancy_component_precision4dp(y + c.dy, counts), c.w, c.h,
+                   c.reach, c.inset, c.mask, mask, false, cell_count);
     }
 }
 
@@ -602,11 +714,16 @@ bool Occupancy::body_clear(double x, double y, double w, double h,
                            const Halo& reach, const Halo& inset, int qmask,
                            int qpmask, bool qmain, bool hashed, QuantizationCounts* counts) const {
     if (hashed) {
+        OccupancyCellSlot cell_count(counts);
         const Halo qh = halo4(reach, inset);
         return query_hashed_cells(x, y, w, h, qh, reach, inset, qmask, qpmask,
-                                  qmain, counts);
+                                  qmain, cell_count);
     }
-    for (const Rect& r : rects_) {
+    for (std::size_t i = 0; i < rects_.size(); ++i) {
+        if (!alive_[i]) {
+            continue;
+        }
+        const Rect& r = rects_[i];
         if (!occ_pair_active(qmask, qpmask, qmain, r.mask, r.pmask, r.main)) {
             continue;
         }
@@ -626,26 +743,46 @@ bool Occupancy::body_clear(double x, double y, double w, double h,
 bool Occupancy::query_hashed_cells(double x, double y, double w, double h,
                                    const Halo& qh, const Halo& reach,
                                    const Halo& inset, int qmask, int qpmask,
-                                   bool qmain, QuantizationCounts* counts,
+                                   bool qmain, OccupancyCellCounter cell_count,
                                    const Rect** obstacle) const {
     const double b = bucket_;
-    OccupancyCellSlot cell_count(counts);
-    const int iy0 = occupancy_cell_index(y - qh.n, b, cell_count);
-    const int iy1 = occupancy_cell_index(y + h + qh.s, b, cell_count);
-    const int ix0 = occupancy_cell_index(x - qh.w, b, cell_count);
-    const int ix1 = occupancy_cell_index(x + w + qh.e, b, cell_count);
-    for (std::int64_t ix = ix0; ix <= ix1; ++ix) {
-        for (std::int64_t iy = iy0; iy <= iy1; ++iy) {
-            auto it = cells_.find(CellKey{static_cast<int>(ix), static_cast<int>(iy)});
-            if (it == cells_.end()) {
+    (void)occupancy_cell_index(y - qh.n, b, cell_count);
+    (void)occupancy_cell_index(y + h + qh.s, b, cell_count);
+    (void)occupancy_cell_index(x - qh.w, b, cell_count);
+    (void)occupancy_cell_index(x + w + qh.e, b, cell_count);
+    if (qmask == 0 || live_count_ == 0) {
+        return true;
+    }
+    double q_neg_in = std::max({0.0, -inset.w, -inset.e, -inset.n, -inset.s});
+    double qx0 = std::min(x, x + w) - std::max(reach.w, 0.0) - q_neg_in;
+    double qx1 = std::max(x, x + w) + std::max(reach.e, 0.0) + q_neg_in;
+    double qy0 = std::min(y, y + h) - std::max(reach.n, 0.0) - q_neg_in;
+    double qy1 = std::max(y, y + h) + std::max(reach.s, 0.0) + q_neg_in;
+    const int fx0 = fine_bin(qx0, split_x_);
+    const int fx1 = fine_bin(qx1, split_x_);
+    const int fy0 = fine_bin(qy0, split_y_);
+    const int fy1 = fine_bin(qy1, split_y_);
+    const bool check_top = (qmask & 1) != 0;
+    const bool check_bot = (qmask & 2) != 0;
+    const auto scan_list = [&](const std::vector<BinEntry>& list) -> bool {
+        for (const BinEntry& e : list) {
+            if (qx1 <= e.bx0 || e.bx1 <= qx0 || qy1 <= e.by0 || e.by1 <= qy0) {
                 continue;
             }
-            for (const Rect& r : it->second) {
-                if (indexed_conflict(x, y, w, h, reach, inset, qmask, qpmask, qmain, r, clear_)) {
-                    if (obstacle) *obstacle = &r;
-                    return false;
-                }
+            const Rect& r = rects_[e.idx];
+            if (indexed_conflict(x, y, w, h, reach, inset, qmask, qpmask, qmain, r, clear_)) {
+                if (obstacle) *obstacle = &r;
+                return false;
             }
+        }
+        return true;
+    };
+    for (int fy = fy0; fy <= fy1; ++fy) {
+        for (int fx = fx0; fx <= fx1; ++fx) {
+            const FineCell& cell = fine_->bins[static_cast<std::size_t>(fy * 16 + fx)];
+            if (check_top && !scan_list(cell.top)) return false;
+            if (check_bot && !scan_list(cell.bot)) return false;
+            if (!scan_list(cell.both)) return false;
         }
     }
     return true;
@@ -675,12 +812,16 @@ bool Occupancy::fits_exhaustive(double x, double y, double w, double h,
 bool Occupancy::fits_hashed(double x, double y, double w, double h,
                             const Halo& reach, const Halo& inset, int mask,
                             const std::vector<Comp>& comps, QuantizationCounts* counts) const {
-    return fits_indexed(x, y, w, h, reach, inset, mask, comps, counts, nullptr);
+    OccupancyCellSlot cell_count(counts);
+    const Halo body_h4 = halo4(reach, inset);
+    return fits_indexed(x, y, w, h, reach, inset, mask, comps, body_h4, nullptr, cell_count, nullptr);
 }
 
 bool Occupancy::fits_indexed(double x, double y, double w, double h,
                             const Halo& reach, const Halo& inset, int mask,
-                            const std::vector<Comp>& comps, QuantizationCounts* counts,
+                            const std::vector<Comp>& comps, const Halo& body_h4,
+                            const std::vector<Halo>* comp_h4,
+                            OccupancyCellCounter cell_count,
                             Rejection* rejection) const {
     if (x < clear_ || y < clear_ || x + w > board_w_ - clear_
         || y + h > board_h_ - clear_) {
@@ -688,38 +829,43 @@ bool Occupancy::fits_indexed(double x, double y, double w, double h,
     }
     if (rejection && rejection->obstacle) {
         const Comp* c = rejection->child;
-        const double cx=c?x+c->dx:x,cy=c?y+c->dy:y;
-        const auto& r=*rejection->obstacle;
-        // This pair already conflicted in this immutable query. Its masks,
-        // dimensions and directional gaps cannot change between grid poses.
-        const double gx=cx<=r.x?rejection->gaps.e:rejection->gaps.w;
-        const double gy=cy<=r.y?rejection->gaps.s:rejection->gaps.n;
-        if (!boxes_separated(cx,cy,c?c->w:w,c?c->h:h,r.x,r.y,r.w,r.h,gx,gy))
+        const double cx = c ? x + c->dx : x;
+        const double cy = c ? y + c->dy : y;
+        const auto& r = *rejection->obstacle;
+        const double gx = cx <= r.x ? rejection->gaps.e : rejection->gaps.w;
+        const double gy = cy <= r.y ? rejection->gaps.s : rejection->gaps.n;
+        if (!boxes_separated(cx, cy, c ? c->w : w, c ? c->h : h, r.x, r.y, r.w, r.h, gx, gy)) {
             return false;
+        }
     }
-    const auto remember=[&](const Rect* obstacle,const Comp* child) {
-        if(!rejection)return;
-        const auto& r=*obstacle;
-        const auto& a=child?child->reach:reach;
-        const auto& b=child?child->inset:inset;
-        *rejection={obstacle,child,{
-            std::max(clear_,fanout_sep(a,b,r.reach,r.inset,'W')),
-            std::max(clear_,fanout_sep(a,b,r.reach,r.inset,'E')),
-            std::max(clear_,fanout_sep(a,b,r.reach,r.inset,'N')),
-            std::max(clear_,fanout_sep(a,b,r.reach,r.inset,'S'))}};
+    const auto remember = [&](const Rect* obstacle, const Comp* child) {
+        if (!rejection) return;
+        const auto& r = *obstacle;
+        const auto& a = child ? child->reach : reach;
+        const auto& b = child ? child->inset : inset;
+        if (is_zero_halo(a) && is_zero_halo(b) && is_zero_halo(r.reach) && is_zero_halo(r.inset)) {
+            double g = std::max(clear_, 0.0);
+            *rejection = {obstacle, child, {g, g, g, g}};
+            return;
+        }
+        *rejection = {obstacle, child, {
+            std::max(clear_, fanout_sep(a, b, r.reach, r.inset, 'W')),
+            std::max(clear_, fanout_sep(a, b, r.reach, r.inset, 'E')),
+            std::max(clear_, fanout_sep(a, b, r.reach, r.inset, 'N')),
+            std::max(clear_, fanout_sep(a, b, r.reach, r.inset, 'S'))}};
     };
     const Rect* obstacle = nullptr;
-    if (!query_hashed_cells(x, y, w, h, halo4(reach,inset), reach, inset, mask,
-                            mask, true, counts, rejection ? &obstacle : nullptr)) {
-        remember(obstacle,nullptr);
+    if (!query_hashed_cells(x, y, w, h, body_h4, reach, inset, mask,
+                            mask, true, cell_count, rejection ? &obstacle : nullptr)) {
+        remember(obstacle, nullptr);
         return false;
     }
-    for (const Comp& c : comps) {
-        const double cx0 = x + c.dx;
-        const double cy0 = y + c.dy;
-        if (!query_hashed_cells(cx0, cy0, c.w, c.h, halo4(c.reach,c.inset), c.reach, c.inset, c.mask,
-                                mask, false, counts, rejection ? &obstacle : nullptr)) {
-            remember(obstacle,&c);
+    for (std::size_t i = 0; i < comps.size(); ++i) {
+        const Comp& c = comps[i];
+        const Halo ch = comp_h4 ? (*comp_h4)[i] : halo4(c.reach, c.inset);
+        if (!query_hashed_cells(x + c.dx, y + c.dy, c.w, c.h, ch, c.reach, c.inset, c.mask,
+                                mask, false, cell_count, rejection ? &obstacle : nullptr)) {
+            remember(obstacle, &c);
             return false;
         }
     }
@@ -730,30 +876,127 @@ std::optional<Pose> Occupancy::place_near(
     double ax, double ay, double w, double h, const Halo& reach,
     const Halo& inset, int mask, const std::vector<Comp>& comps,
     double win_x0, double win_x1, double win_y0, double win_y1, QuantizationCounts* counts) const {
-    return place_near_impl(ax,ay,w,h,reach,inset,mask,comps,
-                          win_x0,win_x1,win_y0,win_y1,counts,nullptr,0,0);
+    return place_near_impl(ax, ay, w, h, reach, inset, mask, comps,
+                           win_x0, win_x1, win_y0, win_y1, counts, nullptr, 0, 0);
 }
 
 NearPoseCandidates Occupancy::place_near_candidates(
-    double ax,double ay,double w,double h,const Halo& reach,const Halo& inset,
-    int mask,const std::vector<Comp>& comps,double win_x0,double win_x1,double win_y0,double win_y1,
-    std::size_t max_poses,std::size_t max_frontier_nodes,QuantizationCounts* counts) const {
-    if(!max_poses||!max_frontier_nodes)
+    double ax, double ay, double w, double h, const Halo& reach, const Halo& inset,
+    int mask, const std::vector<Comp>& comps, double win_x0, double win_x1, double win_y0, double win_y1,
+    std::size_t max_poses, std::size_t max_frontier_nodes, QuantizationCounts* counts) const {
+    if (!max_poses || !max_frontier_nodes)
         throw std::invalid_argument("place_near_candidates requires positive result and frontier limits");
-    if(!std::isfinite(ax)||!std::isfinite(ay)||!std::isfinite(w)||!std::isfinite(h)||w<=0||h<=0||
-       !std::isfinite(win_x0)||!std::isfinite(win_x1)||!std::isfinite(win_y0)||!std::isfinite(win_y1))
+    if (!std::isfinite(ax) || !std::isfinite(ay) || !std::isfinite(w) || !std::isfinite(h) || w <= 0 || h <= 0 ||
+        !std::isfinite(win_x0) || !std::isfinite(win_x1) || !std::isfinite(win_y0) || !std::isfinite(win_y1))
         throw std::invalid_argument("place_near_candidates requires finite query coordinates and positive dimensions");
     NearPoseCandidates result;
-    (void)place_near_impl(ax,ay,w,h,reach,inset,mask,comps,
-                        win_x0,win_x1,win_y0,win_y1,counts,&result,max_poses,max_frontier_nodes);
+    (void)place_near_impl(ax, ay, w, h, reach, inset, mask, comps,
+                          win_x0, win_x1, win_y0, win_y1, counts, &result, max_poses, max_frontier_nodes);
     return result;
 }
 
+std::optional<Pose> Occupancy::place_near_unbounded(
+    double w, double h, const Halo& reach, const Halo& inset, int mask,
+    const std::vector<Comp>& comps, const Halo& body_h4,
+    const std::vector<Halo>& comp_h4,
+    const std::vector<std::pair<double, double>>& xs,
+    const std::vector<std::pair<double, double>>& ys,
+    OccupancyCellCounter cell_count, QuantizationCounts* counts) const {
+    std::optional<std::tuple<double, double, double>> best;
+    OccupancyFrontierSlot frontier_count(counts);
+    Rejection rejection;
+    for (const auto& [xcost, x] : xs) {
+        for (const auto& [ycost, y] : ys) {
+            std::optional<double> key;
+            if (best) {
+                key = occupancy_frontier_key1dp(xcost + ycost, frontier_count);
+                if (*key > std::get<0>(*best)) break;
+            }
+            if (!fits_indexed(x, y, w, h, reach, inset, mask, comps, body_h4, &comp_h4, cell_count, &rejection)) {
+                continue;
+            }
+            const auto candidate = std::make_tuple(
+                key ? *key : occupancy_frontier_key1dp(xcost + ycost, frontier_count), x, y);
+            if (!best || candidate < *best) best = candidate;
+        }
+    }
+    if (best) return Pose{std::get<1>(*best), std::get<2>(*best), w, h};
+    return std::nullopt;
+}
+
+std::optional<Pose> Occupancy::place_near_bounded(
+    double w, double h, const Halo& reach, const Halo& inset, int mask,
+    const std::vector<Comp>& comps, const Halo& body_h4,
+    const std::vector<Halo>& comp_h4,
+    const std::vector<std::pair<double, double>>& xs,
+    const std::vector<std::pair<double, double>>& ys,
+    OccupancyCellCounter cell_count, QuantizationCounts* counts,
+    NearPoseCandidates* alternatives, std::size_t max_poses,
+    std::size_t max_frontier_nodes) const {
+    FrontierHeap heap;
+    heap.push(HeapNode{xs[0].first + ys[0].first, 0, 0});
+    std::deque<std::pair<double, std::vector<std::pair<double, double>>>> buckets;
+    std::vector<std::pair<double, double>> spare;
+    Rejection rejection;
+    auto flush = [&](double thresh) -> std::optional<Pose> {
+        while (!buckets.empty() && buckets.front().first < thresh) {
+            auto cell = std::move(buckets.front().second);
+            buckets.pop_front();
+            std::sort(cell.begin(), cell.end());
+            for (const auto& [x, y] : cell) {
+                if (!fits_indexed(x, y, w, h, reach, inset, mask, comps, body_h4, &comp_h4, cell_count, &rejection))
+                    continue;
+                if (alternatives) {
+                    alternatives->poses.push_back({x, y, w, h});
+                    if (alternatives->poses.size() < max_poses) continue;
+                }
+                return Pose{x, y, w, h};
+            }
+            cell.clear();
+            spare.swap(cell);
+        }
+        return std::nullopt;
+    };
+    OccupancyFrontierSlot frontier_count(counts);
+    std::optional<std::pair<double, double>> last_distance_key;
+    while (!heap.empty()) {
+        if (alternatives) {
+            if (alternatives->frontier_nodes == max_frontier_nodes) {
+                alternatives->budget_exhausted = true;
+                return std::nullopt;
+            }
+            ++alternatives->frontier_nodes;
+        }
+        const HeapNode node = heap.top();
+        const double distance = xs[static_cast<std::size_t>(node.i)].first + ys[static_cast<std::size_t>(node.j)].first;
+        const double x = xs[static_cast<std::size_t>(node.i)].second;
+        const double y = ys[static_cast<std::size_t>(node.j)].second;
+        if (!last_distance_key || last_distance_key->first != distance)
+            last_distance_key = std::make_pair(distance, occupancy_frontier_key1dp(distance, frontier_count));
+        const double key = last_distance_key->second;
+        if (buckets.empty() || buckets.back().first != key) {
+            std::vector<std::pair<double, double>> cell;
+            cell.swap(spare);
+            cell.emplace_back(x, y);
+            buckets.emplace_back(key, std::move(cell));
+        } else buckets.back().second.emplace_back(x, y);
+        if (node.j + 1 < static_cast<int>(ys.size()))
+            heap.replace_top(HeapNode{xs[static_cast<std::size_t>(node.i)].first + ys[static_cast<std::size_t>(node.j + 1)].first, node.i, node.j + 1});
+        else heap.pop();
+        if (node.j == 0 && node.i + 1 < static_cast<int>(xs.size()))
+            heap.push(HeapNode{xs[static_cast<std::size_t>(node.i + 1)].first + ys[static_cast<std::size_t>(node.j)].first, node.i + 1, node.j});
+        if (auto hit = flush((heap.empty() ? INFINITY : heap.top().d) - frontier_half_)) return hit;
+    }
+    if (auto hit = flush(INFINITY)) return hit;
+    if (alternatives) alternatives->search_complete = true;
+    return std::nullopt;
+}
+
 std::optional<Pose> Occupancy::place_near_impl(
-    double ax,double ay,double w,double h,const Halo& reach,const Halo& inset,
-    int mask,const std::vector<Comp>& comps,double win_x0,double win_x1,double win_y0,double win_y1,
-    QuantizationCounts* counts,NearPoseCandidates* alternatives,
-    std::size_t max_poses,std::size_t max_frontier_nodes) const {
+    double ax, double ay, double w, double h, const Halo& reach, const Halo& inset,
+    int mask, const std::vector<Comp>& comps, double win_x0, double win_x1, double win_y0, double win_y1,
+    QuantizationCounts* counts, NearPoseCandidates* alternatives,
+    std::size_t max_poses, std::size_t max_frontier_nodes) const {
     const double s = step_;
     const int nx = occupancy_axis_count(board_w_, s, counts);
     const int ny = occupancy_axis_count(board_h_, s, counts);
@@ -765,9 +1008,6 @@ std::optional<Pose> Occupancy::place_near_impl(
     ys.reserve(static_cast<std::size_t>(ny));
     for (int ix = 0; ix < nx; ++ix) {
         const double xv = ix * s;
-        // These are the exact axis-separable boundary predicates used by
-        // fits_hashed. Omit impossible cells before building the frontier;
-        // relative ordering of every potentially legal pose is unchanged.
         if (win_x0 <= xv && xv <= win_x1 && !(xv < clear_ || xv + w > board_w_ - clear_)) {
             xs.emplace_back(std::abs(xv + hw - ax), xv);
         }
@@ -781,123 +1021,21 @@ std::optional<Pose> Occupancy::place_near_impl(
     occupancy_detail::order_axis(xs);
     occupancy_detail::order_axis(ys);
     if (xs.empty() || ys.empty()) {
-        if(alternatives)alternatives->search_complete=true;
+        if (alternatives) alternatives->search_complete = true;
         return std::nullopt;
     }
-    // Unbounded nearest queries need only the best legal pose, not an ordered
-    // stream of rejected cells. Screen geometry directly and rank legal poses.
-    // Bounded alternative queries retain their frontier and exact visit budget.
-    if(!alternatives) {
-        std::optional<std::tuple<double,double,double>> best;
-        OccupancyFrontierSlot frontier_count(counts);
-        Rejection rejection;
-        for(const auto& [xcost,x]:xs)for(const auto& [ycost,y]:ys) {
-            std::optional<double> key;
-            if(best) {
-                key=occupancy_frontier_key1dp(xcost+ycost,frontier_count);
-                // Y costs are sorted and rounding is monotone. Once the row
-                // is strictly worse, later cells cannot beat the incumbent.
-                // Equal keys still need x/y tie breaking and geometry checks.
-                if(*key>std::get<0>(*best))break;
-            }
-            if(!fits_indexed(x,y,w,h,reach,inset,mask,comps,counts,&rejection))continue;
-            const auto candidate=std::make_tuple(
-                key?*key:occupancy_frontier_key1dp(xcost+ycost,frontier_count),x,y);
-            if(!best||candidate<*best)best=candidate;
-        }
-        if(best)return Pose{std::get<1>(*best),std::get<2>(*best),w,h};
-        return std::nullopt;
+    const Halo body_h4 = halo4(reach, inset);
+    std::vector<Halo> comp_h4;
+    comp_h4.reserve(comps.size());
+    for (const Comp& c : comps) {
+        comp_h4.push_back(halo4(c.reach, c.inset));
     }
-    FrontierHeap heap;
-    heap.push(HeapNode{xs[0].first + ys[0].first, 0, 0});
-    // The raw-distance frontier is monotone, and decimal rounding is
-    // monotone too. Rounded keys therefore arrive in order: an ordered queue
-    // replaces both the per-node hash lookup and the second priority queue.
-    std::deque<std::pair<double,std::vector<std::pair<double,double>>>> buckets;
-    std::vector<std::pair<double, double>> spare;
-    Rejection rejection;
-
-    auto flush = [&](double thresh) -> std::optional<Pose> {
-        // At the half-step boundary an unseen distance can still round into
-        // this bucket (ties to even). Wait until strictly beyond it before
-        // selecting by x/y, otherwise a later same-key pose can be skipped.
-        while (!buckets.empty() && buckets.front().first < thresh) {
-            std::vector<std::pair<double, double>> cell = std::move(buckets.front().second);
-            buckets.pop_front();
-            std::sort(cell.begin(), cell.end());
-            for (const auto& [x, y] : cell) {
-                if (fits_indexed(x, y, w, h, reach, inset, mask, comps, counts, &rejection)) {
-                    if(alternatives){
-                        alternatives->poses.push_back({x,y,w,h});
-                        if(alternatives->poses.size()<max_poses)continue;
-                    }
-                    return Pose{x, y, w, h};
-                }
-            }
-            // Retain capacity after every candidate in this bucket is visited.
-            // No coordinates or legality results survive into the next bucket.
-            cell.clear();
-            spare.swap(cell);
-        }
-        return std::nullopt;
-    };
-
-    OccupancyFrontierSlot frontier_count(counts);
-    std::optional<std::pair<double,double>> last_distance_key;
-    while (!heap.empty()) {
-        if(alternatives){
-            if(alternatives->frontier_nodes==max_frontier_nodes){
-                alternatives->budget_exhausted=true;return std::nullopt;
-            }
-            ++alternatives->frontier_nodes;
-        }
-        const HeapNode node = heap.top();
-        const double xcost = xs[static_cast<std::size_t>(node.i)].first;
-        const double ycost = ys[static_cast<std::size_t>(node.j)].first;
-        const double x = xs[static_cast<std::size_t>(node.i)].second;
-        const double y = ys[static_cast<std::size_t>(node.j)].second;
-        const double distance = xcost + ycost;
-        // Consecutive equal raw distances have the same pure rounded key.
-        // Reuse only exact equality within this immutable query. Every heap
-        // node still consumes the frontier budget; count only scalar calls
-        // actually executed, not cache hits or hypothetical repeated work.
-        if(!last_distance_key || last_distance_key->first!=distance)
-            last_distance_key=std::make_pair(distance,occupancy_frontier_key1dp(distance,frontier_count));
-        const double key = last_distance_key->second;
-        if (buckets.empty() || buckets.back().first != key) {
-            std::vector<std::pair<double, double>> cell;
-            cell.swap(spare);
-            cell.emplace_back(x, y);
-            buckets.emplace_back(key, std::move(cell));
-        } else {
-            buckets.back().second.emplace_back(x, y);
-        }
-        // Merge sorted rows lazily: each row advances only along y, and its
-        // first element introduces the next row. Row minima are ordered by x
-        // cost, so this visits the same (distance, i, j) order as the two-way
-        // frontier without a hash allocation/lookup for every visited cell.
-        if (node.j + 1 < static_cast<int>(ys.size())) {
-            heap.replace_top(HeapNode{xs[static_cast<std::size_t>(node.i)].first
-                                   + ys[static_cast<std::size_t>(node.j + 1)].first,
-                               node.i, node.j + 1});
-        } else {
-            heap.pop();
-        }
-        if (node.j == 0 && node.i + 1 < static_cast<int>(xs.size())) {
-            heap.push(HeapNode{xs[static_cast<std::size_t>(node.i + 1)].first
-                                   + ys[static_cast<std::size_t>(node.j)].first,
-                               node.i + 1, node.j});
-        }
-        const double frontier = heap.empty() ? INFINITY : heap.top().d;
-        if (auto hit = flush(frontier - frontier_half_)) {
-            return hit;
-        }
+    OccupancyCellSlot cell_count(counts);
+    if (!alternatives) {
+        return place_near_unbounded(w, h, reach, inset, mask, comps, body_h4, comp_h4, xs, ys, cell_count, counts);
     }
-    if (auto hit = flush(INFINITY)) {
-        return hit;
-    }
-    if(alternatives)alternatives->search_complete=true;
-    return std::nullopt;
+    return place_near_bounded(w, h, reach, inset, mask, comps, body_h4, comp_h4, xs, ys,
+                              cell_count, counts, alternatives, max_poses, max_frontier_nodes);
 }
 
 std::tuple<double, double, double, double> evict_window(

@@ -1,0 +1,61 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TXU0202DCUR",
+  "safe_name": "TXU0202DCUR",
+  "lcsc": "C5186957",
+  "description": "TXU0202DCUR (VSSOP-8_L2.3-W2.0-P0.50-LS3.1-BR)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "VSSOP-8_L2.3-W2.0-P0.50-LS3.1-BR",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C5186957.pdf",
+  "product_url": "",
+  "lib_id": "TXU0202DCUR:TXU0202DCUR",
+  "footprint": "TXU0202DCUR:TXU0202DCUR",
+  "models_3d": [
+    "TXU0202DCUR.wrl",
+    "TXU0202DCUR.step"
+  ],
+  "pins": [
+    {
+      "num": "6",
+      "name": "OE",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "A1",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "A2Y",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "B2",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "B1Y",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "VCCB",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "VCCA",
+      "etype": "passive"
+    }
+  ]
+}

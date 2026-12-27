@@ -5,7 +5,7 @@
   "root_readme": true,
   "owned_groups": ["board_aux", "bringup_rails"],
   "module": {
-    "folder": "boards/zynq_som",
+    "folder": "boards/zynq_som_archive",
     "pairs": [
       {"positive": "ZYNQ_HDMI_TX_TMDS_CLK_P", "negative": "ZYNQ_HDMI_TX_TMDS_CLK_N", "kind": "tmds_pair"},
       {"positive": "ZYNQ_HDMI_TX_TMDS_0_P", "negative": "ZYNQ_HDMI_TX_TMDS_0_N", "kind": "tmds_pair"},
@@ -35,13 +35,13 @@
     ],
     "loads": [
       {"connector": "J2", "rail": "+3V3", "amps": 0.02, "note": "Zynq banks 13+33 VCCO (LVCMOS33 static + PL output drive) + on-SoM BMI323 VDDIO rider"},
-      {"connector": "J3", "rail": "+2V5_VADJ", "amps": 0.05, "note": "Zynq bank 35 VCCO (LVDS_25 drivers, camera/FMC) — sec 3.1 re-budget"},
-      {"connector": "J3", "rail": "+3V3", "amps": 0.01, "note": "Zynq bank 34 VCCO (LCD LVCMOS33 bus drive)"}
+      {"connector": "J3", "rail": "+1V8", "amps": 0.05, "note": "Zynq bank 35 VCCO (1.8 V HP-compatible MIPI/FMC)"},
+      {"connector": "J3", "rail": "+1V8", "amps": 0.01, "note": "Zynq bank 34 VCCO (1.8 V LCD bus via SN74AXC8T245 level shifters)"}
     ]
   },
   "power": {
     "sources": [
-      {"rail": "+VBUS_IN", "volts": 20.0, "amps": 3.0, "basis": "USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS26631 eFuse, round 5)"},
+      {"rail": "+VBUS_IN", "volts": 20.0, "amps": 3.0, "basis": "USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS259474 eFuse)"},
       {"rail": "+3V3_SC", "supplier": "module"},
       {"rail": "+5V_DBG", "volts": 5.0, "amps": 0.5, "basis": "debug USB-C VBUS (usb_jtag_connector J1) — host-supplied 5 V / 0.5 A USB2 default; feeds the usb_jtag AP2112K-3.3 debug-island LDO; isolated from carrier +5V"}
     ],
@@ -69,7 +69,7 @@
       "name": "camera",
       "settings": {
         "bind": {"+VDD_CAM": "+3V3_CAM", "GND": "GND", "CSI_D0_P": "CAM_D0_P", "CSI_D0_N": "CAM_D0_N", "CSI_D1_P": "CAM_D1_P", "CSI_D1_N": "CAM_D1_N", "CSI_CLK_P": "CAM_CLK_P", "CSI_CLK_N": "CAM_CLK_N", "CAM_SCL": "CAM_SCL", "CAM_SDA": "CAM_SDA", "CAM_EN": "CAM_EN", "CAM_LED": "CAM_LED"},
-        "expects": {"CSI_D0_P": "som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V)", "CSI_D0_N": "som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V)", "CSI_D1_P": "som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V)", "CSI_D1_N": "som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V)", "CSI_CLK_P": "som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V)", "CSI_CLK_N": "som_j3_connector (PL bank 35, LVDS_25, +VCCO_35=2.5V)", "CAM_SCL": "som_j3_connector (PL bank 33, +VCCO_33=3.3V)", "CAM_SDA": "som_j3_connector (PL bank 33, +VCCO_33=3.3V)", "CAM_EN": "som_j3_connector (PL bank 33, +VCCO_33=3.3V)", "CAM_LED": "som_j3_connector (PL bank 33, +VCCO_33=3.3V)"},
+        "expects": {"CSI_D0_P": "som_j3_connector (PL bank 35, +VCCO_35=1.8V)", "CSI_D0_N": "som_j3_connector (PL bank 35, +VCCO_35=1.8V)", "CSI_D1_P": "som_j3_connector (PL bank 35, +VCCO_35=1.8V)", "CSI_D1_N": "som_j3_connector (PL bank 35, +VCCO_35=1.8V)", "CSI_CLK_P": "som_j3_connector (PL bank 35, +VCCO_35=1.8V)", "CSI_CLK_N": "som_j3_connector (PL bank 35, +VCCO_35=1.8V)", "CAM_SCL": "som_j3_connector (PL bank 33, +VCCO_33=3.3V)", "CAM_SDA": "som_j3_connector (PL bank 33, +VCCO_33=3.3V)", "CAM_EN": "som_j3_connector (PL bank 33, +VCCO_33=3.3V)", "CAM_LED": "som_j3_connector (PL bank 33, +VCCO_33=3.3V)"},
         "buses": {"i2c": "CAM_I2C"},
         "notes": {"draws": "RPi camera module budget (camera_csi.md: V2 typ ~250 mA)"}
       }
@@ -118,10 +118,36 @@
       }
     },
     {
+      "name": "lcd_shifters",
+      "settings": {
+        "bind": {
+          "+VDD_IO_1V8": "+1V8", "+VDD_LCD": "+3V3_LCD", "GND": "GND",
+          "LCD_R0": "LCD_R0", "LCD_R1": "LCD_R1", "LCD_R2": "LCD_R2", "LCD_R3": "LCD_R3", "LCD_R4": "LCD_R4", "LCD_R5": "LCD_R5", "LCD_R6": "LCD_R6", "LCD_R7": "LCD_R7",
+          "LCD_G0": "LCD_G0", "LCD_G1": "LCD_G1", "LCD_G2": "LCD_G2", "LCD_G3": "LCD_G3", "LCD_G4": "LCD_G4", "LCD_G5": "LCD_G5", "LCD_G6": "LCD_G6", "LCD_G7": "LCD_G7",
+          "LCD_B0": "LCD_B0", "LCD_B1": "LCD_B1", "LCD_B2": "LCD_B2", "LCD_B3": "LCD_B3", "LCD_B4": "LCD_B4", "LCD_B5": "LCD_B5", "LCD_B6": "LCD_B6", "LCD_B7": "LCD_B7",
+          "LCD_PCLK": "LCD_PCLK", "LCD_HSYNC": "LCD_HSYNC", "LCD_VSYNC": "LCD_VSYNC", "LCD_DE": "LCD_DE", "LCD_DISP": "LCD_DISP", "BL_PWM": "LCD_BL_PWM",
+          "LCD_R0_3V3": "LCD_R0_3V3", "LCD_R1_3V3": "LCD_R1_3V3", "LCD_R2_3V3": "LCD_R2_3V3", "LCD_R3_3V3": "LCD_R3_3V3", "LCD_R4_3V3": "LCD_R4_3V3", "LCD_R5_3V3": "LCD_R5_3V3", "LCD_R6_3V3": "LCD_R6_3V3", "LCD_R7_3V3": "LCD_R7_3V3",
+          "LCD_G0_3V3": "LCD_G0_3V3", "LCD_G1_3V3": "LCD_G1_3V3", "LCD_G2_3V3": "LCD_G2_3V3", "LCD_G3_3V3": "LCD_G3_3V3", "LCD_G4_3V3": "LCD_G4_3V3", "LCD_G5_3V3": "LCD_G5_3V3", "LCD_G6_3V3": "LCD_G6_3V3", "LCD_G7_3V3": "LCD_G7_3V3",
+          "LCD_B0_3V3": "LCD_B0_3V3", "LCD_B1_3V3": "LCD_B1_3V3", "LCD_B2_3V3": "LCD_B2_3V3", "LCD_B3_3V3": "LCD_B3_3V3", "LCD_B4_3V3": "LCD_B4_3V3", "LCD_B5_3V3": "LCD_B5_3V3", "LCD_B6_3V3": "LCD_B6_3V3", "LCD_B7_3V3": "LCD_B7_3V3",
+          "LCD_PCLK_3V3": "LCD_PCLK_3V3", "LCD_HSYNC_3V3": "LCD_HSYNC_3V3", "LCD_VSYNC_3V3": "LCD_VSYNC_3V3", "LCD_DE_3V3": "LCD_DE_3V3", "LCD_DISP_3V3": "LCD_DISP_3V3", "BL_PWM_3V3": "LCD_BL_PWM_3V3"
+        },
+        "expects": {
+          "LCD_R0": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_R1": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_R2": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_R3": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_R4": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_R5": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_R6": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_R7": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)",
+          "LCD_G0": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_G1": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_G2": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_G3": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_G4": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_G5": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_G6": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_G7": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)",
+          "LCD_B0": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_B1": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_B2": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_B3": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_B4": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_B5": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_B6": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_B7": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)",
+          "LCD_PCLK": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_HSYNC": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_VSYNC": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_DE": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "LCD_DISP": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)", "BL_PWM": "som_j3_connector (PL bank 34, +VCCO_34=1.8V)",
+          "LCD_R0_3V3": "lcd (panel FFC 3.3V bus)", "LCD_R1_3V3": "lcd (panel FFC 3.3V bus)", "LCD_R2_3V3": "lcd (panel FFC 3.3V bus)", "LCD_R3_3V3": "lcd (panel FFC 3.3V bus)", "LCD_R4_3V3": "lcd (panel FFC 3.3V bus)", "LCD_R5_3V3": "lcd (panel FFC 3.3V bus)", "LCD_R6_3V3": "lcd (panel FFC 3.3V bus)", "LCD_R7_3V3": "lcd (panel FFC 3.3V bus)",
+          "LCD_G0_3V3": "lcd (panel FFC 3.3V bus)", "LCD_G1_3V3": "lcd (panel FFC 3.3V bus)", "LCD_G2_3V3": "lcd (panel FFC 3.3V bus)", "LCD_G3_3V3": "lcd (panel FFC 3.3V bus)", "LCD_G4_3V3": "lcd (panel FFC 3.3V bus)", "LCD_G5_3V3": "lcd (panel FFC 3.3V bus)", "LCD_G6_3V3": "lcd (panel FFC 3.3V bus)", "LCD_G7_3V3": "lcd (panel FFC 3.3V bus)",
+          "LCD_B0_3V3": "lcd (panel FFC 3.3V bus)", "LCD_B1_3V3": "lcd (panel FFC 3.3V bus)", "LCD_B2_3V3": "lcd (panel FFC 3.3V bus)", "LCD_B3_3V3": "lcd (panel FFC 3.3V bus)", "LCD_B4_3V3": "lcd (panel FFC 3.3V bus)", "LCD_B5_3V3": "lcd (panel FFC 3.3V bus)", "LCD_B6_3V3": "lcd (panel FFC 3.3V bus)", "LCD_B7_3V3": "lcd (panel FFC 3.3V bus)",
+          "LCD_PCLK_3V3": "lcd (panel FFC 3.3V bus)", "LCD_HSYNC_3V3": "lcd (panel FFC 3.3V bus)", "LCD_VSYNC_3V3": "lcd (panel FFC 3.3V bus)", "LCD_DE_3V3": "lcd (panel FFC 3.3V bus)", "LCD_DISP_3V3": "lcd (panel FFC 3.3V bus)", "BL_PWM_3V3": "lcd (SY7201 backlight EN/PWM)"
+        }
+      }
+    },
+    {
       "name": "lcd",
       "settings": {
-        "bind": {"+VBOOST_IN": "+5V_LCD", "+VDD_LCD": "+3V3_LCD", "+VDD_TP_CLAMP": "+3V3", "GND": "GND", "LCD_R0": "LCD_R0", "LCD_R1": "LCD_R1", "LCD_R2": "LCD_R2", "LCD_R3": "LCD_R3", "LCD_R4": "LCD_R4", "LCD_R5": "LCD_R5", "LCD_R6": "LCD_R6", "LCD_R7": "LCD_R7", "LCD_G0": "LCD_G0", "LCD_G1": "LCD_G1", "LCD_G2": "LCD_G2", "LCD_G3": "LCD_G3", "LCD_G4": "LCD_G4", "LCD_G5": "LCD_G5", "LCD_G6": "LCD_G6", "LCD_G7": "LCD_G7", "LCD_B0": "LCD_B0", "LCD_B1": "LCD_B1", "LCD_B2": "LCD_B2", "LCD_B3": "LCD_B3", "LCD_B4": "LCD_B4", "LCD_B5": "LCD_B5", "LCD_B6": "LCD_B6", "LCD_B7": "LCD_B7", "LCD_DISP": "LCD_DISP", "LCD_HSYNC": "LCD_HSYNC", "LCD_VSYNC": "LCD_VSYNC", "LCD_DE": "LCD_DE", "LCD_PCLK": "LCD_PCLK", "BL_PWM": "LCD_BL_PWM", "TP_SDA": "LCD_CTP_SDA", "TP_SCL": "LCD_CTP_SCL", "TP_RST": "LCD_CTP_RST", "TP_INT": "LCD_CTP_INT"},
-        "expects": {"LCD_R0": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_R1": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_R2": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_R3": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_R4": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_R5": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_R6": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_R7": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_G0": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_G1": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_G2": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_G3": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_G4": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_G5": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_G6": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_G7": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_B0": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_B1": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_B2": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_B3": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_B4": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_B5": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_B6": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_B7": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_DISP": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_HSYNC": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_VSYNC": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_DE": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "LCD_PCLK": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "BL_PWM": "som_j3_connector (PL bank 34, +VCCO_34=3.3V)", "TP_SDA": "som_j2_connector (PL bank 13 — touch I2C only)", "TP_SCL": "som_j2_connector (PL bank 13 — touch I2C only)", "TP_RST": "som_j2_connector (PL bank 13 — touch I2C only)", "TP_INT": "som_j2_connector (PL bank 13 — touch I2C only)"},
+        "bind": {"+VBOOST_IN": "+5V_LCD", "+VDD_LCD": "+3V3_LCD", "+VDD_TP_CLAMP": "+3V3", "GND": "GND", "LCD_R0": "LCD_R0_3V3", "LCD_R1": "LCD_R1_3V3", "LCD_R2": "LCD_R2_3V3", "LCD_R3": "LCD_R3_3V3", "LCD_R4": "LCD_R4_3V3", "LCD_R5": "LCD_R5_3V3", "LCD_R6": "LCD_R6_3V3", "LCD_R7": "LCD_R7_3V3", "LCD_G0": "LCD_G0_3V3", "LCD_G1": "LCD_G1_3V3", "LCD_G2": "LCD_G2_3V3", "LCD_G3": "LCD_G3_3V3", "LCD_G4": "LCD_G4_3V3", "LCD_G5": "LCD_G5_3V3", "LCD_G6": "LCD_G6_3V3", "LCD_G7": "LCD_G7_3V3", "LCD_B0": "LCD_B0_3V3", "LCD_B1": "LCD_B1_3V3", "LCD_B2": "LCD_B2_3V3", "LCD_B3": "LCD_B3_3V3", "LCD_B4": "LCD_B4_3V3", "LCD_B5": "LCD_B5_3V3", "LCD_B6": "LCD_B6_3V3", "LCD_B7": "LCD_B7_3V3", "LCD_DISP": "LCD_DISP_3V3", "LCD_HSYNC": "LCD_HSYNC_3V3", "LCD_VSYNC": "LCD_VSYNC_3V3", "LCD_DE": "LCD_DE_3V3", "LCD_PCLK": "LCD_PCLK_3V3", "BL_PWM": "LCD_BL_PWM_3V3", "TP_SDA": "LCD_CTP_SDA", "TP_SCL": "LCD_CTP_SCL", "TP_RST": "LCD_CTP_RST", "TP_INT": "LCD_CTP_INT"},
+        "expects": {"LCD_R0": "lcd_shifters (3.3V translated)", "LCD_R1": "lcd_shifters (3.3V translated)", "LCD_R2": "lcd_shifters (3.3V translated)", "LCD_R3": "lcd_shifters (3.3V translated)", "LCD_R4": "lcd_shifters (3.3V translated)", "LCD_R5": "lcd_shifters (3.3V translated)", "LCD_R6": "lcd_shifters (3.3V translated)", "LCD_R7": "lcd_shifters (3.3V translated)", "LCD_G0": "lcd_shifters (3.3V translated)", "LCD_G1": "lcd_shifters (3.3V translated)", "LCD_G2": "lcd_shifters (3.3V translated)", "LCD_G3": "lcd_shifters (3.3V translated)", "LCD_G4": "lcd_shifters (3.3V translated)", "LCD_G5": "lcd_shifters (3.3V translated)", "LCD_G6": "lcd_shifters (3.3V translated)", "LCD_G7": "lcd_shifters (3.3V translated)", "LCD_B0": "lcd_shifters (3.3V translated)", "LCD_B1": "lcd_shifters (3.3V translated)", "LCD_B2": "lcd_shifters (3.3V translated)", "LCD_B3": "lcd_shifters (3.3V translated)", "LCD_B4": "lcd_shifters (3.3V translated)", "LCD_B5": "lcd_shifters (3.3V translated)", "LCD_B6": "lcd_shifters (3.3V translated)", "LCD_B7": "lcd_shifters (3.3V translated)", "LCD_DISP": "lcd_shifters (3.3V translated)", "LCD_HSYNC": "lcd_shifters (3.3V translated)", "LCD_VSYNC": "lcd_shifters (3.3V translated)", "LCD_DE": "lcd_shifters (3.3V translated)", "LCD_PCLK": "lcd_shifters (3.3V translated)", "BL_PWM": "lcd_shifters (3.3V translated)", "TP_SDA": "som_j2_connector (PL bank 13 — touch I2C only)", "TP_SCL": "som_j2_connector (PL bank 13 — touch I2C only)", "TP_RST": "som_j2_connector (PL bank 13 — touch I2C only)", "TP_INT": "som_j2_connector (PL bank 13 — touch I2C only)"},
         "buses": {"i2c": "LCD_CTP"},
         "notes": {"draws_lcd": "panel logic 25-75 mA + touch <= 25 mA (lcd_backlight.md)", "draws_boost": "SY7201 boost input @133 mA LED string (lcd_backlight.md operating point + margin)"}
       }
@@ -161,8 +187,8 @@
     {
       "name": "power",
       "settings": {
-        "bind": {"+VIN": "+VIN_SYS", "+VOUT_5V_REG": "+5V_REG", "+VOUT_3V3_REG": "+3V3_REG", "+VOUT_1V8_REG": "+1V8_REG", "+VOUT_5V": "+5V", "+VOUT_3V3": "+3V3", "+VOUT_1V8": "+1V8", "GND": "GND", "EN_VOUT_5V": "EN_5V0", "EN_VOUT_3V3": "EN_3V3", "EN_VOUT_1V8": "EN_1V8"},
-        "expects": {"EN_VOUT_5V": "bringup (wave 2 rail-enable cells, dossier section 3.1)", "EN_VOUT_3V3": "bringup (wave 2 rail-enable cells, dossier section 3.1)", "EN_VOUT_1V8": "bringup (wave 2 rail-enable cells, dossier section 3.1)"},
+        "bind": {"+VIN": "+VIN_SYS", "+VOUT_5V_REG": "+5V_REG", "+VOUT_3V3_REG": "+3V3_REG", "+VOUT_1V8_REG": "+1V8_REG", "+VOUT_5V": "+5V", "+VOUT_3V3": "+3V3", "+VOUT_1V8": "+1V8", "GND": "GND", "EN_VOUT_5V": "EN_5V0", "EN_VOUT_3V3": "EN_3V3", "EN_VOUT_1V8": "EN_1V8", "PG_VOUT_5V": "STM32_RAIL_EN_3V3", "PG_VOUT_3V3": "STM32_RAIL_EN_1V8"},
+        "expects": {"EN_VOUT_5V": "bringup (wave 2 rail-enable cells, dossier section 3.1)", "EN_VOUT_3V3": "bringup (wave 2 rail-enable cells, dossier section 3.1)", "EN_VOUT_1V8": "bringup (wave 2 rail-enable cells, dossier section 3.1)", "PG_VOUT_5V": "bringup_en (PG->EN wire-AND cascade onto STM32_RAIL_EN_3V3)", "PG_VOUT_3V3": "bringup_en (PG->EN wire-AND cascade onto STM32_RAIL_EN_1V8)"},
         "notes": {"draws_5v": "PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA", "draws_3v3": "PG LED (330R ~3.9 mA) + 1V8 PG sense LED chain (330R ~3.9 mA) + FB divider 27 uA", "draws_1v8": "PG FET gate divider 10k+100k (16 uA), rounded up"}
       }
     },

@@ -725,5 +725,371 @@
     "package": "0402",
     "declared_value": "2.2u",
     "confidence": "high"
+  },
+  "C25769": {
+    "value": "24kOhm",
+    "package": "0402",
+    "declared_value": "24k",
+    "confidence": "high"
+  },
+  "C25771": {
+    "value": "27kOhm",
+    "package": "0402",
+    "declared_value": "27k",
+    "confidence": "high"
+  },
+  "C25765": {
+    "value": "20kOhm",
+    "package": "0402",
+    "declared_value": "20k",
+    "confidence": "high"
+  },
+  "C167220": {
+    "value": "4.7uH 6A molded power inductor",
+    "package": "SMD-7x6.6",
+    "declared_value": "4.7uH",
+    "confidence": "high"
+  },
+  "C167223": {
+    "value": "10uH 4.5A molded power inductor",
+    "package": "SMD-7x6.6",
+    "declared_value": "10uH",
+    "confidence": "high"
+  },
+  "C284664": {
+    "value": "68Ohm",
+    "package": "0402",
+    "declared_value": "68R",
+    "confidence": "high"
+  },
+  "C25110": {
+    "value": "39Ohm",
+    "package": "0402",
+    "declared_value": "39R",
+    "confidence": "high"
+  },
+  "C25094": {
+    "value": "240Ohm",
+    "package": "0402",
+    "declared_value": "240R",
+    "confidence": "high"
+  },
+  "C25092": {
+    "value": "22Ohm",
+    "package": "0402",
+    "declared_value": "22R",
+    "confidence": "high"
+  },
+  "C25867": {
+    "value": "1.5kOhm",
+    "package": "0402",
+    "declared_value": "1.5k",
+    "confidence": "high"
+  },
+  "C47339": {
+    "value": "470nF",
+    "package": "0402",
+    "declared_value": "470n",
+    "confidence": "high"
+  },
+  "C100042": {
+    "value": "10nF",
+    "package": "0603",
+    "declared_value": "10n",
+    "confidence": "high"
+  },
+  "C3228798": {
+    "value": "XCZU2CG-1SFVC784E (LCSC pin-compatible XCZU2CG-2SFVC784I)",
+    "package": "FCBGA-784 (23x23)",
+    "declared_value": "XCZU2CG-1SFVC784E",
+    "confidence": "high"
+  },
+  "C1352320": {
+    "value": "MT40A512M16LY-062E:E 8Gb x16 DDR4-3200",
+    "package": "FBGA-96 (7.5x13.5)",
+    "declared_value": "MT40A512M16LY-062E:E",
+    "confidence": "high"
+  },
+  "C113622": {
+    "value": "MP2147GD-Z 4A 1.2MHz sync buck",
+    "package": "QFN-12 (2x3)",
+    "declared_value": "MP2147GD-Z",
+    "confidence": "high"
+  },
+  "C2073319": {
+    "value": "TPS62826DMQR 3A 2.2MHz sync buck",
+    "package": "VSON-6 (1.5x1.5)",
+    "declared_value": "TPS62826DMQR",
+    "confidence": "high"
+  },
+  "C34771": {
+    "value": "TPS51200DRCR DDR4 VTT sink/source regulator",
+    "package": "VSON-10-EP (3x3)",
+    "declared_value": "TPS51200DRCR",
+    "confidence": "high"
+  },
+  "C19653": {
+    "value": "TPS3808G01DBVR reset supervisor",
+    "package": "SOT-23-6",
+    "declared_value": "TPS3808G01DBVR",
+    "confidence": "high"
+  },
+  "C963430": {
+    "value": "TPS7A2018PDBVR 300mA 1.8V LDO",
+    "package": "SOT-23-5",
+    "declared_value": "TPS7A2018PDBVR",
+    "confidence": "high"
+  },
+  "C2862740": {
+    "value": "TPS7A2033PDBVR 300mA 3.3V LDO",
+    "package": "SOT-23-5",
+    "declared_value": "TPS7A2033PDBVR",
+    "confidence": "high"
+  },
+  "C2864597": {
+    "value": "TPS7A2012PDBVR 300mA 1.2V LDO",
+    "package": "SOT-23-5",
+    "declared_value": "TPS7A2012PDBVR",
+    "confidence": "high"
+  },
+  "C2872563": {
+    "value": "TLV75725PDBVR 1A 2.5V LDO",
+    "package": "SOT-23-5",
+    "declared_value": "TLV75725PDBVR",
+    "confidence": "high"
+  },
+  "C2841886": {
+    "value": "TPS74501PDRVR 500mA adjustable LDO",
+    "package": "WSON-6-EP (2x2)",
+    "declared_value": "TPS74501PDRVR",
+    "confidence": "high"
+  },
+  "C131941": {
+    "value": "TPS22918DBVR 2A load switch",
+    "package": "SOT-23-6",
+    "declared_value": "TPS22918DBVR",
+    "confidence": "high"
+  },
+  "C2940048": {
+    "value": "W25Q256JWEIQ 256Mbit 1.8V QSPI NOR Flash",
+    "package": "WSON-8-EP (6x8)",
+    "declared_value": "W25Q256JWEIQ",
+    "confidence": "high"
+  },
+  "C499918": {
+    "value": "KLM8G1GETF-B041 8GB eMMC 5.1",
+    "package": "FBGA-153 (11.5x13)",
+    "declared_value": "KLM8G1GETF-B041",
+    "confidence": "high"
+  },
+  "C255999": {
+    "value": "X1G0041710120 (Epson SG-210STF 33.3333MHz CMOS osc)",
+    "package": "SMD2520-4P",
+    "declared_value": "33.3333MHz",
+    "confidence": "high"
+  },
+  "C469901": {
+    "value": "CDCI6214RGER 4-output clock generator",
+    "package": "VQFN-24-EP (4x4)",
+    "declared_value": "CDCI6214RGER",
+    "confidence": "high"
+  },
+  "C529356": {
+    "value": "STM32G431CBU6 Cortex-M4F 170MHz MCU",
+    "package": "UFQFPN-48 (7x7)",
+    "declared_value": "STM32G431CBU6",
+    "confidence": "high"
+  },
+  "C717681": {
+    "value": "RTL8211FI-CG industrial GbE RGMII PHY",
+    "package": "QFN-40-EP (5x5)",
+    "declared_value": "RTL8211FI-CG",
+    "confidence": "high"
+  },
+  "C132156": {
+    "value": "USB3320C-EZK-TR USB 2.0 ULPI PHY",
+    "package": "QFN-32-EP (5x5)",
+    "declared_value": "USB3320C-EZK-TR",
+    "confidence": "high"
+  },
+  "C5368700": {
+    "value": "BMI323 6-axis IMU",
+    "package": "LGA-14",
+    "declared_value": "BMI323",
+    "confidence": "high"
+  },
+  "C4364118": {
+    "value": "TXU0304PWR 4-bit 3:1 level translator",
+    "package": "TSSOP-14",
+    "declared_value": "TXU0304PWR",
+    "confidence": "high"
+  },
+  "C2959768": {
+    "value": "TXU0304RUTR 4-bit 3:1 level translator",
+    "package": "UQFN-12 (1.7x2)",
+    "declared_value": "TXU0304RUTR",
+    "confidence": "high"
+  },
+  "C5186957": {
+    "value": "TXU0202DCUR 2-bit 1:1 level translator",
+    "package": "VSSOP-8",
+    "declared_value": "TXU0202DCUR",
+    "confidence": "high"
+  },
+  "C2938871": {
+    "value": "TXU0104PWR 4-bit unidirectional level translator",
+    "package": "TSSOP-14",
+    "declared_value": "TXU0104PWR",
+    "confidence": "high"
+  },
+  "C7843": {
+    "value": "SN74LVC1T45DBVR 1-bit bus transceiver",
+    "package": "SOT-23-6",
+    "declared_value": "SN74LVC1T45DBVR",
+    "confidence": "high"
+  },
+  "C669080": {
+    "value": "OT201625MJBA4SL 25MHz CMOS oscillator",
+    "package": "SMD2016-4P",
+    "declared_value": "25MHz",
+    "confidence": "high"
+  },
+  "C5210655": {
+    "value": "X201624MOB4SI 24MHz 12pF crystal",
+    "package": "SMD2016-4P",
+    "declared_value": "24MHz",
+    "confidence": "high"
+  },
+  "C167822": {
+    "value": "1uH 3.2A Irms / 5.2A Isat shielded power inductor (38mOhm)",
+    "package": "4020 (4.0x4.0x2.0mm, Changjiang FNR4020S1R0MT)",
+    "declared_value": "1uH",
+    "confidence": "high"
+  },
+  "C88530": {
+    "value": "470nH (0.47uH) 3.32A Irms / 4.53A Isat shielded power inductor (35mOhm)",
+    "package": "2520/1008 (2.5x2.0x1.0mm, TDK VLS252010HBX-R47M-1)",
+    "declared_value": "0.47uH",
+    "confidence": "high"
+  },
+  "C42455275": {
+    "value": "2.2uH 2.0A Irms / 2.7A Isat molded power inductor (135mOhm typ)",
+    "package": "0805 (2.0x1.25x1.0mm, APV APH201210C2R2MP01)",
+    "declared_value": "2.2uH",
+    "confidence": "high"
+  },
+  "C361061": {
+    "value": "22uF 10V X5R +/-20% (0.70+/-0.10mm, 0.80mm max height)",
+    "package": "0603 (Murata GRM187R61A226ME15D)",
+    "declared_value": "22u",
+    "confidence": "high"
+  },
+  "C255883": {
+    "value": "25MHz crystal, 12pF load, +/-10ppm tol / +/-20ppm stab (-40..+85C, 80Ohm)",
+    "package": "SMD2016-4P (2.0x1.6x0.5mm, Epson Q22FA12800090 / FA-128)",
+    "declared_value": "25MHz",
+    "confidence": "high"
+  },
+  "C5187176": {
+    "value": "TXU0104RUTR 4-bit unidirectional voltage-level translator (1.08-5.5V, 200Mbps)",
+    "package": "UQFN-12 (1.7x2.0mm)",
+    "declared_value": "TXU0104RUTR",
+    "confidence": "high"
+  },
+  "C1547": {
+    "value": "12pF",
+    "package": "0402",
+    "declared_value": "12p",
+    "confidence": "high"
+  },
+  "C19666": {
+    "value": "4.7uF",
+    "package": "0603",
+    "declared_value": "4.7u",
+    "confidence": "high"
+  },
+  "C23733": {
+    "value": "4.7uF",
+    "package": "0402",
+    "declared_value": "4.7u",
+    "confidence": "high"
+  },
+  "C25105": {
+    "value": "33Ohm",
+    "package": "0402",
+    "declared_value": "33R",
+    "confidence": "high"
+  },
+  "C25752": {
+    "value": "12kOhm",
+    "package": "0402",
+    "declared_value": "12k",
+    "confidence": "high"
+  },
+  "C25768": {
+    "value": "22kOhm",
+    "package": "0402",
+    "declared_value": "22k",
+    "confidence": "high"
+  },
+  "C25884": {
+    "value": "2.49kOhm",
+    "package": "0402",
+    "declared_value": "2.49k",
+    "confidence": "high"
+  },
+  "C25923": {
+    "value": "8.06kOhm",
+    "package": "0402",
+    "declared_value": "8.06k",
+    "confidence": "high"
+  },
+  "C4125": {
+    "value": "499Ohm",
+    "package": "0402",
+    "declared_value": "499R",
+    "confidence": "high"
+  },
+  "C52923": {
+    "value": "1uF",
+    "package": "0402",
+    "declared_value": "1u",
+    "confidence": "high"
+  },
+  "C2864845": {
+    "value": "TPS259474LRPWR 23V 5.5A eFuse",
+    "package": "VQFN-10-HR (2x2)",
+    "declared_value": "TPS259474LRPWR",
+    "confidence": "high"
+  },
+  "C66660": {
+    "value": "1.0-15P 15-pin 1.0mm bottom-contact FFC connector",
+    "package": "SMD P=1.0mm right-angle",
+    "declared_value": "1.0-15P",
+    "confidence": "high"
+  },
+  "C36976484": {
+    "value": "TLV75718PDYDR 1.8V 1A LDO",
+    "package": "SOT-23-5 (DYD EP)",
+    "declared_value": "TLV75718PDYDR",
+    "confidence": "high"
+  },
+  "C882718": {
+    "value": "SN74AXC8T245PWR 8-bit dual-supply level translator",
+    "package": "TSSOP-24",
+    "declared_value": "SN74AXC8T245PWR",
+    "confidence": "high"
+  },
+  "C22765": {
+    "value": "1.2kOhm",
+    "package": "0603",
+    "declared_value": "1.2k",
+    "confidence": "high"
+  },
+  "C47546": {
+    "value": "BAT54S,215 dual series Schottky diode",
+    "package": "SOT-23",
+    "declared_value": "BAT54S",
+    "confidence": "high"
   }
 }

@@ -32,7 +32,9 @@
   3. Register electrical & rating metadata in `library/parts/part_facts.json`, `library/parts/part_ratings.json`, `library/parts/assembly_facts.json`, and `library/verify/lcsc_values.json`.
   4. Rebuild `tool/catalog.bin` via `cmake --build tool/build/fast -j4 --target schgen`.
 
-### 2. Design Reusable Subsystems (Declarative JSON — Zero C++ Rebuild)
+### 2. Design Reusable Subsystems (HARD RULE: Declarative JSON ONLY — NEVER Write Custom C++ for Electronics)
+- **HARD RULE:** **NEVER** author custom `.cpp` files or compiled C++ factories for new boards, subsystems, ICs, or electronics. Every subsystem and board MUST be authored as **pure declarative JSON** (`library/subsystems/<name>/subsystem.json` using `schgen.subsystem/1`, and `boards/<board>/inputs/*.json` using `schgen.board/1`), parsed at runtime by `subsystem_authoring_data.cpp` with **zero C++ rebuilds**.
+- **C++ (`tool/src/`) is STRICTLY reserved for generic, board-agnostic EDA engine capabilities** (e.g., multi-unit symbol support, 12-layer stripline impedance, 2D BGA escape, routing/DFM/SI algorithms, caching) — never circuit or hardware definitions.
 - Create `library/subsystems/<name>/subsystem.json` using schema `schgen.subsystem/1` (see template in `docs/schemas/subsystem.json` and real examples in `library/subsystems/fan/subsystem.json`).
 - **100+ pin IC core sheet rule:** Keep 100+ pin ICs on a dedicated core sheet (MCU + decoupling + crystal only, `<= 12` parts), placing buttons, LEDs, SWD headers, pull-ups, and test points on a separate `*_debug_io` sheet with `"class": "port"` inter-sheet nets.
 - Declare parts, nets, ports, power draws, passive purposes (`bypass`, `reservoir`, `pull`, `set`, `limit`), and explicit `unconnected` pins so `pin_completeness` and ERC pass with `0` errors.
@@ -91,6 +93,7 @@
 ---
 
 ## C++ Development Rules (Only When Modifying `tool/`)
+- **NEVER write C++ for specific boards, subsystems, or circuits:** All hardware/electronics definitions belong strictly in declarative JSON under `library/subsystems/*/subsystem.json` and `boards/*/inputs/`. C++ in `tool/src/` is strictly for generic, reusable EDA engine features.
 - **100% general-purpose C++17:** Never hardcode board names, refdes, or net names in `tool/src/`.
 - **Zero C++ comments (`//` or `/* */`)** in `tool/src/` and `tool/include/` (enforced by `schgen_vocabulary_guard_contracts`).
 - **Zero unregistered magic numbers** — register policy thresholds as `NamedConstant`.

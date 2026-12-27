@@ -1,0 +1,82 @@
+FLOORPLAN COMPOSITION (T1): 0 hard / 14 soft terms; hard RED 0, soft RED 3 (advisory)
+  hard margins (mm): measured 0, unresolved 0, sum 0.0, min unavailable (informational)
+  hard margins (degrees): measured 0, unresolved 0, sum 0.0, min unavailable (informational)
+  hard terms:
+  soft terms (advisory ledger — repair triggers, never gates):
+    soft far_min us_eth_phy->us_pl_banks_hd: 35.49 vs 4.00 (margin +31.49) ok [judgment:4.0 — Ethernet MDI & 25 MHz PHY clock separated from +3V3 buck]
+    soft far_min us_eth_phy->us_power_buck_1v2: 23.29 vs 4.00 (margin +19.29) ok [judgment:4.0 — Ethernet MDI & 25 MHz PHY clock separated from +1V2 buck]
+    soft far_min us_eth_phy->us_power_buck_1v8: 31.65 vs 4.00 (margin +27.65) ok [judgment:4.0 — Ethernet MDI & 25 MHz PHY clock separated from +1V8 buck]
+    soft far_min us_eth_phy->us_power_core_0v85: 22.19 vs 5.00 (margin +17.19) ok [judgment:5.0 — Ethernet MDI & 25 MHz PHY clock separated from 4A core buck]
+    soft far_min us_power_core_0v85->us_eth_phy: 22.19 vs 5.00 (margin +17.19) ok [judgment:5.0 — 4A core buck switching node separated from Gigabit Ethernet PHY]
+    soft far_min us_power_core_0v85->us_usb_phy: 34.18 vs 5.00 (margin +29.18) ok [judgment:5.0 — 4A core buck switching node separated from USB 2.0 HS PHY]
+    soft far_min us_usb_phy->us_pl_banks_hd: 14.36 vs 4.00 (margin +10.36) ok [judgment:4.0 — USB 2.0 HS 24 MHz crystal separated from +3V3 buck]
+    soft far_min us_usb_phy->us_power_buck_1v2: 29.21 vs 4.00 (margin +25.21) ok [judgment:4.0 — USB 2.0 HS 24 MHz crystal separated from +1V2 buck]
+    soft far_min us_usb_phy->us_power_buck_1v8: 35.87 vs 4.00 (margin +31.87) ok [judgment:4.0 — USB 2.0 HS 24 MHz crystal separated from +1V8 buck]
+    soft far_min us_usb_phy->us_power_core_0v85: 34.18 vs 5.00 (margin +29.18) ok [judgment:5.0 — USB 2.0 HS 24 MHz crystal separated from 4A core buck]
+    soft flow_hop us_power_core_0v85->us_pl_core_pwr: 32.59 vs 16.04 (margin -16.55) RED [ADVISORY board-size-derived flow preference [placement/v2]]
+    soft near_max us_ddr4_hi->us_ddr4_ctrl: 13.15 vs 12.00 (margin -1.15) RED [UG583 DDR4 high-word SDRAM tightly flanking SFVC784 Bank 504 West edge|judgment:12.0]
+    soft near_max us_ddr4_lo->us_ddr4_ctrl: 14.30 vs 12.00 (margin -2.30) RED [UG583 DDR4 low-word SDRAM tightly flanking SFVC784 Bank 504 West edge|judgment:12.0]
+    soft near_max us_ddr4_term->us_ddr4_hi: 0.00 vs 10.00 (margin +10.00) ok [UG583 DDR4-2400 fly-by termination bank placed immediately beyond far-end SDRAM (us_ddr4_hi)|judgment:10.0]
+  T2 escape corridors (D13 never-close): 6 loaded, 25 UNMANAGED part intrusion(s), 13 T2-coexistence-managed
+    UNMANAGED INTRUSION C15002 (us_gtr_clkgen) in escape:J1:N
+    UNMANAGED INTRUSION C17001 (us_eth_phy) in escape:J1:N
+    UNMANAGED INTRUSION C17014 (us_eth_phy) in escape:J1:N
+    UNMANAGED INTRUSION C19009 (us_stm32_sc) in escape:J1:N
+    UNMANAGED INTRUSION C21005 (us_shifters_ctrl) in escape:J1:N
+    UNMANAGED INTRUSION C23003 (us_pl_banks_hp) in escape:J3:N
+    UNMANAGED INTRUSION C24011 (us_pl_core_pwr) in escape:J2:S
+    UNMANAGED INTRUSION C24012 (us_pl_core_pwr) in escape:J2:S
+    UNMANAGED INTRUSION C24014 (us_pl_core_pwr) in escape:J2:S
+    UNMANAGED INTRUSION C24016 (us_pl_core_pwr) in escape:J2:S
+    UNMANAGED INTRUSION C9010 (us_ddr4_ctrl) in escape:J3:N
+    UNMANAGED INTRUSION R12005 (us_ddr4_term) in escape:J1:N
+    UNMANAGED INTRUSION R17003 (us_eth_phy) in escape:J1:N
+    UNMANAGED INTRUSION R17004 (us_eth_phy) in escape:J1:N
+    UNMANAGED INTRUSION R17005 (us_eth_phy) in escape:J1:N
+    UNMANAGED INTRUSION R17007 (us_eth_phy) in escape:J1:N
+    UNMANAGED INTRUSION R17008 (us_eth_phy) in escape:J1:N
+    UNMANAGED INTRUSION R17009 (us_eth_phy) in escape:J1:N
+    UNMANAGED INTRUSION R19002 (us_stm32_sc) in escape:J1:N
+    UNMANAGED INTRUSION R19012 (us_stm32_sc) in escape:J1:N
+    UNMANAGED INTRUSION R19014 (us_stm32_sc) in escape:J1:N
+    UNMANAGED INTRUSION R7001 (us_jtag_uart_shifters) in escape:J1:N
+    UNMANAGED INTRUSION R7002 (us_jtag_uart_shifters) in escape:J1:N
+    UNMANAGED INTRUSION Y15001 (us_gtr_clkgen) in escape:J1:S
+    UNMANAGED INTRUSION Y17001 (us_eth_phy) in escape:J1:S
+    managed C24004 (us_pl_core_pwr) in escape:J2:S [T2 STAY]
+    managed C24010 (us_pl_core_pwr) in escape:J3:N [T2 STAY]
+    managed C6002 (us_shifters_i2c_spi) in escape:J1:S [T2 STAY]
+    managed R1004 (us_power_por) in escape:J1:N [T2 STAY]
+    managed R21003 (us_shifters_ctrl) in escape:J1:N [T2 STAY]
+    managed R23004 (us_pl_banks_hp) in escape:J3:N [T2 STAY]
+    managed R23005 (us_pl_banks_hp) in escape:J3:N [T2 STAY]
+    managed R6002 (us_shifters_i2c_spi) in escape:J1:N [T2 STAY]
+    managed R6004 (us_shifters_i2c_spi) in escape:J1:N [T2 STAY]
+    managed R6005 (us_shifters_i2c_spi) in escape:J1:N [T2 STAY]
+    managed U1001 (us_power_por) in escape:J2:S [T2 STAY]
+    managed U21002 (us_shifters_ctrl) in escape:J3:N [T2 STAY]
+    managed U5001 (us_zynq_ps_mio) in escape:J2:S [T2 STAY]
+  D13 channel hotspots (>= 6 cross-airwires; corridor = 2 + 0.2/net mm):
+    us_ddr4_hi | us_ddr4_lo: 74 airwires (218.3 mm) -> corridor >= 16.8 mm
+    us_emmc | us_zynq_ps_mio: 51 airwires (187.4 mm) -> corridor >= 12.2 mm
+    us_ddr4_lo | us_zynq_ps_mio: 34 airwires (1132.4 mm) -> corridor >= 8.8 mm
+    us_ddr4_hi | us_zynq_ps_mio: 28 airwires (1027.5 mm) -> corridor >= 7.6 mm
+    us_ddr4_lo | us_ddr4_term: 20 airwires (82.8 mm) -> corridor >= 6.0 mm
+    us_eth_phy | us_zynq_ps_mio: 16 airwires (211.0 mm) -> corridor >= 5.2 mm
+    us_gtr_bank505 | us_zynq_ps_mio: 16 airwires (80.1 mm) -> corridor >= 5.2 mm
+    us_shifters_ctrl | us_stm32_sc: 15 airwires (129.8 mm) -> corridor >= 5.0 mm
+    us_usb_phy | us_zynq_ps_mio: 14 airwires (214.2 mm) -> corridor >= 4.8 mm
+    us_power_buck_1v2 | us_zynq_ps_mio: 13 airwires (42.1 mm) -> corridor >= 4.6 mm
+    us_shifters_ctrl | us_zynq_ps_pwr: 12 airwires (32.6 mm) -> corridor >= 4.4 mm
+    us_pl_core_pwr | us_zynq_ps_mio: 11 airwires (40.6 mm) -> corridor >= 4.2 mm
+    us_ddr4_term | us_zynq_ps_mio: 10 airwires (239.3 mm) -> corridor >= 4.0 mm
+    us_zynq_ps_mio | us_zynq_ps_pwr: 10 airwires (173.5 mm) -> corridor >= 4.0 mm
+    us_pl_banks_hp | us_zynq_ps_mio: 9 airwires (124.5 mm) -> corridor >= 3.8 mm
+    us_gtr_bank505 | us_gtr_clkgen: 8 airwires (143.8 mm) -> corridor >= 3.6 mm
+    us_gtr_clkgen | us_zynq_ps_pwr: 8 airwires (28.3 mm) -> corridor >= 3.6 mm
+    us_qspi_boot | us_zynq_ps_mio: 8 airwires (106.1 mm) -> corridor >= 3.6 mm
+    us_jtag_uart_shifters | us_zynq_ps_mio: 7 airwires (125.6 mm) -> corridor >= 3.4 mm
+    us_shifters_i2c_spi | us_stm32_sc: 7 airwires (58.8 mm) -> corridor >= 3.4 mm
+    us_jtag_uart_shifters | us_stm32_sc: 6 airwires (20.2 mm) -> corridor >= 3.2 mm
+    us_shifters_ctrl | us_zynq_ps_mio: 6 airwires (168.1 mm) -> corridor >= 3.2 mm
+    us_shifters_i2c_spi | us_zynq_ps_mio: 6 airwires (185.2 mm) -> corridor >= 3.2 mm

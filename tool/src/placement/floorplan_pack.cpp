@@ -1,7 +1,20 @@
 #include "floorplan_pack_internal.hpp"
+#include "schgen/perf_config.hpp"
 
 namespace schgen::floorplan_detail {
 namespace {
+
+constexpr NamedConstant daughter_anchor_half{
+    "daughter_anchor_half", 0.5, "ratio", "policy",
+    "half-span factor positioning inboard daughter face anchors inside board bounds"};
+constexpr NamedConstant daughter_center_x_frac{
+    "daughter_center_x_frac", 0.5, "ratio", "policy",
+    "horizontal board-center fraction for affinity-driven daughter layout trial"};
+constexpr NamedConstant daughter_center_y_frac{
+    "daughter_center_y_frac", 0.5, "ratio", "policy",
+    "vertical board-center fraction for affinity-driven daughter layout trial"};
+[[maybe_unused]] constexpr std::array floorplan_pack_local_registry{
+    daughter_anchor_half, daughter_center_x_frac, daughter_center_y_frac};
 
 void expand_shape_replay_frontier(
     const Engine::ShapeChoiceTrace& trace,
@@ -28,53 +41,238 @@ void expand_shape_replay_frontier(
     }
 }
 
-bool attempt_daughter_recovery(Engine& eng, bool compact,
-                               const FloorplanPlan& start_plan,
-                               const std::map<std::string, SideOffer>& start_offers) {
-    if (!eng.in.project.daughter_mode) return false;
-    const double bw = start_plan.board_w, bh = start_plan.board_h;
-    struct AnchorTriple {
-        FloorplanPoint a0;
-        std::optional<FloorplanPoint> a1;
-        std::optional<FloorplanPoint> a2;
-    };
+struct DaughterTrial {
+    int edge_align = 0;
+    int order_mode = 0;
+    bool min_area = false;
+    bool balance_faces = false;
+    std::string promote;
+    FloorplanPoint a0{};
+    std::optional<FloorplanPoint> a1;
+    std::optional<FloorplanPoint> a2;
+};
+
+struct AnchorTriple {
+    FloorplanPoint a0;
+    std::optional<FloorplanPoint> a1;
+    std::optional<FloorplanPoint> a2;
+};
+
+void append_balanced_daughter_trials(std::vector<DaughterTrial>& trials,
+                                     const std::vector<int>& edge_aligns,
+                                     const std::vector<const FloorplanBlock*>& interior,
+                                     const std::vector<AnchorTriple>& anchor_triples) {
+    if (interior.empty()) return;
+    for (const int edge_align : edge_aligns) {
+        for (const int order_mode : {4, 1, 2, 0}) {
+            for (const auto& triple : anchor_triples) {
+                trials.push_back({edge_align, order_mode, true, true, interior.front()->name,
+                                  triple.a0, triple.a1, triple.a2});
+            }
+        }
+    }
+}
+
+struct TrialOutcome {
+    FloorplanAccounting accounting;
+    std::set<std::string> rejected_subjects;
+    std::map<std::string, std::size_t> rejection_reasons;
+    std::optional<FloorplanPlan> plan;
+    std::map<std::string, SideOffer> offers;
+    double conflict = std::numeric_limits<double>::infinity();
+    double est = std::numeric_limits<double>::infinity();
+};
+
+std::pair<std::vector<DaughterTrial>, std::size_t> build_daughter_trials(
+    Engine& eng, const FloorplanPlan& start_plan) {
+    const double bw = start_plan.board_w;
+    const double bh = start_plan.board_h;
     const std::vector<AnchorTriple> anchor_triples{
-        {{bw, bh / 2.0}, FloorplanPoint{0.0, bh / 2.0}, FloorplanPoint{bw / 2.0, 0.0}},
-        {{bw, bh / 2.0}, FloorplanPoint{0.0, bh / 2.0}, FloorplanPoint{bw / 2.0, bh}},
-        {{bw, bh / 2.0}, std::nullopt, std::nullopt},
-        {{0.0, bh / 2.0}, FloorplanPoint{bw, bh / 2.0}, FloorplanPoint{bw / 2.0, bh}},
-        {{0.0, bh / 2.0}, std::nullopt, std::nullopt},
+        {{bw * daughter_center_x_frac.value, bh * daughter_center_y_frac.value}, std::nullopt, std::nullopt},
         {{bw, 0.0}, FloorplanPoint{0.0, bh}, FloorplanPoint{0.0, 0.0}},
-        {{bw, 0.0}, FloorplanPoint{0.0, bh}, FloorplanPoint{bw / 2.0, bh}},
         {{bw, 0.0}, FloorplanPoint{0.0, bh}, FloorplanPoint{bw, bh}},
+        {{bw, 0.0}, FloorplanPoint{0.0, 0.0}, FloorplanPoint{0.0, bh}},
+        {{bw, 0.0}, FloorplanPoint{0.0, 0.0}, FloorplanPoint{bw, bh}},
+        {{0.0, 0.0}, FloorplanPoint{bw, bh}, FloorplanPoint{0.0, bh}},
+        {{0.0, 0.0}, FloorplanPoint{bw, bh}, FloorplanPoint{bw, 0.0}},
+        {{bw, bh}, FloorplanPoint{0.0, 0.0}, FloorplanPoint{bw, 0.0}},
+        {{0.0, bh}, FloorplanPoint{bw, 0.0}, FloorplanPoint{bw, bh}},
+        {{bw, 0.0}, FloorplanPoint{0.0, bh}, FloorplanPoint{bw / 2.0, bh}},
         {{bw, 0.0}, FloorplanPoint{0.0, bh / 2.0}, FloorplanPoint{0.0, 0.0}},
         {{bw, 0.0}, FloorplanPoint{0.0, bh / 2.0}, FloorplanPoint{bw, bh}},
-        {{bw, 0.0}, FloorplanPoint{0.0, 0.0}, FloorplanPoint{bw, bh}},
-        {{bw, 0.0}, FloorplanPoint{0.0, 0.0}, FloorplanPoint{0.0, bh}},
-        {{0.0, 0.0}, FloorplanPoint{bw, bh}, FloorplanPoint{0.0, bh}},
         {{0.0, 0.0}, FloorplanPoint{bw, 0.0}, FloorplanPoint{0.0, bh}},
-        {{0.0, bh}, FloorplanPoint{bw, 0.0}, FloorplanPoint{bw, bh}},
-        {{bw, bh}, FloorplanPoint{0.0, 0.0}, FloorplanPoint{bw, 0.0}}};
+        {{bw, bh}, FloorplanPoint{0.0, 0.0}, FloorplanPoint{0.0, bh}},
+        {{0.0, bh}, FloorplanPoint{bw, 0.0}, FloorplanPoint{0.0, 0.0}},
+        {{bw, bh / 2.0}, FloorplanPoint{0.0, bh / 2.0}, FloorplanPoint{bw / 2.0, 0.0}},
+        {{0.0, bh / 2.0}, FloorplanPoint{bw, bh / 2.0}, FloorplanPoint{bw / 2.0, bh}}};
     std::vector<const FloorplanBlock*> interior;
     for (const auto* b : eng.blocks()) if (b->kind == "interior") interior.push_back(b);
     std::stable_sort(interior.begin(), interior.end(), [&](const auto* a, const auto* b) {
         const auto awh = eng.zbox.at(a->name), bwh = eng.zbox.at(b->name);
         return awh.first * awh.second > bwh.first * bwh.second;
     });
-    for (const int edge_align : {0, -1, 1}) {
-        for (const bool min_area : {true, false}) {
-            for (const auto* b : interior) {
-                for (const auto& triple : anchor_triples) {
-                    auto accounting = std::move(eng.plan.accounting);
-                    eng.plan = start_plan;
-                    eng.plan.accounting = std::move(accounting);
-                    eng.side_offers = start_offers;
-                    if (eng.attempt_pack_impl(compact, nullptr, b->name, nullptr, 0, nullptr, true, true,
-                                              triple.a0, triple.a1, triple.a2, min_area, edge_align))
-                        return true;
+    const std::vector<int> edge_aligns =
+        start_plan.edge_blocks.empty() ? std::vector<int>{0} : std::vector<int>{0, -1, 1};
+    std::vector<DaughterTrial> trials;
+    append_balanced_daughter_trials(trials, edge_aligns, interior, anchor_triples);
+    const std::size_t primary_count = trials.size();
+    for (const bool balance : {true, false}) {
+        for (const int edge_align : edge_aligns) {
+            for (const bool min_area : {true, false}) {
+                if (balance && !min_area) continue;
+                for (const auto* b : interior) {
+                    for (const auto& triple : anchor_triples) {
+                        trials.push_back({edge_align, balance ? 1 : 0, min_area, balance, b->name,
+                                          triple.a0, triple.a1, triple.a2});
+                    }
                 }
             }
         }
+    }
+    return {std::move(trials), primary_count};
+}
+
+void merge_trial_outcome(Engine& eng, TrialOutcome& outcome) {
+    checked_quantization_merge(eng.plan.accounting.quantization_engagements,
+                               outcome.accounting.quantization_engagements);
+    eng.plan.accounting.fallback_events.insert(eng.plan.accounting.fallback_events.end(),
+        outcome.accounting.fallback_events.begin(), outcome.accounting.fallback_events.end());
+    eng.plan.accounting.decisions.insert(eng.plan.accounting.decisions.end(),
+        outcome.accounting.decisions.begin(), outcome.accounting.decisions.end());
+    eng.rejected_subjects.insert(outcome.rejected_subjects.begin(), outcome.rejected_subjects.end());
+    for (const auto& [reason, count] : outcome.rejection_reasons) {
+        eng.rejection_reasons[reason] += count;
+    }
+}
+
+void run_single_daughter_trial(Engine& w, bool compact, const FloorplanPlan& start_plan,
+                               const std::map<std::string, SideOffer>& start_offers,
+                               const DaughterTrial& t, std::size_t idx,
+                               std::atomic<std::size_t>* winner_idx, TrialOutcome& out) {
+    if (winner_idx && idx >= winner_idx->load(std::memory_order_acquire)) return;
+    w.plan = start_plan;
+    w.plan.accounting = {};
+    w.side_offers = start_offers;
+    w.rejected_subjects.clear();
+    w.rejection_reasons.clear();
+    w.compact_order = t.order_mode;
+    const bool ok = w.attempt_pack_impl(compact, nullptr, t.promote, nullptr, 0, nullptr,
+                                        true, true, t.a0, t.a1, t.a2, t.min_area, t.edge_align,
+                                        winner_idx, idx, t.balance_faces);
+    w.compact_order = 0;
+    out.accounting = std::move(w.plan.accounting);
+    out.rejected_subjects = std::move(w.rejected_subjects);
+    out.rejection_reasons = std::move(w.rejection_reasons);
+    if (!ok) return;
+    out.conflict = pack_detail::daughter_plan_conflict(w);
+    out.est = w.estimate();
+    out.plan = std::move(w.plan);
+    out.offers = std::move(w.side_offers);
+    if (!winner_idx) return;
+    std::size_t cur = winner_idx->load(std::memory_order_relaxed);
+    while (idx < cur && !winner_idx->compare_exchange_weak(
+                            cur, idx, std::memory_order_acq_rel, std::memory_order_relaxed)) {
+    }
+}
+
+bool run_daughter_recovery_parallel(Engine& eng, bool compact,
+                                    const FloorplanPlan& start_plan,
+                                    const std::map<std::string, SideOffer>& start_offers,
+                                    const std::vector<DaughterTrial>& trials,
+                                    bool pick_best, std::size_t pick_rank = 0) {
+    auto base_accounting = std::move(eng.plan.accounting);
+    auto base_rejected = std::move(eng.rejected_subjects);
+    auto base_reasons = std::move(eng.rejection_reasons);
+    eng.plan.accounting = {};
+    eng.rejected_subjects.clear();
+    eng.rejection_reasons.clear();
+    std::vector<TrialOutcome> outcomes(trials.size());
+    std::atomic<std::size_t> winner_idx{trials.size()};
+    struct WorkerState {
+        Engine* eng = nullptr;
+        std::unique_ptr<Engine> owned;
+    };
+    WorkerState caller{&eng, nullptr};
+    const auto restore_base = [&] {
+        eng.plan.accounting = std::move(base_accounting);
+        eng.rejected_subjects = std::move(base_rejected);
+        eng.rejection_reasons = std::move(base_reasons);
+    };
+    try {
+        run_parallel_indexed(
+            trials.size(), eng.in.worker_threads, caller,
+            [&] {
+                auto clone = std::make_unique<Engine>(eng);
+                Engine* ptr = clone.get();
+                return WorkerState{ptr, std::move(clone)};
+            },
+            [&](std::size_t idx, WorkerState& ws) {
+                run_single_daughter_trial(*ws.eng, compact, start_plan, start_offers,
+                                          trials[idx], idx, pick_best ? nullptr : &winner_idx, outcomes[idx]);
+            });
+    } catch (...) {
+        restore_base();
+        throw;
+    }
+    restore_base();
+    std::size_t win = trials.size();
+    if (pick_best) {
+        std::vector<std::size_t> passed;
+        for (std::size_t i = 0; i < trials.size(); ++i)
+            if (outcomes[i].plan) passed.push_back(i);
+        std::sort(passed.begin(), passed.end(), [&](std::size_t a, std::size_t b) {
+            return std::tie(outcomes[a].conflict, outcomes[a].est, a) <
+                   std::tie(outcomes[b].conflict, outcomes[b].est, b);
+        });
+        if (!passed.empty()) win = passed[pick_rank % passed.size()];
+    } else {
+        win = winner_idx.load(std::memory_order_acquire);
+    }
+    const std::size_t merge_end = pick_best ? trials.size() : (win < trials.size() ? win + 1 : trials.size());
+    for (std::size_t i = 0; i < merge_end; ++i) merge_trial_outcome(eng, outcomes[i]);
+    if (win >= trials.size()) return false;
+    auto accounting = std::move(eng.plan.accounting);
+    eng.plan = std::move(*outcomes[win].plan);
+    eng.plan.accounting = std::move(accounting);
+    eng.side_offers = std::move(outcomes[win].offers);
+    return true;
+}
+
+bool attempt_daughter_recovery(Engine& eng, bool compact,
+                               const FloorplanPlan& start_plan,
+                               const std::map<std::string, SideOffer>& start_offers) {
+    if (!eng.in.project.daughter_mode) return false;
+    const auto [all_trials, batch] = build_daughter_trials(eng, start_plan);
+    const std::size_t stride = eng.in.daughter_stride ? eng.in.daughter_stride : std::size_t{1};
+    const std::size_t phase = eng.in.daughter_seed % stride;
+    if (eng.in.worker_threads > 1 && !eng.in.experiment && !eng.shape_replay_trace && all_trials.size() > 1) {
+        const std::size_t primary_end = stride > 1 ? std::min(all_trials.size(), batch + batch) : batch;
+        std::vector<DaughterTrial> slice;
+        for (std::size_t i = phase; i < primary_end; i += stride) slice.push_back(all_trials[i]);
+        if (!slice.empty() && run_daughter_recovery_parallel(eng, compact, start_plan, start_offers, slice, true))
+            return true;
+        if (primary_end < all_trials.size()) {
+            const std::size_t rest_end = stride > 1
+                ? std::min(all_trials.size(), primary_end + batch + batch) : all_trials.size();
+            std::vector<DaughterTrial> rest;
+            for (std::size_t i = primary_end + phase; i < rest_end; i += stride)
+                rest.push_back(all_trials[i]);
+            if (!rest.empty() && run_daughter_recovery_parallel(eng, compact, start_plan, start_offers, rest, true))
+                return true;
+        }
+        return false;
+    }
+    for (const auto& t : all_trials) {
+        auto accounting = std::move(eng.plan.accounting);
+        eng.plan = start_plan;
+        eng.plan.accounting = std::move(accounting);
+        eng.side_offers = start_offers;
+        eng.compact_order = t.order_mode;
+        const bool ok = eng.attempt_pack_impl(compact, nullptr, t.promote, nullptr, 0, nullptr, true, true,
+                                              t.a0, t.a1, t.a2, t.min_area, t.edge_align,
+                                              nullptr, 0, t.balance_faces);
+        eng.compact_order = 0;
+        if (ok) return true;
     }
     return false;
 }
@@ -163,7 +361,14 @@ bool attempt_compact_portfolio(Engine& eng, bool compact) {
         if (!eng.in.project.daughter_mode) return eng.attempt_pack_impl(compact);
         const auto start = eng.plan;
         const auto offers = eng.side_offers;
-        if (eng.attempt_pack_impl(compact)) return true;
+        if (eng.in.daughter_seed == 0) {
+            eng.compact_order = 4;
+            const bool first_ok = eng.attempt_pack_impl(
+                compact, nullptr, {}, nullptr, 0, nullptr, false, false,
+                std::nullopt, std::nullopt, std::nullopt, true, 0, nullptr, 0, true);
+            eng.compact_order = 0;
+            if (first_ok && pack_detail::daughter_plan_conflict(eng) == 0.0) return true;
+        }
         if (attempt_daughter_recovery(eng, compact, start, offers)) return true;
         auto accounting = std::move(eng.plan.accounting);
         eng.plan = start;
@@ -174,7 +379,9 @@ bool attempt_compact_portfolio(Engine& eng, bool compact) {
     const auto start = eng.plan;
     const auto offers = eng.side_offers;
     const bool constraint_first = eng.in.experiment && eng.in.experiment->compact_constraint_first;
-    for (int order : {3, 0, 1, 2}) {
+    if (!eng.in.project.daughter_mode || eng.in.daughter_seed == 0)
+    for (int order : {4, 3, 0, 1, 2}) {
+        if (order == 4 && !eng.in.project.daughter_mode) continue;
         if (order == 3 && !constraint_first) continue;
         auto accounting = std::move(eng.plan.accounting);
         eng.plan = start;
@@ -183,7 +390,10 @@ bool attempt_compact_portfolio(Engine& eng, bool compact) {
         eng.compact_order = order;
         try {
             bool order_independent_failure = false;
-            if (eng.attempt_pack_impl(compact, &order_independent_failure)) {
+            if (eng.attempt_pack_impl(compact, &order_independent_failure, {}, nullptr, 0, nullptr, false, false,
+                                      std::nullopt, std::nullopt, std::nullopt, eng.in.project.daughter_mode, 0,
+                                      nullptr, 0, eng.in.project.daughter_mode) &&
+                (!eng.in.project.daughter_mode || pack_detail::daughter_plan_conflict(eng) == 0.0)) {
                 eng.compact_order = 0;
                 return true;
             }
@@ -221,6 +431,19 @@ void assign_zone_anchor(const Engine& eng, const FloorplanBlock& b, PackAnchorIn
         a.eb_cy = eb->cy();
         a.edge = pack_detail::edge_char(eb->edge);
         return;
+    }
+    if (eng.in.project.daughter_mode) {
+        for (const auto& [name, face] : eng.in.project.module_face_anchors) {
+            if (name != b.name) continue;
+            const double bw = eng.plan.board_w;
+            const double bh = eng.plan.board_h;
+            const double half = daughter_anchor_half.value;
+            const char f = pack_detail::edge_char(face);
+            if (f == 'W') { a.zone_ax = b.w * half; a.zone_ay = bh * half; return; }
+            if (f == 'E') { a.zone_ax = bw - b.w * half; a.zone_ay = bh * half; return; }
+            if (f == 'N') { a.zone_ax = bw * half; a.zone_ay = b.h * half; return; }
+            if (f == 'S') { a.zone_ax = bw * half; a.zone_ay = bh - b.h * half; return; }
+        }
     }
     const char z = b.zone == "N" || b.zone == "E" || b.zone == "S" || b.zone == "W" ? b.zone.front() : 'E';
     std::tie(a.zone_ax, a.zone_ay) = zone_anchor(z, eng.plan.som_x, eng.plan.som_y, eng.plan.som.w,
@@ -360,7 +583,10 @@ bool Engine::attempt_pack_impl(bool compact, bool* order_independent_failure,
                                std::optional<FloorplanPoint> first_anchor,
                                std::optional<FloorplanPoint> second_anchor,
                                std::optional<FloorplanPoint> third_anchor,
-                               bool daughter_area_first, int daughter_edge_align) {
+                               bool daughter_area_first, int daughter_edge_align,
+                               const std::atomic<std::size_t>* cancel_winner,
+                               std::size_t trial_index,
+                               bool daughter_balance_faces) {
     if (in.experiment)
         for (const auto& [sheet, tag] : in.experiment->offered_shape_tags)
             if (std::none_of(plan.interior_blocks.begin(), plan.interior_blocks.end(),
@@ -373,9 +599,11 @@ bool Engine::attempt_pack_impl(bool compact, bool* order_independent_failure,
     plan.spilled.clear();
     const int policy = plan.punch_free ? 1 : 0;
     pack_detail::PackContext ctx{*this, compact, first_pose_skip, selected_pose, victim_shapes, incoming_shapes,
-                                daughter_area_first, daughter_edge_align, &plan.accounting.quantization_engagements,
-                                plan.board_w, plan.board_h, policy, components[policy], shape_sets[policy],
-                                0, 0, {}, {}, {}, 0.0, std::nullopt, {}, {}, {}, {}, {}, {}, trace_choices, {}, {}};
+                                daughter_area_first, daughter_edge_align, daughter_balance_faces,
+                                &plan.accounting.quantization_engagements,
+                                plan.board_w, plan.board_h, 0.0, 0.0, policy, components[policy], shape_sets[policy],
+                                0, 0, {}, {}, {}, 0.0, std::nullopt, {}, {}, {}, {}, {}, {}, trace_choices, {}, {},
+                                reseat_evict_budget, true, cancel_winner, trial_index};
     if (!pack_detail::pack_edge_blocks(ctx, order_independent_failure)) return false;
     pack_detail::init_pack_occupancy(ctx, promote);
     if (!pack_detail::seat_and_refine_interior(ctx, failed_subject, first_anchor, second_anchor, third_anchor))

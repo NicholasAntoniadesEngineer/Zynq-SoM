@@ -1155,6 +1155,340 @@
       "dielectric": "X5R",
       "temp_max": 85,
       "source": "Samsung CL05A225MQ5NSNC 2.2uF 6.3V X5R 0402"
+    },
+    {
+      "lcsc": "C25771",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC UNI-ROYAL 0402WGF2702TCE 27k 1% 62.5mW 50V 0402"
+    },
+    {
+      "lcsc": "C25765",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC UNI-ROYAL 0402WGF2002TCE 20k 1% 62.5mW 50V 0402"
+    },
+    {
+      "lcsc": "C167220",
+      "kind": "ind",
+      "i_max": 6.0,
+      "tol": "\u00b120%",
+      "temp_max": 125,
+      "source": "LCSC cjiang FXL0630-4R7-M 4.7uH 6A Irms / 9A Isat 33mOhm SMD 7x6.6mm"
+    },
+    {
+      "lcsc": "C167223",
+      "kind": "ind",
+      "i_max": 4.5,
+      "tol": "\u00b120%",
+      "temp_max": 125,
+      "source": "LCSC cjiang FXL0630-100-M 10uH 4.5A Irms / 5.5A Isat 68mOhm SMD 7x6.6mm"
+    },
+    {
+      "lcsc": "C284664",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC Viking ARG02FTC68R0 68R 1% 62.5mW 50V 0402"
+    },
+    {
+      "lcsc": "C25110",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC UNI-ROYAL 0402WGF390JTCE 39R 1% 62.5mW 50V 0402"
+    },
+    {
+      "lcsc": "C25094",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC UNI-ROYAL 0402WGF2400TCE 240R 1% 62.5mW 50V 0402"
+    },
+    {
+      "lcsc": "C25092",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC UNI-ROYAL 0402WGF220JTCE 22R 1% 62.5mW 50V 0402"
+    },
+    {
+      "lcsc": "C25867",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC UNI-ROYAL 0402WGF1501TCE 1.5k 1% 62.5mW 50V 0402"
+    },
+    {
+      "lcsc": "C47339",
+      "kind": "mlcc",
+      "v_max": 10,
+      "tol": "\u00b110%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "LCSC Samsung CL05A474KP5NNNC 470nF 10V X5R 0402"
+    },
+    {
+      "lcsc": "C3228798",
+      "kind": "ic",
+      "vin_max": 3.465,
+      "temp_max": 100,
+      "source": "AMD/Xilinx XCZU2CG-1SFVC784E / XCZU2CG-2SFVC784I Zynq UltraScale+ MPSoC (VCCO_HD max 3.465V, Tj 0..100C / -40..100C)"
+    },
+    {
+      "lcsc": "C1352320",
+      "kind": "ic",
+      "vin_max": 2.625,
+      "temp_max": 95,
+      "source": "Micron MT40A512M16LY-062E:E 8Gb x16 DDR4-3200 FBGA-96 (VDD 1.2V, VPP 2.5V +/-5%, Tc 0..95C)"
+    },
+    {
+      "lcsc": "C113622",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "i_max": 4.0,
+      "temp_max": 125,
+      "source": "MPS MP2147GD-Z 4A 1.2MHz sync buck 2.8-5.5V QFN-12(2x3)"
+    },
+    {
+      "lcsc": "C2073319",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "i_max": 3.0,
+      "temp_max": 125,
+      "source": "TI TPS62826DMQR 3A 2.2MHz sync buck 2.4-5.5V VSON-6(1.5x1.5)"
+    },
+    {
+      "lcsc": "C34771",
+      "kind": "ic",
+      "vin_max": 3.6,
+      "i_max": 3.0,
+      "temp_max": 125,
+      "source": "TI TPS51200DRCR DDR4 VTT sink/source regulator 2.375-3.5V VSON-10-EP"
+    },
+    {
+      "lcsc": "C19653",
+      "kind": "ic",
+      "vin_max": 6.5,
+      "temp_max": 125,
+      "source": "TI TPS3808G01DBVR adjustable reset supervisor 1.7-6.5V SOT-23-6"
+    },
+    {
+      "lcsc": "C963430",
+      "kind": "ic",
+      "vin_max": 6.0,
+      "i_max": 0.3,
+      "temp_max": 125,
+      "source": "TI TPS7A2018PDBVR 300mA 1.8V ultra-low-noise LDO Vin<=6V SOT-23-5"
+    },
+    {
+      "lcsc": "C2862740",
+      "kind": "ic",
+      "vin_max": 6.0,
+      "i_max": 0.3,
+      "temp_max": 125,
+      "source": "TI TPS7A2033PDBVR 300mA 3.3V ultra-low-noise LDO Vin<=6V SOT-23-5"
+    },
+    {
+      "lcsc": "C2864597",
+      "kind": "ic",
+      "vin_max": 6.0,
+      "i_max": 0.3,
+      "temp_max": 125,
+      "source": "TI TPS7A2012PDBVR 300mA 1.2V ultra-low-noise LDO Vin<=6V SOT-23-5"
+    },
+    {
+      "lcsc": "C2872563",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "i_max": 1.0,
+      "temp_max": 125,
+      "source": "TI TLV75725PDBVR 1A 2.5V LDO Vin<=5.5V SOT-23-5"
+    },
+    {
+      "lcsc": "C2841886",
+      "kind": "ic",
+      "vin_max": 6.0,
+      "i_max": 0.5,
+      "temp_max": 125,
+      "source": "TI TPS74501PDRVR 500mA adjustable 0.55-5.5V LDO Vin<=6V WSON-6(2x2)"
+    },
+    {
+      "lcsc": "C131941",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "i_max": 2.0,
+      "temp_max": 105,
+      "source": "TI TPS22918DBVR 2A 5.5V load switch 53mOhm SOT-23-6"
+    },
+    {
+      "lcsc": "C2940048",
+      "kind": "ic",
+      "vin_max": 1.95,
+      "temp_max": 85,
+      "source": "Winbond W25Q256JWEIQ 256Mbit 1.8V QSPI NOR Flash (1.7-1.95V) WSON-8-EP(6x8)"
+    },
+    {
+      "lcsc": "C499918",
+      "kind": "ic",
+      "vin_max": 3.6,
+      "temp_max": 85,
+      "source": "Samsung KLM8G1GETF-B041 8GB eMMC 5.1 (VCC 2.7-3.6V, VCCQ 1.7-1.95V/2.7-3.6V) FBGA-153"
+    },
+    {
+      "lcsc": "C255999",
+      "kind": "other",
+      "vin_max": 3.63,
+      "temp_max": 85,
+      "source": "Epson X1G0041710120 (SG-210STF 33.3333MHz) 1.62-3.63V CMOS oscillator SMD2520-4P"
+    },
+    {
+      "lcsc": "C469901",
+      "kind": "ic",
+      "vin_max": 3.465,
+      "temp_max": 85,
+      "source": "TI CDCI6214RGER 4-output clock generator 1.71-3.465V VQFN-24-EP(4x4)"
+    },
+    {
+      "lcsc": "C529356",
+      "kind": "ic",
+      "vin_max": 3.6,
+      "temp_max": 85,
+      "source": "ST STM32G431CBU6 170MHz Cortex-M4F MCU 1.71-3.6V UFQFPN-48(7x7)"
+    },
+    {
+      "lcsc": "C717681",
+      "kind": "ic",
+      "vin_max": 3.6,
+      "temp_max": 85,
+      "source": "Realtek RTL8211FI-CG industrial GbE RGMII PHY 3.3V/1.8V QFN-40-EP(5x5)"
+    },
+    {
+      "lcsc": "C132156",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "temp_max": 85,
+      "source": "Microchip USB3320C-EZK-TR USB 2.0 ULPI PHY VBAT<=5.5V VDDIO 1.8-3.3V QFN-32-EP(5x5)"
+    },
+    {
+      "lcsc": "C5368700",
+      "kind": "ic",
+      "vin_max": 3.6,
+      "temp_max": 85,
+      "source": "Bosch BMI323 6-axis IMU VDD/VDDIO 1.71-3.6V LGA-14"
+    },
+    {
+      "lcsc": "C4364118",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "temp_max": 125,
+      "source": "TI TXU0304PWR 4-bit 3:1 fixed-dir level translator 1.08-5.5V TSSOP-14"
+    },
+    {
+      "lcsc": "C2959768",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "temp_max": 125,
+      "source": "TI TXU0304RUTR 4-bit 3:1 fixed-dir level translator 1.08-5.5V UQFN-12(1.7x2)"
+    },
+    {
+      "lcsc": "C5186957",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "temp_max": 125,
+      "source": "TI TXU0202DCUR 2-bit 1:1 fixed-dir level translator 1.08-5.5V VSSOP-8"
+    },
+    {
+      "lcsc": "C2938871",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "temp_max": 125,
+      "source": "TI TXU0104PWR 4-bit unidirectional level translator 1.08-5.5V TSSOP-14"
+    },
+    {
+      "lcsc": "C7843",
+      "kind": "ic",
+      "vin_max": 5.5,
+      "temp_max": 85,
+      "source": "TI SN74LVC1T45DBVR 1-bit dual-supply bus transceiver 1.65-5.5V SOT-23-6"
+    },
+    {
+      "lcsc": "C669080",
+      "kind": "other",
+      "vin_max": 3.63,
+      "temp_max": 85,
+      "source": "YXC OT201625MJBA4SL 25MHz +/-10ppm 1.8-3.3V CMOS oscillator SMD2016-4P"
+    },
+    {
+      "lcsc": "C5210655",
+      "kind": "other",
+      "temp_max": 85,
+      "source": "YXC X201624MOB4SI 24MHz 12pF +/-10ppm crystal SMD2016-4P"
+    },
+    {
+      "lcsc": "C2864845",
+      "kind": "ic",
+      "i_max": 5.5,
+      "temp_max": 125,
+      "vin_max": 23,
+      "source": "TI SLVSEB9 TPS259474LRPWR eFuse 2.7-23V operating (28V abs max), 5.5A max, 28.3 mohm typ, VQFN-HR-10 (RPW)"
+    },
+    {
+      "lcsc": "C66660",
+      "kind": "connector",
+      "v_max": 50,
+      "i_max": 0.5,
+      "temp_max": 85,
+      "source": "BOOMELE 1.0-15P (LCSC C66660) 15-pin 1.0mm pitch bottom-contact SMD FFC connector, 50V 0.5A, -25..+85C"
+    },
+    {
+      "lcsc": "C36976484",
+      "kind": "ic",
+      "i_max": 1,
+      "temp_max": 125,
+      "vin_max": 6,
+      "source": "TI TLV75718PDYDR 1.8V 1A LDO abs-max 6V (5.5V rec), SOT-23-5 DYD thermal pad"
+    },
+    {
+      "lcsc": "C882718",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 3.6,
+      "source": "TI SN74AXC8T245PWR 8-bit dual-supply bus transceiver 0.65-3.6V (4.2V abs max), TSSOP-24"
+    },
+    {
+      "lcsc": "C22765",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "UNI-ROYAL 0603WAF1201T5E 1.2k 1% 100mW 75V 0603"
+    },
+    {
+      "lcsc": "C47546",
+      "kind": "diode",
+      "v_max": 30,
+      "i_max": 0.2,
+      "p_max": 0.25,
+      "temp_max": 125,
+      "source": "Nexperia BAT54S,215 dual series Schottky barrier diode 30V 200mA SOT-23"
     }
   ]
 }

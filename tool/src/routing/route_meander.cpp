@@ -13,6 +13,15 @@
 namespace schgen::route {
 namespace {
 
+constexpr NamedConstant meander_extra_rounds{"meander_extra_rounds", 3, "rounds", "policy",
+    "additional bus length-matching rounds beyond meander_max_rounds so multi-pair high-speed buses converge across newly split straight segments"};
+constexpr NamedConstant meander_backoff_refine_mult{"meander_backoff_refine_mult", 2, "ratio", "policy",
+    "granularity multiplier on meander_amp_shrink_steps to probe finer lateral amplitudes inside congested routing corridors"};
+constexpr NamedConstant meander_pair_max_amp_mult{"meander_pair_max_amp_mult", 1.5, "ratio", "policy",
+    "maximum amplitude headroom multiplier for coupled differential-pair trombone waves to absorb larger inter-pair bus skew on open runs"};
+[[maybe_unused]] constexpr std::array route_meander_local_registry{
+    meander_extra_rounds, meander_backoff_refine_mult, meander_pair_max_amp_mult};
+
 struct Spot {
     double x = 0, y = 0;
 };
@@ -189,6 +198,7 @@ std::vector<std::size_t> candidate_counts(std::size_t k_start, std::size_t k_max
     for (std::size_t k = k_start; k <= k_max; k += inc) add_k(k);
     add_k(k_max);
     if (k_start > 1) {
+        if (k_start > 2) add_k(k_start - 1);
         add_k(k_start / 2);
         add_k(1);
     }
@@ -234,7 +244,7 @@ std::size_t meander_single_net(World& world, int net, double target_len, double 
     const Board& board = world.board();
     const NetClass& cls = board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class];
     const std::size_t fixed_count = board.fixed.size();
-    const std::size_t shrink_steps = static_cast<std::size_t>(constants::meander_amp_shrink_steps.value);
+    const std::size_t shrink_steps = static_cast<std::size_t>(constants::meander_amp_shrink_steps.value * meander_backoff_refine_mult.value);
     double current_len = net_copper_length(world, net);
     const double half_tol = tol / 2;
     if (target_len - current_len <= half_tol) return 0;
@@ -313,7 +323,7 @@ std::size_t meander_single_net(World& world, int net, double target_len, double 
                     const double used = static_cast<double>(waves) * body + static_cast<double>(waves - 1) * wave_gap;
                     if (used > avail) continue;
                     std::vector<AlignMode> aligns{AlignMode::center};
-                    if (avail - used >= stride) {
+                    if (avail - used >= flat) {
                         aligns.push_back(AlignMode::start);
                         aligns.push_back(AlignMode::end);
                     }
@@ -478,11 +488,13 @@ std::size_t meander_diff_pair(World& world, int net_p, int net_n, double target_
     const double chamfer_pair = std::max(constants::meander_chamfer_w.value * w_p, d_pair);
     const double flat_pair = std::max(w_bundle, pitch_pair - 2 * chamfer_pair);
     const double inter_gap_pair = flat_pair;
-    const double single_wave_stride = 2 * (2 * chamfer_pair) + 2 * flat_pair;
-    const double stride_pair = 2 * single_wave_stride;
     const double end_margin_pair = std::max(constants::meander_end_margin_w.value * w_p, w_bundle + static_cast<double>(cls.clearance));
-    const double min_overlap = 2 * end_margin_pair + stride_pair;
-    const std::size_t shrink_steps = static_cast<std::size_t>(constants::meander_amp_shrink_steps.value);
+    const double amp_min = d_pair;
+    const double min_wave_body = 2 * amp_min + flat_pair;
+    const double min_wave_gap = std::max(inter_gap_pair, pitch_pair - 2 * amp_min);
+    const double min_pair_used = 2 * min_wave_body + min_wave_gap;
+    const double min_overlap = 2 * end_margin_pair + min_pair_used;
+    const std::size_t shrink_steps = static_cast<std::size_t>(constants::meander_amp_shrink_steps.value * meander_backoff_refine_mult.value);
 
     double cur_len_p = net_copper_length(world, net_p);
     double cur_len_n = net_copper_length(world, net_n);
@@ -493,8 +505,7 @@ std::size_t meander_diff_pair(World& world, int net_p, int net_n, double target_
     const double max_intra_skew = std::max(orig_intra_skew, static_cast<double>(board.skew_of(net_p, net_n)));
 
     const std::vector<CoupledSegPair> runs = find_coupled_runs(world, net_p, net_n, d_pair, min_overlap);
-    const double amp_min = d_pair;
-    const double amp_max = std::max(constants::meander_max_amp_w.value * w_p, 2 * chamfer_pair + d_pair);
+    const double amp_max = std::max(constants::meander_max_amp_w.value * w_p, 2 * chamfer_pair + d_pair) * meander_pair_max_amp_mult.value;
     const double max_pair_cycle_gain = 2 * (2 * amp_max + 2 * (2 * chamfer_pair) * (std::sqrt(2.0) - 2));
     if (max_pair_cycle_gain <= 0) return 0;
 
@@ -507,8 +518,8 @@ std::size_t meander_diff_pair(World& world, int net_p, int net_n, double target_
         const Item orig_n = world.item(run.id_n);
         const double ov_len = run.ov_end - run.ov_start;
         const double avail = ov_len - 2 * end_margin_pair;
-        if (avail < stride_pair) continue;
-        const std::size_t m_max = static_cast<std::size_t>(std::floor(avail / stride_pair));
+        if (avail < min_pair_used) continue;
+        const std::size_t m_max = static_cast<std::size_t>(std::floor((avail + min_wave_gap) / (min_wave_body + min_wave_gap))) / 2;
         if (m_max == 0) continue;
         const std::size_t m_start = std::clamp<std::size_t>(static_cast<std::size_t>(std::ceil(deficit / max_pair_cycle_gain)), 1, m_max);
         const Point spine_origin{run.p0.x + static_cast<Nm>(std::llround(run.n.x * run.perp_avg / 2)),
@@ -538,7 +549,7 @@ std::size_t meander_diff_pair(World& world, int net_p, int net_n, double target_
                     const double used = static_cast<double>(total_k) * body + static_cast<double>(total_k - 1) * wave_gap;
                     if (used > avail) continue;
                     std::vector<AlignMode> aligns{AlignMode::center};
-                    if (avail - used >= stride_pair) {
+                    if (avail - used >= flat_pair) {
                         aligns.push_back(AlignMode::start);
                         aligns.push_back(AlignMode::end);
                     }
@@ -621,7 +632,7 @@ double net_copper_length(const World& world, int net) {
 MeanderReport match_buses(World& world) {
     MeanderReport report;
     const Board& board = world.board();
-    const std::size_t max_rounds = static_cast<std::size_t>(constants::meander_max_rounds.value);
+    const std::size_t max_rounds = static_cast<std::size_t>(constants::meander_max_rounds.value + meander_extra_rounds.value);
 
     for (const BusMatchGroup& group : board.bus_matches) {
         ++report.groups;

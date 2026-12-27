@@ -12,11 +12,14 @@
 #include <array>
 #include <cerrno>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <fstream>
 #include <memory>
 #include <regex>
 #include <set>
+#include <string_view>
 #include <unistd.h>
 
 namespace schgen {
@@ -37,6 +40,34 @@ void dimensions(int w,int h) {
     if (w<=0||h<=0||w>32768||h>32768||static_cast<std::uint64_t>(w)*static_cast<std::uint64_t>(h)>100000000)
         throw RenderError("render dimensions exceed safe pixel limit");
 }
+void verify_png_signature(const fs::path& path) {
+    const std::string_view expected("\x89PNG\r\n\x1a\n");
+    std::error_code ec;
+    const auto size = fs::file_size(path, ec);
+    if (ec || size <= expected.size()) throw RenderError("invalid rendered PNG: empty or truncated");
+    std::ifstream in(path, std::ios::binary);
+    std::string header(expected.size(), '\0');
+    if (!in || !in.read(header.data(), static_cast<std::streamsize>(header.size())) || header != expected) {
+        throw RenderError("invalid rendered PNG: bad PNG signature");
+    }
+}
+struct StagedPngFile {
+    fs::path path;
+    bool committed = false;
+    explicit StagedPngFile(const fs::path& target) {
+        if (!target.parent_path().empty()) fs::create_directories(target.parent_path());
+        std::string pattern = target.string() + ".tmp.XXXXXX";
+        const int fd = ::mkstemp(pattern.data());
+        if (fd < 0) throw RenderError("cannot create PNG staging file: " + std::string(std::strerror(errno)));
+        ::close(fd);
+        path = pattern;
+    }
+    StagedPngFile(const StagedPngFile&) = delete;
+    StagedPngFile& operator=(const StagedPngFile&) = delete;
+    ~StagedPngFile() {
+        if (!committed && !path.empty()) ::unlink(path.c_str());
+    }
+};
 std::pair<int,int> validate_png(const fs::path& path,int width,int height,bool exact=true) {
     png_image im{}; im.version=PNG_IMAGE_VERSION;
     if (!png_image_begin_read_from_file(&im,path.c_str())) { const std::string error=im.message; png_image_free(&im); throw RenderError("invalid rendered PNG: "+error); }
@@ -348,9 +379,13 @@ std::pair<double,double> PageRaster::mm_to_px(double x,double y) const {
 }
 PageRaster render_pdf_to_png(const fs::path& pdf,const fs::path& png,int dpi) {
     const auto raster = rasterize_pdf_page(pdf, dpi);
-    Temp temp; const auto output=temp.path/"page.png";
-    if (!raster.image.save(output.string(),"png",dpi)) throw RenderError("Poppler PNG encoding failed");
-    validate_png(output,raster.width,raster.height); write(png,read(output));
+    StagedPngFile staged(png);
+    if (!raster.image.save(staged.path.string(),"png",dpi)) throw RenderError("Poppler PNG encoding failed");
+    verify_png_signature(staged.path);
+    if (::rename(staged.path.c_str(), png.c_str()) != 0) {
+        throw RenderError("cannot publish rendered PNG: " + std::string(std::strerror(errno)));
+    }
+    staged.committed = true;
     return {png,raster.width,raster.height,raster.w_pt/72*25.4,raster.h_pt/72*25.4,static_cast<double>(dpi)};
 }
 PageRaster render_sheet_to_png(const fs::path& schematic,const fs::path& png,int dpi,const NativeRenderOptions& o) {

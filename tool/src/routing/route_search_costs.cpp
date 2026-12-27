@@ -53,6 +53,7 @@ std::uint8_t Search::evaluate_open_probe(const Cell& cell, std::vector<std::size
     const Item probe = own({ItemKind::track, net_, cell.layer, cell.layer, disc(at, half_at(cell) + sag_), 0, {}, 0});
     if (!within(probe.shape, board_.outline, board_.rules.edge_clearance)) return 0;
     if (setup_.soft_from == 0) {
+        if (!setup_.need_blockers) return world_.first_conflict_ignoring(probe, partner_) || shunned(probe) ? 0 : val_free;
         std::size_t blocker = 0;
         if (!world_.first_conflict_ignoring(probe, partner_, &blocker)) return shunned(probe) ? 0 : val_free;
         blockers_.insert(blocker);
@@ -60,7 +61,8 @@ std::uint8_t Search::evaluate_open_probe(const Cell& cell, std::vector<std::size
     }
     world_.conflicts_into(probe, scratch, partner_);
     if (scratch.empty()) return shunned(probe) ? 0 : val_free;
-    for (const std::size_t id : scratch) blockers_.insert(id);
+    if (setup_.need_blockers)
+        for (const std::size_t id : scratch) blockers_.insert(id);
     if (soft(scratch) && !shunned(probe)) {
         if (soft_out != nullptr) *soft_out = scratch;
         return static_cast<std::uint8_t>(val_free | val_soft);
@@ -182,7 +184,7 @@ bool Search::pair_drills(const Cell& hub, int heading, int side) {
 bool Search::soft(const std::vector<std::size_t>& found) const {
     return setup_.soft_from != 0 &&
            std::all_of(found.begin(), found.end(), [&](std::size_t id) {
-               return id >= setup_.soft_from && !std::binary_search(setup_.firm.begin(), setup_.firm.end(), id);
+               return id >= setup_.soft_from && !is_firm(id);
            });
 }
 

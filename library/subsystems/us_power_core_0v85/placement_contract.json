@@ -1,0 +1,151 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_power_core_0v85",
+  "sheet": "us_power_core_0v85",
+  "citations": [
+    "MPS MP2147GD-Z Datasheet Rev 1.01 (4A 1.2MHz COT buck)"
+  ],
+  "roles": {
+    "U1": "core_buck_ic",
+    "C1": "cin_bulk",
+    "C3": "cin_hf",
+    "L1": "core_sw_inductor",
+    "C4": "cout_bulk",
+    "C7": "cout_hf",
+    "R1": "fb_top",
+    "R2": "fb_bot",
+    "R3": "ramp_r",
+    "C8": "ramp_c",
+    "R4": "en_pd",
+    "R5": "mode_pu",
+    "R6": "pg_pu",
+    "R7": "pg_pd"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "8",
+        "12",
+        "13"
+      ],
+      "members": [
+        "C3"
+      ],
+      "max_mm": 2.5,
+      "same_side": true,
+      "basis": "MP2147GD-Z Sec PCB Layout: 100nF HF input cap tight to VIN(8,13)/PGND(12) hot loop|judgment:2.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "C1"
+      ],
+      "max_mm": 8.0,
+      "same_side": true,
+      "basis": "MP2147GD-Z bulk input caps close to VIN(8,13)|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "1",
+        "9"
+      ],
+      "members": [
+        "L1"
+      ],
+      "max_mm": 3.5,
+      "same_side": true,
+      "basis": "MP2147GD-Z VLS252010HBX 0.47uH shielded inductor (1.20mm, B.Cu eligible) tight to SW(1,9)|judgment:3.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "L1",
+      "anchor_pins": [
+        "2"
+      ],
+      "members": [
+        "C4",
+        "C7"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "MP2147GD-Z +0V85_CORE output caps adjacent to L1 output pad 2|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "3"
+      ],
+      "members": [
+        "R1",
+        "R2"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "min_from": [
+        {
+          "part": "L1",
+          "min_mm": 1.5
+        }
+      ],
+      "basis": "MP2147GD-Z FB divider close to FB pin 3 and separated from L1 switching field|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "4"
+      ],
+      "members": [
+        "R3",
+        "C8"
+      ],
+      "max_mm": 4.5,
+      "same_side": true,
+      "basis": "MP2147GD-Z COT RAMP network close to RAMP pin 4|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "5",
+        "6",
+        "7"
+      ],
+      "members": [
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "max_mm": 6.5,
+      "basis": "MP2147GD-Z EN/MODE/PG control resistors near pins 5/6/7|judgment:6.5"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ],
+  "external": {
+    "flow": [
+      "us_power_core_0v85",
+      "us_pl_core_pwr"
+    ],
+    "far": [
+      {
+        "what": "us_eth_phy",
+        "min_mm": 5.0,
+        "basis": "judgment:5.0 \u2014 4A core buck switching node separated from Gigabit Ethernet PHY"
+      },
+      {
+        "what": "us_usb_phy",
+        "min_mm": 5.0,
+        "basis": "judgment:5.0 \u2014 4A core buck switching node separated from USB 2.0 HS PHY"
+      }
+    ]
+  }
+}

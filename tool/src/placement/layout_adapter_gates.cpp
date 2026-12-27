@@ -9,14 +9,18 @@ struct Translator {
     std::string sheet;
     const std::map<std::string, std::string>& references;
     const std::map<std::string, std::size_t>& parts;
+    const std::map<std::string, std::size_t>& all_parts;
     std::string source;
 
     std::size_t part(const std::string& name) const {
         const auto reference = references.find(name);
-        const auto found = reference == references.end() ? parts.end() : parts.find(reference->second);
-        if (found == parts.end())
+        if (reference == references.end())
             throw LayoutError("layout: contract " + source + " names an unplaced part " + name);
-        return found->second;
+        const auto local = parts.find(reference->second);
+        if (local != parts.end()) return local->second;
+        const auto global = all_parts.find(reference->second);
+        if (global != all_parts.end()) return global->second;
+        throw LayoutError("layout: contract " + source + " names an unplaced part " + name);
     }
     std::vector<std::size_t> names(std::size_t index, const std::vector<std::string>& pins) const {
         const auto& known = problem.footprints[problem.parts[index].footprint].top.names;
@@ -214,8 +218,11 @@ void mark_connector_facts(const PcbModel& model, const Placement& placement, Pro
 void translate_gates(const PcbModel& model, const PcbPlacementGatePolicy& gates, Problem& problem) {
     using namespace placement_gates;
     std::map<std::string, std::map<std::string, std::size_t>> parts;
-    for (std::size_t index = 0; index < problem.parts.size(); ++index)
+    std::map<std::string, std::size_t> all_parts;
+    for (std::size_t index = 0; index < problem.parts.size(); ++index) {
         parts[problem.parts[index].group][problem.parts[index].reference] = index;
+        all_parts.emplace(problem.parts[index].reference, index);
+    }
     static const std::map<std::string, std::string> no_references;
     for (const auto& sheet : gates.wired_sheets) {
         const auto contract = gates.contracts.find(sheet);
@@ -224,7 +231,7 @@ void translate_gates(const PcbModel& model, const PcbPlacementGatePolicy& gates,
         std::size_t position = 0;
         for (const auto& entry : array(opt(contract->second, "structures"))) {
             const Translator to{problem, sheet, references == gates.ref_maps.end() ? no_references : references->second,
-                                parts[sheet], sheet + "/" + str(entry, "type") + "#" + std::to_string(position++)};
+                                parts[sheet], all_parts, sheet + "/" + str(entry, "type") + "#" + std::to_string(position++)};
             translate_structure(to, contract->second, entry);
         }
     }

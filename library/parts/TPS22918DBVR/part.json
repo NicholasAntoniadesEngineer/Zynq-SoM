@@ -1,0 +1,51 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TPS22918DBVR",
+  "safe_name": "TPS22918DBVR",
+  "lcsc": "C131941",
+  "description": "TPS22918DBVR (SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C131941.pdf",
+  "product_url": "https://lcsc.com/product-detail/PMIC-Power-Distribution-Switches_TI_TPS22918DBVR_TPS22918DBVR_C131941.html",
+  "lib_id": "TPS22918DBVR:TPS22918DBVR",
+  "footprint": "TPS22918DBVR:TPS22918DBVR",
+  "models_3d": [
+    "TPS22918DBVR.wrl",
+    "TPS22918DBVR.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "VIN",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "ON",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "CT",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "QOD",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "VOUT",
+      "etype": "passive"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+SI constraints: 6 diff pairs, 3 length-match groups emitted — every declared pair covered.

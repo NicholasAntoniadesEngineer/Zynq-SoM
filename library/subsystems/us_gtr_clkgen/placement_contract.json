@@ -1,0 +1,44 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_gtr_clkgen",
+  "sheet": "us_gtr_clkgen",
+  "citations": [
+    "TI SNAS734 (CDCI6214RGER 4-output clock generator)"
+  ],
+  "roles": {
+    "U1": "gtr_clkgen",
+    "Y1": "gtr_xtal_25m",
+    "C1": "xtal_cl1",
+    "C2": "xtal_cl2",
+    "C3": "u1_vdd_hf",
+    "C7": "u1_vdd_bulk"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "Y1",
+        "C1",
+        "C2"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "SNAS734 25 MHz crystal and 16pF load caps adjacent to CDCI6214 XIN/XOUT|judgment:6.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "C3",
+        "C7"
+      ],
+      "max_mm": 6.0,
+      "same_side": true,
+      "basis": "SNAS734 CDCI6214 VDD bypass caps close to power pins|judgment:6.0"
+    }
+  ],
+  "stage_order": [
+    "U1"
+  ]
+}

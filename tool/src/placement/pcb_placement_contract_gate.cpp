@@ -10,12 +10,16 @@ PcbPlacementGatePolicy pcb_placement_gate_policy(const PcbPlacementInput &in) {
                           in.floorplan.project.wired_sheets.end());
     const std::map<std::string, int> bands(in.floorplan.sheet_index.begin(),
                                            in.floorplan.sheet_index.end());
+    const std::map<std::string, std::int64_t> bands64(in.floorplan.sheet_index.begin(),
+                                                      in.floorplan.sheet_index.end());
+    const BoardPhysicalPackages packages = board_physical_packages(in.floorplan.sheets, bands64);
     for (std::size_t k = 0; k < in.floorplan.sheets.size(); ++k) {
         const auto &sheet = in.floorplan.sheets[k];
         p.project_zones.insert(sheet.name);
         int band = bands.count(sheet.name) ? bands.at(sheet.name) : static_cast<int>(k + 1);
         for (const auto &part : sheet.parts) {
-            p.ref_maps[sheet.name][part.ref] = board_renamed_ref(part.ref, band, sheet.name);
+            p.ref_maps[sheet.name][part.ref] =
+                packages.ref_of(sheet.name, part.ref, board_renamed_ref(part.ref, band, sheet.name));
             auto &src = p.source_parts[sheet.name][part.ref];
             src.footprint = part.footprint;
             auto fp = in.floorplan.footprint_of.find(part.footprint);
@@ -156,6 +160,8 @@ check_pcb_placement_contract(const PcbCheckInput &input, const std::string &shee
     res.have_contract = true;
     std::map<std::string, std::size_t> indices;
     const auto &m = input.model();
+    for (std::size_t i = 0; i < m.insts.size(); ++i)
+        indices.emplace(m.insts[i].ref, i);
     for (std::size_t i = 0; i < m.insts.size(); ++i)
         if (m.insts[i].sheet == sheet)
             indices[m.insts[i].ref] = i;

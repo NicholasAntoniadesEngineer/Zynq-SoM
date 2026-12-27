@@ -49,24 +49,24 @@
     },
     {
       "id": "CD-02",
-      "title": "TLV75725 DYD EP thermal-pad RthJA (92.5 C/W)",
+      "title": "TLV75718 DYD EP thermal-pad RthJA (92.5 C/W)",
       "assumes": "DYD thermal pad soldered to GND copper + JESD51-5 pad-adjacent thermal vias into the buried plane (the DS DYD RthJA ~92.5 C/W is DEFINED on that stackup; without it the gate falls back to the DBV bare 231 C/W)",
-      "risk": "at the no-copper fallback 231 C/W the VADJ LDO (fmc:U1, 320 mW) lands Tj ~124 C over its 115 C guard — the PWR-3 package swap's entire benefit rides on this copper",
+      "risk": "at the no-copper fallback 231 C/W the VADJ LDO (fmc:U1, 525 mW at 1.8V) lands Tj ~171 C over its 115 C guard — the DYD thermal pad copper credit is required",
       "checks": [
         {
           "kind": "part",
           "scopes": ["carrier"],
           "sheet": "fmc",
           "refs": ["U1"],
-          "value_prefix": "TLV75725",
+          "value_prefix": "TLV75718",
           "pins": [
             {"pin": "6", "net": "GND"}
           ]
         },
-        {"kind": "thermal_fact", "scopes": ["carrier"], "sheet": "fmc", "refs": ["U1"], "rth_ja": 231.0, "rth_ja_pour": 92.5, "pour_evidence": "TLV75725_DYD"},
-        {"kind": "thermal_credit", "part": "TLV75725PDYDR", "need": {"min_vias": 2, "radius_mm": 3.0, "pour_layers": ["F.Cu"]}}
+        {"kind": "thermal_fact", "scopes": ["carrier"], "sheet": "fmc", "refs": ["U1"], "rth_ja": 231.0, "rth_ja_pour": 92.5, "pour_evidence": "TLV75718_DYD"},
+        {"kind": "thermal_credit", "part": "TLV75718PDYDR", "need": {"min_vias": 2, "radius_mm": 3.0, "pour_layers": ["F.Cu"]}}
       ],
-      "measure": {"kind": "thermal_via_field", "part": "TLV75725PDYDR", "emits": "In1.Cu GND plane: {plane}; {rows}", "row": "{ref}: {count} GND vias<={radius}mm", "pour": ", {layer} pour {state}"}
+      "measure": {"kind": "thermal_via_field", "part": "TLV75718PDYDR", "emits": "In1.Cu GND plane: {plane}; {rows}", "row": "{ref}: {count} GND vias<={radius}mm", "pour": ", {layer} pour {state}"}
     },
     {
       "id": "CD-03",
@@ -74,9 +74,6 @@
       "assumes": "HTSSOP-20 PowerPAD EP soldered to copper with thermal vias into a buried plane (TI SLVSE94 RthJA ~33.6 C/W is the JEDEC 2s2p figure — it presumes internal planes)",
       "risk": "low today (Pd ~54 mW -> huge margin even at several times the 2s2p figure), but the basis string was still plane-predicated while no plane existed",
       "checks": [
-        {"kind": "part", "scopes": ["library", "carrier", "devkit_mini", "motor_carrier"], "sheet": "pd_input", "refs": ["U1"], "value_prefix": "TPS26631"},
-        {"kind": "thermal_fact", "scopes": ["library", "carrier", "devkit_mini", "motor_carrier"], "sheet": "pd_input", "refs": ["U1"], "rth_ja": 33.6, "rth_ja_pour": null, "pour_evidence": ""},
-        {"kind": "part_fact", "scopes": ["library", "carrier", "devkit_mini", "motor_carrier"], "sheet": "pd_input", "refs": ["U1"], "section": "ep_vias"},
         {"kind": "part", "scopes": ["motor_carrier"], "sheet": "vbat_supply", "refs": ["U1"], "value_prefix": "TPS26631"},
         {"kind": "thermal_fact", "scopes": ["motor_carrier"], "sheet": "vbat_supply", "refs": ["U1"], "rth_ja": 33.6, "rth_ja_pour": null, "pour_evidence": ""},
         {"kind": "part_fact", "scopes": ["motor_carrier"], "sheet": "vbat_supply", "refs": ["U1"], "section": "ep_vias"}

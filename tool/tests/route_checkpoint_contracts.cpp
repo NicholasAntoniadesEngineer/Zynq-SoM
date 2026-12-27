@@ -12,6 +12,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -344,6 +345,39 @@ void test_corrupt_and_mismatched_checkpoints(const TempDir& tmp) {
     }, "route_all with mismatched board checkpoint");
 }
 
+void test_prepare_readonly_and_parallel_guard_queries() {
+    const Board board = make_test_board();
+    World world(board);
+    world.prepare_readonly();
+    const Item probe = via(board, 3, {10000000, 8000000});
+    const Item probe2 = via(board, 4, {12000000, 8000000});
+    const bool ref_admit = world.pours_admit(probe);
+    const bool ref_group = world.pours_admit_group({probe, probe2});
+    const bool ref_quiet = world.guard_quiet(probe);
+    const bool ref_hold = world.pour_holds(0);
+    const bool ref_hold_added = world.pours_hold_added({probe});
+    const bool ref_main = world.lands_on_main_plane(1, via(board, 0, {10000000, 8000000}));
+    std::array<bool, 4> ok{true, true, true, true};
+    std::vector<std::thread> threads;
+    for (std::size_t t = 0; t < ok.size(); ++t) {
+        threads.emplace_back([&, t] {
+            for (int iter = 0; iter < 32; ++iter) {
+                if (world.pours_admit(probe) != ref_admit ||
+                    world.pours_admit_group({probe, probe2}) != ref_group ||
+                    world.guard_quiet(probe) != ref_quiet ||
+                    world.pour_holds(0) != ref_hold ||
+                    world.pours_hold_added({probe}) != ref_hold_added ||
+                    world.lands_on_main_plane(1, via(board, 0, {10000000, 8000000})) != ref_main) {
+                    ok[t] = false;
+                    return;
+                }
+            }
+        });
+    }
+    for (std::thread& th : threads) th.join();
+    for (const bool passed : ok) require(passed, "parallel readonly world/guard query mismatch");
+}
+
 }
 
 int main() {
@@ -352,6 +386,7 @@ int main() {
     test_monolithic_vs_staged(tmp);
     test_cleanup_only();
     test_corrupt_and_mismatched_checkpoints(tmp);
+    test_prepare_readonly_and_parallel_guard_queries();
     std::cout << "route_checkpoint_contracts: ALL PASSED\n";
     return 0;
 }

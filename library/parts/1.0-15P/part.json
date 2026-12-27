@@ -1,0 +1,106 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "1.0-15P",
+  "safe_name": "1.0-15P",
+  "lcsc": "C66660",
+  "description": "1.0-15P\u4e0b\u63a5 (FPC-SMD_C66660)",
+  "manufacturer": "BOOMELE(\u535a\u7a46\u7cbe\u5bc6)",
+  "package": "FPC-SMD_C66660",
+  "jlc_class": "Extended Part",
+  "prefix": "FPC",
+  "datasheet": "https://www.lcsc.com/datasheet/C66660.pdf",
+  "product_url": "",
+  "lib_id": "1.0-15P:1.0-15P",
+  "footprint": "1.0-15P:1.0-15P",
+  "models_3d": [
+    "1.0-15P.wrl",
+    "1.0-15P.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "1",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "2",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "3",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "4",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "5",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "6",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "7",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "8",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "9",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "10",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "11",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "12",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "13",
+      "etype": "passive"
+    },
+    {
+      "num": "14",
+      "name": "14",
+      "etype": "passive"
+    },
+    {
+      "num": "15",
+      "name": "15",
+      "etype": "passive"
+    },
+    {
+      "num": "16",
+      "name": "16",
+      "etype": "passive"
+    },
+    {
+      "num": "17",
+      "name": "17",
+      "etype": "passive"
+    }
+  ]
+}

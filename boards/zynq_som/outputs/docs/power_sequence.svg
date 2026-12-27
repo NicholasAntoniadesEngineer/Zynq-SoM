@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1656" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
+<rect width="720" height="1656" fill="white"/>
+<text x="40" y="30" font-size="15" font-weight="bold">zynq_som power-up sequence (PASS)</text>
+<text x="40" y="52" font-size="11" fill="#6b7280">derived from the power-tree netlist. Arrows = rail dependency (parent -&gt; child).</text>
+<text x="40" y="76" font-size="12" font-weight="bold" fill="#92400e">always-on rails (sources, module supply, rails with no enable)</text>
+<text x="40" y="1458" font-size="12" font-weight="bold" fill="#1e3a8a">enabled rails, ordered by depth from the sources</text>
+<text x="410" y="1444" font-size="12" font-weight="bold" fill="#065f46">switched rails (load switches)</text>
+<path d="M290,490 C350,490 350,1512 410,1512" fill="none" stroke="#059669" stroke-width="1.2" stroke-opacity="0.6"/>
+<path d="M290,490 C350,490 350,1572 410,1572" fill="none" stroke="#059669" stroke-width="1.2" stroke-opacity="0.6"/>
+<rect x="40" y="84" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="101" font-weight="bold" font-size="12">+0V6_VTT  (0.6 V)</text>
+<text x="50" y="118" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="156" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="173" font-weight="bold" font-size="12">+0V85_CORE  (0.85 V)</text>
+<text x="50" y="190" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="228" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="245" font-weight="bold" font-size="12">+0V85_GTR  (0.85 V)</text>
+<text x="50" y="262" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="300" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="317" font-weight="bold" font-size="12">+1V2_DDR  (1.2 V)</text>
+<text x="50" y="334" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="372" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="389" font-weight="bold" font-size="12">+1V2_PLL  (1.2 V)</text>
+<text x="50" y="406" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="444" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="461" font-weight="bold" font-size="12">+1V8  (1.8 V)</text>
+<text x="50" y="478" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="516" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="533" font-weight="bold" font-size="12">+1V8_EXT_SENSE  (1.8 V)</text>
+<text x="50" y="550" fill="#374151" font-size="10">load 0.000 A / lim 0.01 A</text>
+<rect x="40" y="588" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="605" font-weight="bold" font-size="12">+1V8_GTR  (1.8 V)</text>
+<text x="50" y="622" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="660" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="677" font-weight="bold" font-size="12">+1V8_VCCO34  (1.8 V)</text>
+<text x="50" y="694" fill="#374151" font-size="10">load 0.000 A / lim 0.01 A</text>
+<rect x="40" y="732" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="749" font-weight="bold" font-size="12">+1V8_VCCO35  (1.8 V)</text>
+<text x="50" y="766" fill="#374151" font-size="10">load 0.000 A / lim 0.01 A</text>
+<rect x="40" y="804" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="821" font-weight="bold" font-size="12">+2V5_VPP  (2.5 V)</text>
+<text x="50" y="838" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="876" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="893" font-weight="bold" font-size="12">+3V3_EXT_SENSE  (3.3 V)</text>
+<text x="50" y="910" fill="#374151" font-size="10">load 0.000 A / lim 0.01 A</text>
+<rect x="40" y="948" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="965" font-weight="bold" font-size="12">+3V3_SC  (3.3 V)</text>
+<text x="50" y="982" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="1020" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="1037" font-weight="bold" font-size="12">+3V3_SC_EXT  (3.3 V)</text>
+<text x="50" y="1054" fill="#374151" font-size="10">load 0.000 A / lim 0.30 A</text>
+<rect x="40" y="1092" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="1109" font-weight="bold" font-size="12">+3V3_SOM  (3.3 V)</text>
+<text x="50" y="1126" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
+<rect x="40" y="1164" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="1181" font-weight="bold" font-size="12">+3V3_VCCO13  (3.3 V)</text>
+<text x="50" y="1198" fill="#374151" font-size="10">load 0.000 A / lim 0.25 A</text>
+<rect x="40" y="1236" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="1253" font-weight="bold" font-size="12">+3V3_VCCO33  (3.3 V)</text>
+<text x="50" y="1270" fill="#374151" font-size="10">load 0.000 A / lim 0.25 A</text>
+<rect x="40" y="1308" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="1325" font-weight="bold" font-size="12">+5V_IN  (4.65 V)</text>
+<text x="50" y="1342" fill="#374151" font-size="10">load 0.000 A / lim 3.00 A</text>
+<rect x="40" y="1380" width="250" height="46" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="1.5"/>
+<text x="50" y="1397" font-weight="bold" font-size="12">+USB_VBUS  (5 V)</text>
+<text x="50" y="1414" fill="#374151" font-size="10">load 0.000 A / lim 0.50 A</text>
+<rect x="410" y="1466" width="250" height="46" rx="8" fill="#ecfdf5" stroke="#065f46" stroke-width="1.5"/>
+<text x="420" y="1483" font-weight="bold" font-size="12">+1V8_HP64  (1.8 V)</text>
+<text x="420" y="1500" fill="#374151" font-size="10">load 0.050 A / lim 2.00 A</text>
+<rect x="410" y="1526" width="250" height="46" rx="8" fill="#ecfdf5" stroke="#065f46" stroke-width="1.5"/>
+<text x="420" y="1543" font-weight="bold" font-size="12">+1V8_HP65  (1.8 V)</text>
+<text x="420" y="1560" fill="#374151" font-size="10">load 0.050 A / lim 2.00 A</text>
+</svg>

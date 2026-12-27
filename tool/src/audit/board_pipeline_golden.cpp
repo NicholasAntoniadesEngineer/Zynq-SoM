@@ -1,13 +1,23 @@
 #include "board_pipeline_internal.hpp"
 #include "gallery_diagram_internal.hpp"
 #include "bringup_unicode.hpp"
+#include "schgen/named_constant.hpp"
 #include <png.h>
+#include <array>
+#include <atomic>
 #include <cmath>
+#include <exception>
+#include <future>
 #include <numeric>
 #include <climits>
+#include <thread>
 
 namespace schgen {
 namespace {
+constexpr NamedConstant golden_hash_workers{
+    "golden_hash_workers", 8, "threads", "policy",
+    "maximum worker threads computing parallel perceptual average hashes for golden PNG comparison"};
+[[maybe_unused]] constexpr std::array board_pipeline_golden_registry{golden_hash_workers};
 // Independent separable implementation of the legacy bicubic filter (-0.5),
 // with Pillow-compatible 22-bit coefficient/byte-pass rounding. Algorithm
 // reference: https://github.com/python-pillow/Pillow/blob/main/src/libImaging/Resample.c
@@ -26,6 +36,44 @@ std::vector<Tap> taps(int size){
 }
 unsigned char byte(std::int64_t sum){return static_cast<unsigned char>(std::clamp<std::int64_t>(sum/4194304,0,255));}
 bool duplicate(const std::string& name){auto cp=document_detail::codepoints(name);if(!cp.empty()&&cp.back()=='\n')cp.pop_back();std::size_t k=cp.size();while(k&&bringup_detail::decimal_digit(cp[k-1])>=0)--k;return k<cp.size()&&k&&cp[k-1]==' ';}
+std::vector<std::pair<std::string,std::filesystem::path>> collect_golden_candidates(const std::filesystem::path& renders){
+    using namespace board_pipeline_detail;
+    std::vector<std::pair<std::string,fs::path>> candidates;
+    if(!fs::is_directory(renders))return candidates;
+    for(const auto& entry:fs::directory_iterator(renders)){
+        const auto name=entry.path().filename().string(),stem=entry.path().stem().string();
+        if(!entry.is_regular_file()||name.size()<4||name.substr(name.size()-4)!=".png"||stem.rfind("ratsnest",0)==0||duplicate(stem))continue;
+        candidates.emplace_back(stem,entry.path());
+    }
+    std::sort(candidates.begin(),candidates.end(),[](const auto& a,const auto& b){return a.first<b.first;});
+    return candidates;
+}
+std::map<std::string,std::string> hash_golden_candidates(const std::vector<std::pair<std::string,std::filesystem::path>>& candidates){
+    std::map<std::string,std::string> hashes;
+    if(candidates.empty())return hashes;
+    std::vector<std::string> computed(candidates.size());
+    std::vector<std::exception_ptr> errors(candidates.size());
+    std::atomic<std::size_t> next{0};
+    const std::size_t hw=std::max<std::size_t>(1,std::thread::hardware_concurrency());
+    const std::size_t cap=static_cast<std::size_t>(golden_hash_workers.value);
+    const std::size_t worker_count=std::min(candidates.size(),std::min(hw,cap));
+    std::vector<std::future<void>> workers;
+    workers.reserve(worker_count);
+    for(std::size_t w=0;w<worker_count;++w){
+        workers.push_back(std::async(std::launch::async,[&]{
+            for(;;){
+                const std::size_t idx=next.fetch_add(1);
+                if(idx>=candidates.size())return;
+                try{computed[idx]=board_png_average_hash(candidates[idx].second);}
+                catch(...){errors[idx]=std::current_exception();}
+            }
+        }));
+    }
+    for(auto& worker:workers)worker.get();
+    for(const auto& error:errors)if(error)std::rethrow_exception(error);
+    for(std::size_t i=0;i<candidates.size();++i)hashes.emplace(candidates[i].first,std::move(computed[i]));
+    return hashes;
+}
 }
 std::string board_png_average_hash(const std::filesystem::path& path){
     png_image image{};image.version=PNG_IMAGE_VERSION;
@@ -48,10 +96,7 @@ std::string board_png_average_hash(const std::filesystem::path& path){
 }
 BoardGoldenResult check_board_golden(const std::filesystem::path& renders,bool bless,const std::filesystem::path& source){
     using namespace board_pipeline_detail;BoardGoldenResult out;
-    if(fs::is_directory(renders))for(const auto& entry:fs::directory_iterator(renders)){
-        const auto name=entry.path().filename().string(),stem=entry.path().stem().string();
-        if(!entry.is_regular_file()||name.size()<4||name.substr(name.size()-4)!=".png"||stem.rfind("ratsnest",0)==0||duplicate(stem))continue;
-        out.current.emplace(stem,board_png_average_hash(entry.path()));}
+    out.current=hash_golden_candidates(collect_golden_candidates(renders));
     const auto path=renders/"golden.json";
     const auto baseline_path=source.empty()?path:source;out.have_baseline=fs::exists(baseline_path);
     if(bless&&out.current.empty())throw ProjectError("cannot bless golden baseline without current renders");

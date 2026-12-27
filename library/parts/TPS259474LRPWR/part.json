@@ -1,0 +1,71 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TPS259474LRPWR",
+  "safe_name": "TPS259474LRPWR",
+  "lcsc": "C2864845",
+  "description": "TPS259474LRPWR (VQFN-10_L2.0-W2.0-P0.45-TL)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "VQFN-10_L2.0-W2.0-P0.45-TL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2864845.pdf",
+  "product_url": "",
+  "lib_id": "TPS259474LRPWR:TPS259474LRPWR",
+  "footprint": "TPS259474LRPWR:TPS259474LRPWR",
+  "models_3d": [
+    "TPS259474LRPWR.wrl",
+    "TPS259474LRPWR.step"
+  ],
+  "pins": [
+    {
+      "num": "6",
+      "name": "OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "OVLO/OVCSEL",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "PG/AUXOFF",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "PGTH/FLT#",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "DVDT",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "EN/UVLO",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "ITIMER",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "IN",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "ILM",
+      "etype": "passive"
+    }
+  ]
+}

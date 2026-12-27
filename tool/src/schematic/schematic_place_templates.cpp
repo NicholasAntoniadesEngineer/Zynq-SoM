@@ -70,9 +70,9 @@ std::string refmap_repr(const RefMap& map) {
 VisualBox box(const Box4& b, const std::string& kind, const std::string& owner) {
     return {b.x0, b.y0, b.x1, b.y1, kind, owner};
 }
-PinPositions positions(const SymbolDef& symbol, double ay) {
+PinPositions positions(const SymbolDef& symbol, double ay, int unit = 1) {
     PinPositions result;
-    for (const auto& p : symbol.pins) result[p.number] = pin_page_position(p, 0, ay, 0);
+    for (const auto& p : symbol_unit_pins(symbol, unit)) result[p.number] = pin_page_position(p, 0, ay, 0);
     return result;
 }
 void erase_chain(Engine& e, const ChainPtr& chain) {
@@ -82,7 +82,8 @@ void erase_chain(Engine& e, const ChainPtr& chain) {
 }
 
 std::optional<std::string> stage_in_rail(Engine& e, const std::string& ref) {
-    for (const auto& p : e.lib.get(e.part(ref).lib_id).pins) {
+    const auto& pt = e.part(ref);
+    for (const auto& p : symbol_unit_pins(e.lib.get(pt.lib_id), pt.unit)) {
         if (p.etype != "power_in" || p.rotation != 0) continue;
         const auto* n = e.net_of(ref, p.number);
         if (n && n->net_class == "power") return n->name;
@@ -102,7 +103,8 @@ bool is_fb_pin(const Engine& e, const SymbolPin& p, const std::string& net, cons
     return false;
 }
 std::optional<std::string> stage_fb_net(Engine& e, const std::string& ref, const Stage& stage) {
-    for (const auto& p : e.lib.get(e.part(ref).lib_id).pins) {
+    const auto& pt = e.part(ref);
+    for (const auto& p : symbol_unit_pins(e.lib.get(pt.lib_id), pt.unit)) {
         const auto* n = e.net_of(ref, p.number);
         if (n && n->net_class == "signal" && (e.pull.contains(n->name) || e.hang.contains(n->name)) &&
             is_fb_pin(e, p, n->name, stage.out)) return n->name;
@@ -114,14 +116,23 @@ bool stage_has_left_input(Engine& e, const std::string& ref) {
     return stage_in_rail(e, ref).has_value();
 }
 std::string stage_in_rail_box(Engine& e, const std::string& ref) {
-    const auto& symbol = e.lib.get(e.part(ref).lib_id);
+    const auto& pt = e.part(ref);
+    const auto& symbol = e.lib.get(pt.lib_id);
     const auto stage = e._detect_buck_topology(ref, symbol);
-    for (const auto& p : symbol.pins) {
+    for (const auto& p : symbol_unit_pins(symbol, pt.unit)) {
         const auto* n = e.net_of(ref, p.number);
         if (n && n->net_class == "power" && n->name.rfind("GND", 0) != 0 && (!stage || n->name != stage->out))
             return n->name;
     }
     throw SchematicPlaceError(ref + ": box buck stage with no input rail");
+}
+double rail_row_headroom(Engine& e, const std::string& name) {
+    const auto& sym = e.lib.get(e._power_lib(name));
+    const auto sym_body = body_box_page(sym, 0.0, 0.0, 0, "body", "?");
+    const auto vp = value_anchor(sym, 0.0, 0.0, 0);
+    const auto sym_val = centered_box(name, vp.first, vp.second);
+    const double above = std::max(0.0, -std::min(sym_body.y0, sym_val.y0));
+    return 3 * U + 2 * U + above + 2 * U;
 }
 
 }  // namespace
@@ -132,11 +143,18 @@ void Engine::_decoupling_cluster(double ax, double ay, const VisualBox& body) {
     for (const auto& [_, caps] : cluster) count += caps.size();
     if (!count) return;
     const double span = static_cast<double>(count - 1) * sp.cap_pitch;
+    double max_headroom = 0.0;
+    if (sp.refine) {
+        for (const auto& [name, _] : cluster) {
+            max_headroom = std::max(max_headroom, rail_row_headroom(*this, name));
+        }
+    }
     double farm_left, row_step, cy, max_right;
     if (count > 5) {
         const auto extent = _extent();
         std::tie(col_x, farm_left, row_step, cy) = farm_cluster_origin(extent.x0, extent.y1, U,
             static_cast<int>(_n_box_bucks), counts);
+        if (sp.refine) cy = std::max(cy, gceil(extent.y1 + max_headroom));
         max_right = farm_row_right_bound(extent.x0, extent.x1, A3_CENTER.first,
             A3_TITLEBLOCK_LEFT, TITLEBLOCK_MARGIN, sp.cap_pitch);
     } else {
@@ -149,7 +167,13 @@ void Engine::_decoupling_cluster(double ax, double ay, const VisualBox& body) {
     std::optional<double> previous_width;
     for (const auto& [name, caps] : cluster) {
         const auto width = text_wh(name).first;
-        if (previous_width) col_x = next_rail_col(col_x, sp.cap_pitch, *previous_width, width, U, 1.27, counts);
+        if (previous_width) {
+            col_x = next_rail_col(col_x, sp.cap_pitch, *previous_width, width, U, 1.27, counts);
+            if (sp.refine && col_x > max_right) {
+                col_x = farm_left;
+                cy = std::max(gceil(cy + row_step), gceil(_extent().y1 + max_headroom));
+            }
+        }
         previous_width = width;
         std::vector<std::pair<double, std::vector<double>>> runs;
         std::vector<double> current;
@@ -158,11 +182,7 @@ void Engine::_decoupling_cluster(double ax, double ay, const VisualBox& body) {
             if (wrap.wrapped) {
                 runs.emplace_back(cy, std::move(current)); current.clear();
                 col_x = wrap.col_x;
-                // The next bus is at cy - 3.81. Clear the preceding row's
-                // actual ground artwork/value extent by a grid unit, rather
-                // than using capacitor-body pitch alone. The supply symbol
-                // between columns still undergoes ordinary visual validation.
-                cy = std::max(wrap.cy, gceil(_extent().y1 + 3.81 + U));
+                cy = std::max(wrap.cy, gceil(_extent().y1 + (sp.refine ? max_headroom : 3.81 + U)));
             }
             _cluster_cap(ref, col_x, cy);
             current.push_back(col_x); col_x += sp.cap_pitch;
@@ -184,7 +204,8 @@ void Engine::_decoupling_cluster(double ax, double ay, const VisualBox& body) {
 }
 
 void Engine::_cluster_cap(const std::string& ref, double x, double cy) {
-    for (const auto& number : lib.pin_numbers(part(ref).lib_id)) {
+    const auto& p = part(ref);
+    for (const auto& number : unit_pin_numbers(lib.get(p.lib_id), p.unit)) {
         const auto* n = net_of(ref, number);
         if (!n || n->net_class != "power") continue;
         const auto [far_pt, far] = _vertical_2pin(ref, x, cy - 3.81, n->name, true);
@@ -199,7 +220,7 @@ void Engine::_flags_row() {
     // pin last-wins behavior without rescanning every part for each rail.
     std::map<PinKey, std::string> etypes;
     for (const auto& p : c.parts)
-        for (const auto& pin : lib.get(p.lib_id).pins) etypes[{p.ref, pin.number}] = pin.etype;
+        for (const auto& pin : symbol_unit_pins(lib.get(p.lib_id), p.unit)) etypes[{p.ref, pin.number}] = pin.etype;
     std::vector<const CircuitNetIr*> rails;
     for (const auto& n : c.nets) {
         if (!rail(n)) continue;
@@ -249,10 +270,11 @@ void Engine::_power_at(const std::string& name, double x, double y, int rotation
 SchematicPlacement Engine::_connector_template(const std::string& ref) {
     const auto& original = part(ref);
     const auto& symbol = lib.get(original.lib_id);
-    const auto body = body_box_page(symbol, 0, 0, 0, "body", ref);
+    const auto body = body_box_page(symbol, 0, 0, 0, "body", ref, original.unit);
     SchematicPlacedPart placed;
     placed.ref = ref; placed.lib_id = original.lib_id; placed.value = original.value;
     placed.footprint = original.footprint;
+    placed.unit = original.unit;
     placed.ref_pos = SchematicTextPosition{0, body.y0 - 1.27, 0};
     placed.val_pos = SchematicTextPosition{0, 0, 90};
     pl.parts.push_back(placed); pl.boxes.push_back(body);
@@ -260,10 +282,10 @@ SchematicPlacement Engine::_connector_template(const std::string& ref) {
     pl.boxes.push_back(box(centered_box(original.value, 0, 0, true), "value", ref));
     const auto texts = pin_text_boxes(symbol, placed);
     pl.boxes.insert(pl.boxes.end(), texts.begin(), texts.end()); _done.insert(ref);
-    using Tap = std::pair<double, double>; // y, x (stable top-to-bottom order)
+    using Tap = std::pair<double, double>;
     for (const auto [rotation, sign] : {std::pair{0, -1}, std::pair{180, 1}}) {
         std::vector<PinAt> rows;
-        for (const auto& pin : symbol.pins) if (pin.rotation == rotation)
+        for (const auto& pin : symbol_unit_pins(symbol, original.unit)) if (pin.rotation == rotation)
             rows.push_back({&pin, pin_page_position(pin, 0, 0, 0)});
         std::stable_sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) { return a.point.second < b.point.second; });
         std::vector<std::tuple<double, double, std::string>> ports;
@@ -357,8 +379,9 @@ SchematicPlacement Engine::_connector_template(const std::string& ref) {
 StageMap Engine::_detect_stages() {
     StageMap stages;
     for (const auto& ref : multi) {
-        const auto& symbol = lib.get(part(ref).lib_id);
-        for (const auto& p : symbol.pins) {
+        const auto& pt = part(ref);
+        const auto& symbol = lib.get(pt.lib_id);
+        for (const auto& p : symbol_unit_pins(symbol, pt.unit)) {
             if (!driver(p.etype)) continue;
             const auto* n = net_of(ref, p.number);
             if (!n) continue;
@@ -378,7 +401,7 @@ StageMap Engine::_detect_stages() {
 }
 
 std::optional<Stage> Engine::_detect_buck_topology(const std::string& ref, const SymbolDef& symbol) {
-    for (const auto& p : symbol.pins) {
+    for (const auto& p : symbol_unit_pins(symbol, part(ref).unit)) {
         const auto* n = net_of(ref, p.number);
         if (!n || n->net_class != "signal") continue;
         for (const auto& [r, out] : get(pull, n->name))
@@ -416,7 +439,7 @@ bool Engine::_needs_flag(const std::string& name) {
     // Only symbols connected to this rail matter; preserve source pin order so
     // duplicate pin numbers still select the final electrical type.
     for (const auto& p : c.parts) if (refs.count(p.ref))
-        for (const auto& pin : lib.get(p.lib_id).pins) etypes[{p.ref, pin.number}] = pin.etype;
+        for (const auto& pin : symbol_unit_pins(lib.get(p.lib_id), p.unit)) etypes[{p.ref, pin.number}] = pin.etype;
     bool power_in = false;
     for (const auto& p : n.pins) {
         const auto it = etypes.find({p.ref, p.pin});
@@ -441,12 +464,19 @@ void box_right_pin_islet(Engine& e, const std::string& name, Point pt) {
     throw SchematicPlaceError("box-buck right pin " + name + ": no clear islet escape");
 }
 
-void box_left_pin_islet(Engine& e, const std::string& name, Point pt, const VisualBox& body) {
+void box_left_pin_islet(Engine& e, const std::string& name, Point pt, const VisualBox& body, bool is_port = false) {
+    const auto lbl_box = [&](double lx, double ly, int rot) {
+        return is_port ? glabel_box(name, lx, ly, rot) : llabel_box(name, lx, ly, rot);
+    };
+    const auto emit_lbl = [&](double lx, double ly, int rot) {
+        if (is_port) e.label(name, lx, ly, rot, "bidirectional");
+        else { e.llabel(name, lx, ly, rot); e._bridge(name); }
+    };
     double x = r3(pt.first - e.sp.port_run);
     for (int k = 0; k < 6; ++k) {
-        if (e._spot_free(llabel_box(name, x, pt.second, 180)) &&
+        if (e._spot_free(lbl_box(x, pt.second, 180)) &&
             e._corridor_free(pt.second, pt.first - 0.01, x, {name})) {
-            e.pl.plan(name, {pt, {x, pt.second}}); e.llabel(name, x, pt.second, 180); e._bridge(name); return;
+            e.pl.plan(name, {pt, {x, pt.second}}); emit_lbl(x, pt.second, 180); return;
         }
         x = e.gfloor(x - 2 * U);
     }
@@ -454,12 +484,12 @@ void box_left_pin_islet(Engine& e, const std::string& name, Point pt, const Visu
     const auto try_label = [&](double xv, double y, bool jog) {
         const Point label{r3(xv + e.sp.port_run), y};
         const auto [low, high] = std::minmax(pt.second, y);
-        if (!e._spot_free(llabel_box(name, label.first, label.second, 0)) ||
+        if (!e._spot_free(lbl_box(label.first, label.second, 0)) ||
             !e._spot_free({xv - 0.15, low + 0.2, xv + 0.15, high - 0.2}, 0) ||
             !e._corridor_free(y, xv - 0.01, label.first, {name})) return false;
         if (jog) e.pl.plan(name, {pt, {xv, pt.second}, {xv, y}, label});
         else e.pl.plan(name, {pt, {xv, y}, label});
-        e.llabel(name, label.first, label.second, 0); e._bridge(name); return true;
+        emit_lbl(label.first, label.second, 0); return true;
     };
     for (const bool down : {true, false}) {
         const auto edge = down ? body.y1 : body.y0;
@@ -543,7 +573,8 @@ SchematicPlacement Engine::_regulator_template(StageMap stages) {
     for (const auto& [ref, stage] : stages) produced[stage.out] = ref;
     for (const auto& ref : multi) {
         if (!stages.contains(ref)) continue;
-        for (const auto& p : lib.get(part(ref).lib_id).pins) {
+        const auto& pt = part(ref);
+        for (const auto& p : symbol_unit_pins(lib.get(pt.lib_id), pt.unit)) {
             const auto* n = net_of(ref, p.number);
             if (n && n->net_class == "power" && n->name.rfind("GND", 0) != 0 && n->name != stages.at(ref).out &&
                 !consumed.contains(n->name)) consumed[n->name] = ref;
@@ -591,16 +622,18 @@ SchematicPlacement Engine::_regulator_template(StageMap stages) {
     }
     Handled handled;
     for (const auto& ref : auxiliary) {
-        const auto& symbol = lib.get(part(ref).lib_id);
+        const auto& pt = part(ref);
+        const auto& symbol = lib.get(pt.lib_id);
+        const auto ubody = symbol_unit_body(symbol, pt.unit);
         double reach = 0;
-        for (const auto& p : symbol.pins) {
+        for (const auto& p : symbol_unit_pins(symbol, pt.unit)) {
             if (p.rotation != 270) continue;
             const auto* n = net_of(ref, p.number);
             if (!n) continue;
             for (const auto& ch : float_chains) if (ch->kind == "pin" && ch->root == n->name)
-                reach = std::max(reach, static_cast<double>(ch->legs.size()) * 7.62 + 10 * U - p.y - symbol.body[3]);
+                reach = std::max(reach, static_cast<double>(ch->legs.size()) * 7.62 + 10 * U - p.y - ubody[3]);
         }
-        const auto body = body_box_page(symbol, 0, 0, get(orient, ref), "body", ref);
+        const auto body = body_box_page(symbol, 0, 0, get(orient, ref), "body", ref, pt.unit);
         const auto extent = _extent();
         const double y = gceil(std::max(ay + reach, extent.y1 + 4 * U - body.y0));
         double pending = (!pull.empty() || !hang.empty()) ? 24 * U : 0;
@@ -618,7 +651,7 @@ SchematicPlacement Engine::_regulator_template(StageMap stages) {
             const auto first_part = std::find_if(pl.parts.begin(), pl.parts.end(), [&](const auto& p) { return p.ref == *first_stage; });
             if (first_part == pl.parts.end()) throw SchematicPlaceError("regulator template: stage was not placed: " + *first_stage);
             const auto body = body_box_page(lib.get(first_part->lib_id), first_part->x, first_part->y,
-                first_part->rotation, "body", *first_stage);
+                first_part->rotation, "body", *first_stage, first_part->unit);
             // Copy coordinates before the cluster appends to pl.parts.
             const double x = first_part->x, y = first_part->y;
             _decoupling_cluster(x, y, body);
@@ -632,9 +665,11 @@ void Engine::_buck_box_stage(const std::string& ref, const Stage& stage, double 
     const auto input = stage_in_rail_box(*this, ref);
     const auto placed = _place_body(ref, 0, ay);
     const auto& symbol = *placed.symbol;
-    const auto pins = positions(symbol, ay);
+    const int unit = part(ref).unit;
+    const auto pins = positions(symbol, ay, unit);
+    const auto& unit_pins = symbol_unit_pins(symbol, unit);
     std::vector<PinAt> top;
-    for (const auto& p : symbol.pins) if (p.rotation == 270) top.push_back({&p, pins.at(p.number)});
+    for (const auto& p : unit_pins) if (p.rotation == 270) top.push_back({&p, pins.at(p.number)});
     std::stable_sort(top.begin(), top.end(), [](const auto& a, const auto& b) { return a.point.first < b.point.first; });
     std::vector<Point> inputs;
     for (const auto& p : top) {
@@ -658,7 +693,7 @@ void Engine::_buck_box_stage(const std::string& ref, const Stage& stage, double 
         auto& target = cluster[input]; target.insert(target.end(), caps.begin(), caps.end());
     }
     OrderedMap<std::vector<Point>> grounds;
-    for (const auto& p : symbol.pins) if (p.rotation == 90) {
+    for (const auto& p : unit_pins) if (p.rotation == 90) {
         const auto* n = net_of(ref, p.number);
         const auto& pt = pins.at(p.number);
         if (!n) pl.no_connects.push_back({pt.first, pt.second});
@@ -671,7 +706,7 @@ void Engine::_buck_box_stage(const std::string& ref, const Stage& stage, double 
     }
     const auto feedback = stage_fb_net(*this, ref, stage);
     _buck_right(ref, stage, ay, pins, symbol, out_caps);
-    for (const auto& p : symbol.pins) if (p.rotation == 180) {
+    for (const auto& p : unit_pins) if (p.rotation == 180) {
         const auto* n = net_of(ref, p.number);
         if (!n || (feedback && n->name == *feedback)) continue;
         const auto pt = pins.at(p.number);
@@ -688,13 +723,13 @@ void Engine::_buck_box_stage(const std::string& ref, const Stage& stage, double 
             box_right_pin_islet(*this, n->name, pt);
     }
     std::vector<PinAt> left;
-    for (const auto& p : symbol.pins) if (p.rotation == 0) left.push_back({&p, pins.at(p.number)});
+    for (const auto& p : unit_pins) if (p.rotation == 0) left.push_back({&p, pins.at(p.number)});
     std::stable_sort(left.begin(), left.end(), [](const auto& a, const auto& b) { return a.point.second > b.point.second; });
     for (const auto& p : left) {
         const auto* n = net_of(ref, p.pin->number);
         if (!n) { pl.no_connects.push_back({p.point.first, p.point.second}); continue; }
         if (feedback && n->name == *feedback) continue;
-        box_left_pin_islet(*this, n->name, p.point, placed.body);
+        box_left_pin_islet(*this, n->name, p.point, placed.body, n->net_class == "port");
     }
     _part_texts(placed.part_index, placed.body);
 }
@@ -705,14 +740,16 @@ void Engine::_stage_row(const std::string& ref, const Stage& stage, double ay, R
     }
     const auto placed = _place_body(ref, 0, ay);
     const auto& symbol = *placed.symbol;
-    const auto pins = positions(symbol, ay);
+    const int unit = part(ref).unit;
+    const auto pins = positions(symbol, ay, unit);
+    const auto& unit_pins = symbol_unit_pins(symbol, unit);
     using NamedPoint = std::pair<Point, std::string>;
     std::optional<NamedPoint> input, ground, uvlo;
     std::optional<std::tuple<Point, std::string, std::string>> enable;
     std::vector<NamedPoint> auxiliary, biased;
     std::vector<Point> grounds;
     const auto input_rail = stage_in_rail(*this, ref);
-    for (const auto& p : symbol.pins) {
+    for (const auto& p : unit_pins) {
         const auto* n = net_of(ref, p.number);
         if (!n) continue;
         const auto pt = pins.at(p.number);
@@ -734,7 +771,7 @@ void Engine::_stage_row(const std::string& ref, const Stage& stage, double ay, R
     }
     const auto [pv, in_rail] = *input;
     std::vector<std::pair<double, Point>> straps;
-    for (const auto& p : symbol.pins) {
+    for (const auto& p : unit_pins) {
         const auto* n = net_of(ref, p.number);
         if (!n || n->name != in_rail || p.rotation != 0 || pins.at(p.number) == pv) continue;
         straps.emplace_back(r3(pv.first - 2 * U * static_cast<double>(straps.size() + 1)), pins.at(p.number));
@@ -798,7 +835,7 @@ void Engine::_stage_row(const std::string& ref, const Stage& stage, double ay, R
             b.y0 - 2 * U <= pt.second && pt.second <= b.y1 + 2 * U) x = std::min(x, gfloor(b.x0 - 2 * U));
         pl.plan(name, {pt, {x, pt.second}}); llabel(name, x, pt.second, 180);
     }
-    for (const auto& p : symbol.pins) if (!net_of(ref, p.number) && p.etype != "no_connect") {
+    for (const auto& p : unit_pins) if (!net_of(ref, p.number) && p.etype != "no_connect") {
         const auto& pt = pins.at(p.number); pl.no_connects.push_back({pt.first, pt.second});
     }
     if (stage.kind == "buck") _buck_right(ref, stage, ay, pins, symbol, out_caps);
@@ -809,10 +846,11 @@ void Engine::_stage_row(const std::string& ref, const Stage& stage, double ay, R
 void Engine::_buck_right(const std::string& ref, const Stage& stage, double ay,
         const PinPositions&, const SymbolDef& symbol, RefMap& out_caps) {
     const auto& sw = stage.sw; const auto& out = stage.out;
+    const auto& unit_pins = symbol_unit_pins(symbol, part(ref).unit);
     std::optional<Point> p_sw, p_boot, p_fb;
     std::optional<std::string> boot_net, fb_net, boot_cap;
     bool fb_left = false;
-    for (const auto& p : symbol.pins) {
+    for (const auto& p : unit_pins) {
         if (p.rotation != 0 && p.rotation != 180) continue;
         const auto* n = net_of(ref, p.number);
         if (!n) continue;
@@ -833,7 +871,7 @@ void Engine::_buck_right(const std::string& ref, const Stage& stage, double ay,
     const double x0 = p_sw->first, y = p_sw->second, xl = r3(x0 + 26.67);
     double slot = gceil(xl + 9 * U);
     std::vector<Point> extra;
-    for (const auto& p : symbol.pins) if (p.rotation == 180 && p_boot) {
+    for (const auto& p : unit_pins) if (p.rotation == 180 && p_boot) {
         const auto* n = net_of(ref, p.number);
         if (n && n->name == *boot_net) {
             const auto pt = pin_page_position(p, 0, ay, 0); if (pt != *p_boot) extra.push_back(pt);
@@ -919,7 +957,7 @@ void Engine::_buck_right(const std::string& ref, const Stage& stage, double ay,
 void Engine::_ldo_right(const std::string& ref, const Stage& stage, double ay,
         const PinPositions&, const SymbolDef& symbol, RefMap& out_caps) {
     std::optional<Point> output;
-    for (const auto& pin : symbol.pins) if (pin.rotation == 180 && pin.etype == "power_out") output = pin_page_position(pin, 0, ay, 0);
+    for (const auto& pin : symbol_unit_pins(symbol, part(ref).unit)) if (pin.rotation == 180 && pin.etype == "power_out") output = pin_page_position(pin, 0, ay, 0);
     if (!output) throw SchematicPlaceError(ref + ": LDO stage without right-facing power output pin");
     const double y = output->second;
     double slot = gceil(output->first + 2 * U + 5.08);

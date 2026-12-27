@@ -1,0 +1,29 @@
+LAW-5 RATSNEST GATE: PASS (board 50 x 42 mm)
+  off-board parts: 0
+  dispersed subsystems: 0 (threshold 9x)
+  cross-subsystem airwire: 10712 mm (advisory reference 3300 mm, OVER; 779 edges; 10712/12240.7 mm = 87.5% of total)
+  per-subsystem clusters (n, bbox mm, dispersion):
+    us_power_por           n=11  bbox_area=     723 disp= 19.4
+    us_gtr_bank505         n=19  bbox_area=     395 disp=  9.0
+    us_zynq_ps_pwr         n=17  bbox_area=     359 disp=  8.9
+    us_pl_core_pwr         n=11  bbox_area=     260 disp=  8.9
+    us_jtag_uart_shifters  n=7   bbox_area=     210 disp=  7.9
+    us_pl_banks_hp         n=12  bbox_area=     251 disp=  5.6
+    us_shifters_i2c_spi    n=11  bbox_area=     143 disp=  4.5
+    us_ddr4_ctrl           n=12  bbox_area=     148 disp=  4.5
+    us_power_buck_1v2      n=12  bbox_area=     169 disp=  4.1
+    us_shifters_ctrl       n=17  bbox_area=     128 disp=  3.3
+    us_gtr_clkgen          n=6   bbox_area=     130 disp=  3.3
+    us_usb_phy             n=16  bbox_area=     210 disp=  3.1
+    us_pl_banks_hd         n=14  bbox_area=      72 disp=  2.2
+    us_power_core_0v85     n=14  bbox_area=     102 disp=  2.1
+    us_power_buck_1v8      n=10  bbox_area=      55 disp=  2.0
+    us_eth_phy             n=21  bbox_area=     153 disp=  1.9
+    us_ddr4_term           n=19  bbox_area=      83 disp=  1.9
+    us_ddr4_hi             n=25  bbox_area=     283 disp=  1.8
+    us_ddr4_lo             n=8   bbox_area=     219 disp=  1.8
+    us_stm32_sc            n=17  bbox_area=     130 disp=  1.4
+    us_qspi_boot           n=5   bbox_area=      91 disp=  1.3
+    us_imu                 n=3   bbox_area=      17 disp=  1.3
+    us_emmc                n=10  bbox_area=     223 disp=  1.2
+    us_zynq_ps_mio         n=1   bbox_area=     557 disp=  1.0

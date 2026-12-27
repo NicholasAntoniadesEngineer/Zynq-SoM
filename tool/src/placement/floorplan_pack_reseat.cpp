@@ -3,6 +3,18 @@
 namespace schgen::floorplan_detail::pack_detail {
 namespace {
 
+constexpr NamedConstant quarter_turn_min_shapes{
+    "quarter_turn_min_shapes", 4, "shapes", "policy",
+    "minimum shape variants on an interior block to trigger post-seating quarter-turn orientation refinement"};
+constexpr NamedConstant quarter_turn_eps{
+    "quarter_turn_eps", 1e-6, "mm", "policy",
+    "minimum conflict or wirelength improvement required to accept a quarter-turn orientation change"};
+constexpr NamedConstant quarter_turn_window_scale{
+    "quarter_turn_window_scale", 2.0, "ratio", "policy",
+    "board-extent multiplier defining the default unconstrained near-domain window"};
+[[maybe_unused]] constexpr std::array floorplan_pack_reseat_local_registry{
+    quarter_turn_min_shapes, quarter_turn_eps, quarter_turn_window_scale};
+
 struct SavedParticipant {
     FloorplanBlock block;
     std::optional<std::vector<Comp>> chosen;
@@ -330,6 +342,95 @@ bool blocks_daughter_stitch(const PackContext& ctx) {
     return false;
 }
 
+std::optional<FloorplanPoint> quarter_turn_pose(
+    PackContext& ctx, FloorplanBlock& b, int k, const Shape& cand,
+    const FloorplanBlock& orig) {
+    const int mask = ctx.engine.reservation_mask(b.name, k, cand.side);
+    const double scale = quarter_turn_window_scale.value;
+    auto win = std::make_tuple(-ctx.bw, scale * ctx.bw, -ctx.bh, scale * ctx.bh);
+    ctx.near_domain(b, k, win);
+    if (cand.w == orig.w && cand.h == orig.h) {
+        if (orig.x < std::get<0>(win) || orig.x > std::get<1>(win) ||
+            orig.y < std::get<2>(win) || orig.y > std::get<3>(win))
+            return std::nullopt;
+        if (!ctx.occ->fits_hashed(orig.x, orig.y, cand.w, cand.h, cand.reach, cand.inset, mask, cand.comps, ctx.counts))
+            return std::nullopt;
+        return FloorplanPoint{orig.x, orig.y};
+    }
+    const auto placed = ctx.place_near_block(
+        b, k, {orig.cx(), orig.cy()}, cand.w, cand.h, cand.reach, cand.inset, mask, cand.comps, nullptr);
+    if (!placed) return std::nullopt;
+    return FloorplanPoint{placed->x, placed->y};
+}
+
+void refine_block_quarter_turns(PackContext& ctx, FloorplanBlock& b, const std::vector<Shape>& variants) {
+    Engine& eng = ctx.engine;
+    const auto saved = save_participant(ctx, b);
+    double best_conf = daughter_plan_conflict(eng);
+    double best_est = eng.estimate();
+    int best_k = saved.block.shape_idx;
+    FloorplanPoint best_xy{saved.block.x, saved.block.y};
+    const double eps = quarter_turn_eps.value;
+    ctx.occ_pull(b);
+    for (std::size_t k = 0; k < variants.size(); ++k) {
+        if (static_cast<int>(k) == saved.block.shape_idx) continue;
+        const Shape& cand = variants[k];
+        if (cand.side != saved.block.side) continue;
+        const auto pos = quarter_turn_pose(ctx, b, static_cast<int>(k), cand, saved.block);
+        if (!pos) continue;
+        b.shape_idx = static_cast<int>(k);
+        b.side = cand.side;
+        b.x = pos->first;
+        b.y = pos->second;
+        b.w = cand.w;
+        b.h = cand.h;
+        b.fanout_reach = cand.reach;
+        b.fanout_inset = cand.inset;
+        ctx.chosen[b.name] = cand.comps;
+        if (blocks_daughter_stitch(ctx)) continue;
+        const double conf = daughter_plan_conflict(eng);
+        const double est = eng.estimate();
+        if (conf < best_conf - eps || (conf <= best_conf + eps && est < best_est - eps)) {
+            best_conf = conf;
+            best_est = est;
+            best_k = static_cast<int>(k);
+            best_xy = *pos;
+        }
+    }
+    if (best_k != saved.block.shape_idx) {
+        const Shape& chosen = variants[static_cast<std::size_t>(best_k)];
+        b.shape_idx = best_k;
+        b.side = chosen.side;
+        b.x = best_xy.first;
+        b.y = best_xy.second;
+        b.w = chosen.w;
+        b.h = chosen.h;
+        b.fanout_reach = chosen.reach;
+        b.fanout_inset = chosen.inset;
+        b.area = block_area(b.w, b.h, ctx.counts);
+        ctx.chosen[b.name] = chosen.comps;
+        ctx.centers[b.name] = {b.cx(), b.cy()};
+        eng.side_offers[b.name] = {b.side, b.side, b.shape_idx, std::nullopt, std::nullopt};
+        ctx.occ_put(b);
+        return;
+    }
+    restore_participant(ctx, b, saved);
+    ctx.occ_put(b);
+}
+
+void refine_quarter_turns(PackContext& ctx) {
+    Engine& eng = ctx.engine;
+    if (!eng.in.project.daughter_mode || eng.in.experiment || eng.shape_replay_trace) return;
+    for (auto* b : ctx.order) {
+        if (eng.owned_shape_choices.count(b->name) || eng.shape_replay_choices.count(b->name)) continue;
+        const auto vit = ctx.shapes.find(b->name);
+        if (vit == ctx.shapes.end() ||
+            static_cast<double>(vit->second.size()) < quarter_turn_min_shapes.value)
+            continue;
+        refine_block_quarter_turns(ctx, *b, vit->second);
+    }
+}
+
 void refine_interior_poses(PackContext& ctx) {
     Engine& eng = ctx.engine;
     std::vector<FloorplanPoint> pre_refine;
@@ -368,7 +469,20 @@ void refine_interior_poses(PackContext& ctx) {
             ctx.order[i]->x = pre_refine[i].first;
             ctx.order[i]->y = pre_refine[i].second;
         }
+    } else {
+        for (std::size_t i = 0; i < ctx.order.size(); ++i) {
+            auto* b = ctx.order[i];
+            const double nx = b->x, ny = b->y;
+            b->x = pre_refine[i].first;
+            b->y = pre_refine[i].second;
+            ctx.occ_pull(*b);
+            b->x = nx;
+            b->y = ny;
+            ctx.occ_put(*b);
+            ctx.centers[b->name] = {b->cx(), b->cy()};
+        }
     }
+    refine_quarter_turns(ctx);
 }
 
 }

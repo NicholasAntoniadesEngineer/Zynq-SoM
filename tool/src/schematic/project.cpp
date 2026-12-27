@@ -180,7 +180,9 @@ const std::vector<DocumentKey>& project_document_keys() {
         {"placement.module_offset", true}, {"placement.module_face_anchors", true}, {"placement.reg_band_prefixes", true},
         {"placement_requirements", true}, {"placement_requirements.applicable", true}, {"placement_requirements.statement", false},
         {"fpga", true}, {"fpga.bank_rails", true}, {"silk_labels", false}, {"silk_labels.headers", false},
-        {"silk_labels.switches", false}, {"escape", false}, {"escape.genuine_pairs", false}};
+        {"silk_labels.switches", false}, {"escape", false}, {"escape.genuine_pairs", false},
+        {"pcb", false}, {"pcb.signal_via_drill_mm", false}, {"pcb.default_track_mm", false},
+        {"pcb.default_clearance_mm", false}, {"pcb.power_clearance_mm", false}};
     return keys;
 }
 
@@ -250,6 +252,19 @@ ProjectConfig load_project_config(const ProjectPaths& paths) {
         out.escape = optional_object(out.raw, "escape");
         if (object_field(out.escape, "netted_contacts")) fail("escape.netted_contacts", "belongs to the module's module.json escape_population");
         reject_unknown_project_keys(out.escape, "escape");
+        const auto pcb = optional_object(out.raw, "pcb");
+        reject_unknown_project_keys(pcb, "pcb");
+        auto positive_opt = [&](const char* key) -> std::optional<double> {
+            const auto* v = object_field(pcb, key);
+            if (!v || v->kind == JsonKind::Null) return std::nullopt;
+            const double val = number(*v, std::string("pcb.") + key);
+            if (!(val > 0.0)) fail(std::string("pcb.") + key, "expected positive number");
+            return val;
+        };
+        out.signal_via_drill_mm = positive_opt("signal_via_drill_mm");
+        out.default_track_mm = positive_opt("default_track_mm");
+        out.default_clearance_mm = positive_opt("default_clearance_mm");
+        out.power_clearance_mm = positive_opt("power_clearance_mm");
         out.module = paths.module;
         return out;
     });

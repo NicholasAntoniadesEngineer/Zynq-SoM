@@ -1,0 +1,471 @@
+(footprint
+	"TPS259474LRPWR"
+	(version 20260206)
+	(generator "schgen_part_gen")
+	(generator_version "1.0")
+	(layer "F.Cu")
+	(descr
+		"VQFN-10_L2.0-W2.0-P0.45-TL — TPS259474LRPWR (VQFN-10_L2.0-W2.0-P0.45-TL) (EasyEDA/LCSC C2864845, faithful conversion)"
+	)
+	(tags "")
+	(attr smd)
+	(property
+		"Reference"
+		"REF**"
+		(at 0 -2.9 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Value"
+		"TPS259474LRPWR"
+		(at 0 2.9 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Datasheet"
+		"https://www.lcsc.com/datasheet/C2864845.pdf"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Description"
+		"TPS259474LRPWR (VQFN-10_L2.0-W2.0-P0.45-TL)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"LCSC"
+		"C2864845"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text
+		user
+		"${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_circle
+		(center -1.0417 -0.8783)
+		(end -0.9416 -0.8783)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(fill none)
+		(layer "Cmts.User")
+	)
+	(fp_line
+		(start -1 1)
+		(end -1 -1)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -1 -1)
+		(end 1 -1)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start 1 -1)
+		(end 1 1)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start 1 1)
+		(end -1 1)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -1.47 -1.45)
+		(end 1.47 -1.45)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 1.47 -1.45)
+		(end 1.47 1.45)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 1.47 1.45)
+		(end -1.47 1.45)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -1.47 1.45)
+		(end -1.47 -1.45)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -1.47 -1.22)
+		(end -1.47 -1.47)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.47 -1.47)
+		(end -1.22 -1.47)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.22 1.47)
+		(end -1.47 1.47)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.47 1.47)
+		(end -1.47 1.22)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.47 1.22)
+		(end 1.47 1.47)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.47 1.47)
+		(end 1.22 1.47)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.22 -1.47)
+		(end 1.47 -1.47)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.47 -1.47)
+		(end 1.47 -1.22)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_circle
+		(center -1.715 -1.2299)
+		(end -1.5804 -1.2299)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(fill none)
+		(layer "F.SilkS")
+	)
+	(pad
+		"1"
+		smd
+		custom
+		(at -0.9149 -0.8999)
+		(size 0.1 0.1)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(options
+			(clearance outline)
+			(anchor rect)
+		)
+		(primitives
+			(gr_poly
+				(pts
+					(xy 0.0499 -0.3001)
+					(xy 0.0499 -0.0001)
+					(xy 0.0499 -0.0001)
+					(xy -0.3001 -0.0001)
+					(xy -0.3001 -0.0001)
+					(xy -0.3001 0.2999)
+					(xy -0.3001 0.2999)
+					(xy 0.0499 0.2999)
+					(xy 0.0499 0.2999)
+					(xy 0.2998 0.2999)
+					(xy 0.2998 0.2999)
+					(xy 0.2999 0.2999)
+					(xy 0.2999 0.2999)
+					(xy 0.2999 -0.0001)
+					(xy 0.2999 -0.0001)
+					(xy 0.2998 -0.0001)
+					(xy 0.2998 -0.0001)
+					(xy 0.2998 -0.3001)
+					(xy 0.2998 -0.3001)
+					(xy 0.0499 -0.3001)
+				)
+				(width 0)
+				(fill yes)
+			)
+		)
+	)
+	(pad
+		"4"
+		smd
+		custom
+		(at -0.9053 0.8999)
+		(size 0.1 0.1)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(options
+			(clearance outline)
+			(anchor rect)
+		)
+		(primitives
+			(gr_poly
+				(pts
+					(xy 0.0499 0.3001)
+					(xy 0.0499 0.0001)
+					(xy 0.0499 0.0001)
+					(xy -0.3 0.0001)
+					(xy -0.3 0.0001)
+					(xy -0.3 -0.2999)
+					(xy -0.3 -0.2999)
+					(xy 0.0499 -0.2999)
+					(xy 0.0499 -0.2999)
+					(xy 0.2999 -0.2999)
+					(xy 0.2999 -0.2999)
+					(xy 0.3 -0.2999)
+					(xy 0.3 -0.2999)
+					(xy 0.3 0.0001)
+					(xy 0.3 0.0001)
+					(xy 0.2999 0.0001)
+					(xy 0.2999 0.0001)
+					(xy 0.2999 0.3001)
+					(xy 0.2999 0.3001)
+					(xy 0.0499 0.3001)
+				)
+				(width 0)
+				(fill yes)
+			)
+		)
+	)
+	(pad
+		"7"
+		smd
+		custom
+		(at 0.9149 0.8999)
+		(size 0.1 0.1)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(options
+			(clearance outline)
+			(anchor rect)
+		)
+		(primitives
+			(gr_poly
+				(pts
+					(xy -0.0499 0.3001)
+					(xy -0.0499 0.0001)
+					(xy -0.0499 0.0001)
+					(xy 0.3001 0.0001)
+					(xy 0.3001 0.0001)
+					(xy 0.3001 -0.2999)
+					(xy 0.3001 -0.2999)
+					(xy -0.0499 -0.2999)
+					(xy -0.0499 -0.2999)
+					(xy -0.2999 -0.2999)
+					(xy -0.2999 -0.2999)
+					(xy -0.2999 -0.2999)
+					(xy -0.2999 -0.2999)
+					(xy -0.2999 0.0001)
+					(xy -0.2999 0.0001)
+					(xy -0.2999 0.0001)
+					(xy -0.2999 0.0001)
+					(xy -0.2999 0.3001)
+					(xy -0.2999 0.3001)
+					(xy -0.0499 0.3001)
+				)
+				(width 0)
+				(fill yes)
+			)
+		)
+	)
+	(pad
+		"10"
+		smd
+		custom
+		(at 0.9149 -0.8999)
+		(size 0.1 0.1)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(options
+			(clearance outline)
+			(anchor rect)
+		)
+		(primitives
+			(gr_poly
+				(pts
+					(xy -0.0499 -0.3001)
+					(xy -0.0499 -0.0001)
+					(xy -0.0499 -0.0001)
+					(xy 0.3001 -0.0001)
+					(xy 0.3001 -0.0001)
+					(xy 0.3001 0.2999)
+					(xy 0.3001 0.2999)
+					(xy -0.0499 0.2999)
+					(xy -0.0499 0.2999)
+					(xy -0.2999 0.2999)
+					(xy -0.2999 0.2999)
+					(xy -0.2999 0.2999)
+					(xy -0.2999 0.2999)
+					(xy -0.2999 -0.0001)
+					(xy -0.2999 -0.0001)
+					(xy -0.2999 -0.0001)
+					(xy -0.2999 -0.0001)
+					(xy -0.2999 -0.3001)
+					(xy -0.2999 -0.3001)
+					(xy -0.0499 -0.3001)
+				)
+				(width 0)
+				(fill yes)
+			)
+		)
+	)
+	(pad
+		"5"
+		smd
+		rect
+		(at -0.2349 0)
+		(size 0.299999 2.399995)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"6"
+		smd
+		rect
+		(at 0.2649 0)
+		(size 0.299999 2.399995)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"2"
+		smd
+		rect
+		(at -0.905 -0.225 270)
+		(size 0.250012 0.599999)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"3"
+		smd
+		rect
+		(at -0.9053 0.225 270)
+		(size 0.250012 0.599999)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"9"
+		smd
+		rect
+		(at 0.905 -0.225 270)
+		(size 0.250012 0.599999)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"8"
+		smd
+		rect
+		(at 0.905 0.225 270)
+		(size 0.250012 0.599999)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(model
+		"${KIPRJMOD}/../parts/TPS259474LRPWR/TPS259474LRPWR.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

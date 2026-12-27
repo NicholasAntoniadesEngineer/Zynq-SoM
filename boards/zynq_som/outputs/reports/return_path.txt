@@ -1,0 +1,13 @@
+REPORT-ONLY: fixed SoM interface; remediation judged by return_stitch.
+RETURN-PATH GATE (HS pairs): PASS (K=2 contact steps)
+  HS pairs crossing DF40s : 69
+  HS-pair contacts        : 138
+  failing contacts        : 0
+  worst nearest-GND dist  : 2 (budget K=2)
+  nearest-GND distance distribution (dist: count):
+     1 steps : 110
+     2 steps : 28
+  per-connector (pairs, pair-contacts, failing):
+    J1: 8 pairs, 16 pair-contacts, 0 failing
+    J2: 28 pairs, 56 pair-contacts, 0 failing
+    J3: 33 pairs, 66 pair-contacts, 0 failing

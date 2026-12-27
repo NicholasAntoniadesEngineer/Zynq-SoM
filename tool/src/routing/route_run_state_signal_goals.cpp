@@ -356,7 +356,7 @@ std::vector<std::size_t> collect_signal_anchors(const SignalCtx& ctx, const std:
 std::vector<std::size_t> SignalGoalsCache::goals_for(double req_amps) {
     if (req_amps <= 0.0) return ctx.tree;
     const auto cache_key = std::make_tuple(
-        ctx.world.changes(), ctx.tree.size(),
+        ctx.world.state_epoch(), ctx.tree.size(),
         static_cast<std::int64_t>(std::llround(req_amps * constants::amps_cache_scale.value)));
     const auto cache_it = cache.find(cache_key);
     if (cache_it != cache.end()) return cache_it->second;

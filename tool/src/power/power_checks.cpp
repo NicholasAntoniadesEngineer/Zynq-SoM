@@ -113,7 +113,7 @@ void detect(const std::vector<ProjectCircuit>& sheets,const PowerPolicy& policy,
                 if(vout.empty()){res.errors.push_back(who+"no SW->inductor->rail hop found");continue;}
             }
             auto limit=spec->limit_a;auto note=spec->note;
-            if(spec->kind=="load_switch"||spec->kind=="efuse") {
+            if((spec->kind=="load_switch"||spec->kind=="efuse")&&!spec->limit_a) {
                 if(!spec->iset_pin)throw ModelCheckError(who+"regulator policy has no ISET pin");
                 auto iset=idx.alias_net(*p,*spec->iset_pin);std::optional<double> rset;
                 if(iset)for(const auto& pin:iset->pins)if(auto rp=idx.part(pin.ref);rp&&ends(rp->lib_id,":R"))rset=parse_si_value(rp->value);

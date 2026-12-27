@@ -163,6 +163,7 @@ struct SearchSetup {
     Nm min_track = 0;
     bool allow_single_bulk_via = false;
     bool need_blockers = true;
+    bool ignore_fixed_blockers = false;
     bool collect_pour_blockers_on_soft = false;
     std::size_t margin_rounds = 0;
 };
@@ -180,6 +181,7 @@ struct SearchResult {
     std::vector<Item> pour_probes;
     std::size_t opened = 0;
     bool exhausted = false;
+    bool spot_capped_exhausted = false;
     bool spurned = false;
     std::string note;
 };

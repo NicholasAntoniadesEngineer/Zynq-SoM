@@ -522,6 +522,38 @@ static bool try_unanchored_vertex_grid_snap(CleanupSession& session, std::size_t
     return false;
 }
 
+static bool try_heal_acute_pair(CleanupSession& session, std::size_t layer, Point v,
+                                std::size_t e1, std::size_t e2, bool anchored,
+                                std::size_t inc_count, bool no_fixed_inc,
+                                std::set<std::size_t>& touched, bool& healed_v, bool& pass_changed) {
+    const World& world = session.world;
+    if (e1 == e2 || touched.count(e1) != 0 || touched.count(e2) != 0 ||
+        !world.present(e1) || !world.present(e2) ||
+        session.audit.coupled_ids.count(e1) != 0 || session.audit.coupled_ids.count(e2) != 0)
+        return false;
+    const Item it1 = world.item(e1), it2 = world.item(e2);
+    if (it1.sense != it2.sense || (it1.sense && it1.owner != it2.owner)) return false;
+    const Point a = it1.shape.core[0] == v ? it1.shape.core[1] : it1.shape.core[0];
+    const Point b = it2.shape.core[0] == v ? it2.shape.core[1] : it2.shape.core[0];
+    if (a == v || b == v || dot128(v, a, v, b) <= 0) return false;
+    const std::size_t first_del = length_of(v, a) <= length_of(v, b) ? e1 : e2;
+    const std::size_t second_del = first_del == e1 ? e2 : e1;
+    if (try_delete_acute_edge(session, first_del, touched, healed_v, pass_changed) ||
+        try_delete_acute_edge(session, second_del, touched, healed_v, pass_changed))
+        return true;
+    const bool cutback_ok = (!anchored && inc_count == 2 && no_fixed_inc)
+                                ? try_unanchored_two_leg_cutback(session, layer, v, e1, e2, it1, it2, a, b, touched)
+                                : try_anchored_pair_heal(session, layer, v, e1, e2, it1, it2, a, b, touched);
+    if (cutback_ok ||
+        try_diag_to_axis_perp_heal(session, layer, v, e1, it1, a, b, touched) ||
+        try_diag_to_axis_perp_heal(session, layer, v, e2, it2, b, a, touched)) {
+        healed_v = true;
+        pass_changed = true;
+        return true;
+    }
+    return false;
+}
+
 static bool heal_single_vertex(CleanupSession& session, std::size_t layer, Point v,
                                const std::vector<std::size_t>& inc, std::set<std::size_t>& touched) {
     const World& world = session.world;
@@ -544,36 +576,8 @@ static bool heal_single_vertex(CleanupSession& session, std::size_t layer, Point
     bool healed_v = false, pass_changed = false;
     for (std::size_t i = 0; i < inc.size() && !healed_v; ++i) {
         for (std::size_t j = i + 1; j < inc.size() && !healed_v; ++j) {
-            const std::size_t e1 = inc[i], e2 = inc[j];
-            if (e1 == e2 || touched.count(e1) != 0 || touched.count(e2) != 0 ||
-                !world.present(e1) || !world.present(e2) ||
-                session.audit.coupled_ids.count(e1) != 0 || session.audit.coupled_ids.count(e2) != 0)
-                continue;
-            const Item it1 = world.item(e1), it2 = world.item(e2);
-            if (it1.sense != it2.sense || (it1.sense && it1.owner != it2.owner)) continue;
-            const Point a = it1.shape.core[0] == v ? it1.shape.core[1] : it1.shape.core[0];
-            const Point b = it2.shape.core[0] == v ? it2.shape.core[1] : it2.shape.core[0];
-            if (a == v || b == v || dot128(v, a, v, b) <= 0) continue;
-            if (try_diag_to_axis_perp_heal(session, layer, v, e1, it1, a, b, touched) ||
-                try_diag_to_axis_perp_heal(session, layer, v, e2, it2, b, a, touched)) {
-                healed_v = true;
-                pass_changed = true;
-                continue;
-            }
-            const std::size_t first_del = length_of(v, a) <= length_of(v, b) ? e1 : e2;
-            const std::size_t second_del = first_del == e1 ? e2 : e1;
-            if (try_delete_acute_edge(session, first_del, touched, healed_v, pass_changed) ||
-                try_delete_acute_edge(session, second_del, touched, healed_v, pass_changed))
-                continue;
-            if (!anchored && inc.size() == 2 && fixed_inc.empty()) {
-                if (try_unanchored_two_leg_cutback(session, layer, v, e1, e2, it1, it2, a, b, touched)) {
-                    healed_v = true;
-                    pass_changed = true;
-                }
-            } else if (try_anchored_pair_heal(session, layer, v, e1, e2, it1, it2, a, b, touched)) {
-                healed_v = true;
-                pass_changed = true;
-            }
+            try_heal_acute_pair(session, layer, v, inc[i], inc[j], anchored, inc.size(), fixed_inc.empty(),
+                                touched, healed_v, pass_changed);
         }
     }
     if (!healed_v && !anchored && fixed_inc.empty() && inc.size() >= 2 &&

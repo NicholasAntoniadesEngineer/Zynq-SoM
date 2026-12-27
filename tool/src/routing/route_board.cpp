@@ -7,6 +7,39 @@
 namespace schgen::route {
 namespace {
 
+std::atomic<std::uint64_t> next_world_uid_{0};
+
+void build_plane_cell_void_bits(const Board& board, const std::vector<PlaneGrid>& planes,
+                                std::vector<std::vector<std::uint64_t>>& out) {
+    constexpr std::size_t word_bits = std::numeric_limits<std::uint64_t>::digits;
+    const Nm step = static_cast<Nm>(constants::plane_cell.value);
+    const auto fdiv = [](Nm value, Nm den) { return value >= 0 ? value / den : -((-value + den - 1) / den); };
+    out.assign(board.rules.layers.size(), {});
+    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+        const Layer& on = board.rules.layers[layer];
+        const Nm cols = planes[layer].columns();
+        const Nm rows = planes[layer].rows();
+        if (on.voids.empty() || cols <= 0 || rows <= 0) continue;
+        const std::size_t total = static_cast<std::size_t>(cols * rows);
+        std::vector<std::uint64_t>& bits = out[layer];
+        bits.assign((total + word_bits - 1) / word_bits, 0);
+        for (const Box& v : on.voids) {
+            if (v.x0 > v.x1 || v.y0 > v.y1) continue;
+            const Nm c0 = std::max<Nm>(0, fdiv(v.x0 - board.outline.x0, step));
+            const Nm c1 = std::min<Nm>(cols - 1, fdiv(v.x1 - board.outline.x0, step));
+            const Nm r0 = std::max<Nm>(0, fdiv(v.y0 - board.outline.y0, step));
+            const Nm r1 = std::min<Nm>(rows - 1, fdiv(v.y1 - board.outline.y0, step));
+            for (Nm r = r0; r <= r1; ++r) {
+                const std::size_t row_base = static_cast<std::size_t>(r * cols);
+                for (Nm c = c0; c <= c1; ++c) {
+                    const std::size_t idx = row_base + static_cast<std::size_t>(c);
+                    bits[idx / word_bits] |= (std::uint64_t{1} << (idx % word_bits));
+                }
+            }
+        }
+    }
+}
+
 void compute_world_reaches(const Board& board, Nm& reach, Nm& base_reach) {
     for (const NetClass& entry : board.rules.classes) reach = std::max(reach, entry.clearance);
     for (const Item& item : board.fixed) reach = std::max({reach, item.clearance, item.guard});
@@ -114,9 +147,30 @@ void insert_smd_box(std::vector<std::vector<std::size_t>>& grid, std::size_t bas
             grid[base + static_cast<std::size_t>(col * grid_rows + row)].push_back(value);
 }
 
-void build_smd_grids(const Board& board, const std::vector<Item>& items, std::size_t fixed_count, Nm grid_column, Nm grid_row,
-                     Nm grid_columns, Nm grid_rows, std::vector<std::size_t>& smd_layers,
-                     std::vector<std::vector<std::size_t>>& smd_pad_grid,
+Shape mask_dam_shape(const Shape& shape) {
+    if (shape.count != core_limit || shape.radius <= 0) return shape;
+    const Point c0 = shape.core[0], c1 = shape.core[1], c2 = shape.core[2], c3 = shape.core[core_limit - 1];
+    const double ux = static_cast<double>(c1.x - c0.x), uy = static_cast<double>(c1.y - c0.y);
+    const double vx = static_cast<double>(c3.x - c0.x), vy = static_cast<double>(c3.y - c0.y);
+    const double lu = std::hypot(ux, uy), lv = std::hypot(vx, vy);
+    if (lu <= 0.0 || lv <= 0.0) return shape;
+    const double rad = static_cast<double>(shape.radius);
+    const double dux = ux / lu * rad, duy = uy / lu * rad;
+    const double dvx = vx / lv * rad, dvy = vy / lv * rad;
+    Shape sharp;
+    sharp.core[0] = {c0.x + static_cast<Nm>(std::llround(-dux - dvx)), c0.y + static_cast<Nm>(std::llround(-duy - dvy))};
+    sharp.core[1] = {c1.x + static_cast<Nm>(std::llround(dux - dvx)), c1.y + static_cast<Nm>(std::llround(duy - dvy))};
+    sharp.core[2] = {c2.x + static_cast<Nm>(std::llround(dux + dvx)), c2.y + static_cast<Nm>(std::llround(duy + dvy))};
+    sharp.core[core_limit - 1] = {c3.x + static_cast<Nm>(std::llround(-dux + dvx)), c3.y + static_cast<Nm>(std::llround(-duy + dvy))};
+    sharp.count = core_limit;
+    sharp.radius = 0;
+    return sharp;
+}
+
+template <typename SmdEntry>
+void build_smd_grids(const Board& board, const std::vector<Item>& items, const std::vector<Box>& bounds, std::size_t fixed_count,
+                     Nm grid_column, Nm grid_row, Nm grid_columns, Nm grid_rows, std::vector<std::size_t>& smd_layers,
+                     std::vector<SmdEntry>& smd_pads, std::vector<std::vector<std::size_t>>& smd_pad_grid,
                      std::vector<std::vector<std::size_t>>& custom_pad_part_grid) {
     std::vector<char> has_smd(board.rules.layers.size(), 0);
     for (std::size_t id = 0; id < fixed_count; ++id) {
@@ -136,7 +190,13 @@ void build_smd_grids(const Board& board, const std::vector<Item>& items, std::si
     for (std::size_t id = 0; id < fixed_count; ++id) {
         const Item& item = items[id];
         if (item.kind != ItemKind::pad || item.first != item.last) continue;
-        insert_smd_box(smd_pad_grid, static_cast<std::size_t>(smd_slot[item.first]) * stride, item.shape.bound(), id,
+        const Shape dam_shape = mask_dam_shape(item.shape);
+        const Box pad_box = item.shape.count == core_limit && item.shape.radius > 0
+                                ? layout::grown(bounds[id], item.shape.radius + 1)
+                                : bounds[id];
+        const std::size_t entry_idx = smd_pads.size();
+        smd_pads.push_back({id, dam_shape, pad_box, dam_shape.bound(), board_detail::wide_power_item(board.rules, board.nets, item)});
+        insert_smd_box(smd_pad_grid, static_cast<std::size_t>(smd_slot[item.first]) * stride, bounds[id], entry_idx,
                        grid_column, grid_row, grid_columns, grid_rows);
     }
     for (std::size_t p_idx = 0; p_idx < board.custom_pad_parts.size(); ++p_idx) {
@@ -254,27 +314,31 @@ void World::index_soa_entry(std::vector<std::vector<BucketChunk>>& soa, std::siz
     chunk.y1[lane] = box.y1;
     chunk.id[lane] = target_id;
     chunk.net[lane] = static_cast<std::int32_t>(item.net);
-    chunk.col[lane] = static_cast<std::int32_t>(seat.column);
-    chunk.row[lane] = static_cast<std::int32_t>(seat.row);
+    chunk.col[lane] = static_cast<std::uint16_t>(seat.column);
+    chunk.row[lane] = static_cast<std::uint16_t>(seat.row);
     chunk.layer[lane] = static_cast<std::uint8_t>(seat.layer);
     chunk.kind[lane] = static_cast<std::uint8_t>(item.kind);
     chunk.flags[lane] = static_cast<std::uint8_t>((item.sense ? 1u : 0u) | (item.drill > 0 ? 2u : 0u));
 }
 
-World::World(const Board& board) : board_(board) {
+World::World(const Board& board)
+    : board_(board), uid_(next_world_uid_.fetch_add(1, std::memory_order_relaxed) + 1) {
     board.validate();
     compute_world_reaches(board, reach_, base_reach_);
     grid_column_ = board_detail::floor_cell(board.outline.x0 - reach_);
     grid_row_ = board_detail::floor_cell(board.outline.y0 - reach_);
     grid_columns_ = board_detail::floor_cell(board.outline.x1 + reach_) - grid_column_ + 1;
     grid_rows_ = board_detail::floor_cell(board.outline.y1 + reach_) - grid_row_ + 1;
-    grid_.assign(board.rules.layers.size() * static_cast<std::size_t>(grid_columns_ * grid_rows_), {});
-    grid_soa_.assign(grid_.size(), {});
     wide_cell_ = std::max(board_detail::cell, reach_);
     wide_column_ = floor_step(board.outline.x0 - reach_, wide_cell_);
     wide_row_ = floor_step(board.outline.y0 - reach_, wide_cell_);
     wide_columns_ = floor_step(board.outline.x1 + reach_, wide_cell_) - wide_column_ + 1;
     wide_rows_ = floor_step(board.outline.y1 + reach_, wide_cell_) - wide_row_ + 1;
+    constexpr Nm max_u16 = static_cast<Nm>(std::numeric_limits<std::uint16_t>::max());
+    if (grid_columns_ > max_u16 || grid_rows_ > max_u16 || wide_columns_ > max_u16 || wide_rows_ > max_u16)
+        throw RouteError("route: board spatial index exceeds bucket coordinate range");
+    grid_.assign(board.rules.layers.size() * static_cast<std::size_t>(grid_columns_ * grid_rows_), {});
+    grid_soa_.assign(grid_.size(), {});
     wide_grid_.assign(board.rules.layers.size() * static_cast<std::size_t>(wide_columns_ * wide_rows_), {});
     wide_grid_soa_.assign(wide_grid_.size(), {});
     xtalk_grid_.assign(grid_.size(), {});
@@ -292,10 +356,17 @@ World::World(const Board& board) : board_(board) {
     }
     fixed_ = items_.size();
     journal_.clear();
+    journal_epoch_.clear();
+    journal_hole_epoch_.clear();
+    state_epoch_ = 0;
+    next_state_epoch_ = 1;
+    hole_changes_ = 0;
+    next_hole_epoch_ = 1;
     tap_pads_ = build_tap_pads(board, items_, fixed_);
-    build_smd_grids(board, items_, fixed_, grid_column_, grid_row_, grid_columns_, grid_rows_, smd_layers_, smd_pad_grid_,
-                    custom_pad_part_grid_);
+    build_smd_grids(board, items_, bounds_, fixed_, grid_column_, grid_row_, grid_columns_, grid_rows_, smd_layers_, smd_pads_,
+                    smd_pad_grid_, custom_pad_part_grid_);
     for (const Layer& layer : board.rules.layers) planes_.emplace_back(layer, board.outline);
+    build_plane_cell_void_bits(board_, planes_, plane_cell_void_bits_);
     ref_layer_.resize(board.rules.layers.size());
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) ref_layer_[layer] = board.reference_of(layer);
     board_detail::populate_void_nets(board_, void_allows_net_);
@@ -350,8 +421,11 @@ std::size_t World::add(const Item& item) {
     reaches_.push_back({rbox, col, row, item.first});
     index(id, true);
     journal_.emplace_back(id, true);
+    journal_epoch_.push_back(state_epoch_);
+    journal_hole_epoch_.push_back(hole_changes_);
+    state_epoch_ = next_state_epoch_++;
     ++changes_;
-    if (board_detail::item_affects_holes(item)) ++hole_changes_;
+    if (board_detail::item_affects_holes(item)) hole_changes_ = next_hole_epoch_++;
     return id;
 }
 
@@ -361,16 +435,22 @@ void World::remove(std::size_t id) {
     index(id, false);
     live_[id] = 0;
     journal_.emplace_back(id, false);
+    journal_epoch_.push_back(state_epoch_);
+    journal_hole_epoch_.push_back(hole_changes_);
+    state_epoch_ = next_state_epoch_++;
     ++changes_;
-    if (board_detail::item_affects_holes(items_[id])) ++hole_changes_;
+    if (board_detail::item_affects_holes(items_[id])) hole_changes_ = next_hole_epoch_++;
 }
 
 void World::rollback(std::size_t mark) {
     while (journal_.size() > mark) {
         const auto [id, added] = journal_.back();
         journal_.pop_back();
+        state_epoch_ = journal_epoch_.back();
+        journal_epoch_.pop_back();
+        hole_changes_ = journal_hole_epoch_.back();
+        journal_hole_epoch_.pop_back();
         ++changes_;
-        if (board_detail::item_affects_holes(items_[id])) ++hole_changes_;
         if (added) {
             index(id, false);
             live_[id] = 0;

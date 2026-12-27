@@ -56,47 +56,85 @@ bool necked(const Item& pad, const Item& track) {
     return true;
 }
 
-std::vector<std::size_t> grouped(const std::vector<const Item*>& joined) {
+void touches_and_group(const std::vector<const Item*>& joined,
+                       std::vector<std::vector<std::size_t>>* contacts_out,
+                       std::vector<std::size_t>* group_out) {
     Nm thickest = 0;
-    for (const Item* item : joined) thickest = std::max(thickest, item->shape.radius);
-    std::vector<std::size_t> group(joined.size()), sweep(joined.size());
-    std::iota(group.begin(), group.end(), std::size_t{0});
+    std::vector<Box> bounds;
+    bounds.reserve(joined.size());
+    for (const Item* item : joined) {
+        thickest = std::max(thickest, item->shape.radius);
+        bounds.push_back(item->shape.bound());
+    }
+    if (contacts_out != nullptr) contacts_out->assign(joined.size(), {});
+    if (group_out != nullptr) {
+        group_out->resize(joined.size());
+        std::iota(group_out->begin(), group_out->end(), std::size_t{0});
+    }
+    std::vector<std::size_t> sweep(joined.size());
     std::iota(sweep.begin(), sweep.end(), std::size_t{0});
-    std::stable_sort(sweep.begin(), sweep.end(), [&](std::size_t a, std::size_t b) { return joined[a]->shape.bound().x0 < joined[b]->shape.bound().x0; });
+    std::stable_sort(sweep.begin(), sweep.end(), [&](std::size_t a, std::size_t b) { return bounds[a].x0 < bounds[b].x0; });
+    const Nm margin = 2 * thickest + 1;
     for (std::size_t first = 0; first < sweep.size(); ++first) {
-        const Item& one = *joined[sweep[first]];
-        const Box near = one.shape.bound();
+        const std::size_t fi = sweep[first];
+        const Item& one = *joined[fi];
+        const Box& near = bounds[fi];
         for (std::size_t second = first + 1; second < sweep.size(); ++second) {
-            const Item& other = *joined[sweep[second]];
-            const Box far = other.shape.bound();
-            if (far.x0 > near.x1 + 2 * thickest + 1) break;
-            if (one.net != other.net || far.y0 > near.y1 + 2 * thickest + 1 || near.y0 > far.y1 + 2 * thickest + 1 || !shares_layer(one, other) || !touching(one.shape, other.shape)) continue;
-            group[root(group, sweep[first])] = root(group, sweep[second]);
+            const std::size_t si = sweep[second];
+            const Box& far = bounds[si];
+            if (far.x0 > near.x1 + margin) break;
+            const Item& other = *joined[si];
+            if (one.net != other.net || far.y0 > near.y1 + margin || near.y0 > far.y1 + margin ||
+                !shares_layer(one, other) || !touching(one.shape, other.shape))
+                continue;
+            if (contacts_out != nullptr) {
+                (*contacts_out)[fi].push_back(si);
+                (*contacts_out)[si].push_back(fi);
+            }
+            if (group_out != nullptr) (*group_out)[root(*group_out, fi)] = root(*group_out, si);
         }
     }
+}
+
+std::vector<std::size_t> grouped(const std::vector<const Item*>& joined) {
+    std::vector<std::size_t> group;
+    touches_and_group(joined, nullptr, &group);
     return group;
 }
 
-std::vector<std::vector<std::size_t>> touches(const std::vector<const Item*>& joined) {
-    Nm thickest = 0;
-    for (const Item* item : joined) thickest = std::max(thickest, item->shape.radius);
-    std::vector<std::vector<std::size_t>> contacts(joined.size());
-    std::vector<std::size_t> sweep(joined.size());
-    std::iota(sweep.begin(), sweep.end(), std::size_t{0});
-    std::stable_sort(sweep.begin(), sweep.end(), [&](std::size_t a, std::size_t b) { return joined[a]->shape.bound().x0 < joined[b]->shape.bound().x0; });
-    for (std::size_t first = 0; first < sweep.size(); ++first) {
-        const Item& one = *joined[sweep[first]];
-        const Box near = one.shape.bound();
-        for (std::size_t second = first + 1; second < sweep.size(); ++second) {
-            const Item& other = *joined[sweep[second]];
-            const Box far = other.shape.bound();
-            if (far.x0 > near.x1 + 2 * thickest + 1) break;
-            if (one.net != other.net || far.y0 > near.y1 + 2 * thickest + 1 || near.y0 > far.y1 + 2 * thickest + 1 || !shares_layer(one, other) || !touching(one.shape, other.shape)) continue;
-            contacts[sweep[first]].push_back(sweep[second]);
-            contacts[sweep[second]].push_back(sweep[first]);
-        }
-    }
-    return contacts;
+int ground_under_fast(const Board& board, const std::vector<std::optional<std::size_t>>& ref_of,
+                      const std::vector<PlaneGrid>& planes, const std::vector<std::uint8_t>& has_grid,
+                      std::size_t layer, Point at) {
+    if (layer >= ref_of.size() || !ref_of[layer]) return 0;
+    const std::size_t plane = *ref_of[layer];
+    const Layer& under = board.rules.layers[plane];
+    if (under.regions.empty()) return 0;
+    for (const Box& box : under.voids)
+        if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return 0;
+    const std::optional<std::size_t> region =
+        has_grid[plane] ? under.pour_at(at, &planes[plane]) : under.region_at(at);
+    return region ? static_cast<int>(*region) + 1 : -1;
+}
+
+bool seg_uniform_in_plane(const Board& board, const std::vector<std::optional<std::size_t>>& ref_of,
+                          const std::vector<PlaneGrid>& planes, const std::vector<std::uint8_t>& has_grid,
+                          std::size_t layer, Point from, Point to, int region_id) {
+    if (region_id <= 0 || layer >= ref_of.size() || !ref_of[layer]) return false;
+    const std::size_t plane = *ref_of[layer];
+    if (!has_grid[plane]) return false;
+    const Layer& under = board.rules.layers[plane];
+    const Box box{std::min(from.x, to.x), std::min(from.y, to.y), std::max(from.x, to.x), std::max(from.y, to.y)};
+    for (const Box& v : under.voids)
+        if (!(box.x1 < v.x0 || box.x0 > v.x1 || box.y1 < v.y0 || box.y0 > v.y1)) return false;
+    return planes[plane].uniform_region(under, box, static_cast<std::int32_t>(region_id - 1));
+}
+
+bool boxes_disjoint_check(const Box& a, const Box& b) {
+    return a.x1 < b.x0 || b.x1 < a.x0 || a.y1 < b.y0 || b.y1 < a.y0;
+}
+
+bool boxes_apart_check(const Box& a, const Box& b, Nm gap) {
+    return gap >= 0 && (a.x1 + gap <= b.x0 || b.x1 + gap <= a.x0 || a.y1 + gap <= b.y0 || b.y1 + gap <= a.y0);
 }
 
 std::optional<double> stated_amps(const Board& board, const std::map<std::string, std::size_t>& pads_named, const Item& pad) {
@@ -110,6 +148,41 @@ std::map<std::string, std::size_t> pads_by_name(const Board& board) {
     for (const Item& item : board.fixed)
         if (item.kind == ItemKind::pad) ++named[item.owner];
     return named;
+}
+
+std::vector<PourLoad> pour_loads_from_group(const Board& board, const std::vector<const Item*>& joined,
+                                            std::vector<std::size_t>& group) {
+    const std::map<std::string, std::size_t> pads_named = pads_by_name(board);
+    struct Gathered {
+        PourLoad load;
+        double magnitude = 0;
+    };
+    std::map<std::size_t, Gathered> gathered;
+    for (std::size_t index = 0; index < joined.size(); ++index) {
+        const Item& item = *joined[index];
+        Gathered& entry = gathered[root(group, index)];
+        entry.load.net = item.net;
+        if (item.kind == ItemKind::pad) {
+            entry.load.pads.push_back(&item);
+            if (item.first != item.last) entry.load.drills.push_back(&item);
+            const std::optional<double> stated = stated_amps(board, pads_named, item);
+            if (!stated) continue;
+            entry.load.amps += *stated;
+            entry.magnitude += std::abs(*stated);
+            entry.load.pins.push_back(item.owner);
+            continue;
+        }
+        if (item.kind == ItemKind::via) entry.load.drills.push_back(&item);
+    }
+    std::vector<PourLoad> out;
+    out.reserve(gathered.size());
+    for (auto& [key, entry] : gathered) {
+        if (std::abs(entry.load.amps) <=
+            entry.magnitude * static_cast<double>(entry.load.pins.size()) * std::numeric_limits<double>::epsilon())
+            entry.load.amps = 0;
+        out.push_back(std::move(entry.load));
+    }
+    return out;
 }
 
 double point_box_distance(Point at, const Box& box) {
@@ -190,35 +263,8 @@ std::vector<ChangeShortfall> short_changes(const Board& board, const std::vector
 }
 
 std::vector<PourLoad> pour_loads(const Board& board, const std::vector<const Item*>& joined) {
-    const std::map<std::string, std::size_t> pads_named = pads_by_name(board);
     std::vector<std::size_t> group = grouped(joined);
-    struct Gathered {
-        PourLoad load;
-        double magnitude = 0;
-    };
-    std::map<std::size_t, Gathered> gathered;
-    for (std::size_t index = 0; index < joined.size(); ++index) {
-        const Item& item = *joined[index];
-        Gathered& entry = gathered[root(group, index)];
-        entry.load.net = item.net;
-        if (item.kind == ItemKind::pad) {
-            entry.load.pads.push_back(&item);
-            if (item.first != item.last) entry.load.drills.push_back(&item);
-            const std::optional<double> stated = stated_amps(board, pads_named, item);
-            if (!stated) continue;
-            entry.load.amps += *stated;
-            entry.magnitude += std::abs(*stated);
-            entry.load.pins.push_back(item.owner);
-            continue;
-        }
-        if (item.kind == ItemKind::via) entry.load.drills.push_back(&item);
-    }
-    std::vector<PourLoad> out;
-    for (auto& [key, entry] : gathered) {
-        if (std::abs(entry.load.amps) <= entry.magnitude * static_cast<double>(entry.load.pins.size()) * std::numeric_limits<double>::epsilon()) entry.load.amps = 0;
-        out.push_back(std::move(entry.load));
-    }
-    return out;
+    return pour_loads_from_group(board, joined, group);
 }
 
 std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads) {
@@ -603,20 +649,39 @@ Nm carry_width(const Board& board, const Item& track, double amps) {
 CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     board.validate();
     CheckReport report;
+    const std::size_t layer_count = board.rules.layers.size();
+    std::vector<PlaneGrid> planes(layer_count);
+    std::vector<std::uint8_t> has_plane_grid(layer_count, 0);
+    std::vector<std::optional<std::size_t>> ref_of(layer_count);
+    for (std::size_t layer = 0; layer < layer_count; ++layer) {
+        ref_of[layer] = board.reference_of(layer);
+        const Layer& on = board.rules.layers[layer];
+        if (on.kind == LayerKind::plane && !on.regions.empty()) {
+            planes[layer] = PlaneGrid(on, board.outline);
+            has_plane_grid[layer] = 1;
+        }
+    }
     std::vector<Entry> entries;
-    for (const Item& item : board.fixed) entries.push_back({&item, item.shape.bound(), entries.size(), false});
+    entries.reserve(board.fixed.size() + copper.size());
+    std::vector<std::vector<const Item*>> fixed_pads_by_net(board.nets.size());
+    for (const Item& item : board.fixed) {
+        entries.push_back({&item, item.shape.bound(), entries.size(), false});
+        if (item.kind == ItemKind::pad && item.net != no_net)
+            fixed_pads_by_net[static_cast<std::size_t>(item.net)].push_back(&item);
+    }
     for (const Item& item : copper) {
-        if (item.first > item.last || item.last >= board.rules.layers.size() || item.net == no_net || static_cast<std::size_t>(item.net) >= board.nets.size() ||
+        if (item.first > item.last || item.last >= layer_count || item.net == no_net || static_cast<std::size_t>(item.net) >= board.nets.size() ||
             item.kind == ItemKind::pad || item.kind == ItemKind::keepout || item.shape.count == 0)
             throw RouteError("route: routed copper must be tracks and vias on stated nets and layers");
         entries.push_back({&item, item.shape.bound(), entries.size(), true});
         if (item.kind != ItemKind::track || item.shape.count < 2 || !board.nets[static_cast<std::size_t>(item.net)].bound) continue;
         const Point from = item.shape.core[0], to = item.shape.core[1];
+        int before = ground_under_fast(board, ref_of, planes, has_plane_grid, item.first, from);
+        if (seg_uniform_in_plane(board, ref_of, planes, has_plane_grid, item.first, from, to, before)) continue;
         const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(from, to) / constants::split_probe.value) + 1);
-        int before = board.ground_under(item.first, from);
         for (std::int64_t step = 1; step <= steps; ++step) {
             const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
-            const int here = board.ground_under(item.first, at);
+            const int here = ground_under_fast(board, ref_of, planes, has_plane_grid, item.first, at);
             if (before > 0 && here == 0 ? !board.gap_holds(item.first, at, item.net) : before > 0 ? here != before : before < 0 && here < 0) {
                 report.splits.push_back(net_name(board, item.net) + " on " + board.rules.layers[item.first].name + " near " + std::to_string(layout::to_mm(at.x)) + ", " + std::to_string(layout::to_mm(at.y)));
                 break;
@@ -625,9 +690,16 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         }
     }
     std::vector<const Item*> wires;
+    std::vector<std::vector<std::size_t>> wires_by_net(board.nets.size());
     for (const Item& item : board.fixed)
-        if (item.kind == ItemKind::track || item.kind == ItemKind::via) wires.push_back(&item);
-    for (const Item& item : copper) wires.push_back(&item);
+        if (item.kind == ItemKind::track || item.kind == ItemKind::via) {
+            if (item.net != no_net) wires_by_net[static_cast<std::size_t>(item.net)].push_back(wires.size());
+            wires.push_back(&item);
+        }
+    for (const Item& item : copper) {
+        wires_by_net[static_cast<std::size_t>(item.net)].push_back(wires.size());
+        wires.push_back(&item);
+    }
     std::vector<char> sensing(wires.size(), 0);
     for (const auto& tap : board.taps) {
         std::vector<const Item*> reached, ends;
@@ -638,6 +710,8 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         }
         if (reached.empty() || ends.empty()) continue;
         const int net = reached.front()->net;
+        const std::vector<std::size_t>& net_wires = wires_by_net[static_cast<std::size_t>(net)];
+        const std::vector<const Item*>& net_pads = fixed_pads_by_net[static_cast<std::size_t>(net)];
         std::vector<char> taken(wires.size(), 0);
         bool arrived = false;
         std::string leak, joint;
@@ -649,9 +723,9 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 hit = hit || (from->kind != ItemKind::pad && shares_layer(*from, *end) && touching(from->shape, end->shape));
             if (hit) {
                 arrived = true;
-                for (std::size_t index = 0; index < wires.size(); ++index) {
+                for (const std::size_t index : net_wires) {
                     const Item& other = *wires[index];
-                    if (taken[index] || other.net != net || other.kind != ItemKind::track || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
+                    if (taken[index] || other.kind != ItemKind::track || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
                     const bool is_sense_wire = other.sense || other.owner == tap.first || other.owner == planned_sense;
                     const bool in_pad = std::any_of(ends.begin(), ends.end(), [&](const Item* end) {
                         return shares_layer(other, *end) && touching(disc(other.shape.core[0], 0), end->shape) &&
@@ -664,20 +738,24 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 }
                 continue;
             }
-            for (std::size_t index = 0; index < wires.size(); ++index) {
+            for (const std::size_t index : net_wires) {
                 const Item& other = *wires[index];
-                if (taken[index] || other.net != net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
+                if (taken[index] || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
                 taken[index] = 1;
                 reached.push_back(&other);
-                for (const Item& pad : board.fixed)
-                    if (pad.kind == ItemKind::pad && pad.net == net && pad.owner != tap.first && pad.owner != tap.second && shares_layer(other, pad) && touching(other.shape, pad.shape))
-                        joint = pad.owner;
+                for (const Item* pad : net_pads)
+                    if (pad->owner != tap.first && pad->owner != tap.second && shares_layer(other, *pad) && touching(other.shape, pad->shape))
+                        joint = pad->owner;
                 if (other.kind != ItemKind::via) continue;
-                for (std::size_t layer = other.first; layer <= other.last; ++layer)
-                    if (board.rules.layers[layer].meets(net, other.shape.core[0], other.shape.radius)) leak = where(other);
+                for (std::size_t layer = other.first; layer <= other.last; ++layer) {
+                    const PlaneGrid* pg = has_plane_grid[layer] ? &planes[layer] : nullptr;
+                    if (board.rules.layers[layer].meets(net, other.shape.core[0], other.shape.radius, pg)) leak = where(other);
+                }
             }
         }
-        for (std::size_t index = 0; index < wires.size(); ++index) sensing[index] = sensing[index] || (arrived && taken[index]);
+        if (arrived)
+            for (const std::size_t index : net_wires)
+                if (taken[index]) sensing[index] = 1;
         if (!arrived) report.taps.push_back(tap.first + " does not reach " + tap.second + " by tracks of its own");
         else if (!leak.empty()) report.taps.push_back(tap.first + " meets its plane at a " + leak + " before it reaches " + tap.second);
         else if (!joint.empty()) report.taps.push_back(tap.first + " touches " + joint + " of its own net before it reaches " + tap.second);
@@ -685,17 +763,23 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     const std::map<std::string, std::size_t> pads_named = pads_by_name(board);
     const auto amps_of = [&](const Item& pad) { return stated_amps(board, pads_named, pad); };
     const auto planted_in = [&](const Item& pad) {
-        const Point centre{(pad.shape.bound().x0 + pad.shape.bound().x1) / 2, (pad.shape.bound().y0 + pad.shape.bound().y1) / 2};
-        for (std::size_t layer = pad.first; layer <= pad.last; ++layer)
-            if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(centre) == pad.net) return true;
+        const Box pb = pad.shape.bound();
+        const Point centre{(pb.x0 + pb.x1) / 2, (pb.y0 + pb.y1) / 2};
+        for (std::size_t layer = pad.first; layer <= pad.last; ++layer) {
+            const PlaneGrid* pg = has_plane_grid[layer] ? &planes[layer] : nullptr;
+            if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(centre, pg) == pad.net) return true;
+        }
         return false;
     };
     std::vector<const Item*> joined;
+    joined.reserve(board.fixed.size() + wires.size());
     for (const Item& item : board.fixed)
         if (item.kind == ItemKind::pad && item.net != no_net) joined.push_back(&item);
     for (std::size_t index = 0; index < wires.size(); ++index)
         if (!sensing[index]) joined.push_back(wires[index]);
-    const std::vector<std::vector<std::size_t>> contacts = touches(joined);
+    std::vector<std::vector<std::size_t>> contacts;
+    std::vector<std::size_t> group;
+    touches_and_group(joined, &contacts, &group);
     std::vector<char> placed(joined.size(), 0);
     for (std::size_t start = 0; start < joined.size(); ++start) {
         if (placed[start]) continue;
@@ -763,7 +847,6 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         }
         report.starved.insert(report.starved.end(), rows.begin(), rows.end());
     }
-    std::vector<std::size_t> group = grouped(joined);
     struct Load {
         int net = no_net;
         double amps = 0;
@@ -795,12 +878,14 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         }
         if (item.kind != ItemKind::via) continue;
         load.drills.push_back(&item);
-        for (std::size_t layer = item.first; layer <= item.last; ++layer)
-            if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(item.shape.core[0]) == item.net) {
+        for (std::size_t layer = item.first; layer <= item.last; ++layer) {
+            const PlaneGrid* pg = has_plane_grid[layer] ? &planes[layer] : nullptr;
+            if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(item.shape.core[0], pg) == item.net) {
                 ++load.holes;
                 load.drill = load.drill == 0 ? item.drill : std::min(load.drill, item.drill);
                 break;
             }
+        }
     }
     for (const auto& entry : loads) {
         const Load& load = entry.second;
@@ -818,9 +903,9 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     report.capped = board.rules.pad_vias;
     for (const Item& item : copper) {
         if (item.kind != ItemKind::via) continue;
-        for (const Item& pad : board.fixed)
-            if (in_own_pad(item, pad)) {
-                report.padded.push_back(where(item) + " on " + net_name(board, item.net) + " in " + pad.owner);
+        for (const Item* pad : fixed_pads_by_net[static_cast<std::size_t>(item.net)])
+            if (in_own_pad(item, *pad)) {
+                report.padded.push_back(where(item) + " on " + net_name(board, item.net) + " in " + pad->owner);
                 break;
             }
     }
@@ -836,14 +921,14 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     for (const Entry& entry : entries)
         if (entry.item->kind != ItemKind::keepout && (entry.item->drill > 0 || entry.item->first != entry.item->last)) drilled.push_back(entry.item);
     std::vector<Islands> islands;
-    std::vector<std::size_t> plane_base(board.rules.layers.size(), entries.size());
+    std::vector<std::size_t> plane_base(layer_count, entries.size());
     std::size_t plane_nodes = 0;
-    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+    for (std::size_t layer = 0; layer < layer_count; ++layer) {
         islands.emplace_back(board, layer, drilled);
         plane_base[layer] = entries.size() + plane_nodes;
         plane_nodes += islands.back().count();
     }
-    const std::vector<PourLoad> poured = pour_loads(board, joined);
+    const std::vector<PourLoad> poured = pour_loads_from_group(board, joined, group);
     std::vector<std::size_t> plane_layers;
     std::vector<const Islands*> plane_islands;
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
@@ -896,33 +981,42 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 continue;
             }
             if (one.net != no_net && one.net == other.net) {
-                if (touching(one.shape, other.shape)) parent[root(parent, a.index)] = root(parent, b.index);
+                if (!boxes_disjoint_check(a.bound, b.bound) && touching(one.shape, other.shape))
+                    parent[root(parent, a.index)] = root(parent, b.index);
                 continue;
             }
-            const std::string pair = where(one) + " on " + net_name(board, one.net) + " and " + where(other) + " on " + net_name(board, other.net);
-            if (touching(one.shape, other.shape)) report.shorts.push_back(pair + " touch");
-            else if (!apart(one.shape, other.shape, board.rules.between(one, other, board.nets)))
-                report.clearances.push_back(pair + " are nearer than their clearance");
+            const auto make_pair = [&]() {
+                return where(one) + " on " + net_name(board, one.net) + " and " + where(other) + " on " + net_name(board, other.net);
+            };
+            const Nm gap = board.rules.between(one, other, board.nets);
+            if (!boxes_disjoint_check(a.bound, b.bound) && touching(one.shape, other.shape))
+                report.shorts.push_back(make_pair() + " touch");
+            else if (!boxes_apart_check(a.bound, b.bound, gap) && !apart(one.shape, other.shape, gap))
+                report.clearances.push_back(make_pair() + " are nearer than their clearance");
             else if ((one.drill > 0 && !apart(disc(drill_center(one), one.drill / 2), other.shape, board.rules.hole_clearance)) ||
                      (other.drill > 0 && !apart(disc(drill_center(other), other.drill / 2), one.shape, board.rules.hole_clearance)))
-                report.holes.push_back(pair + " have a hole nearer copper than the hole clearance");
+                report.holes.push_back(make_pair() + " have a hole nearer copper than the hole clearance");
         }
     }
     std::map<int, std::vector<std::size_t>> pads;
     for (const Entry& entry : entries)
         if (entry.item->kind == ItemKind::pad && entry.item->net != no_net) pads[entry.item->net].push_back(entry.index);
+    std::map<int, std::vector<std::size_t>> pad_roots;
     for (const auto& [net, members] : pads) {
         std::vector<std::size_t> groups;
+        groups.reserve(members.size());
         for (const std::size_t member : members) groups.push_back(root(parent, member));
         std::sort(groups.begin(), groups.end());
         groups.erase(std::unique(groups.begin(), groups.end()), groups.end());
         if (groups.size() == 1) ++report.joined;
         else report.opens.push_back(net_name(board, net) + " is in " + std::to_string(groups.size()) + " pieces across " + std::to_string(members.size()) + " pads");
+        pad_roots.emplace(net, std::move(groups));
     }
     for (const Entry& entry : entries) {
         if (!entry.judged()) continue;
-        const auto found = pads.find(entry.item->net);
-        const bool tied = found != pads.end() && std::any_of(found->second.begin(), found->second.end(), [&](std::size_t pad) { return root(parent, pad) == root(parent, entry.index); });
+        const auto found = pad_roots.find(entry.item->net);
+        const bool tied = found != pad_roots.end() &&
+                          std::binary_search(found->second.begin(), found->second.end(), root(parent, entry.index));
         if (!tied) report.strays.push_back(where(*entry.item) + " on " + net_name(board, entry.item->net) + " reaches no pad of its net");
     }
     if (!board.bus_matches.empty()) {

@@ -1,0 +1,548 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "us_pl_core_pwr",
+  "title": "Zynq US+ PL Core/AUX Power Decoupling & +3V3_SC LDO",
+  "interface": [
+    "+3V3_VCCO13",
+    "+3V3_VCCO33",
+    "+1V8",
+    "+1V2_DDR",
+    "+1V8_HP64",
+    "GND",
+    "+1V8_HP65",
+    "+0V85_CORE",
+    "+1V2_PLL",
+    "+5V_IN",
+    "+3V3_SC"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "XCZU2CG-1SFVC784E",
+      "unit": 8
+    },
+    {
+      "ref": "U2",
+      "part": "XCZU2CG-1SFVC784E",
+      "unit": 9
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "22u",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C361061"
+      }
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C11",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C12",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "C14",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C16",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939"
+      }
+    },
+    {
+      "ref": "U3",
+      "part": "TPS7A2033PDBVR"
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "C10",
+      "symbol": "Device:C",
+      "value": "4.7u",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C23733"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25741"
+      }
+    },
+    {
+      "ref": "C25",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0201_0603Metric",
+      "fields": {
+        "LCSC": "C76939",
+        "MPN": "GRM033R61E104KE14D"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+3V3_VCCO13",
+      "pins": [
+        "U1.AA14",
+        "U1.AD13",
+        "U1.B12",
+        "U1.E11"
+      ]
+    },
+    {
+      "name": "+3V3_VCCO33",
+      "pins": [
+        "U1.C15",
+        "U1.F14",
+        "U1.AC10",
+        "U1.AG12"
+      ]
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "U1.AB17",
+        "U1.AE16",
+        "U1.AG17",
+        "U1.H20",
+        "U1.L19",
+        "U1.D18",
+        "U1.G17",
+        "U1.M17",
+        "U1.P18",
+        "U1.B7",
+        "U1.D3",
+        "U1.E6",
+        "U1.P12",
+        "U1.M16",
+        "U1.N16",
+        "U1.M13",
+        "U1.M14",
+        "U1.M15",
+        "U1.Y20",
+        "U1.U19",
+        "U1.U20",
+        "U1.V19",
+        "U1.W19",
+        "U1.Y18",
+        "C14.1",
+        "C16.1"
+      ]
+    },
+    {
+      "name": "+1V2_DDR",
+      "pins": [
+        "U1.P23",
+        "U1.T24",
+        "U1.V25",
+        "U1.Y26",
+        "U1.AB22",
+        "U1.AD23",
+        "U1.AF24"
+      ]
+    },
+    {
+      "name": "+1V8_HP64",
+      "pins": [
+        "U1.AC5",
+        "U1.AD8",
+        "U1.AG7"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.AA7",
+        "U1.R9",
+        "U1.G9",
+        "U1.R12",
+        "U1.T13",
+        "U2.A20",
+        "U2.A24",
+        "U2.A27",
+        "U2.A28",
+        "U2.B2",
+        "U2.B17",
+        "U2.B21",
+        "U2.B25",
+        "U2.B26",
+        "U2.C5",
+        "U2.C10",
+        "U2.C20",
+        "U2.C24",
+        "U2.C27",
+        "U2.C28",
+        "U2.D8",
+        "U2.D13",
+        "U2.D21",
+        "U2.D26",
+        "U2.E16",
+        "U2.E20",
+        "U2.E24",
+        "U2.E27",
+        "U2.E28",
+        "U2.F4",
+        "U2.F9",
+        "U2.F19",
+        "U2.F21",
+        "U2.F25",
+        "U2.F26",
+        "U2.G2",
+        "U2.G7",
+        "U2.G12",
+        "U2.G22",
+        "U2.G23",
+        "U2.G24",
+        "U2.G27",
+        "U2.G28",
+        "U2.H10",
+        "U2.H15",
+        "U2.H25",
+        "U2.J8",
+        "U2.J13",
+        "U2.J18",
+        "U2.J23",
+        "U2.K6",
+        "U2.K11",
+        "U2.K16",
+        "U2.K21",
+        "U2.K26",
+        "U2.L9",
+        "U2.L24",
+        "U2.M1",
+        "U2.M2",
+        "U2.M3",
+        "U2.M4",
+        "U2.M5",
+        "U2.M7",
+        "U2.M22",
+        "U2.M27",
+        "U2.N5",
+        "U2.N10",
+        "U2.N12",
+        "U2.N14",
+        "U2.N20",
+        "U2.N25",
+        "U2.P3",
+        "U2.P5",
+        "U2.P8",
+        "U2.P11",
+        "U2.R1",
+        "U2.R2",
+        "U2.R5",
+        "U2.R15",
+        "U2.R21",
+        "U2.R26",
+        "U2.T3",
+        "U2.T5",
+        "U2.T9",
+        "U2.T10",
+        "U2.T14",
+        "U2.T19",
+        "U2.U1",
+        "U2.U2",
+        "U2.U6",
+        "U2.U11",
+        "U2.U17",
+        "U2.U22",
+        "U2.U27",
+        "U2.V3",
+        "U2.V7",
+        "U2.V13",
+        "U2.V15",
+        "U2.W1",
+        "U2.W2",
+        "U2.W6",
+        "U2.W18",
+        "U2.W23",
+        "U2.Y3",
+        "U2.Y7",
+        "U2.Y11",
+        "U2.Y16",
+        "U2.AA1",
+        "U2.AA2",
+        "U2.AA3",
+        "U2.AA4",
+        "U2.AA5",
+        "U2.AA6",
+        "U2.AA9",
+        "U2.AA19",
+        "U2.AA24",
+        "U2.AB12",
+        "U2.AB27",
+        "U2.AC15",
+        "U2.AC20",
+        "U2.AC25",
+        "U2.AD3",
+        "U2.AD18",
+        "U2.AE1",
+        "U2.AE6",
+        "U2.AE11",
+        "U2.AE21",
+        "U2.AE26",
+        "U2.AF4",
+        "U2.AF9",
+        "U2.AF14",
+        "U2.AF19",
+        "U2.AG2",
+        "U2.AG22",
+        "U2.AG27",
+        "U2.AH5",
+        "U2.P13",
+        "U2.W20",
+        "C1.2",
+        "C4.2",
+        "C11.2",
+        "C12.2",
+        "C14.2",
+        "C16.2",
+        "C3.2",
+        "U3.2",
+        "C10.2",
+        "C25.2"
+      ],
+      "class": "ground"
+    },
+    {
+      "name": "+1V8_HP65",
+      "pins": [
+        "U1.H5",
+        "U1.J3",
+        "U1.L4"
+      ]
+    },
+    {
+      "name": "+0V85_CORE",
+      "pins": [
+        "U1.L11",
+        "U1.L12",
+        "U1.M11",
+        "U1.M12",
+        "U1.N11",
+        "U1.N13",
+        "U1.N15",
+        "U1.P10",
+        "U1.P14",
+        "U1.P15",
+        "U1.R10",
+        "U1.R11",
+        "U1.R14",
+        "U1.T11",
+        "U1.T15",
+        "U1.U10",
+        "U1.U14",
+        "U1.U15",
+        "U1.V10",
+        "U1.V11",
+        "U1.V12",
+        "U1.V14",
+        "U1.K10",
+        "U1.L10",
+        "U1.M9",
+        "U1.M10",
+        "U1.Y15",
+        "U1.Y17",
+        "U1.AA15",
+        "U1.AA16",
+        "U1.AA17",
+        "U1.AA18",
+        "U1.AB16",
+        "U1.Y19",
+        "U1.AA20",
+        "U1.AA21",
+        "U1.V16",
+        "U1.V17",
+        "U1.V18",
+        "U1.W15",
+        "U1.W16",
+        "U1.W17",
+        "C1.1",
+        "C4.1",
+        "C11.1",
+        "C12.1"
+      ]
+    },
+    {
+      "name": "+1V2_PLL",
+      "pins": [
+        "U1.U16",
+        "U1.U18",
+        "U1.T16",
+        "U1.T17",
+        "U1.T18",
+        "C25.1"
+      ]
+    },
+    {
+      "name": "+5V_IN",
+      "pins": [
+        "C3.1",
+        "U3.1",
+        "R1.1"
+      ]
+    },
+    {
+      "name": "EN_3V3_SC",
+      "pins": [
+        "U3.3",
+        "R1.2"
+      ]
+    },
+    {
+      "name": "+3V3_SC",
+      "pins": [
+        "U3.5",
+        "C10.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "U3.4"
+  ],
+  "ports": [],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+0V85_CORE",
+      "amps": 0.55,
+      "note": "XCZU2CG PL VCCINT + VCCINT_IO + VCCBRAM XPE worst-case (47K LUTs)"
+    },
+    {
+      "rail": "+1V8",
+      "amps": 0.1,
+      "note": "VCCAUX + VCCAUX_IO + HP Bank 66 VCCO_66"
+    },
+    {
+      "rail": "+1V8_HP64",
+      "amps": 0.05,
+      "note": "HP Bank 64 (34 carrier I/O, STM32-gated 1.8 V MAX)"
+    },
+    {
+      "rail": "+1V8_HP65",
+      "amps": 0.05,
+      "note": "HP Bank 65 (40 carrier I/O, STM32-gated 1.8 V MAX)"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "+5V_IN",
+      "reason": "Main +5V_IN supply rail on compact 50x42mm SoM; probeable at DF40C J1 or bulk cap C1"
+    },
+    {
+      "kind": "tp_waivers",
+      "key": "+3V3_SC",
+      "reason": "Always-on +3V3_SC rail on compact 50x42mm SoM; probeable at TPS7A2033 output cap C6"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.L11"
+    },
+    {
+      "part": "C4",
+      "role": "bypass",
+      "pin": "U1.L11"
+    },
+    {
+      "part": "C11",
+      "role": "bypass",
+      "pin": "U1.L11"
+    },
+    {
+      "part": "C12",
+      "role": "bypass",
+      "pin": "U1.L11"
+    },
+    {
+      "part": "C14",
+      "role": "bypass",
+      "pin": "U1.AB17"
+    },
+    {
+      "part": "C16",
+      "role": "bypass",
+      "pin": "U1.AB17"
+    },
+    {
+      "part": "C3",
+      "role": "reservoir",
+      "pin": "U3.1"
+    },
+    {
+      "part": "C10",
+      "role": "reservoir",
+      "pin": "U3.5"
+    },
+    {
+      "part": "R1",
+      "role": "pull",
+      "pin": "U3.3"
+    },
+    {
+      "part": "C25",
+      "role": "bypass",
+      "pin": "U1.U16"
+    }
+  ],
+  "free": []
+}

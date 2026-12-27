@@ -1,0 +1,58 @@
+bom_ratings	order=value,footprint,lcsc
+line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol	dielectric	checks	v_stress_V	v_ratio	v_limit	v_at	p_stress_W	p_ratio	p_limit	p_at	fail	waived	advisory	verdict	rating_source
+1	0.47uH	Inductor_SMD:L_Changjiang_FNR252012S	C88530	4	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+2	1.5k	Resistor_SMD:R_0402_1005Metric	C25867	1	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC UNI-ROYAL 0402WGF1501TCE 1.5k 1% 62.5mW 50V 0402
+3	100k	Resistor_SMD:R_0402_1005Metric	C25741	8	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1003TCE 100k 62.5mW 50V
+4	100n	Capacitor_SMD:C_0201_0603Metric	C76939	81	cap	25.000	-	-	85.000	-	±10%	X5R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	muRata GRM033R61E104KE14D 100nF 25V X5R 0201
+5	100p	Capacitor_SMD:C_0603_1608Metric	C14858	1	mlcc	50.000	-	-	125.000	-	±5%	C0G	1	0.850	58.824	>=1.500	us_power_core_0v85:C8	-	-	-	-	0	0	0	pass	Samsung CL10C101JB8NNNC 100pF 50V C0G 0603; product.samsungsem.com/cn/mlcc/CL10C101JB8NNN.do
+6	10k	Resistor_SMD:R_0402_1005Metric	C25744	41	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1002TCE 10k 62.5mW 50V
+7	10n	Capacitor_SMD:C_0603_1608Metric	C100042	1	mlcc	50.000	-	-	125.000	-	±10%	X7R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc CC0603KRX7R9BB103 10nF 50V X7R
+8	12k	Resistor_SMD:R_0402_1005Metric	C25752	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+9	12p	Capacitor_SMD:C_0402_1005Metric	C1547	2	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+10	16p	Capacitor_SMD:C_0402_1005Metric	C77590	7	mlcc	50.000	-	-	125.000	-	±5%	C0G	3	3.300	15.152	>=1.500	us_pl_banks_hd:C13	-	-	-	-	0	0	0	pass	LCSC CC0402JRNPO9BN160 16pF 50V NP0 0402
+11	1k	Resistor_SMD:R_0402_1005Metric	C11702	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF1001TCE 1k 62.5mW 50V
+12	1u	Capacitor_SMD:C_0402_1005Metric	C52923	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+13	2.2u	Capacitor_SMD:C_0402_1005Metric	C12530	11	cap	6.300	-	-	85.000	-	±20%	X5R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Samsung CL05A225MQ5NSNC 2.2uF 6.3V X5R 0402
+14	2.2uH	Inductor_SMD:L_Wuerth_PMCI-201210	C42455275	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+15	2.49k	Resistor_SMD:R_0402_1005Metric	C25884	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+16	20k	Resistor_SMD:R_0402_1005Metric	C25765	1	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC UNI-ROYAL 0402WGF2002TCE 20k 1% 62.5mW 50V 0402
+17	22R	Resistor_SMD:R_0402_1005Metric	C25092	2	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC UNI-ROYAL 0402WGF220JTCE 22R 1% 62.5mW 50V 0402
+18	22k	Resistor_SMD:R_0402_1005Metric	C25768	2	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+19	22u	Capacitor_SMD:C_0603_1608Metric	C361061	7	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+20	240R	Resistor_SMD:R_0402_1005Metric	C25094	6	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC UNI-ROYAL 0402WGF2400TCE 240R 1% 62.5mW 50V 0402
+21	24MHz	X201624MOB4SI:X201624MOB4SI	C5210655	1	other	-	-	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	YXC X201624MOB4SI 24MHz 12pF +/-10ppm crystal SMD2016-4P
+22	24k	Resistor_SMD:R_0402_1005Metric	C25769	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+23	25MHz	Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm	C255883	2	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+24	27k	Resistor_SMD:R_0402_1005Metric	C25771	1	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC UNI-ROYAL 0402WGF2702TCE 27k 1% 62.5mW 50V 0402
+25	33.3333MHz	X1G0041710120:X1G0041710120	C255999	1	other	-	-	-	85.000	3.630	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Epson X1G0041710120 (SG-210STF 33.3333MHz) 1.62-3.63V CMOS oscillator SMD2520-4P
+26	39R	Resistor_SMD:R_0402_1005Metric	C25110	26	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC UNI-ROYAL 0402WGF390JTCE 39R 1% 62.5mW 50V 0402
+27	4.7u	Capacitor_SMD:C_0402_1005Metric	C23733	23	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+28	499R	Resistor_SMD:R_0402_1005Metric	C4125	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+29	4k7	Resistor_SMD:R_0402_1005Metric	C25900	28	res	50.000	-	0.062	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	LCSC 0402WGF4701TCE 4.7k 62.5mW 50V
+30	8.06k	Resistor_SMD:R_0402_1005Metric	C25923	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+31	BMI323	BMI323:BMI323	C5368700	1	ic	-	-	-	85.000	3.600	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Bosch BMI323 6-axis IMU VDD/VDDIO 1.71-3.6V LGA-14
+32	CDCI6214RGER	CDCI6214RGER:CDCI6214RGER	C469901	1	ic	-	-	-	85.000	3.465	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	TI CDCI6214RGER 4-output clock generator 1.71-3.465V VQFN-24-EP(4x4)
+33	DF40C-100DS-0.4V(51)	Mylibrary:HRS_DF40C-100DS-0.4V_51_	C597931	3	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+34	KLM8G1GETF-B041	KLM8G1GETF-B041:KLM8G1GETF-B041	C499918	1	ic	-	-	-	85.000	3.600	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Samsung KLM8G1GETF-B041 8GB eMMC 5.1 (VCC 2.7-3.6V, VCCQ 1.7-1.95V/2.7-3.6V) FBGA-153
+35	MP2147GD-Z	MP2147GD-Z:MP2147GD-Z	C113622	1	ic	-	4.000	-	125.000	5.500	-	-	1	4.650	1.183	>=1.000	us_power_core_0v85:U1	-	-	-	-	0	0	0	pass	MPS MP2147GD-Z 4A 1.2MHz sync buck 2.8-5.5V QFN-12(2x3)
+36	MT40A512M16LY-062E:E	MT40A512M16LY-062E_E:MT40A512M16LY-062E_E	C1352320	2	ic	-	-	-	95.000	2.625	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Micron MT40A512M16LY-062E:E 8Gb x16 DDR4-3200 FBGA-96 (VDD 1.2V, VPP 2.5V +/-5%, Tc 0..95C)
+37	PCA9306DCUR	PCA9306DCUR:PCA9306DCUR	C33196	1	ic	-	-	-	85.000	7.000	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	PCA9306 level translator abs-max 7V
+38	RTL8211FI-CG	RTL8211FI-CG:RTL8211FI-CG	C717681	1	ic	-	-	-	85.000	3.600	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Realtek RTL8211FI-CG industrial GbE RGMII PHY 3.3V/1.8V QFN-40-EP(5x5)
+39	STM32G431CBU6	STM32G431CBU6:STM32G431CBU6	C529356	1	ic	-	-	-	85.000	3.600	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	ST STM32G431CBU6 170MHz Cortex-M4F MCU 1.71-3.6V UFQFPN-48(7x7)
+40	TLV75718PDYDR	TLV75718PDYDR:TLV75718PDYDR	C36976484	1	ic	-	1.000	-	125.000	6.000	-	-	1	3.300	1.818	>=1.000	us_gtr_bank505:U3	-	-	-	-	0	0	0	pass	TI TLV75718PDYDR 1.8V 1A LDO abs-max 6V (5.5V rec), SOT-23-5 DYD thermal pad
+41	TLV75725PDYDR	TLV75725PDYDR:TLV75725PDYDR	C35209004	1	ic	-	1.000	-	125.000	6.000	-	-	1	4.650	1.290	>=1.000	us_ddr4_term:U1	-	-	-	-	0	0	0	pass	TLV75725 LDO abs-max 6V 1A
+42	TPS22918DBVR	TPS22918DBVR:TPS22918DBVR	C131941	2	ic	-	2.000	-	105.000	5.500	-	-	2	1.800	3.056	>=1.000	us_pl_banks_hp:U2	-	-	-	-	0	0	0	pass	TI TPS22918DBVR 2A 5.5V load switch 53mOhm SOT-23-6
+43	TPS3808G01DBVR	TPS3808G01DBVR:TPS3808G01DBVR	C19653	1	ic	-	-	-	125.000	6.500	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	TI TPS3808G01DBVR adjustable reset supervisor 1.7-6.5V SOT-23-6
+44	TPS51200DRCR	TPS51200DRCR:TPS51200DRCR	C34771	1	ic	-	3.000	-	125.000	3.600	-	-	1	1.200	3.000	>=1.000	us_ddr4_ctrl:U2	-	-	-	-	0	0	0	pass	TI TPS51200DRCR DDR4 VTT sink/source regulator 2.375-3.5V VSON-10-EP
+45	TPS62826DMQR	TPS62826DMQR:TPS62826DMQR	C2073319	3	ic	-	3.000	-	125.000	5.500	-	-	3	4.650	1.183	>=1.000	us_pl_banks_hd:U2	-	-	-	-	0	0	0	pass	TI TPS62826DMQR 3A 2.2MHz sync buck 2.4-5.5V VSON-6(1.5x1.5)
+46	TPS74501PDRVR	TPS74501PDRVR:TPS74501PDRVR	C2841886	1	ic	-	0.500	-	125.000	6.000	-	-	1	1.800	3.333	>=1.000	us_gtr_bank505:U4	-	-	-	-	0	0	0	pass	TI TPS74501PDRVR 500mA adjustable 0.55-5.5V LDO Vin<=6V WSON-6(2x2)
+47	TPS7A2012PDBVR	TPS7A2012PDBVR:TPS7A2012PDBVR	C2864597	1	ic	-	0.300	-	125.000	6.000	-	-	1	1.800	3.333	>=1.000	us_power_buck_1v2:U2	-	-	-	-	0	0	0	pass	TI TPS7A2012PDBVR 300mA 1.2V ultra-low-noise LDO Vin<=6V SOT-23-5
+48	TPS7A2033PDBVR	TPS7A2033PDBVR:TPS7A2033PDBVR	C2862740	1	ic	-	0.300	-	125.000	6.000	-	-	1	4.650	1.290	>=1.000	us_pl_core_pwr:U3	-	-	-	-	0	0	0	pass	TI TPS7A2033PDBVR 300mA 3.3V ultra-low-noise LDO Vin<=6V SOT-23-5
+49	TXU0202DCUR	TXU0202DCUR:TXU0202DCUR	C5186957	1	ic	-	-	-	125.000	5.500	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	TI TXU0202DCUR 2-bit 1:1 fixed-dir level translator 1.08-5.5V VSSOP-8
+50	TXU0304RUTR	TXU0304RUTR:TXU0304RUTR	C2959768	4	ic	-	-	-	125.000	5.500	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	TI TXU0304RUTR 4-bit 3:1 fixed-dir level translator 1.08-5.5V UQFN-12(1.7x2)
+51	USB3320C-EZK-TR	USB3320C-EZK-TR:USB3320C-EZK-TR	C132156	1	ic	-	-	-	85.000	5.500	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Microchip USB3320C-EZK-TR USB 2.0 ULPI PHY VBAT<=5.5V VDDIO 1.8-3.3V QFN-32-EP(5x5)
+52	W25Q256JWEIQ	W25Q256JWEIQ:W25Q256JWEIQ	C2940048	1	ic	-	-	-	85.000	1.950	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Winbond W25Q256JWEIQ 256Mbit 1.8V QSPI NOR Flash (1.7-1.95V) WSON-8-EP(6x8)
+53	XCZU2CG-1SFVC784E	XCZU2CG-1SFVC784E:XCZU2CG-1SFVC784E	C3228798	1	ic	-	-	-	100.000	3.465	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	AMD/Xilinx XCZU2CG-1SFVC784E / XCZU2CG-2SFVC784I Zynq UltraScale+ MPSoC (VCCO_HD max 3.465V, Tj 0..100C / -40..100C)
+totals	order=none
+lines	checks	fail	waived	advisory	unrated
+53	16	0	0	0	14

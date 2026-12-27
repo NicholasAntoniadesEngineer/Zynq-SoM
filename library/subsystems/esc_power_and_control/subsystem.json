@@ -21,6 +21,7 @@
     "+5V",
     "PWR_REQ",
     "+3V3",
+    "+1V8",
     "OE_N",
     "OE_SENSE_N",
     "PWM_IN0",
@@ -59,11 +60,11 @@
         "limits": [
           {
             "volts": 25.2,
-            "hi": 3.5,
-            "tag": "6S pack maximum inside the bank-35 pin's recommended maximum"
+            "hi": 1.8,
+            "tag": "6S pack maximum inside the 1.8 V bank-35 HP pin limit"
           }
         ],
-        "why": "battery-voltage sense divider R12 100k / R13 10k into a bank-35 pin through R14 (design 1b, Analogue outputs: 2.29 V at 25.2 V): 25.2 V x 10k / 110k = 2.291 V against VIN max = VCCO + 0.20 V = 3.5 V at VCCO 3.3 V (AMD DS187 v1.21 Table 2); R14 carries only the pin leakage, at most 15 uA (DS187 Table 3, IL), which moves the pin by at most 15 uA x (10k + 9.09k divider source) = 0.29 V, 2.58 V worst case"
+        "why": "battery-voltage sense divider R12 100k / R13 5.1k into a 1.8 V bank-35 pin through R14: 25.2 V x 5.1k / 105.1k = 1.223 V against 1.8 V VCCO; with at most 15 uA pin leakage across R14 + Rth = 14.85 kOhm (+0.223 V), worst-case pin voltage is 1.446 V < 1.80 V"
       },
       {
         "net": "PROT_OV",
@@ -214,11 +215,15 @@
     {
       "ref": "R8",
       "symbol": "Device:R",
-      "value": "2.49k",
+      "value": "1.2k",
       "footprint": "Resistor_SMD:R_0603_1608Metric",
       "fields": {
-        "LCSC": "C22908"
+        "LCSC": "C22765"
       }
+    },
+    {
+      "ref": "D10",
+      "part": "BAT54S"
     },
     {
       "ref": "R9",
@@ -259,10 +264,10 @@
     {
       "ref": "R13",
       "symbol": "Device:R",
-      "value": "10k",
+      "value": "5.1k",
       "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C25744"
+        "LCSC": "C25905"
       }
     },
     {
@@ -944,7 +949,14 @@
         "R28.2",
         "C17.2",
         "U8.3",
-        "C18.2"
+        "C18.2",
+        "D10.1"
+      ]
+    },
+    {
+      "name": "+1V8",
+      "pins": [
+        "D10.2"
       ]
     },
     {
@@ -1037,7 +1049,8 @@
       "name": "IMON",
       "class": "port",
       "pins": [
-        "R9.2"
+        "R9.2",
+        "D10.3"
       ]
     },
     {
@@ -1895,6 +1908,11 @@
       "part": "R9",
       "role": "series",
       "pin": "U2.10"
+    },
+    {
+      "part": "D10",
+      "role": "protect",
+      "pin": "R9.2"
     },
     {
       "part": "R10",

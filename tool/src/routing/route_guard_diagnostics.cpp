@@ -241,6 +241,7 @@ void collect_saturated_pins_on_pour(const PourGuard& guard, const Pour& pour, co
 }
 
 std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::size_t soft_from, const std::vector<std::size_t>& firm) const {
+    std::lock_guard<std::mutex> lock(query_mu_);
     if (drilled.kind != ItemKind::via || !drilled_item(drilled)) return {};
     if (admits_single(drilled)) return {};
     std::vector<std::size_t> failing_pours, parallel_pours, parallel_groups;
@@ -282,6 +283,7 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
 }
 
 std::vector<SaturatedPourPin> PourGuard::saturated_pins(const Item& drilled) const {
+    std::lock_guard<std::mutex> lock(query_mu_);
     if (!drilled_item(drilled)) return {};
     discover();
     std::vector<SaturatedCandidate> candidates;

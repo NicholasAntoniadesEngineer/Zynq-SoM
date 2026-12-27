@@ -1,0 +1,98 @@
+{
+  "contract": "placement/v2",
+  "subsystem": "us_jtag_uart_shifters",
+  "sheet": "us_jtag_uart_shifters",
+  "citations": [
+    "TI SCPS165 (PCA9306 I2C voltage-level translator)",
+    "TI SCES941 (TXU0304 level shifter)",
+    "TI SCES941 (TXU0304) & SCES940 (TXU0202)"
+  ],
+  "roles": {
+    "U1": "jtag_shifter",
+    "U2": "uart0_shifter",
+    "R1": "u2_oe_pu",
+    "C1": "u2_vcca_cap",
+    "C2": "u2_vccb_cap",
+    "R2": "jtag_pull",
+    "R5": "uart_rx_pu"
+  },
+  "structures": [
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "1"
+      ],
+      "members": [
+        "C1"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "TXU0304 JTAG shifter VCCA +3V3_SC bypass tight to pin 1|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "11"
+      ],
+      "members": [
+        "C2"
+      ],
+      "max_mm": 3.0,
+      "same_side": true,
+      "basis": "TXU0304 JTAG shifter VCCB +1V8 bypass tight to pin 11|judgment:3.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "12"
+      ],
+      "members": [
+        "R1"
+      ],
+      "max_mm": 4.5,
+      "basis": "TXU0304 JTAG OE 10k pullup near pin 12|judgment:4.5"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "members": [
+        "U2"
+      ],
+      "max_mm": 10.0,
+      "basis": "PS debug JTAG (U2) and UART0 (U3) level shifters paired for compact MIO zone|judgment:10.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U1",
+      "anchor_pins": [
+        "8",
+        "9",
+        "10"
+      ],
+      "members": [
+        "R2"
+      ],
+      "max_mm": 5.0,
+      "basis": "PS JTAG 1.8V pull resistors close to TXU0304RUTR B-side pins 8/9/10|judgment:5.0"
+    },
+    {
+      "type": "proximity",
+      "anchor": "U2",
+      "anchor_pins": [
+        "4"
+      ],
+      "members": [
+        "R5"
+      ],
+      "max_mm": 4.5,
+      "basis": "PS_UART0_1V8_RX 10k pullup close to TXU0202DCUR pin 4|judgment:4.5"
+    }
+  ],
+  "stage_order": [
+    "U1",
+    "U2"
+  ]
+}
