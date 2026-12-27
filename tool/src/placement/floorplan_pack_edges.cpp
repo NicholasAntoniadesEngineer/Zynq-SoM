@@ -147,6 +147,24 @@ void build_interior_order(PackContext& ctx, const std::string& promote) {
             return awh.first * awh.second > bwh.first * bwh.second;
         });
     }
+    if (eng.in.project.daughter_mode) {
+        auto is_bga_block = [&](const FloorplanBlock* block) {
+            const auto it = ctx.shapes.find(block->name);
+            if (it == ctx.shapes.end()) return false;
+            for (const auto& s : it->second)
+                if (!s.bga_shadow_top.empty() || !s.bga_shadow_bot.empty()) return true;
+            return false;
+        };
+        std::stable_sort(ctx.order.begin(), ctx.order.end(), [&](const auto* a, const auto* b) {
+            const bool ba = is_bga_block(a), bb = is_bga_block(b);
+            if (ba != bb) return ba;
+            if (ba) {
+                const auto awh = eng.zbox.at(a->name), bwh = eng.zbox.at(b->name);
+                return awh.first * awh.second > bwh.first * bwh.second;
+            }
+            return false;
+        });
+    }
     if (!promote.empty()) {
         const auto found = std::find_if(ctx.order.begin(), ctx.order.end(),
                                         [&](const auto* b) { return b->name == promote; });

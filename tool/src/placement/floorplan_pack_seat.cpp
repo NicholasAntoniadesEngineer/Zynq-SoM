@@ -686,12 +686,12 @@ bool PackContext::seat_block(FloorplanBlock& b, FloorplanPoint a, const Floorpla
             ? seat_shape_candidates_on_current_board(*occ, a.first, a.second, cands, bw, bh, clear, counts)
             : seat_shape_sides_on_current_board(*occ, a.first, a.second, cands, bw, bh, clear, counts);
     };
-    const bool any_bga_guard = guard_flags.has_bga_top || guard_flags.has_bga_bot ||
-                               guard_flags.has_multipin_top || guard_flags.has_multipin_bot;
+    const bool is_bga_block = guard_flags.has_bga_top || guard_flags.has_bga_bot;
+    const bool any_bga_guard = is_bga_block || guard_flags.has_multipin_top || guard_flags.has_multipin_bot;
     auto hits = run_seat(engine.in.project.daughter_mode, engine.in.project.daughter_mode);
     if (hits.empty() && engine.in.project.daughter_mode && any_bga_guard)
         hits = run_seat(false, true);
-    if (hits.empty() && engine.in.project.daughter_mode)
+    if (hits.empty() && engine.in.project.daughter_mode && !is_bga_block)
         hits = run_seat(false, false);
     if (hits.empty()) return false;
     std::sort(hits.begin(), hits.end(),
