@@ -3,6 +3,12 @@
 namespace schgen::floorplan_detail::pack_detail {
 namespace {
 
+constexpr NamedConstant daughter_pack_lattice_step_mm{
+    "daughter_pack_lattice_step_mm", 0.25, "mm", "policy",
+    "fine occupancy search lattice step for dense fixed-outline daughter boards"};
+[[maybe_unused]] constexpr std::array floorplan_pack_edges_local_registry{
+    daughter_pack_lattice_step_mm};
+
 std::vector<PackEdgeBlock> build_pack_edge_rows(Engine& eng, QuantizationCounts* counts) {
     std::vector<PackEdgeBlock> edge_rows;
     for (auto& b : eng.plan.edge_blocks) {
@@ -255,7 +261,7 @@ void init_pack_occupancy(PackContext& ctx, const std::string& promote) {
                                                                   eng.in.place_clear, cable_gap, 2.0, ctx.counts);
     if (std::max(clear, 2 * reach_bound) > envelope + 1e-9)
         throw std::logic_error("floorplan: spatial interaction envelope underbounds fan-out reach");
-    ctx.lattice_step = eng.in.project.daughter_mode ? 0.5 : occ_step;
+    ctx.lattice_step = eng.in.project.daughter_mode ? daughter_pack_lattice_step_mm.value : occ_step;
     ctx.occ.emplace(ctx.bw, ctx.bh, clear, envelope, reach_bound, ctx.lattice_step, frontier_half);
     if (eng.in.project.daughter_mode) {
         const bool has_corridors = !eng.daughter_escape_corridors.empty();

@@ -3,6 +3,12 @@
 namespace schgen::floorplan_detail::pack_detail {
 namespace {
 
+constexpr NamedConstant legalize_conflict_eps{
+    "legalize_conflict_eps", 1e-6, "mm2", "policy",
+    "conflict-area tolerance preventing Stage-1 legalization from introducing daughter opposite-face conflicts"};
+[[maybe_unused]] constexpr std::array floorplan_pack_legalize_local_registry{
+    legalize_conflict_eps};
+
 int occupied_faces(int primary, const std::vector<Comp>& children) {
     for (const auto& child : children) primary |= child.mask;
     return primary;
@@ -124,6 +130,7 @@ bool run_legalize_attempt(PackContext& ctx, const FloorplanLegalizeInput& li,
     if (release_neighbours)
         log.push_back("retry: jointly translate interior neighbours; hardware-fixed obstacles retained");
     active.report_infeasible_cycle = eng.in.experiment && bool(eng.in.experiment->stage_rejected);
+    const double conf_before = daughter_plan_conflict(eng);
     if (!floorplan_legalize_compact_accounted(active, vars, log, eng.plan.accounting.quantization_engagements)) {
         ctx.rejected("legalizer", "", do_compact, log);
         return false;
@@ -131,6 +138,11 @@ bool run_legalize_attempt(PackContext& ctx, const FloorplanLegalizeInput& li,
     for (auto& b : eng.plan.interior_blocks)
         for (const auto& v : vars)
             if (v.name == b.name) { b.x = v.x; b.y = v.y; break; }
+    if (eng.in.project.daughter_mode &&
+        daughter_plan_conflict(eng) > conf_before + legalize_conflict_eps.value) {
+        ctx.rejected("post_legalizer_geometry", "", do_compact, log);
+        return false;
+    }
     std::vector<PairsBlock> ints, edges;
     for (const auto& b : eng.plan.interior_blocks)
         ints.push_back({b.x, b.y, b.w, b.h, b.fanout_reach, b.fanout_inset,

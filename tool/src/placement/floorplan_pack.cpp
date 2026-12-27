@@ -104,7 +104,13 @@ std::pair<std::vector<DaughterTrial>, std::size_t> build_daughter_trials(
         {{bw, bh}, FloorplanPoint{0.0, 0.0}, FloorplanPoint{0.0, bh}},
         {{0.0, bh}, FloorplanPoint{bw, 0.0}, FloorplanPoint{0.0, 0.0}},
         {{bw, bh / 2.0}, FloorplanPoint{0.0, bh / 2.0}, FloorplanPoint{bw / 2.0, 0.0}},
-        {{0.0, bh / 2.0}, FloorplanPoint{bw, bh / 2.0}, FloorplanPoint{bw / 2.0, bh}}};
+        {{0.0, bh / 2.0}, FloorplanPoint{bw, bh / 2.0}, FloorplanPoint{bw / 2.0, bh}},
+        {{0.0, bh * daughter_anchor_half.value}, FloorplanPoint{bw * daughter_anchor_half.value, 0.0},
+         FloorplanPoint{bw * daughter_anchor_half.value, bh}},
+        {{0.0, bh * daughter_anchor_half.value}, FloorplanPoint{bw * daughter_anchor_half.value, bh},
+         FloorplanPoint{bw * daughter_anchor_half.value, 0.0}},
+        {{0.0, 0.0}, FloorplanPoint{bw * daughter_anchor_half.value, bh * daughter_anchor_half.value},
+         FloorplanPoint{bw, bh * daughter_anchor_half.value}}};
     std::vector<const FloorplanBlock*> interior;
     for (const auto* b : eng.blocks()) if (b->kind == "interior") interior.push_back(b);
     std::stable_sort(interior.begin(), interior.end(), [&](const auto* a, const auto* b) {

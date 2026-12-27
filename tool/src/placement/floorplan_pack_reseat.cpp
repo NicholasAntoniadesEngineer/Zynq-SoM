@@ -457,6 +457,7 @@ void refine_interior_poses(PackContext& ctx) {
         if (b->pull && !b->pull->exclusive) row.pull_to = b->pull->to;
         refine.push_back(std::move(row));
     }
+    const double conf_before = daughter_plan_conflict(eng);
     const auto refined = refine_pack_passes(*ctx.occ, std::move(refine),
         std::unordered_map<std::string, FloorplanPoint>(ctx.centers.begin(), ctx.centers.end()),
         16, ctx.bw, ctx.bh, ctx.counts);
@@ -464,7 +465,8 @@ void refine_interior_poses(PackContext& ctx) {
         ctx.order[i]->x = refined.poses[i].first;
         ctx.order[i]->y = refined.poses[i].second;
     }
-    if (blocks_daughter_stitch(ctx)) {
+    if (blocks_daughter_stitch(ctx) ||
+        daughter_plan_conflict(eng) > conf_before + quarter_turn_eps.value) {
         for (std::size_t i = 0; i < ctx.order.size(); ++i) {
             ctx.order[i]->x = pre_refine[i].first;
             ctx.order[i]->y = pre_refine[i].second;
