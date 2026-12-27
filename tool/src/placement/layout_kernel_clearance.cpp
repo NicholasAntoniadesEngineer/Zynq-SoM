@@ -7,13 +7,11 @@ bool variant_is_true_2d_bga(const Variant& variant);
 namespace {
 
 constexpr NamedConstant bga_opposite_shadow_margin_nm{"bga_opposite_shadow_margin_nm", 240000, "nm", "physical",
-    "radial via-shadow margin grown around a fine-pitch array or mezzanine pad hull blocking opposite-face multi-pin components"};
+    "radial via-shadow margin grown around a fine-pitch array pad hull blocking opposite-face multi-pin components"};
 constexpr NamedConstant bga_shadow_multipin_min{"bga_shadow_multipin_min", 8, "pins", "policy",
     "minimum pad count for an opposite-face component blocked from overlapping a fine-pitch array via shadow while permitting two-pin passives"};
-constexpr NamedConstant bga_shadow_mezzanine_min_pads{"bga_shadow_mezzanine_min_pads", 32, "pads", "physical",
-    "minimum pad count identifying a fixed module mezzanine connector whose opposite-face escape shadow blocks multi-pin components"};
 [[maybe_unused]] constexpr std::array layout_kernel_clearance_registry{
-    bga_opposite_shadow_margin_nm, bga_shadow_multipin_min, bga_shadow_mezzanine_min_pads};
+    bga_opposite_shadow_margin_nm, bga_shadow_multipin_min};
 
 bool via_shadow_conflict(const Problem& problem, std::size_t first, const KernelDetail::Shape& first_shape,
                          Face first_face, std::size_t second, const KernelDetail::Shape& second_shape,
@@ -33,12 +31,7 @@ bool via_shadow_conflict(const Problem& problem, std::size_t first, const Kernel
                               below.part_class != PartClass::mounting_hole &&
                               below.part_class != PartClass::fiducial;
     if (!first_multi || !second_multi) return false;
-    const std::size_t min_conn = static_cast<std::size_t>(bga_shadow_mezzanine_min_pads.value);
-    const bool first_caster = (above.fixed && above.module && first_var.pads.size() >= min_conn) ||
-                              detail::variant_is_true_2d_bga(first_var);
-    const bool second_caster = (below.fixed && below.module && second_var.pads.size() >= min_conn) ||
-                               detail::variant_is_true_2d_bga(second_var);
-    return first_caster || second_caster;
+    return detail::variant_is_true_2d_bga(first_var) || detail::variant_is_true_2d_bga(second_var);
 }
 
 bool obstacle_blocks_shape(const KernelDetail::Shape& shape, Face face, const Obstacle& obstacle, Nm need) {
