@@ -10,11 +10,13 @@ constexpr NamedConstant bga_pair_shadow_weight{
 constexpr NamedConstant daughter_face_balance_slack{
     "daughter_face_balance_slack", 150.0, "mm2", "policy",
     "face-area balance slack within which cross-subsystem airwire length governs daughter shape selection"};
-constexpr NamedConstant bga_conn_guard_margin_mm{
-    "bga_conn_guard_margin_mm", 0.25, "mm", "physical",
-    "guard margin around fixed bottom mezzanine connectors matching opposite-face BGA via-shadow clearance"};
 [[maybe_unused]] constexpr std::array floorplan_pack_seat_local_registry{
-    bga_pair_shadow_weight, daughter_face_balance_slack, bga_conn_guard_margin_mm};
+    bga_pair_shadow_weight, daughter_face_balance_slack};
+
+constexpr int occ_bga_top_m = occ_top << occ_bottom;
+constexpr int occ_bga_bot_m = occ_bottom << occ_bottom;
+constexpr int occ_mp_top_m = occ_bga_top_m << occ_bottom;
+constexpr int occ_mp_bot_m = occ_bga_bot_m << occ_bottom;
 
 struct DaughterGuardFlags {
     bool has_emi = false;
@@ -195,13 +197,12 @@ std::vector<std::tuple<Box4, int>> daughter_seat_guards(
             out.emplace_back(Box4{ox + r.x0 - pad, oy + r.y0 - pad, ox + r.x1 + pad, oy + r.y1 + pad}, mask);
     };
     if (flags.has_bga_top) {
-        const double pad = bga_conn_guard_margin_mm.value;
         for (const auto& j : ctx.engine.plan.som.js)
-            out.emplace_back(Box4{ctx.engine.plan.som_x + j.x - j.w / 2.0 - pad,
-                                  ctx.engine.plan.som_y + j.y - j.h / 2.0 - pad,
-                                  ctx.engine.plan.som_x + j.x + j.w / 2.0 + pad,
-                                  ctx.engine.plan.som_y + j.y + j.h / 2.0 + pad},
-                             occ_top);
+            out.emplace_back(Box4{ctx.engine.plan.som_x + j.x - j.w / 2.0,
+                                  ctx.engine.plan.som_y + j.y - j.h / 2.0,
+                                  ctx.engine.plan.som_x + j.x + j.w / 2.0,
+                                  ctx.engine.plan.som_y + j.y + j.h / 2.0},
+                             occ_bga_top_m);
     }
     for (const auto* p : ctx.placed) {
         const auto pit = ctx.shapes.find(p->name);
@@ -225,11 +226,10 @@ std::vector<std::tuple<Box4, int>> daughter_seat_guards(
             push_pad(ps.ic_top, p->x, p->y, 0.0, occ_bottom);
             push_pad(ps.ic_bot, p->x, p->y, 0.0, occ_top);
         }
-        const double bga_pad = bga_conn_guard_margin_mm.value;
-        if (flags.has_bga_top) push_pad(ps.multipin_bot, p->x, p->y, bga_pad, occ_top);
-        if (flags.has_bga_bot) push_pad(ps.multipin_top, p->x, p->y, bga_pad, occ_bottom);
-        if (flags.has_multipin_bot) push_pad(ps.bga_shadow_top, p->x, p->y, 0.0, occ_bottom);
-        if (flags.has_multipin_top) push_pad(ps.bga_shadow_bot, p->x, p->y, 0.0, occ_top);
+        if (flags.has_bga_top) push_pad(ps.multipin_bot, p->x, p->y, 0.0, occ_bga_top_m);
+        if (flags.has_bga_bot) push_pad(ps.multipin_top, p->x, p->y, 0.0, occ_bga_bot_m);
+        if (flags.has_multipin_bot) push_pad(ps.bga_shadow_top, p->x, p->y, 0.0, occ_mp_bot_m);
+        if (flags.has_multipin_top) push_pad(ps.bga_shadow_bot, p->x, p->y, 0.0, occ_mp_top_m);
     }
     return out;
 }
@@ -238,18 +238,17 @@ std::vector<std::tuple<Box4, int>> daughter_bga_hard_guards(
     const PackContext& ctx, const DaughterGuardFlags& flags) {
     std::vector<std::tuple<Box4, int>> out;
     if (!ctx.engine.in.project.daughter_mode) return out;
-    const double pad = bga_conn_guard_margin_mm.value;
     auto push_pad = [&](const std::vector<Box4>& src, double ox, double oy, double m, int mask) {
         for (const auto& r : src)
             out.emplace_back(Box4{ox + r.x0 - m, oy + r.y0 - m, ox + r.x1 + m, oy + r.y1 + m}, mask);
     };
     if (flags.has_bga_top) {
         for (const auto& j : ctx.engine.plan.som.js)
-            out.emplace_back(Box4{ctx.engine.plan.som_x + j.x - j.w / 2.0 - pad,
-                                  ctx.engine.plan.som_y + j.y - j.h / 2.0 - pad,
-                                  ctx.engine.plan.som_x + j.x + j.w / 2.0 + pad,
-                                  ctx.engine.plan.som_y + j.y + j.h / 2.0 + pad},
-                             occ_top);
+            out.emplace_back(Box4{ctx.engine.plan.som_x + j.x - j.w / 2.0,
+                                  ctx.engine.plan.som_y + j.y - j.h / 2.0,
+                                  ctx.engine.plan.som_x + j.x + j.w / 2.0,
+                                  ctx.engine.plan.som_y + j.y + j.h / 2.0},
+                             occ_bga_top_m);
     }
     for (const auto* p : ctx.placed) {
         const auto pit = ctx.shapes.find(p->name);
@@ -257,12 +256,36 @@ std::vector<std::tuple<Box4, int>> daughter_bga_hard_guards(
             static_cast<std::size_t>(p->shape_idx) >= pit->second.size())
             continue;
         const auto& ps = pit->second[static_cast<std::size_t>(p->shape_idx)];
-        if (flags.has_bga_top) push_pad(ps.multipin_bot, p->x, p->y, pad, occ_top);
-        if (flags.has_bga_bot) push_pad(ps.multipin_top, p->x, p->y, pad, occ_bottom);
-        if (flags.has_multipin_bot) push_pad(ps.bga_shadow_top, p->x, p->y, 0.0, occ_bottom);
-        if (flags.has_multipin_top) push_pad(ps.bga_shadow_bot, p->x, p->y, 0.0, occ_top);
+        if (flags.has_bga_top) push_pad(ps.multipin_bot, p->x, p->y, 0.0, occ_bga_top_m);
+        if (flags.has_bga_bot) push_pad(ps.multipin_top, p->x, p->y, 0.0, occ_bga_bot_m);
+        if (flags.has_multipin_bot) push_pad(ps.bga_shadow_top, p->x, p->y, 0.0, occ_mp_bot_m);
+        if (flags.has_multipin_top) push_pad(ps.bga_shadow_bot, p->x, p->y, 0.0, occ_mp_top_m);
     }
     return out;
+}
+
+void attach_bga_shadow_comps(std::vector<SeatShapeCand>& cands, const std::vector<Shape>& variants) {
+    auto append_boxes = [](std::vector<Comp>& dst, const std::vector<Box4>& src, int mask) {
+        for (const auto& r : src)
+            if (r.x1 > r.x0 && r.y1 > r.y0)
+                dst.push_back({r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, mask, {}, {}});
+    };
+    for (auto& cand : cands) {
+        if (cand.index < 0 || static_cast<std::size_t>(cand.index) >= variants.size()) continue;
+        const Shape& vs = variants[static_cast<std::size_t>(cand.index)];
+        append_boxes(cand.comps, vs.bga_shadow_top, occ_bga_top_m);
+        append_boxes(cand.comps, vs.bga_shadow_bot, occ_bga_bot_m);
+        append_boxes(cand.comps, vs.multipin_top, occ_mp_top_m);
+        append_boxes(cand.comps, vs.multipin_bot, occ_mp_bot_m);
+    }
+}
+
+void strip_bga_shadow_comps(std::vector<SeatShapeHit>& hits) {
+    for (auto& h : hits) {
+        h.comps.erase(std::remove_if(h.comps.begin(), h.comps.end(),
+                                     [](const Comp& c) { return (c.mask & occ_punch) == 0; }),
+                      h.comps.end());
+    }
 }
 
 double daughter_emi_conflict(const PackContext& ctx, const Shape& cand, const SeatShapeHit& h) {
@@ -682,9 +705,14 @@ bool PackContext::seat_block(FloorplanBlock& b, FloorplanPoint a, const Floorpla
             boxes = daughter_bga_hard_guards(*this, guard_flags);
         }
         FaceBoxGuard fg(*occ, std::move(boxes), counts);
-        return (engine.in.compact_search || engine.in.project.daughter_mode)
-            ? seat_shape_candidates_on_current_board(*occ, a.first, a.second, cands, bw, bh, clear, counts)
-            : seat_shape_sides_on_current_board(*occ, a.first, a.second, cands, bw, bh, clear, counts);
+        std::vector<SeatShapeCand> active_cands = cands;
+        const bool use_shadow_comps = use_guard || fixed_bga_guard;
+        if (use_shadow_comps) attach_bga_shadow_comps(active_cands, variants->second);
+        auto out = (engine.in.compact_search || engine.in.project.daughter_mode)
+            ? seat_shape_candidates_on_current_board(*occ, a.first, a.second, active_cands, bw, bh, clear, counts)
+            : seat_shape_sides_on_current_board(*occ, a.first, a.second, active_cands, bw, bh, clear, counts);
+        if (use_shadow_comps) strip_bga_shadow_comps(out);
+        return out;
     };
     const bool is_bga_block = guard_flags.has_bga_top || guard_flags.has_bga_bot;
     const bool any_bga_guard = is_bga_block || guard_flags.has_multipin_top || guard_flags.has_multipin_bot;
