@@ -227,15 +227,15 @@ std::vector<std::tuple<Box4, int>> daughter_seat_guards(
         push_pad(ps.pour_bot, p->x, p->y, 0.0, occ_top);
         push_pad(ps.ep_top, p->x, p->y, 0.0, occ_bottom);
         push_pad(ps.ep_bot, p->x, p->y, 0.0, occ_top);
-        if (flags.has_multipin_bot || flags.has_bga_bot) push_pad(ps.emi_top, p->x, p->y, 0.0, occ_bottom);
-        if (flags.has_multipin_top || flags.has_bga_top) push_pad(ps.emi_bot, p->x, p->y, 0.0, occ_top);
-        if (flags.has_pour || flags.has_ep) {
-            push_pad(ps.ic_top, p->x, p->y, 0.0, occ_bottom);
-            push_pad(ps.ic_bot, p->x, p->y, 0.0, occ_top);
+        if (flags.has_multipin_bot || flags.has_bga_bot) push_pad(ps.emi_top, p->x, p->y, -clear, occ_mp_bot_m | occ_bga_bot_m);
+        if (flags.has_multipin_top || flags.has_bga_top) push_pad(ps.emi_bot, p->x, p->y, -clear, occ_mp_top_m | occ_bga_top_m);
+        if (flags.has_pour) {
+            push_pad(ps.ic_top, p->x, p->y, -clear, occ_emi_bot_m);
+            push_pad(ps.ic_bot, p->x, p->y, -clear, occ_emi_top_m);
         }
         if (flags.has_emi) {
-            push_pad(ps.emi_top, p->x, p->y, emi_fringe, occ_punch);
-            push_pad(ps.emi_bot, p->x, p->y, emi_fringe, occ_punch);
+            push_pad(ps.emi_top, p->x, p->y, emi_fringe - clear, occ_emi_top_m | occ_emi_bot_m);
+            push_pad(ps.emi_bot, p->x, p->y, emi_fringe - clear, occ_emi_top_m | occ_emi_bot_m);
             push_pad(ps.ic_top, p->x, p->y, -clear, occ_emi_bot_m);
             push_pad(ps.ic_bot, p->x, p->y, -clear, occ_emi_top_m);
         }
