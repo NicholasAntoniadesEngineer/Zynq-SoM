@@ -263,6 +263,48 @@ MovableCopper partition_movable_copper(Board& board, const RunSetup& setup) {
     return out;
 }
 
+bool same_copper_item(const Item& a, const Item& b) {
+    if (a.kind != b.kind || a.net != b.net || a.first != b.first || a.last != b.last ||
+        a.drill != b.drill || a.shape.radius != b.shape.radius || a.shape.count != b.shape.count)
+        return false;
+    for (std::size_t i = 0; i < a.shape.count; ++i)
+        if (!(a.shape.core[i] == b.shape.core[i])) return false;
+    return true;
+}
+
+std::set<int> changed_promoted_nets(const MovableCopper& movable, const std::vector<Item>& routed) {
+    std::set<int> changed;
+    for (const int net : movable.promoted_board_nets) {
+        std::vector<const Item*> before, after;
+        for (const Item& item : movable.laid)
+            if (item.net == net && item.owner == planned_track) before.push_back(&item);
+        for (const Item& item : routed)
+            if (item.net == net) after.push_back(&item);
+        if (before.size() != after.size() || before.empty()) {
+            changed.insert(net);
+            continue;
+        }
+        std::vector<char> used(after.size(), 0);
+        bool match = true;
+        for (const Item* b : before) {
+            bool found = false;
+            for (std::size_t i = 0; i < after.size(); ++i) {
+                if (!used[i] && same_copper_item(*b, *after[i])) {
+                    used[i] = 1;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                match = false;
+                break;
+            }
+        }
+        if (!match) changed.insert(net);
+    }
+    return changed;
+}
+
 std::set<int> promoted_pcb_net_numbers(const std::string& board_text, const Board& board,
                                        const std::set<int>& promoted_board_nets) {
     std::set<int> nums;
@@ -334,7 +376,15 @@ RoutedBoard route_once_impl(const std::string& board_text, const JsonNode& proje
     out << judged_text(judged, faults, false);
     std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    const std::set<int> promoted_pcb_net_nums = promoted_pcb_net_numbers(board_text, board, movable.promoted_board_nets);
+    const std::vector<Item> all_routed = world.routed();
+    const std::set<int> changed_nets = changed_promoted_nets(movable, all_routed);
+    std::vector<Item> emitted;
+    emitted.reserve(all_routed.size());
+    for (const Item& item : all_routed) {
+        if (movable.promoted_board_nets.count(item.net) != 0 && changed_nets.count(item.net) == 0) continue;
+        emitted.push_back(item);
+    }
+    const std::set<int> promoted_pcb_net_nums = promoted_pcb_net_numbers(board_text, board, changed_nets);
     const std::string base_text = (setup.resume || !promoted_pcb_net_nums.empty())
         ? without_copper(board_text, movable.thermal_uuids, setup.resume, promoted_pcb_net_nums)
         : board_text;
@@ -345,7 +395,7 @@ RoutedBoard route_once_impl(const std::string& board_text, const JsonNode& proje
                  << ", complete=" << (complete ? 1 : 0) << ")";
         log_route_line(log_seed, effective.order, elapsed(), done_msg.str());
     }
-    return {with_copper(base_text, board, world.routed()), out.str(), left, complete, false, run.links - run.joined, judged.faults(), effective.order, run.length};
+    return {with_copper(base_text, board, emitted), out.str(), left, complete, false, run.links - run.joined, judged.faults(), effective.order, run.length};
 }
 
 }

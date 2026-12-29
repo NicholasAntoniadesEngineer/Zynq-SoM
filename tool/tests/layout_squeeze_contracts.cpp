@@ -35,8 +35,8 @@ constexpr Point guest_site{33 * unit, 22 * unit}, guest_shift{0, -5 * unit}, cro
 constexpr Point west_shift{-2 * unit, 0}, north_shift{0, -2 * unit};
 constexpr Nm square_side = 40 * unit;
 constexpr Box post_floor{35 * unit / 2, 35 * unit / 2, 45 * unit / 2, 45 * unit / 2};
-constexpr Nm east_floor = 109 * unit / 4, west_floor = 37 * unit / 2;
-constexpr Point hole_floor{97 * unit / 4, 3 * unit};
+constexpr Nm west_floor = 37 * unit / 2;
+constexpr Point hole_floor{89 * unit / 4, 3 * unit};
 constexpr double loose_limit = 1e9;
 constexpr Point balance_wall_site{5 * unit, 15 * unit};
 constexpr Nm stub_half = 3 * unit / 2;
@@ -279,7 +279,8 @@ Placement squeezed_row(Board& board) {
     const Box outline = kernel.board().outline();
     require(outline.y0 == 0 && outline.y1 == fixture::board_height, "a full-height wall holds north and south");
     require(outline.x0 == fixture::west_floor, "the west edge stops at the wall setback");
-    require(outline.x1 == fixture::east_floor, "the east edge stops when the bundle is packed against the wall");
+    require(outline.x1 == fixture::sunk_floor, "the east edge stops when the bundle is packed against the wall");
+    require(kernel.placement()[row.cap].face == Face::top, "non-flippable bundle member stays on the top face");
     require(kernel.placement()[row.hole].at == fixture::hole_floor, "a corner part follows its corner");
     require(kernel.placement()[row.wall].at == fixture::wall_site, "a fixed part never moves");
     std::size_t kept = 0;

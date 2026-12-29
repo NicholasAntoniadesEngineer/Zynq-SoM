@@ -224,9 +224,20 @@ SearchResult search_path(const World& world, const SearchSetup& setup, int net, 
     }
     engine.index_stubs(sources);
     for (const std::size_t id : sources) {
-        const std::vector<Cell> cells = engine.cells_on(world.item(id));
+        const Item& src = world.item(id);
+        std::vector<Cell> cells = engine.cells_on(src);
+        if (src.kind == ItemKind::pad && cells.size() > 1) {
+            const Box pb = src.shape.bound();
+            const Point ctr{(pb.x0 + pb.x1) / 2, (pb.y0 + pb.y1) / 2};
+            std::stable_sort(cells.begin(), cells.end(), [&](const Cell& a, const Cell& b) {
+                const Point pa = engine.point(a), pb_pt = engine.point(b);
+                const Nm dax = std::abs(pa.x - ctr.x), day = std::abs(pa.y - ctr.y);
+                const Nm dbx = std::abs(pb_pt.x - ctr.x), dby = std::abs(pb_pt.y - ctr.y);
+                return std::make_pair(std::min(dax, day), dax + day) < std::make_pair(std::min(dbx, dby), dbx + dby);
+            });
+        }
         starts.insert(starts.end(), cells.begin(), cells.end());
-        span = layout::united(span, world.item(id).shape.bound());
+        span = layout::united(span, src.shape.bound());
     }
     std::vector<Cell> goal_cells;
     std::unordered_set<Key> wanted;
@@ -384,15 +395,16 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
         if (!allow_spot || exact.path || exact.exhausted || active.pitch <= pitch || pitch <= 0) return;
         SearchSetup fine_setup = active;
         fine_setup.pitch = pitch;
-        const bool sub_pitch = pitch < setup.pitch;
-        if (sub_pitch) {
-            fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(fine_pitch_margin_nm.value));
-            fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(fine_pitch_budget.value));
+        const bool sub_spot = pitch < finest;
+        const bool capped = sub_spot || board_flat_slots(world, net, pitch) > static_cast<std::uint64_t>(constants::flat_limit.value);
+        if (capped) {
+            fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(sub_spot ? fine_pitch_margin_nm.value : constants::search_margin.value));
+            fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(sub_spot ? fine_pitch_budget.value : constants::probe_budget.value));
             fine_setup.margin_rounds = 1;
         }
         SearchResult fine = search_path(world, fine_setup, net, sources, goals, false);
         fine.opened += exact.opened;
-        if (sub_pitch && !fine.path) {
+        if (capped && !fine.path) {
             fine.spot_capped_exhausted = fine.spot_capped_exhausted || fine.exhausted || exact.spot_capped_exhausted;
             fine.exhausted = false;
         }

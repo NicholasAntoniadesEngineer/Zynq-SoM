@@ -2,14 +2,22 @@
 
 namespace schgen::route::run_detail {
 
+static bool net_has_pair_skew(const Board& board, int net) {
+    if (net == no_net || board.pair_skew.empty()) return false;
+    for (const auto& [first, second] : board.pairs)
+        if ((first == net || second == net) && board.skew_of(first, second) > 0) return true;
+    return false;
+}
+
 static void collect_owned_items(NetAudit& audit) {
     std::set<std::size_t> seen;
+    const bool skew_locked = net_has_pair_skew(audit.board, audit.net);
     for (const State::Laid& laid : audit.state.paths) {
         if (!laid.coupled) continue;
-        if (!laid.trunk_items.empty()) {
-            audit.coupled_ids.insert(laid.trunk_items.begin(), laid.trunk_items.end());
-        } else if (audit.state.resumed) {
+        if (skew_locked || (laid.trunk_items.empty() && audit.state.resumed)) {
             audit.coupled_ids.insert(laid.items.begin(), laid.items.end());
+        } else if (!laid.trunk_items.empty()) {
+            audit.coupled_ids.insert(laid.trunk_items.begin(), laid.trunk_items.end());
         }
     }
     const auto add_owned = [&](const std::vector<std::size_t>& ids) {

@@ -3450,11 +3450,11 @@ void deg1_stub_tip_and_wide_track_via_center_snap() {
         board.rules.layers[pwr_layer].kind = LayerKind::signal;
         board.nets = {{"GND", 1}, {"V3V3", 1}};
         const int v3v3 = 1;
-        const Point p_west{5850000, 9260000};
+        const Point p_west{4600000, 9260000};
         const Point via_pt{7050000, 9260000};
-        const Point p_south{6850000, 8160000};
+        const Point p_south{6850000, 7500000};
         const Point stop_short{6850000, 9240000};
-        const Point p_bot{9000000, 9260000};
+        const Point p_bot{9500000, 9260000};
         board.fixed.push_back(rect_pad(v3v3, p_west, pwr_pad_half, pwr_pad_half, "U1.1", 0));
         board.fixed.push_back(rect_pad(v3v3, p_south, pwr_pad_half, pwr_pad_half, "U2.1", 0));
         board.fixed.push_back(rect_pad(v3v3, p_bot, pwr_pad_half, pwr_pad_half, "U3.1", bot_layer));
@@ -3474,6 +3474,7 @@ void deg1_stub_tip_and_wide_track_via_center_snap() {
         setup.search.pitch = search_pitch;
         const RunReport run = route_all(world, setup);
         require(run.complete(), "wide track stopping short of via center must remain connected: " + run.summary(board));
+        require(run.lifted.empty(), "wide track stopping short of via center must resume V3V3 without lifting: " + run.summary(board));
         const std::vector<Item> routed = world.routed();
         const CheckReport check = verify(board, routed);
         require(check.ok(), "wide track snapped to via center must pass verify: " + fault_summary(check));

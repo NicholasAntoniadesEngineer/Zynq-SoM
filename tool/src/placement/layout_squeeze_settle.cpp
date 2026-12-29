@@ -560,8 +560,9 @@ bool Squeezer::try_free_breach(std::size_t part, const Violation& breach, const 
     for (const std::size_t mover : movers) {
         if (mover >= problem_.parts.size() || problem_.parts[mover].fixed) continue;
         const std::size_t mover_unit = bundles_.unit_of[mover];
+        const bool allow_turn = attempt.step == 0 || problem_.parts[mover].part_class != PartClass::inductor;
         if (move_unit(mover_unit, ring_set.wide) || slide_edge_unit(mover_unit) ||
-            move_part(mover, ring_set.far, true) || move_part(mover, ring_set.wide, true) ||
+            move_part(mover, ring_set.far, allow_turn) || move_part(mover, ring_set.wide, allow_turn) ||
             (attempt.step == 0 && move_part_near_owner(mover, ring_set.far)) ||
             sink_part(kernel_, mover, ring_set.wide))
             return true;

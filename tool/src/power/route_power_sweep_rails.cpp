@@ -312,7 +312,7 @@ std::optional<std::pair<int, MovedRail>> moved_to_tracks(const Board& board, con
             TrackedRail sized = found->second;
             sized.pour = rail.needed;
             sized.track = outer_track(board, rail.net, sized.amps);
-            if ((rail.corridor > 0 && sized.track >= sized.pour) || (moved && moved->second.rail.pour - moved->second.room >= rail.needed - rail.corridor)) continue;
+            if (sized.track >= sized.pour || (moved && moved->second.rail.pour - moved->second.room >= rail.needed - rail.corridor)) continue;
             moved = std::make_pair(rail.net, MovedRail{sized, plan.layer, sweep, rail.corridor});
         }
     if (moved) return moved;

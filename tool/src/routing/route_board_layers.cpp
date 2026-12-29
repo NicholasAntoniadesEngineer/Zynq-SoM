@@ -297,9 +297,13 @@ int Board::ground_under(std::size_t layer, Point at) const {
 }
 
 bool Board::void_cache_valid(const VoidCache* cache) const {
-    if (!cache || cache->fixed_count != fixed.size() || cache->nets.size() != rules.layers.size()) return false;
-    for (std::size_t layer = 0; layer < rules.layers.size(); ++layer)
+    if (!cache || cache->fixed_count != fixed.size() || cache->nets.size() != rules.layers.size() ||
+        cache->voids.size() != rules.layers.size())
+        return false;
+    for (std::size_t layer = 0; layer < rules.layers.size(); ++layer) {
         if (cache->nets[layer].size() != rules.layers[layer].voids.size()) return false;
+        if (cache->voids[layer] != rules.layers[layer].voids) return false;
+    }
     return true;
 }
 
@@ -309,6 +313,8 @@ const Board::VoidCache* Board::ensure_void_cache() const {
     if (void_cache_valid(existing)) return existing;
     auto built = std::make_shared<VoidCache>();
     built->fixed_count = fixed.size();
+    built->voids.reserve(rules.layers.size());
+    for (const Layer& on : rules.layers) built->voids.push_back(on.voids);
     board_detail::populate_void_nets(*this, built->nets);
     const VoidCache* ptr = built.get();
     if (void_cache_.data) void_cache_.retired.push_back(std::move(void_cache_.data));
@@ -324,7 +330,8 @@ bool Board::gap_holds(std::size_t layer, Point at, int net) const {
     if (voids.empty()) return false;
     const VoidCache* cache = void_cache_.fast.load(std::memory_order_acquire);
     if (!cache || cache->fixed_count != fixed.size() ||
-        cache->nets.size() != rules.layers.size() || cache->nets[*plane].size() != voids.size()) {
+        cache->nets.size() != rules.layers.size() || cache->voids.size() != rules.layers.size() ||
+        cache->nets[*plane].size() != voids.size() || cache->voids[*plane] != voids) {
         cache = ensure_void_cache();
     }
     return board_detail::void_net_allowed(voids, cache->nets[*plane], at, net);

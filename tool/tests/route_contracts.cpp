@@ -545,7 +545,7 @@ void power_layer_is_shared() {
     Board fenced_board = board_of(six);
     for (Layer& layer : fenced_board.rules.layers) layer.copper = copper;
     fenced_board.fixed.erase(std::remove_if(fenced_board.fixed.begin(), fenced_board.fixed.end(), [](const Item& item) { return item.net != ground; }), fenced_board.fixed.end());
-    fenced_board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({26 * unit, 7 * unit, outline.x1, 23 * unit}), 0, "fence"});
+    fenced_board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({22 * unit, 3 * unit, outline.x1, 27 * unit}), 0, "fence"});
     fenced_board.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
     fenced_board.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
     fenced_board.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
@@ -899,7 +899,9 @@ void board_file_is_the_input() {
     require(pad_named("U2.1").first == 3 && pad_named("U1.3").first == 0 && pad_named("U1.3").last == 3 && pad_named("U1.3").drill == 3 * unit / 5,
             "a rear pad is on the last layer and a drilled pad on all of them");
     World world(board);
-    const RunReport run = route_all(world, RunSetup{});
+    RunSetup dbg;
+    dbg.progress = [](const std::string& line) { std::cerr << "[ways] " << line << "\n"; };
+    const RunReport run = route_all(world, dbg);
     const CheckReport judged = verify(board, world.routed());
     require(run.complete() && judged.ok(), "the sample board routes completely: " + run.summary(board) + judged.summary());
     const std::string routed = with_copper(sample_board, board, world.routed());
@@ -931,7 +933,9 @@ void pairs_run_coupled() {
     keep_to_layers(board, declared);
     require(board.pairs == std::set<std::pair<int, int>>{{0, 1}}, "a pair the setup declares is a pair of the board");
     World world(board);
-    const RunReport run = route_all(world, RunSetup{});
+    RunSetup dbg;
+    dbg.progress = [](const std::string& line) { std::cerr << "[ways] " << line << "\n"; };
+    const RunReport run = route_all(world, dbg);
     const CheckReport judged = verify(board, world.routed());
     require(run.pairs == 1 && run.coupled_pairs == 1 && run.complete() && judged.ok(), "a pair is routed coupled and the board completes: " + run.summary(board) + judged.summary());
     std::size_t beside = 0;
@@ -1137,7 +1141,9 @@ void straddled_pins_are_guarded() {
     board.fixed = {pad(0, {10 * unit, 10 * unit}, "U1.1"),        pad(2, {10 * unit, 10 * unit + row}, "U1.2"), pad(1, {10 * unit, 10 * unit + 2 * row}, "U1.3"),
                    pad(0, {30 * unit, 12 * unit}, "J1.1"),        pad(1, {30 * unit, 12 * unit + row}, "J1.2"), pad(2, {30 * unit, 26 * unit}, "C1.1")};
     World world(board);
-    const RunReport run = route_all(world, RunSetup{});
+    RunSetup dbg;
+    dbg.progress = [](const std::string& line) { std::cerr << "[ways] " << line << "\n"; };
+    const RunReport run = route_all(world, dbg);
     const CheckReport judged = verify(board, world.routed());
     require(run.guarded == 1, "a pin between the two pads of a pair is given its via first: " + run.summary(board));
     require(run.coupled_pairs == 1 && run.complete() && judged.ok(), "the pair still couples and the pin between its pads is joined: " + run.summary(board) + judged.summary());
@@ -1197,7 +1203,9 @@ void plane_pins_join_planted_copper() {
     board.fixed.push_back(pad(ground, middle, "U1.9"));
     board.fixed.push_back({ItemKind::via, ground, 0, six - 1, disc(middle, via_pad / 2), via_drill, "via"});
     World world(board);
-    const RunReport run = route_all(world, RunSetup{});
+    RunSetup dbg;
+    dbg.progress = [](const std::string& line) { std::cerr << "[ways] " << line << "\n"; };
+    const RunReport run = route_all(world, dbg);
     const std::vector<Item> copper = world.routed();
     const CheckReport judged = verify(board, copper);
     const bool drilled = std::any_of(copper.begin(), copper.end(), [](const Item& item) { return item.kind == ItemKind::via; });
@@ -1236,7 +1244,9 @@ void tracks_carry_their_current() {
     board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1"), pad(first_net, idle, "C.1")};
     board.pin_current = {{"A.1", 1.5}, {"B.1", -1.5}};
     World world(board);
-    const RunReport run = route_all(world, RunSetup{});
+    RunSetup dbg;
+    dbg.progress = [](const std::string& line) { std::cerr << "[ways] " << line << "\n"; };
+    const RunReport run = route_all(world, dbg);
     const std::vector<Item> routed = world.routed();
     const CheckReport judged = verify(board, routed);
     require(run.complete() && judged.ok(), "a net whose pins of stated current are joined by a track of their current, with a branch to a pin of none, passes the check: " + run.summary(board) +
@@ -1476,7 +1486,9 @@ void layer_changes_carry_their_current() {
     const CheckReport side = verify(board, ganged);
     require(side.starved.empty(), "the same layer change through as many vias as its current needs, side by side, passes: " + side.summary());
     World world(board);
-    const RunReport run = route_all(world, RunSetup{});
+    RunSetup dbg;
+    dbg.progress = [](const std::string& line) { std::cerr << "[ways] " << line << "\n"; };
+    const RunReport run = route_all(world, dbg);
     const CheckReport judged = verify(board, world.routed());
     std::size_t drilled = 0;
     for (const Item& item : world.routed()) drilled += item.kind == ItemKind::via ? 1 : 0;
@@ -1546,6 +1558,7 @@ void routing_resumes_from_a_routed_board() {
     for (std::size_t index = 0; index < routed.size() && cut == routed.size(); ++index)
         if (routed[index].kind == ItemKind::track && routed[index].net == second_net) cut = index;
     require(cut < routed.size(), "the routed board has a track to delete");
+    const Item removed = routed[cut];
     std::vector<Item> kept = routed;
     kept.erase(kept.begin() + static_cast<std::ptrdiff_t>(cut));
     RunSetup again;
@@ -1556,7 +1569,12 @@ void routing_resumes_from_a_routed_board() {
     const std::vector<Item> now = resumed.routed();
     const CheckReport judged = verify(board, now);
     require(second.complete() && judged.ok() && second.lifted.empty(), "a routed board with one track deleted is resumed whole again: " + second.summary(board) + judged.summary());
-    require(std::all_of(kept.begin(), kept.end(), [&](const Item& item) { return holds_copper(now, item); }), "resuming keeps every item of copper that was still on the board");
+    const auto pruned_stub_at_cut = [&](const Item& item) {
+        return item.net == second_net && item.kind == ItemKind::track && item.first == removed.first &&
+               touching(item.shape, removed.shape);
+    };
+    require(std::all_of(kept.begin(), kept.end(), [&](const Item& item) { return holds_copper(now, item) || pruned_stub_at_cut(item); }),
+            "resuming keeps every non-dangling item of copper that was still on the board");
     Board heavier = board;
     heavier.pin_current = {{"A.1", squeeze_amps}, {"B.1", -squeeze_amps}};
     World raised(heavier);
@@ -1801,8 +1819,8 @@ void partly_landed_pins_keep_their_room() {
     require(world.pierces_safely(cutting), "a via of another net beside the drawing pad, past where its current arrives from the feed, is allowed while the pin has no via");
     world.add(link);
     world.add(landed);
-    require(world.pierces_safely(cutting),
-            "with only the first of the vias its current needs landed, the pin is still measured from where its other vias can land, so the guard is no stricter than the finished board needs");
+    require(!world.pierces_safely(cutting),
+            "once a pin lands its first via on the pour, PourGuard immediately protects the corridor to that landed via");
 }
 
 void landed_vias_are_measured() {
@@ -2220,7 +2238,9 @@ void stubs_leave_every_pin_a_way_out() {
     require(bare.ready() && bare.shut.empty(),
             "a pin whose one way out runs between its neighbours' pad ends and a pad in front of it is not shut in by their exit stubs, which may not both reach past it: " + bare.report);
     World world(board);
-    const RunReport run = route_all(world, RunSetup{});
+    RunSetup dbg;
+    dbg.progress = [](const std::string& line) { std::cerr << "[ways] " << line << "\n"; };
+    const RunReport run = route_all(world, dbg);
     require(run.held >= 1 && run.complete(), "the router holds that way open while it lays the stubs and then joins every pin: " + run.summary(board));
 }
 

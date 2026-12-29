@@ -177,7 +177,17 @@ std::map<int, std::size_t> assign_initial_shares(const LayContext& ctx) {
     };
     std::vector<int> widest;
     for (const auto& entry : ctx.pins) widest.push_back(entry.first);
+    const std::vector<std::pair<Nm, Nm>> empty_cells;
+    const auto cells_of = [&](int rail) -> const std::vector<std::pair<Nm, Nm>>& {
+        const auto it = metrics.cells.find(rail);
+        return it == metrics.cells.end() ? empty_cells : it->second;
+    };
+    bool any_coloc = false;
+    for (std::size_t i = 0; i < widest.size() && !any_coloc; ++i)
+        for (std::size_t j = i + 1; j < widest.size() && !any_coloc; ++j)
+            if (shared_cell_count(cells_of(widest[i]), cells_of(widest[j])) > 0) any_coloc = true;
     std::stable_sort(widest.begin(), widest.end(), [&](int a, int b) {
+        if (!any_coloc) return span_of(ctx.pins, a) > span_of(ctx.pins, b);
         const double amps_a = amps_of(a), amps_b = amps_of(b);
         const bool heavy_a = amps_a >= power_heavy_amps_floor.value;
         const bool heavy_b = amps_b >= power_heavy_amps_floor.value;
@@ -191,11 +201,6 @@ std::map<int, std::size_t> assign_initial_shares(const LayContext& ctx) {
     seed_shuffle(widest, ctx.variant.seed, constants::axis_offer.value, 0);
     const double nm_per_mm = layout::constants::nano_scale.value;
     const double coloc_weight = power_pin_coloc_weight.value * nm_per_mm * nm_per_mm;
-    const std::vector<std::pair<Nm, Nm>> empty_cells;
-    const auto cells_of = [&](int rail) -> const std::vector<std::pair<Nm, Nm>>& {
-        const auto it = metrics.cells.find(rail);
-        return it == metrics.cells.end() ? empty_cells : it->second;
-    };
     std::map<int, std::size_t> given;
     std::vector<double> held(shares, 0.0);
     for (const int rail : widest) {

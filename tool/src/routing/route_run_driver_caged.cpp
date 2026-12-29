@@ -47,6 +47,15 @@ static std::vector<std::size_t> build_hard_firm(const DriverContext& ctx, std::s
             if ((!oth.held.empty() && oth.held[t_i]) || (t_i < oth.taps.size() && !oth.taps[t_i].empty()))
                 hard_firm.insert(hard_firm.end(), oth.stubs[t_i].begin(), oth.stubs[t_i].end());
     }
+    const State& open = ctx.states[failed];
+    std::size_t first_open = open.job.terminals.size();
+    for (std::size_t t_i = 0; t_i < open.done.size() && first_open == open.job.terminals.size(); ++t_i)
+        if (!open.done[t_i] && (!open.job.plane || open.taps.empty() || open.taps[t_i].empty())) first_open = t_i;
+    const Nm cur_width = own_width_of(ctx.board, open, first_open);
+    const std::vector<std::size_t> zero_requeues(ctx.states.size(), 0);
+    const std::vector<std::size_t> rule_firm =
+        firm_by_rule(ctx, failed, cur_width, zero_requeues, static_cast<std::size_t>(constants::endgame_requeues.value), true);
+    hard_firm.insert(hard_firm.end(), rule_firm.begin(), rule_firm.end());
     sort_unique_ids(hard_firm);
     return hard_firm;
 }
@@ -67,13 +76,29 @@ static void record_probe_hits(const DriverContext& ctx, const SearchSetup& probe
     record_list(pr.blockers);
 }
 
+static bool caged_net_locked(const DriverContext& ctx, const std::vector<std::size_t>& firm, std::size_t b_idx) {
+    const State& bst = ctx.states[b_idx];
+    if (bst.coupled) return true;
+    const bool big_rail =
+        bst.planned_rail && bst.job.terminals.size() > static_cast<std::size_t>(planned_rail_nudge_max_pins.value);
+    if (big_rail) return true;
+    if (!bst.job.plane && std::any_of(bst.items.begin(), bst.items.end(), [&](std::size_t id) {
+            return std::binary_search(firm.begin(), firm.end(), id);
+        }))
+        return true;
+    return false;
+}
+
 static void append_state_walls(const DriverContext& ctx, const SearchSetup& probe_s, const State& open_st,
                                std::vector<std::size_t>& hit_items, std::vector<int>& blocker_nets) {
     for (const std::size_t wid : open_st.wall_items)
         if (wid >= ctx.board.fixed.size() && ctx.world.present(wid) && !std::binary_search(probe_s.firm.begin(), probe_s.firm.end(), wid))
             hit_items.push_back(wid);
-    for (const int wn : open_st.walls)
+    for (const int wn : open_st.walls) {
+        const auto fit = ctx.index_of.find(wn);
+        if (fit == ctx.index_of.end() || caged_net_locked(ctx, probe_s.firm, fit->second)) continue;
         if (std::find(blocker_nets.begin(), blocker_nets.end(), wn) == blocker_nets.end()) blocker_nets.push_back(wn);
+    }
 }
 
 static bool any_usable_blocker(const DriverContext& ctx, std::size_t failed, const std::vector<int>& blocker_nets) {
@@ -356,7 +381,7 @@ static bool try_caged_blocker_recovery(DriverContext& ctx, NegotiationState& neg
         for (const int bnet : blocker_nets) {
             if (blockers.size() >= max_caged_blockers) break;
             const auto fit = ctx.index_of.find(bnet);
-            if (fit == ctx.index_of.end() || fit->second == failed || ctx.states[fit->second].coupled) continue;
+            if (fit == ctx.index_of.end() || fit->second == failed || caged_net_locked(ctx, hard_firm, fit->second)) continue;
             if (std::find(blockers.begin(), blockers.end(), fit->second) == blockers.end()) blockers.push_back(fit->second);
         }
         if (blockers.empty() && self_pour_hits.empty()) break;
@@ -449,10 +474,7 @@ static void probe_return_relocation_targets(DriverContext& ctx, const RunSetup& 
     for (const int bnet : blocker_nets) {
         if (blockers.size() >= max_caged_blockers) break;
         const auto fit = ctx.index_of.find(bnet);
-        if (fit == ctx.index_of.end() || fit->second == failed || ctx.states[fit->second].coupled) continue;
-        const bool big_rail = ctx.states[fit->second].planned_rail &&
-                              ctx.states[fit->second].job.terminals.size() > static_cast<std::size_t>(planned_rail_nudge_max_pins.value);
-        if (big_rail) continue;
+        if (fit == ctx.index_of.end() || fit->second == failed || caged_net_locked(ctx, hard_firm, fit->second)) continue;
         if (std::find(blockers.begin(), blockers.end(), fit->second) == blockers.end()) blockers.push_back(fit->second);
     }
 }

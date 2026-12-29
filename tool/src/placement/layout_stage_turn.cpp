@@ -183,11 +183,52 @@ void collect_plane_targets(const Kernel& kernel, std::size_t target_part, int pl
     }
 }
 
+Nm inductor_sw_gap(const Kernel& kernel, const TurnRules& rules, std::size_t part) {
+    const Problem& problem = kernel.problem();
+    const Part& subject = problem.parts[part];
+    if (subject.part_class != PartClass::inductor || subject.pad_nets.size() != 2) return 0;
+    const Pose& pose = kernel.placement()[part];
+    const Variant& var = problem.footprints[subject.footprint].on(pose.face);
+    if (var.pads.size() != 2) return 0;
+    Nm total = 0;
+    for (const PadGap* rule : rules.member_rules[part]) {
+        if (!rule->path || kernel.parked(rule->anchor)) continue;
+        const Part& ic = problem.parts[rule->anchor];
+        if (ic.part_class != PartClass::integrated_circuit) continue;
+        std::size_t sw_pad = 2;
+        int sw_net = no_net;
+        for (std::size_t p = 0; p < 2; ++p) {
+            const int net = subject.pad_nets[p];
+            if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category == Category::plane) continue;
+            if (std::find(ic.pad_nets.begin(), ic.pad_nets.end(), net) == ic.pad_nets.end()) continue;
+            if (sw_pad < 2) {
+                sw_pad = 2;
+                break;
+            }
+            sw_pad = p;
+            sw_net = net;
+        }
+        if (sw_pad >= 2 || sw_net == no_net) continue;
+        const Point sw_pt = placed(var.pads[sw_pad].centre, pose.at, pose.turn);
+        const Pose& ic_pose = kernel.placement()[rule->anchor];
+        const Variant& ic_var = problem.footprints[ic.footprint].on(ic_pose.face);
+        double best = std::numeric_limits<double>::infinity();
+        for (std::size_t p = 0; p < ic_var.pads.size() && p < ic.pad_nets.size(); ++p) {
+            if (ic.pad_nets[p] != sw_net) continue;
+            const Point ic_pt = placed(ic_var.pads[p].centre, ic_pose.at, ic_pose.turn);
+            best = std::min(best, std::hypot(static_cast<double>(sw_pt.x - ic_pt.x),
+                                             static_cast<double>(sw_pt.y - ic_pt.y)));
+        }
+        if (std::isfinite(best)) total += static_cast<Nm>(std::llround(best));
+    }
+    return total;
+}
+
 Nm return_gap_of(const Kernel& kernel, const TurnRules& rules, std::size_t part) {
     const Problem& problem = kernel.problem();
     const Part& subject = problem.parts[part];
     const Pose& pose = kernel.placement()[part];
-    Nm total = 0;
+    Nm total = inductor_sw_gap(kernel, rules, part);
     if (subject.pad_nets.size() == 2) {
         const int n0 = subject.pad_nets[0], n1 = subject.pad_nets[1];
         const bool p0 = n0 != no_net && problem.nets[static_cast<std::size_t>(n0)].category == Category::plane;
@@ -300,7 +341,13 @@ std::pair<std::size_t, double> local_loop_score(const Kernel& kernel, const Turn
 }
 
 bool is_hot_loop_cap(const Problem& problem, const TurnRules& rules, std::size_t part) {
-    if (problem.parts[part].part_class != PartClass::capacitor) return false;
+    const auto kind = problem.parts[part].part_class;
+    if (kind == PartClass::inductor) {
+        for (const PadGap* rule : rules.member_rules[part])
+            if (rule->path) return true;
+        return problem.parts[part].field_source;
+    }
+    if (kind != PartClass::capacitor) return false;
     for (const PadGap* rule : rules.member_rules[part])
         if (rule->hot_tier == LoopTier::input_cap || rule->hot_tier == LoopTier::boot_cap ||
             rule->hot_tier == LoopTier::local_bypass || rule->hot_tier == LoopTier::output_cap)
@@ -352,7 +399,7 @@ bool accept_nudged_turn(const TurnState& base, const TurnState& cand, bool hot_c
         std::tie(cand.loop_cross, cand.loop_euclid) < std::tie(base.loop_cross, base.loop_euclid);
     const bool cap_better =
         hot_cap && diff_ok && cand.loop_cross <= base.loop_cross &&
-        std::tie(cand.pulled, cand.return_gap) < std::tie(base.pulled, base.return_gap);
+        std::tie(cand.pulled, cand.routed, cand.return_gap) < std::tie(base.pulled, base.routed, base.return_gap);
     return shield_better || diff_better || loop_better || cap_better;
 }
 
@@ -401,6 +448,16 @@ bool turn_single_part(Kernel& kernel, const TurnRules& rules,
                 if (!kernel.move(part, base_pose)) kernel.force({{part, base_pose}});
                 break;
             }
+        }
+    }
+    if (subject.part_class == PartClass::inductor && hot_cap) {
+        for (const Point by : nudge_offsets) {
+            if (by.x == 0 && by.y == 0) continue;
+            Pose nudged = base_pose;
+            nudged.at = shifted(base_pose.at, by);
+            if (!kernel.move(part, nudged)) continue;
+            consider(nudged, true);
+            if (!kernel.move(part, base_pose)) kernel.force({{part, base_pose}});
         }
     }
     return best.pose && kernel.move(part, *best.pose);

@@ -245,14 +245,16 @@ void init_pour_pins_and_grid(const World& world, std::size_t layer, std::size_t 
             for (const Item* pad : side.load->pads) pin.pads.push_back(static_cast<std::size_t>(pad - &world.item(0)));
             const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(side.load->net)].net_class].via];
             double direct_amps = 0.0;
+            bool direct_pad = false;
             for (const Item* item : side.load->drills) {
                 if (item->first > layer || layer > item->last) continue;
                 const std::vector<std::size_t> under = islands.under(*item);
                 if (std::find(under.begin(), under.end(), island) == under.end()) continue;
-                direct_amps += drill_amps(*item, kind.drill);
+                if (item->kind == ItemKind::pad) direct_pad = true;
+                else direct_amps += drill_amps(*item, kind.drill);
             }
             pin.has_direct = side.has_direct;
-            pin.settled = side.has_direct && direct_amps >= std::abs(side.load->amps);
+            pin.settled = side.has_direct && (direct_pad || direct_amps >= std::abs(side.load->amps));
             pin.landed = pin.settled;
             pin.band = side.cells;
             pin.cells = side.cells;

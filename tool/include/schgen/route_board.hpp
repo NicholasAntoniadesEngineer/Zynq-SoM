@@ -210,6 +210,7 @@ struct Board {
 private:
     struct VoidCache {
         std::size_t fixed_count = 0;
+        std::vector<std::vector<Box>> voids;
         std::vector<std::vector<std::vector<int>>> nets;
     };
     struct VoidCacheBox {
@@ -218,22 +219,13 @@ private:
         mutable std::vector<std::shared_ptr<const VoidCache>> retired;
         mutable std::atomic<const VoidCache*> fast{nullptr};
         VoidCacheBox() = default;
-        VoidCacheBox(const VoidCacheBox& other) {
-            std::lock_guard<std::mutex> lock(other.mu);
-            data = other.data;
-            fast.store(data.get(), std::memory_order_relaxed);
-        }
+        VoidCacheBox(const VoidCacheBox&) {}
         VoidCacheBox& operator=(const VoidCacheBox& other) {
             if (this == &other) return *this;
-            std::shared_ptr<const VoidCache> copy;
-            {
-                std::lock_guard<std::mutex> lock(other.mu);
-                copy = other.data;
-            }
             std::lock_guard<std::mutex> lock(mu);
             if (data) retired.push_back(std::move(data));
-            data = std::move(copy);
-            fast.store(data.get(), std::memory_order_release);
+            data.reset();
+            fast.store(nullptr, std::memory_order_release);
             return *this;
         }
         VoidCacheBox(VoidCacheBox&& other) noexcept {

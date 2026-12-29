@@ -88,6 +88,7 @@ bool commit_via_cluster(World& world, std::size_t mark, const std::vector<Item>&
         }
     }
     const bool fast_ok = cluster.size() == 1 ? world.pours_admit(cluster.front()) : world.pours_admit_group(cluster);
+    const std::size_t drills_before = drills.size();
     for (const Item& v : cluster) {
         if (world.conflict(v)) {
             world.rollback(mark);
@@ -100,7 +101,9 @@ bool commit_via_cluster(World& world, std::size_t mark, const std::vector<Item>&
     if (!fast_ok && !world.pours_hold_added(cluster)) {
         world.rollback(mark);
         added.clear();
-        refusal = {cluster.front().shape.core[0], drills};
+        std::vector<Point> earlier(drills.begin(), drills.begin() + static_cast<std::ptrdiff_t>(drills_before));
+        for (std::size_t i = 0; i + 1 < cluster.size(); ++i) earlier.push_back(cluster[i].shape.core[0]);
+        refusal = {cluster.back().shape.core[0], std::move(earlier)};
         return false;
     }
     return true;

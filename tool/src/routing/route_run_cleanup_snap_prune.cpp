@@ -320,6 +320,7 @@ static bool prune_dangling_track(CleanupSession& session, std::size_t id, std::s
     const std::vector<std::size_t> a1_set = track_end_anchors(world, board, session.net, id, item, p1, neighbors, total_compat);
     const bool a0 = has_unique(a0_set, a1_set), a1 = has_unique(a1_set, a0_set);
     if (a0 && a1) return false;
+    if (is_coupled_item && !a0_set.empty() && !a1_set.empty()) return false;
     const std::size_t mark = world.mark();
     world.remove(id);
     if (session.audit.net_sound_for({id})) {
