@@ -287,7 +287,22 @@ bool try_share_local_plane_via(PlaneCtx& ctx, std::size_t index, double amps,
                                                          pad_sources, dst, pad_sources, dst,
                                                          pad_centre, centre_of(ctx.world.item(vid)),
                                                          pad.first, link_s, false, Nm{0}, added, len);
-        if (linked && len <= max_len && load_of(ctx.world, added).sound &&
+        bool crosses_lane = false;
+        if (linked && !base_drop.lanes.empty()) {
+            for (const std::size_t aid : added) {
+                const Item& ai = ctx.world.item(aid);
+                if (ai.kind != ItemKind::track) continue;
+                const Box ab = ai.shape.bound();
+                for (const Lane& lane : base_drop.lanes) {
+                    if (lane.layer == ai.first && lane.net != ctx.job.net && layout::overlaps(ab, lane.box)) {
+                        crosses_lane = true;
+                        break;
+                    }
+                }
+                if (crosses_lane) break;
+            }
+        }
+        if (linked && !crosses_lane && len <= max_len && load_of(ctx.world, added).sound &&
             plane_cluster_sound(ctx.world, ctx.job.net, pad_sources, ctx.total_stated) &&
             (amps <= 0.0 || ctx.world.pour_holds(ctx.job.net))) {
             record_plane_terminal_done(ctx.state, index, added, len, 0, true);

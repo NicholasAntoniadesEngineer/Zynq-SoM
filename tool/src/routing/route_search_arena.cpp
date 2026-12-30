@@ -180,7 +180,10 @@ bool is_wide_power_net(const Board& board, const SearchSetup& setup, int net) {
     const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
     const NetClass& entry = board.rules.classes[net_entry.net_class];
     const Nm signal_track = board.rules.classes.front().track;
-    return entry.pair_width == 0 && (entry.track > signal_track || net_entry.bulk || setup.min_track > signal_track);
+    const bool in_pair = std::any_of(board.pairs.begin(), board.pairs.end(),
+                                     [net](const std::pair<int, int>& p) { return p.first == net || p.second == net; });
+    const bool pair_class_only = entry.pair_width > 0 && entry.pair_width == entry.track;
+    return !in_pair && !pair_class_only && (entry.track > signal_track || net_entry.bulk || setup.min_track > signal_track);
 }
 
 Nm neck_floor_for(const Board& board, const SearchSetup& setup, int net, Nm pad_least) {

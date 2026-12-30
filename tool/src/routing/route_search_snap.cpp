@@ -441,7 +441,11 @@ void widen_necked_path(const World& world, const SearchSetup& setup, int net, Pa
     const Board& board = world.board();
     const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
     const NetClass& entry = board.rules.classes[net_entry.net_class];
-    const Nm base_track = std::max({entry.track, net_entry.min_track, setup.min_track, fab_track_floor(board, entry)});
+    const Nm full_base = std::max({entry.track, net_entry.min_track, setup.min_track, fab_track_floor(board, entry)});
+    const Nm narrow_base = std::max({neck_floor_for(board, setup, net, std::numeric_limits<Nm>::max()), net_entry.min_track, setup.min_track});
+    const Nm base_track = (setup.narrowest && is_wide_power_net(board, setup, net))
+                              ? std::min(full_base, narrow_base)
+                              : full_base;
     const Nm min_half = (neck_floor_for(board, setup, net, std::numeric_limits<Nm>::max()) + 1) / 2;
     const auto full_half_on = [&](std::size_t layer) -> Nm {
         Nm needs_layer = 0;

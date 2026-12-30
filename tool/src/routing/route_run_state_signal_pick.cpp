@@ -300,7 +300,10 @@ bool slim_identical_to_primary(const SignalCtx& ctx, const SearchSetup& primary,
     if (board.rules.classes.empty()) return false;
     const NetClass& entry = board.rules.classes[ctx.net_entry.net_class];
     const Nm signal_track = board.rules.classes.front().track;
-    const bool wide_power = primary.sense.empty() && entry.pair_width == 0 &&
+    const bool in_pair = std::any_of(board.pairs.begin(), board.pairs.end(),
+                                     [&](const std::pair<int, int>& p) { return p.first == ctx.job.net || p.second == ctx.job.net; });
+    const bool pair_class_only = entry.pair_width > 0 && entry.pair_width == entry.track;
+    const bool wide_power = primary.sense.empty() && !in_pair && !pair_class_only &&
                             (entry.track > signal_track || ctx.net_entry.bulk || primary.min_track > signal_track);
     if (wide_power) return false;
     if (primary.amps > 0.0 && primary.sense.empty()) return false;
