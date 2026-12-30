@@ -306,7 +306,10 @@ void init_pack_occupancy(PackContext& ctx, const std::string& promote) {
         throw std::logic_error("floorplan: spatial interaction envelope underbounds fan-out reach");
     ctx.lattice_step = eng.in.project.daughter_mode ? daughter_pack_lattice_step_mm.value : occ_step;
     ctx.pack_clear = eng.in.project.daughter_mode ? daughter_pack_clear_mm.value : clear;
-    if (eng.in.project.daughter_mode) ctx.evict_budget = static_cast<int>(daughter_evict_budget.value);
+    if (eng.in.project.daughter_mode) {
+        ctx.evict_budget = 0;
+        while (static_cast<double>(ctx.evict_budget) < daughter_evict_budget.value) ++ctx.evict_budget;
+    }
     ctx.occ.emplace(ctx.bw, ctx.bh, ctx.pack_clear, envelope, reach_bound, ctx.lattice_step, frontier_half);
     if (eng.in.project.daughter_mode) {
         const bool has_corridors = !eng.daughter_escape_corridors.empty();

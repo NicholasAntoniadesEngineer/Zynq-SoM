@@ -208,13 +208,12 @@ void run_single_daughter_trial(Engine& w, bool compact, const FloorplanPlan& sta
                                std::atomic<std::size_t>* winner_idx, bool early_on_zero,
                                TrialOutcome& out) {
     if (winner_idx && idx >= winner_idx->load(std::memory_order_acquire)) return;
-    const int max_retries = static_cast<int>(daughter_fail_first_retries.value);
     std::vector<std::string> promoted;
     bool ok = false;
     w.rejected_subjects.clear();
     w.rejection_reasons.clear();
     FloorplanAccounting acc{};
-    for (int attempt = 0; attempt <= max_retries; ++attempt) {
+    for (int attempt = 0; static_cast<double>(attempt) <= daughter_fail_first_retries.value; ++attempt) {
         if (winner_idx && idx >= winner_idx->load(std::memory_order_acquire)) return;
         w.plan = start_plan;
         w.plan.accounting = {};

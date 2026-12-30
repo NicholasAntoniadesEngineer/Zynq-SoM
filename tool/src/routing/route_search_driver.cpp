@@ -376,6 +376,41 @@ SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net,
     return coarse;
 }
 
+SearchSetup fine_pitch_setup(const World& world, const SearchSetup& base, int net, Nm pitch, Nm finest, bool& capped) {
+    SearchSetup fine_setup = base;
+    fine_setup.pitch = pitch;
+    const bool sub_spot = pitch < finest;
+    capped = sub_spot || board_flat_slots(world, net, pitch) > static_cast<std::uint64_t>(constants::flat_limit.value);
+    if (capped) {
+        fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(sub_spot ? fine_pitch_margin_nm.value : constants::search_margin.value));
+        fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(sub_spot ? fine_pitch_budget.value : constants::probe_budget.value));
+        fine_setup.margin_rounds = 1;
+    }
+    return fine_setup;
+}
+
+void retry_guarded_at_pitch(const World& world, const SearchSetup& setup, const SearchSetup& active, int net,
+                            const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals,
+                            Nm pitch, Nm finest, SearchResult& guarded) {
+    if (guarded.path || guarded.exhausted || active.pitch <= pitch || pitch <= 0) return;
+    bool capped = false;
+    const SearchSetup fine_setup = fine_pitch_setup(world, active, net, pitch, finest, capped);
+    SearchResult fine = search_path(world, fine_setup, net, sources, goals, false);
+    if (fine.path && !sound_path(world, fine_setup, *fine.path)) {
+        SearchResult fine_guarded = search_path(world, fine_setup, net, sources, goals, true);
+        fine_guarded.opened += fine.opened;
+        carry_pour_blockers(setup, fine, fine_guarded);
+        fine = std::move(fine_guarded);
+    }
+    fine.opened += guarded.opened;
+    if (capped && !fine.path) {
+        fine.spot_capped_exhausted = fine.spot_capped_exhausted || fine.exhausted || guarded.spot_capped_exhausted;
+        fine.exhausted = false;
+    }
+    carry_pour_blockers(setup, guarded, fine);
+    guarded = std::move(fine);
+}
+
 SearchResult checked_search(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
     SearchSetup active = pitched_setup(world, setup, net, &sources, &goals);
     SearchResult exact = search_path(world, active, net, sources, goals, false);
@@ -393,15 +428,8 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
     const bool allow_spot = !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
     const auto try_fine_pitch = [&](Nm pitch) {
         if (!allow_spot || exact.path || exact.exhausted || active.pitch <= pitch || pitch <= 0) return;
-        SearchSetup fine_setup = active;
-        fine_setup.pitch = pitch;
-        const bool sub_spot = pitch < finest;
-        const bool capped = sub_spot || board_flat_slots(world, net, pitch) > static_cast<std::uint64_t>(constants::flat_limit.value);
-        if (capped) {
-            fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(sub_spot ? fine_pitch_margin_nm.value : constants::search_margin.value));
-            fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(sub_spot ? fine_pitch_budget.value : constants::probe_budget.value));
-            fine_setup.margin_rounds = 1;
-        }
+        bool capped = false;
+        const SearchSetup fine_setup = fine_pitch_setup(world, active, net, pitch, finest, capped);
         SearchResult fine = search_path(world, fine_setup, net, sources, goals, false);
         fine.opened += exact.opened;
         if (capped && !fine.path) {
@@ -420,6 +448,11 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
     SearchResult guarded = search_path(world, active, net, sources, goals, true);
     guarded.opened += exact.opened;
     carry_pour_blockers(setup, exact, guarded);
+    if (allow_spot && !guarded.path && !guarded.exhausted) {
+        retry_guarded_at_pitch(world, setup, active, net, sources, goals, finest, finest, guarded);
+        if (setup.soft_from == 0 && span_of(world, sources, goals) <= static_cast<Nm>(fine_pitch_max_span_nm.value))
+            retry_guarded_at_pitch(world, setup, active, net, sources, goals, finest >> 1, finest, guarded);
+    }
     return guarded;
 }
 

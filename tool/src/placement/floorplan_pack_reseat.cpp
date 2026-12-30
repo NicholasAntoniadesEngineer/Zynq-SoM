@@ -508,8 +508,9 @@ bool retry_seat_block(PackContext& ctx, FloorplanBlock& b, FloorplanPoint a) {
     std::vector<std::tuple<double, double, double, double, std::string>> ranks;
     for (const auto* p : ctx.placed) ranks.emplace_back(p->x, p->y, p->w, p->h, p->name);
     auto ranked = reseat_rank(a.first, a.second, ranks);
-    const std::size_t cap = static_cast<std::size_t>(daughter_reseat_victim_cap.value);
-    if (ctx.engine.in.project.daughter_mode && ranked.size() > cap) ranked.resize(cap);
+    while (ctx.engine.in.project.daughter_mode &&
+           static_cast<double>(ranked.size()) > daughter_reseat_victim_cap.value)
+        ranked.pop_back();
     const bool alternatives = ctx.engine.in.experiment && ctx.engine.in.experiment->reseat_pose_limits.has_value();
     if (try_reseat_single_victim(ctx, b, a, ranked, alternatives)) return true;
     if (ctx.victim_shapes && ctx.incoming_shapes && alternatives && ctx.evict_budget >= 2)

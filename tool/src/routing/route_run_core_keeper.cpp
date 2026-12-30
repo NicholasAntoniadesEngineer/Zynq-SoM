@@ -56,14 +56,24 @@ bool pick_keeper_anchors(const Board& board, const Job& job, std::size_t& root_t
 
 std::vector<std::size_t> keeper_active_goals(const World& world, const State& state, const Keep& keep, bool drop) {
     std::vector<std::size_t> active_goals = keep.goals;
-    if (drop && !state.done.empty()) {
-        for (std::size_t t = 0; t < state.job.terminals.size(); ++t) {
-            if (t == keep.terminal || t >= state.done.size() || state.done[t] == 0) continue;
+    for (std::size_t t = 0; t < state.job.terminals.size(); ++t) {
+        if (t == keep.terminal) continue;
+        const bool is_done_drop = drop && t < state.done.size() && state.done[t] != 0;
+        const bool in_goals = is_done_drop ||
+                              std::any_of(state.job.terminals[t].items.begin(), state.job.terminals[t].items.end(),
+                                          [&](std::size_t pid) {
+                                              return std::find(keep.goals.begin(), keep.goals.end(), pid) != keep.goals.end();
+                                          });
+        if (!in_goals) continue;
+        if (is_done_drop) {
             active_goals.insert(active_goals.end(), state.job.terminals[t].items.begin(), state.job.terminals[t].items.end());
             if (t < state.drops.size())
                 for (const std::size_t did : state.drops[t])
                     if (world.present(did)) active_goals.push_back(did);
         }
+        if (t < state.stubs.size())
+            for (const std::size_t sid : state.stubs[t])
+                if (sid < world.size() && world.present(sid)) active_goals.push_back(sid);
     }
     return active_goals;
 }

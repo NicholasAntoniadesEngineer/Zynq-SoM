@@ -185,7 +185,36 @@ bool run_planned_ways_prescreen(const World& planned, const RunSetup& setup, con
     return true;
 }
 
-Probe probe_terminal(World& world, const SearchSetup& stated, const JoinJob& job, std::size_t terminal, const std::vector<Lane>& lanes, const std::vector<std::size_t>& stub = {}) {
+std::vector<std::size_t> goal_items_for(const World& world, const JoinJob& job, std::size_t terminal,
+                                        const std::string& tapped,
+                                        const std::vector<std::vector<std::size_t>>& job_stubs) {
+    const Board& board = world.board();
+    const std::vector<std::size_t>& items = job.terminals[terminal];
+    const auto admitted = [&](const Item& item) {
+        return tapped.empty() ? board.taps.count(item.owner) == 0 : item.owner == tapped;
+    };
+    std::vector<std::size_t> goals;
+    for (std::size_t other = 0; other < board.fixed.size(); ++other) {
+        const Item& item = board.fixed[other];
+        if (item.kind != ItemKind::pad || item.net != job.net ||
+            std::find(items.begin(), items.end(), other) != items.end())
+            continue;
+        if (admitted(item)) goals.push_back(other);
+    }
+    for (std::size_t t = 0; t < job.terminals.size() && t < job_stubs.size(); ++t) {
+        if (t == terminal || job_stubs[t].empty()) continue;
+        if (!std::any_of(job.terminals[t].begin(), job.terminals[t].end(),
+                         [&](std::size_t pid) { return admitted(board.fixed[pid]); }))
+            continue;
+        for (const std::size_t sid : job_stubs[t])
+            if (sid < world.size() && world.present(sid)) goals.push_back(sid);
+    }
+    return goals;
+}
+
+Probe probe_terminal(World& world, const SearchSetup& stated, const JoinJob& job, std::size_t terminal,
+                     const std::vector<Lane>& lanes, const std::vector<std::size_t>& stub = {},
+                     const std::vector<std::vector<std::size_t>>& job_stubs = {}) {
     const Board& board = world.board();
     const std::vector<std::size_t>& items = job.terminals[terminal];
     std::vector<std::size_t> sources = items;
@@ -204,15 +233,11 @@ Probe probe_terminal(World& world, const SearchSetup& stated, const JoinJob& job
         search.off_plane = true;
         search.sense = board.fixed[id].owner;
     }
-    std::vector<std::size_t> goals;
-    for (std::size_t other = 0; other < board.fixed.size(); ++other) {
-        const Item& item = board.fixed[other];
-        if (item.kind != ItemKind::pad || item.net != job.net || std::find(items.begin(), items.end(), other) != items.end()) continue;
-        if (tapped.empty() ? board.taps.count(item.owner) == 0 : item.owner == tapped) goals.push_back(other);
-    }
+    const std::vector<std::size_t> goals = goal_items_for(world, job, terminal, tapped, job_stubs);
     double nearest = std::numeric_limits<double>::max();
     for (const std::size_t goal : goals)
-        for (const std::size_t id : items) nearest = std::min(nearest, length_of(middle_of(board.fixed[id]), middle_of(board.fixed[goal])));
+        if (goal < board.fixed.size())
+            for (const std::size_t id : items) nearest = std::min(nearest, length_of(middle_of(board.fixed[id]), middle_of(board.fixed[goal])));
     const std::size_t most = goals.empty() || !tapped.empty() || job.plane ? stated.budget
                                            : std::max(static_cast<std::size_t>(constants::budget_floor.value), static_cast<std::size_t>(static_cast<double>(stated.budget) * nearest / constants::budget_span.value));
     const auto settle = [&](const auto& search_once) {
@@ -742,6 +767,7 @@ Ways ways_out(const World& world, const World& planned, const SearchSetup& setup
         std::vector<std::size_t> stub;
     };
     std::vector<Task> tasks;
+    std::vector<std::vector<std::vector<std::size_t>>> job_stubs(jobs.size());
     std::vector<char> has_plane_access(jobs.size(), 0);
     std::vector<char> has_plane_unsettled(jobs.size(), 0);
     std::vector<std::optional<std::size_t>> first_non_tap(jobs.size());
@@ -749,12 +775,14 @@ Ways ways_out(const World& world, const World& planned, const SearchSetup& setup
     for (std::size_t job_index = 0; job_index < jobs.size(); ++job_index) {
         const JoinJob& job = jobs[job_index];
         if (done.count(job.net) != 0) continue;
+        job_stubs[job_index].resize(job.terminals.size());
         if (job.plane && !job.planted.empty()) has_plane_access[job_index] = 1;
         for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
             ++ways.searched;
             const bool non_tap = !is_tap_terminal(board, job.terminals[terminal]);
             if (non_tap && !first_non_tap[job_index]) first_non_tap[job_index] = terminal;
             const auto state = std::find_if(reached.begin(), reached.end(), [&](const TerminalState& known) { return known.net == job.net && known.pad == job.terminals[terminal].front(); });
+            if (state != reached.end()) job_stubs[job_index][terminal] = state->stub;
             if (state != reached.end() && state->done) {
                 if (job.plane && non_tap) has_plane_access[job_index] = 1;
                 continue;
@@ -775,13 +803,14 @@ Ways ways_out(const World& world, const World& planned, const SearchSetup& setup
     const auto evaluate_task = [&](World& cur_world, const auto& get_planned, const Task& task) {
         TaskOutcome out;
         const JoinJob& job = jobs[task.job_index];
-        const Probe kept = probe_terminal(cur_world, setup, job, task.terminal, lanes, task.stub);
+        const auto& stubs = job_stubs[task.job_index];
+        const Probe kept = probe_terminal(cur_world, setup, job, task.terminal, lanes, task.stub, stubs);
         if (kept.way == Way::open) {
             out.plane_dropped = kept.plane_dropped;
             out.plane_drop_unsettled = kept.plane_drop_unsettled;
             return out;
         }
-        const Probe laid = lanes.empty() ? kept : probe_terminal(cur_world, setup, job, task.terminal, open, task.stub);
+        const Probe laid = lanes.empty() ? kept : probe_terminal(cur_world, setup, job, task.terminal, open, task.stub, stubs);
         if (laid.way == Way::open) {
             out.plane_dropped = laid.plane_dropped;
             out.plane_drop_unsettled = laid.plane_drop_unsettled;

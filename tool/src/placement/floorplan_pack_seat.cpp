@@ -37,25 +37,15 @@ constexpr NamedConstant daughter_jack_diff_pad_mm{
     daughter_fiducial_inset_mm, daughter_fiducial_half_mm,
     daughter_jack_exit_margin_mm, daughter_jack_diff_pad_mm};
 
-constexpr int occ_bga_top_m = occ_top << occ_bottom;
-constexpr int occ_bga_bot_m = occ_bottom << occ_bottom;
-constexpr int occ_mp_top_m = occ_bga_top_m << occ_bottom;
-constexpr int occ_mp_bot_m = occ_bga_bot_m << occ_bottom;
-constexpr int occ_ep_top_m = occ_mp_top_m << occ_bottom;
-constexpr int occ_ep_bot_m = occ_mp_bot_m << occ_bottom;
-constexpr int occ_emi_top_m = occ_ep_top_m << occ_bottom;
-constexpr int occ_emi_bot_m = occ_ep_bot_m << occ_bottom;
-constexpr int occ_ic_top_m = occ_emi_top_m << occ_bottom;
-constexpr int occ_ic_bot_m = occ_emi_bot_m << occ_bottom;
-constexpr int occ_sens_top_m = occ_ic_top_m << occ_bottom;
-constexpr int occ_sens_bot_m = occ_ic_bot_m << occ_bottom;
-constexpr int occ_xtal_top_m = occ_sens_top_m << occ_bottom;
-constexpr int occ_xtal_bot_m = occ_sens_bot_m << occ_bottom;
-constexpr int occ_pour_top_m = occ_xtal_top_m << occ_bottom;
-constexpr int occ_pour_bot_m = occ_xtal_bot_m << occ_bottom;
-constexpr int occ_mpc_top_m = occ_pour_top_m << occ_bottom;
-constexpr int occ_mpc_bot_m = occ_pour_bot_m << occ_bottom;
-constexpr int occ_diff_j_top_m = occ_mpc_top_m << occ_bottom;
+enum class OccShadowBit {
+    top, bottom,
+    bga_top, bga_bot, mp_top, mp_bot, ep_top, ep_bot,
+    emi_top, emi_bot, ic_top, ic_bot, sens_top, sens_bot,
+    xtal_top, xtal_bot, pour_top, pour_bot, mpc_top, mpc_bot,
+    diff_j_top
+};
+
+constexpr int occ_bit(OccShadowBit b) { return occ_top << static_cast<int>(b); }
 
 struct DaughterGuardFlags {
     bool has_emi = false;
@@ -297,7 +287,8 @@ void append_daughter_jack_guards(std::vector<std::tuple<Box4, int>>& out,
     if (flags.has_ep || flags.has_pour) {
         const double fi = daughter_fiducial_inset_mm.value;
         const double fh = daughter_fiducial_half_mm.value;
-        const int bm = (flags.has_ep ? occ_ep_bot_m : 0) | (flags.has_pour ? occ_pour_bot_m : 0);
+        const int bm = (flags.has_ep ? occ_bit(OccShadowBit::ep_bot) : 0) |
+                       (flags.has_pour ? occ_bit(OccShadowBit::pour_bot) : 0);
         for (const auto& fp : {FloorplanPoint{fi, fi},
                                FloorplanPoint{ctx.bw - fi, ctx.bh - fi},
                                FloorplanPoint{fi, ctx.bh - fi}})
@@ -307,17 +298,21 @@ void append_daughter_jack_guards(std::vector<std::tuple<Box4, int>>& out,
     for (const auto& j : ctx.engine.plan.som.js) {
         const double x0 = ctx.engine.plan.som_x + j.x - j.w / 2.0, y0 = ctx.engine.plan.som_y + j.y - j.h / 2.0;
         const double x1 = ctx.engine.plan.som_x + j.x + j.w / 2.0, y1 = ctx.engine.plan.som_y + j.y + j.h / 2.0;
-        if (flags.has_bga_top) push_clamped_guard(out, x0, y0, x1, y1, -pc, occ_bga_top_m);
+        if (flags.has_bga_top) push_clamped_guard(out, x0, y0, x1, y1, -pc, occ_bit(OccShadowBit::bga_top));
         if (jack_mp_exit && flags.has_multipin_top)
-            push_clamped_guard(out, x0, y0, x1, y1, exit_m - pc, occ_mp_top_m);
-        if (flags.has_ep_top) push_clamped_guard(out, x0, y0, x1, y1, -pc, occ_ep_top_m | occ_pour_top_m);
-        if (flags.has_emi) push_clamped_guard(out, x0, y0, x1, y1, conn_fringe - pc, occ_emi_top_m | occ_emi_bot_m);
+            push_clamped_guard(out, x0, y0, x1, y1, exit_m - pc, occ_bit(OccShadowBit::mp_top));
+        if (flags.has_ep_top)
+            push_clamped_guard(out, x0, y0, x1, y1, -pc, occ_bit(OccShadowBit::ep_top) | occ_bit(OccShadowBit::pour_top));
+        if (flags.has_emi)
+            push_clamped_guard(out, x0, y0, x1, y1, conn_fringe - pc, occ_bit(OccShadowBit::emi_top) | occ_bit(OccShadowBit::emi_bot));
     }
     for (const auto& ec : ctx.engine.daughter_escape_corridors) {
         const double x0 = ctx.engine.plan.som_x + ec.x0, y0 = ctx.engine.plan.som_y + ec.y0;
         const double x1 = ctx.engine.plan.som_x + ec.x1, y1 = ctx.engine.plan.som_y + ec.y1;
-        if (flags.has_ep_top) push_clamped_guard(out, x0, y0, x1, y1, -pc, occ_ep_top_m | occ_pour_top_m);
-        if (flags.has_emi) push_clamped_guard(out, x0, y0, x1, y1, conn_fringe - pc, occ_emi_top_m | occ_emi_bot_m);
+        if (flags.has_ep_top)
+            push_clamped_guard(out, x0, y0, x1, y1, -pc, occ_bit(OccShadowBit::ep_top) | occ_bit(OccShadowBit::pour_top));
+        if (flags.has_emi)
+            push_clamped_guard(out, x0, y0, x1, y1, conn_fringe - pc, occ_bit(OccShadowBit::emi_top) | occ_bit(OccShadowBit::emi_bot));
     }
     if (!flags.diff_jack_indices.empty()) {
         const double diff_gap =
@@ -331,7 +326,7 @@ void append_daughter_jack_guards(std::vector<std::tuple<Box4, int>>& out,
                                    ctx.engine.plan.som_y + j.y - j.h / 2.0,
                                    ctx.engine.plan.som_x + j.x + j.w / 2.0,
                                    ctx.engine.plan.som_y + j.y + j.h / 2.0,
-                                   diff_gap - pc, occ_diff_j_top_m);
+                                   diff_gap - pc, occ_bit(OccShadowBit::diff_j_top));
             }
         }
     }
@@ -341,52 +336,52 @@ void append_daughter_immovable_guards(std::vector<std::tuple<Box4, int>>& out,
                                       const Shape& ps, double px, double py,
                                       const DaughterGuardFlags& flags, double pc) {
     if (flags.has_bga_top) {
-        push_padded_boxes(out, ps.multipin_bot, px, py, -pc, occ_bga_top_m);
-        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_mpc_top_m);
+        push_padded_boxes(out, ps.multipin_bot, px, py, -pc, occ_bit(OccShadowBit::bga_top));
+        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_bit(OccShadowBit::mpc_top));
     }
     if (flags.has_bga_bot) {
-        push_padded_boxes(out, ps.multipin_top, px, py, -pc, occ_bga_bot_m);
-        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_mpc_bot_m);
+        push_padded_boxes(out, ps.multipin_top, px, py, -pc, occ_bit(OccShadowBit::bga_bot));
+        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_bit(OccShadowBit::mpc_bot));
     }
-    if (flags.has_multipin_bot) push_padded_boxes(out, ps.bga_shadow_top, px, py, -pc, occ_mp_bot_m);
-    if (flags.has_multipin_top) push_padded_boxes(out, ps.bga_shadow_bot, px, py, -pc, occ_mp_top_m);
+    if (flags.has_multipin_bot) push_padded_boxes(out, ps.bga_shadow_top, px, py, -pc, occ_bit(OccShadowBit::mp_bot));
+    if (flags.has_multipin_top) push_padded_boxes(out, ps.bga_shadow_bot, px, py, -pc, occ_bit(OccShadowBit::mp_top));
     if (flags.has_ic) {
-        push_padded_boxes(out, ps.emi_top, px, py, -pc, occ_ic_bot_m);
-        push_padded_boxes(out, ps.emi_bot, px, py, -pc, occ_ic_top_m);
-        push_padded_boxes(out, ps.ep_top, px, py, -pc, occ_ic_bot_m);
-        push_padded_boxes(out, ps.ep_bot, px, py, -pc, occ_ic_top_m);
-        push_padded_boxes(out, ps.pour_top, px, py, -pc, occ_ic_bot_m);
-        push_padded_boxes(out, ps.pour_bot, px, py, -pc, occ_ic_top_m);
+        push_padded_boxes(out, ps.emi_top, px, py, -pc, occ_bit(OccShadowBit::ic_bot));
+        push_padded_boxes(out, ps.emi_bot, px, py, -pc, occ_bit(OccShadowBit::ic_top));
+        push_padded_boxes(out, ps.ep_top, px, py, -pc, occ_bit(OccShadowBit::ic_bot));
+        push_padded_boxes(out, ps.ep_bot, px, py, -pc, occ_bit(OccShadowBit::ic_top));
+        push_padded_boxes(out, ps.pour_top, px, py, -pc, occ_bit(OccShadowBit::ic_bot));
+        push_padded_boxes(out, ps.pour_bot, px, py, -pc, occ_bit(OccShadowBit::ic_top));
     }
     if (flags.has_emi) {
-        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_emi_bot_m);
-        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_emi_top_m);
-        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_emi_bot_m);
-        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_emi_top_m);
+        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_bit(OccShadowBit::emi_bot));
+        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_bit(OccShadowBit::emi_top));
+        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_bit(OccShadowBit::emi_bot));
+        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_bit(OccShadowBit::emi_top));
     }
     if (flags.has_pour) {
-        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_pour_bot_m);
-        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_pour_top_m);
-        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_pour_bot_m);
-        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_pour_top_m);
+        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_bit(OccShadowBit::pour_bot));
+        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_bit(OccShadowBit::pour_top));
+        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_bit(OccShadowBit::pour_bot));
+        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_bit(OccShadowBit::pour_top));
     }
     if (flags.has_ep) {
-        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_ep_bot_m);
-        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_ep_top_m);
-        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_ep_bot_m);
-        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_ep_top_m);
+        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_bit(OccShadowBit::ep_bot));
+        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_bit(OccShadowBit::ep_top));
+        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_bit(OccShadowBit::ep_bot));
+        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_bit(OccShadowBit::ep_top));
     }
     if (flags.has_xtal) {
-        push_padded_boxes(out, ps.ep_top, px, py, -pc, occ_xtal_bot_m);
-        push_padded_boxes(out, ps.ep_bot, px, py, -pc, occ_xtal_top_m);
-        push_padded_boxes(out, ps.pour_top, px, py, -pc, occ_xtal_bot_m);
-        push_padded_boxes(out, ps.pour_bot, px, py, -pc, occ_xtal_top_m);
-        push_padded_boxes(out, ps.emi_top, px, py, -pc, occ_xtal_bot_m);
-        push_padded_boxes(out, ps.emi_bot, px, py, -pc, occ_xtal_top_m);
+        push_padded_boxes(out, ps.ep_top, px, py, -pc, occ_bit(OccShadowBit::xtal_bot));
+        push_padded_boxes(out, ps.ep_bot, px, py, -pc, occ_bit(OccShadowBit::xtal_top));
+        push_padded_boxes(out, ps.pour_top, px, py, -pc, occ_bit(OccShadowBit::xtal_bot));
+        push_padded_boxes(out, ps.pour_bot, px, py, -pc, occ_bit(OccShadowBit::xtal_top));
+        push_padded_boxes(out, ps.emi_top, px, py, -pc, occ_bit(OccShadowBit::xtal_bot));
+        push_padded_boxes(out, ps.emi_bot, px, py, -pc, occ_bit(OccShadowBit::xtal_top));
         if (!ps.bga_shadow_top.empty())
-            push_padded_boxes(out, ps.mp_court_top, px, py, -pc, occ_xtal_bot_m);
+            push_padded_boxes(out, ps.mp_court_top, px, py, -pc, occ_bit(OccShadowBit::xtal_bot));
         if (!ps.bga_shadow_bot.empty())
-            push_padded_boxes(out, ps.mp_court_bot, px, py, -pc, occ_xtal_top_m);
+            push_padded_boxes(out, ps.mp_court_bot, px, py, -pc, occ_bit(OccShadowBit::xtal_top));
     }
 }
 
@@ -394,26 +389,26 @@ void append_daughter_soft_emi_guards(std::vector<std::tuple<Box4, int>>& out,
                                      const Shape& ps, double px, double py,
                                      const DaughterGuardFlags& flags, double emi_fringe, double pc) {
     if (flags.has_emi) {
-        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_emi_bot_m);
-        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_emi_top_m);
-        push_padded_boxes(out, ps.sens_top, px, py, emi_fringe - pc, occ_emi_top_m | occ_emi_bot_m);
-        push_padded_boxes(out, ps.sens_bot, px, py, emi_fringe - pc, occ_emi_top_m | occ_emi_bot_m);
+        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_bit(OccShadowBit::emi_bot));
+        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_bit(OccShadowBit::emi_top));
+        push_padded_boxes(out, ps.sens_top, px, py, emi_fringe - pc, occ_bit(OccShadowBit::emi_top) | occ_bit(OccShadowBit::emi_bot));
+        push_padded_boxes(out, ps.sens_bot, px, py, emi_fringe - pc, occ_bit(OccShadowBit::emi_top) | occ_bit(OccShadowBit::emi_bot));
     }
     if (flags.has_sens) {
-        push_padded_boxes(out, ps.emi_top, px, py, emi_fringe - pc, occ_sens_top_m | occ_sens_bot_m);
-        push_padded_boxes(out, ps.emi_bot, px, py, emi_fringe - pc, occ_sens_top_m | occ_sens_bot_m);
+        push_padded_boxes(out, ps.emi_top, px, py, emi_fringe - pc, occ_bit(OccShadowBit::sens_top) | occ_bit(OccShadowBit::sens_bot));
+        push_padded_boxes(out, ps.emi_bot, px, py, emi_fringe - pc, occ_bit(OccShadowBit::sens_top) | occ_bit(OccShadowBit::sens_bot));
     }
     if (flags.has_xtal) {
-        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_xtal_bot_m);
-        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_xtal_top_m);
-        push_padded_boxes(out, ps.emi_top, px, py, emi_fringe - pc, occ_xtal_top_m | occ_xtal_bot_m);
-        push_padded_boxes(out, ps.emi_bot, px, py, emi_fringe - pc, occ_xtal_top_m | occ_xtal_bot_m);
+        push_padded_boxes(out, ps.ic_top, px, py, -pc, occ_bit(OccShadowBit::xtal_bot));
+        push_padded_boxes(out, ps.ic_bot, px, py, -pc, occ_bit(OccShadowBit::xtal_top));
+        push_padded_boxes(out, ps.emi_top, px, py, emi_fringe - pc, occ_bit(OccShadowBit::xtal_top) | occ_bit(OccShadowBit::xtal_bot));
+        push_padded_boxes(out, ps.emi_bot, px, py, emi_fringe - pc, occ_bit(OccShadowBit::xtal_top) | occ_bit(OccShadowBit::xtal_bot));
     }
     if (flags.has_ic) {
-        push_padded_boxes(out, ps.emi_top, px, py, -pc, occ_ic_bot_m);
-        push_padded_boxes(out, ps.emi_bot, px, py, -pc, occ_ic_top_m);
-        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_ic_bot_m);
-        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_ic_top_m);
+        push_padded_boxes(out, ps.emi_top, px, py, -pc, occ_bit(OccShadowBit::ic_bot));
+        push_padded_boxes(out, ps.emi_bot, px, py, -pc, occ_bit(OccShadowBit::ic_top));
+        push_padded_boxes(out, ps.xtal_top, px, py, -pc, occ_bit(OccShadowBit::ic_bot));
+        push_padded_boxes(out, ps.xtal_bot, px, py, -pc, occ_bit(OccShadowBit::ic_top));
     }
 }
 
@@ -437,8 +432,10 @@ std::vector<std::tuple<Box4, int>> daughter_seat_guards(
         push_padded_boxes(out, ps.ep_top, p->x, p->y, -pc, occ_bottom);
         push_padded_boxes(out, ps.ep_bot, p->x, p->y, -pc, occ_top);
         if (flags.has_ep || flags.has_pour) {
-            const int tm = (flags.has_ep ? occ_ep_top_m : 0) | (flags.has_pour ? occ_pour_top_m : 0);
-            const int bm = (flags.has_ep ? occ_ep_bot_m : 0) | (flags.has_pour ? occ_pour_bot_m : 0);
+            const int tm = (flags.has_ep ? occ_bit(OccShadowBit::ep_top) : 0) |
+                           (flags.has_pour ? occ_bit(OccShadowBit::pour_top) : 0);
+            const int bm = (flags.has_ep ? occ_bit(OccShadowBit::ep_bot) : 0) |
+                           (flags.has_pour ? occ_bit(OccShadowBit::pour_bot) : 0);
             for (const auto& c : ps.comps) {
                 if ((c.mask & occ_bottom) != 0)
                     push_clamped_guard(out, p->x + c.dx, p->y + c.dy,
@@ -479,28 +476,28 @@ void append_shape_shadow_comps(std::vector<Comp>& dst, const Shape& vs) {
             if (r.x1 > r.x0 && r.y1 > r.y0)
                 dst.push_back({r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, mask, {}, {}});
     };
-    append_boxes(vs.bga_shadow_top, occ_bga_top_m);
-    append_boxes(vs.bga_shadow_bot, occ_bga_bot_m);
-    append_boxes(vs.multipin_top, occ_mp_top_m);
-    append_boxes(vs.multipin_bot, occ_mp_bot_m);
-    append_boxes(vs.ep_top, occ_ep_top_m);
-    append_boxes(vs.ep_bot, occ_ep_bot_m);
-    append_boxes(vs.pour_top, occ_pour_top_m);
-    append_boxes(vs.pour_bot, occ_pour_bot_m);
-    append_boxes(vs.emi_top, occ_emi_top_m);
-    append_boxes(vs.emi_bot, occ_emi_bot_m);
-    append_boxes(vs.ic_top, occ_ic_top_m);
-    append_boxes(vs.ic_bot, occ_ic_bot_m);
-    append_boxes(vs.sens_top, occ_sens_top_m);
-    append_boxes(vs.sens_bot, occ_sens_bot_m);
-    append_boxes(vs.xtal_top, occ_xtal_top_m);
-    append_boxes(vs.xtal_bot, occ_xtal_bot_m);
-    append_boxes(vs.mp_court_top, occ_mpc_top_m);
-    append_boxes(vs.mp_court_bot, occ_mpc_bot_m);
+    append_boxes(vs.bga_shadow_top, occ_bit(OccShadowBit::bga_top));
+    append_boxes(vs.bga_shadow_bot, occ_bit(OccShadowBit::bga_bot));
+    append_boxes(vs.multipin_top, occ_bit(OccShadowBit::mp_top));
+    append_boxes(vs.multipin_bot, occ_bit(OccShadowBit::mp_bot));
+    append_boxes(vs.ep_top, occ_bit(OccShadowBit::ep_top));
+    append_boxes(vs.ep_bot, occ_bit(OccShadowBit::ep_bot));
+    append_boxes(vs.pour_top, occ_bit(OccShadowBit::pour_top));
+    append_boxes(vs.pour_bot, occ_bit(OccShadowBit::pour_bot));
+    append_boxes(vs.emi_top, occ_bit(OccShadowBit::emi_top));
+    append_boxes(vs.emi_bot, occ_bit(OccShadowBit::emi_bot));
+    append_boxes(vs.ic_top, occ_bit(OccShadowBit::ic_top));
+    append_boxes(vs.ic_bot, occ_bit(OccShadowBit::ic_bot));
+    append_boxes(vs.sens_top, occ_bit(OccShadowBit::sens_top));
+    append_boxes(vs.sens_bot, occ_bit(OccShadowBit::sens_bot));
+    append_boxes(vs.xtal_top, occ_bit(OccShadowBit::xtal_top));
+    append_boxes(vs.xtal_bot, occ_bit(OccShadowBit::xtal_bot));
+    append_boxes(vs.mp_court_top, occ_bit(OccShadowBit::mpc_top));
+    append_boxes(vs.mp_court_bot, occ_bit(OccShadowBit::mpc_bot));
     for (const auto& [r, ji] : vs.diff_jack_top) {
         (void)ji;
         if (r.x1 > r.x0 && r.y1 > r.y0)
-            dst.push_back({r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, occ_diff_j_top_m, {}, {}});
+            dst.push_back({r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, occ_bit(OccShadowBit::diff_j_top), {}, {}});
     }
 }
 
