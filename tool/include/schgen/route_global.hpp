@@ -43,6 +43,7 @@ inline constexpr std::array route_global_registry{global_tracks, global_rounds, 
 struct GlobalPin {
     Point at;
     std::size_t first = 0, last = 0;
+    std::size_t via_count = 1;
 };
 
 struct GlobalNet {

@@ -7,6 +7,10 @@ namespace schgen::route::run_detail {
 
 namespace {
 
+inline constexpr NamedConstant low_power_signal_narrow_amps{"low_power_signal_narrow_amps", 0.20, "A", "policy",
+    "maximum branch current below which non-bulk low-current power signal nets use the narrower power neck floor rather than full class trunk width"};
+[[maybe_unused]] inline constexpr std::array route_run_signal_local_registry{low_power_signal_narrow_amps};
+
 std::vector<std::size_t> held_copper(const SignalCtx& ctx, std::size_t index) {
     return copper_from(ctx.world, ctx.job.net, terminal_with_stubs(ctx.state, index));
 }
@@ -203,6 +207,12 @@ SearchSetup compute_pick_loaded_setup(const SignalCtx& ctx, std::size_t link, st
         const Nm sw_target = sw_cap > 0 ? std::min(static_cast<Nm>(constants::sw_trunk_min_track.value), sw_cap)
                                         : static_cast<Nm>(constants::sw_trunk_min_track.value);
         loaded.min_track = std::max({loaded.min_track, ctx.net_entry.min_track, sw_target});
+    }
+    if (!ctx.net_entry.bulk && ctx.whole > 0.0 && ctx.whole < low_power_signal_narrow_amps.value &&
+        loaded.amps < low_power_signal_narrow_amps.value &&
+        ctx.net_entry.min_track <= static_cast<Nm>(constants::min_power_neck.value) &&
+        loaded.min_track <= static_cast<Nm>(constants::min_power_neck.value)) {
+        loaded.narrowest = true;
     }
     return loaded;
 }

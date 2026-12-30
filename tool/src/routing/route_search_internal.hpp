@@ -59,9 +59,13 @@ inline constexpr NamedConstant hv_pref_diag_ratio{"hv_pref_diag_ratio", 1.15, "r
     "step-cost multiplier applied to diagonal moves on inner signal layers with an alternating preferred routing axis"};
 inline constexpr NamedConstant hv_wrong_way_ratio{"hv_wrong_way_ratio", 1.80, "ratio", "policy",
     "step-cost multiplier applied to orthogonal wrong-way moves on inner signal layers with an alternating preferred routing axis"};
+inline constexpr NamedConstant hv_outer_min_inner_signal_layers{"hv_outer_min_inner_signal_layers", 4, "layers", "policy",
+    "minimum inner signal layer count required to apply outer-layer transit penalty in detailed search"};
+inline constexpr NamedConstant hv_outer_transit_ratio{"hv_outer_transit_ratio", 2.20, "ratio", "policy",
+    "step-cost multiplier applied to component-bearing outer layers when at least four inner signal layers carry long transit routes"};
 inline constexpr NamedConstant inner_nonbound_via_nm{"inner_nonbound_via_nm", 1600000, "nm", "policy",
     "equivalent track-length via cost for transitions between two inner signal layers on non-bound nets when alternating directional routing is active"};
-inline constexpr NamedConstant fine_flat_limit{"fine_flat_limit", 4000000, "slots", "policy",
+inline constexpr NamedConstant fine_flat_limit{"fine_flat_limit", 12000000, "slots", "policy",
     "maximum flat-arena slot count allowed for sub-lattice fine-pitch retries before falling back to sparse search"};
 inline constexpr NamedConstant soft_blocker_slot_cap{"soft_blocker_slot_cap", 4096, "slots", "policy",
     "maximum soft-blocked and soft-touched flat-arena slots retained for deferred blocker replay on failed soft searches"};
@@ -70,7 +74,8 @@ inline constexpr NamedConstant soft_blocker_slot_cap{"soft_blocker_slot_cap", 40
     bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max,
     pour_blocker_site_cap, pour_blocker_site_spacing, deferred_pour_site_cap, gang_anchor_tol,
     fixed_hash_sample_cap, bitgrid_cache_cap, hv_min_inner_signal_layers, hv_pref_diag_ratio,
-    hv_wrong_way_ratio, inner_nonbound_via_nm, fine_flat_limit, soft_blocker_slot_cap};
+    hv_wrong_way_ratio, hv_outer_min_inner_signal_layers, hv_outer_transit_ratio,
+    inner_nonbound_via_nm, fine_flat_limit, soft_blocker_slot_cap};
 
 inline constexpr int directions = 8;
 inline constexpr int undirected = 8;
@@ -633,6 +638,7 @@ public:
     Item own(Item item) const;
     bool left(const Lane& lane) const;
     void stay_flat() { flat_ = true; }
+    void allow_outer_transit();
     void index_stubs(const std::vector<std::size_t>& sources);
     bool stub_blocks_heading(const Cell& cell, int heading) const;
     bool in_sight(int net, Point from, Point to, std::size_t layer) const;

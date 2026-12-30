@@ -805,7 +805,10 @@ void FlatState::expand_via_dests(std::uint32_t from_slot, const Cell& from_cell,
         (!can_alt || ((arena.drill_val[xy] & val_alt_tested) != 0 && (arena.drill_val[xy] & val_alt_free) == 0)))
         return;
     arena.dest_cells.clear();
-    for (std::size_t layer = low; layer <= high; ++layer) {
+    const std::size_t span_layers = high - low + 1;
+    const std::size_t layer_bias = span_layers > 1 ? static_cast<std::size_t>(engine.net_) % span_layers : 0;
+    for (std::size_t off = 0; off < span_layers; ++off) {
+        const std::size_t layer = low + ((layer_bias + off) % span_layers);
         if (layer == from_cell.layer || grid.layer_to_slot[layer] < 0) continue;
         const std::size_t ls = static_cast<std::size_t>(grid.layer_to_slot[layer]);
         const Cell child{from_cell.column, from_cell.row, layer};

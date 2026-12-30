@@ -77,11 +77,15 @@ Search::Search(const World& world, const SearchSetup& setup, int net, bool guard
                               ? std::min(entry.track, board_.rules.classes.front().track)
                               : std::max({entry.track, net_entry.min_track, setup.min_track}));
     const Nm narrow_track = std::max({neck_floor_for(board_, setup_, net_, std::numeric_limits<Nm>::max()), net_entry.min_track, setup.min_track});
-    const Nm narrow_half = (narrow_track + 1) / 2;
     fab_half_ = (fab_track_floor(board_, entry) + 1) / 2;
     half_ = (base_track + 1) / 2;
-    if (setup.narrowest && setup.amps == 0.0 && setup.sense.empty() && is_wide_power_net(board_, setup_, net_) && narrow_half < half_)
-        half_ = narrow_half;
+    if (setup.narrowest && setup.sense.empty() && is_wide_power_net(board_, setup_, net_)) {
+        const Nm outer_need = (setup.amps > 0.0 && !board_.rules.layers.empty())
+                                  ? width_for(setup.amps, board_.rules.layers.front().copper, false)
+                                  : Nm{0};
+        const Nm eff_half = (std::max(narrow_track, outer_need) + 1) / 2;
+        if (eff_half < half_) half_ = eff_half;
+    }
     needs_.assign(board_.rules.layers.size(), 0);
     halves_.assign(board_.rules.layers.size(), half_);
     layer_halves_.assign(board_.rules.layers.size(), std::max(half_, fab_half_));
@@ -180,14 +184,30 @@ void Search::init_dir_costs() {
     if (!hv_active_) return;
     const std::int64_t diag_hv = static_cast<std::int64_t>(std::llround(static_cast<double>(diagonal) * hv_pref_diag_ratio.value));
     const std::int64_t wrong_hv = static_cast<std::int64_t>(std::llround(static_cast<double>(straight) * hv_wrong_way_ratio.value));
+    const std::int64_t outer_straight = static_cast<std::int64_t>(std::llround(static_cast<double>(straight) * hv_outer_transit_ratio.value));
+    const std::int64_t outer_diag = static_cast<std::int64_t>(std::llround(static_cast<double>(diagonal) * hv_outer_transit_ratio.value));
+    const bool penalize_outer = inner_signal_layers >= static_cast<std::size_t>(hv_outer_min_inner_signal_layers.value);
     std::size_t inner_idx = 0;
     for (std::size_t l = 0; l < layer_count; ++l) {
-        if (!is_inner_signal(l)) continue;
+        if (!is_inner_signal(l)) {
+            if (penalize_outer && !setup_.surface && board_.rules.layers[l].kind == LayerKind::signal)
+                for (int h = 0; h < directions; ++h)
+                    dir_step_cost_[l][static_cast<std::size_t>(h)] = (h & 1) == 0 ? outer_straight : outer_diag;
+            continue;
+        }
         const bool prefer_h = (inner_idx++ % 2) == 0;
         for (int h = 0; h < directions; ++h) {
             if ((h & 1) != 0) dir_step_cost_[l][static_cast<std::size_t>(h)] = diag_hv;
             else dir_step_cost_[l][static_cast<std::size_t>(h)] = (((h & 2) == 0) == prefer_h) ? straight : wrong_hv;
         }
+    }
+}
+
+void Search::allow_outer_transit() {
+    for (std::size_t l = 0; l < dir_step_cost_.size(); ++l) {
+        if (is_inner_signal(l)) continue;
+        for (int h = 0; h < directions; ++h)
+            dir_step_cost_[l][static_cast<std::size_t>(h)] = (h & 1) == 0 ? straight : diagonal;
     }
 }
 

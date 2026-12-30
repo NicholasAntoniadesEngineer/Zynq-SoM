@@ -828,23 +828,29 @@ static void plan_full_global(DriverContext& ctx) {
         double peak_amps = 0;
         for (const double a : state.amps) peak_amps = std::max(peak_amps, a);
         const Nm outer_w = peak_amps > 0 ? width_for(peak_amps, ctx.board.rules.layers.front().copper, false) : 0;
-        const std::size_t need_vias = peak_amps > 0 ? vias_for(peak_amps, ctx.board.rules.vias[nc.via].drill) : 1;
+        const Nm drill = ctx.board.rules.vias[nc.via].drill;
+        const std::size_t need_vias = peak_amps > 0 ? vias_for(peak_amps, drill) : 1;
         GlobalNet entry{state.job.net, state.job.plane, {}, std::max(nc.track, outer_w), nc.clearance, need_vias, net_info.bound};
+        std::vector<GlobalPin> all_pins(state.job.terminals.size());
         for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal) {
             const std::vector<std::size_t>& stub = state.stubs[terminal];
-            GlobalPin pin{stub.empty() ? state.job.terminals[terminal].centre : centre_of(ctx.world.item(stub.back())), ctx.board.rules.layers.size(), 0};
+            const double pin_amps = terminal < state.amps.size() ? std::abs(state.amps[terminal]) : 0.0;
+            const std::size_t pin_vias = pin_amps > 0 ? vias_for(pin_amps, drill) : 1;
+            GlobalPin pin{stub.empty() ? state.job.terminals[terminal].centre : centre_of(ctx.world.item(stub.back())), ctx.board.rules.layers.size(), 0, pin_vias};
             for (const std::vector<std::size_t>* ids : {&state.job.terminals[terminal].items, &stub})
                 for (const std::size_t id : *ids) {
                     pin.first = std::min(pin.first, ctx.world.item(id).first);
                     pin.last = std::max(pin.last, ctx.world.item(id).last);
                 }
+            all_pins[terminal] = pin;
+            if (state.job.plane && terminal < state.done.size() && state.done[terminal] != 0) continue;
             entry.pins.push_back(pin);
         }
         for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal)
             for (const std::size_t tap : state.taps[terminal])
-                planned.push_back({state.job.net, false, {entry.pins[terminal], {centre_of(ctx.world.item(tap)), ctx.world.item(tap).first, ctx.world.item(tap).last}},
+                planned.push_back({state.job.net, false, {all_pins[terminal], {centre_of(ctx.world.item(tap)), ctx.world.item(tap).first, ctx.world.item(tap).last, 1}},
                                    ctx.board.rules.least_track, nc.clearance, 1, false});
-        planned.push_back(std::move(entry));
+        if (!entry.pins.empty()) planned.push_back(std::move(entry));
     }
     const Nm global_via = static_cast<Nm>(std::llround(static_cast<double>(ctx.setup.search.via) * global_via_ratio_for(ctx.board)));
     ctx.global_holder.emplace(plan_global(ctx.world, planned, global_via));

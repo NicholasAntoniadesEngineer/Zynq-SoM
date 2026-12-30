@@ -95,8 +95,22 @@ void build_exit_stubs_and_lanes(const World& world, const std::map<int, double>&
             }
             if (world.conflict(stub)) continue;
             stub_of.emplace(exit.pad, stub);
-            const Nm far = static_cast<Nm>(constants::lane_length.value), side = exit.narrow / 2 + entry.clearance;
+            Nm far = static_cast<Nm>(constants::lane_length.value);
+            const Nm side = exit.narrow / 2 + entry.clearance;
             const Point end = exit.end;
+            if (board.rules.layers.size() > 1 && (pad.first == 0 || pad.first + 1 == board.rules.layers.size())) {
+                const std::size_t opp_layer = pad.first == 0 ? board.rules.layers.size() - 1 : std::size_t{0};
+                const Point full_beyond = exit.along_x ? Point{end.x + exit.sign * far, end.y} : Point{end.x, end.y + exit.sign * far};
+                const Item opp_probe{ItemKind::track, no_net, opp_layer, opp_layer, capsule(end, full_beyond, side), 0, {}, 0};
+                const Nm via_pad_clear = board.rules.vias[entry.via].pad / 2 + entry.clearance;
+                for (const std::size_t other : world.conflicts(opp_probe)) {
+                    if (other >= board.fixed.size() || board.fixed[other].kind != ItemKind::pad) continue;
+                    const Box ob = board.fixed[other].shape.bound();
+                    const Nm edge = exit.along_x ? (exit.sign > 0 ? ob.x0 - end.x : end.x - ob.x1)
+                                                 : (exit.sign > 0 ? ob.y0 - end.y : end.y - ob.y1);
+                    far = std::min(far, std::max<Nm>(exit.narrow, edge - via_pad_clear));
+                }
+            }
             const Point beyond = exit.along_x ? Point{end.x + exit.sign * far, end.y} : Point{end.x, end.y + exit.sign * far};
             lane_of.emplace(exit.pad, Lane{Box{std::min(end.x, beyond.x) - (exit.along_x ? 0 : side), std::min(end.y, beyond.y) - (exit.along_x ? side : 0),
                                                std::max(end.x, beyond.x) + (exit.along_x ? 0 : side), std::max(end.y, beyond.y) + (exit.along_x ? side : 0)},

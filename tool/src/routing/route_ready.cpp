@@ -395,28 +395,35 @@ std::vector<GlobalNet> build_deferred_global_nets(const World& world, const Rout
         if (cs.coupled || (cs.resumed && checkpoint_state_whole(world, job, cs))) continue;
         const Net& net_info = board.nets[static_cast<std::size_t>(job.net)];
         const NetClass& nc = board.rules.classes[net_info.net_class];
+        std::vector<double> term_amps(job.terminals.size(), 0.0);
         double peak_amps = 0.0;
-        for (const std::vector<std::size_t>& term_items : job.terminals) {
+        for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
             double amps = 0.0;
-            for (const std::size_t id : term_items) {
+            for (const std::size_t id : job.terminals[terminal]) {
                 const auto stated_it = board.pin_current.find(board.fixed[id].owner);
                 if (stated_it != board.pin_current.end() && board.taps.count(board.fixed[id].owner) == 0)
                     amps += stated_it->second / static_cast<double>(std::max<std::size_t>(1, pads_named[board.fixed[id].owner]));
             }
-            peak_amps = std::max(peak_amps, std::abs(amps));
+            term_amps[terminal] = std::abs(amps);
+            peak_amps = std::max(peak_amps, term_amps[terminal]);
         }
         const Nm outer_w = peak_amps > 0 ? width_for(peak_amps, board.rules.layers.front().copper, false) : 0;
-        const std::size_t need_vias = peak_amps > 0 ? vias_for(peak_amps, board.rules.vias[nc.via].drill) : 1;
+        const Nm drill = board.rules.vias[nc.via].drill;
+        const std::size_t need_vias = peak_amps > 0 ? vias_for(peak_amps, drill) : 1;
         GlobalNet entry{job.net, job.plane, {}, std::max(nc.track, outer_w), nc.clearance, need_vias, net_info.bound};
+        std::vector<GlobalPin> all_pins(job.terminals.size());
         for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
             const std::vector<std::size_t>& stub = terminal < cs.stubs.size() ? cs.stubs[terminal] : std::vector<std::size_t>{};
             const Point centre = stub.empty() ? middle_of(board.fixed[job.terminals[terminal].front()]) : middle_of(world.item(stub.back()));
-            GlobalPin pin{centre, board.rules.layers.size(), 0};
+            const std::size_t pin_vias = term_amps[terminal] > 0 ? vias_for(term_amps[terminal], drill) : 1;
+            GlobalPin pin{centre, board.rules.layers.size(), 0, pin_vias};
             for (const std::vector<std::size_t>* ids : {&job.terminals[terminal], &stub})
                 for (const std::size_t id : *ids) {
                     pin.first = std::min(pin.first, world.item(id).first);
                     pin.last = std::max(pin.last, world.item(id).last);
                 }
+            all_pins[terminal] = pin;
+            if (job.plane && terminal < cs.done.size() && cs.done[terminal] != 0) continue;
             entry.pins.push_back(pin);
         }
         for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
@@ -430,12 +437,12 @@ std::vector<GlobalNet> build_deferred_global_nets(const World& world, const Rout
                     if (board.fixed[other].kind != ItemKind::pad || board.fixed[other].owner != tap->second ||
                         board.fixed[other].net != job.net)
                         continue;
-                    planned.push_back({job.net, false, {entry.pins[terminal], {middle_of(world.item(other)), world.item(other).first, world.item(other).last}},
+                    planned.push_back({job.net, false, {all_pins[terminal], {middle_of(world.item(other)), world.item(other).first, world.item(other).last, 1}},
                                        board.rules.least_track, nc.clearance, 1, false});
                 }
             }
         }
-        planned.push_back(std::move(entry));
+        if (!entry.pins.empty()) planned.push_back(std::move(entry));
     }
     return planned;
 }

@@ -284,13 +284,18 @@ constexpr NamedConstant global_hv_min_inner_sig{"global_hv_min_inner_sig", 2, "l
     "minimum inner signal layer count to activate alternating H/V preferred routing directions in global planning"};
 constexpr NamedConstant global_hv_wrong_way_ratio{"global_hv_wrong_way_ratio", 1.8, "ratio", "policy",
     "step cost multiplier for routing orthogonal to an inner signal layer's preferred axis"};
+constexpr NamedConstant global_outer_min_inner_sig{"global_outer_min_inner_sig", 4, "layers", "policy",
+    "minimum inner signal layer count to apply outer-layer transit penalty in global planning"};
+constexpr NamedConstant global_outer_transit_ratio{"global_outer_transit_ratio", 2.2, "ratio", "policy",
+    "step cost multiplier on outer component layers in global planning when dedicated inner signal layers carry transit"};
 constexpr NamedConstant global_overuse_corridor_ratio{"global_overuse_corridor_ratio", 0.5, "ratio", "policy",
     "global overuse per link threshold above which strict global corridor enforcement is relaxed"};
 [[maybe_unused]] constexpr std::array route_global_local_registry{
     slanted_edge_count, global_measure_parallel_min_cells, global_min_cell_nm,
-    global_hv_min_inner_sig, global_hv_wrong_way_ratio, global_overuse_corridor_ratio};
+    global_hv_min_inner_sig, global_hv_wrong_way_ratio, global_outer_min_inner_sig,
+    global_outer_transit_ratio, global_overuse_corridor_ratio};
 
-enum class AxisBias : std::uint8_t { none, horizontal, vertical };
+enum class AxisBias : std::uint8_t { none, horizontal, vertical, outer };
 
 struct VippoSite {
     Point at{};
@@ -298,7 +303,7 @@ struct VippoSite {
 };
 
 struct Tree {
-    std::vector<std::uint32_t> nodes, edges, exits, half_edges, half_exits, vias;
+    std::vector<std::uint32_t> nodes, edges, exits, half_edges, half_exits, vias, via_weights;
     std::size_t missed = 0;
     std::uint32_t weight_half = 2, via_weight = 1;
 };
@@ -443,7 +448,10 @@ public:
             for (const std::uint32_t edge : tree.exits) exits_[edge] += full;
             for (const std::uint32_t edge : tree.half_edges) demand_[edge] += half_w;
             for (const std::uint32_t edge : tree.half_exits) exits_[edge] += half_w;
-            for (const std::uint32_t cell : tree.vias) via_demand_[cell] += tree.via_weight;
+            for (std::size_t vi = 0; vi < tree.vias.size(); ++vi) {
+                const std::uint32_t w = vi < tree.via_weights.size() ? tree.via_weights[vi] : tree.via_weight;
+                via_demand_[tree.vias[vi]] += w;
+            }
         }
         plan.report.kept = best_round + 1;
         plan.guide.box = board_.outline;
@@ -503,10 +511,14 @@ private:
         for (const std::size_t layer : layer_of_)
             if (layer > 0 && layer + 1 < board_.rules.layers.size()) ++inner_sig;
         if (inner_sig < static_cast<std::size_t>(global_hv_min_inner_sig.value)) return;
+        const bool penalize_outer = inner_sig >= static_cast<std::size_t>(global_outer_min_inner_sig.value);
         std::size_t inner_idx = 0;
         for (std::size_t slot = 0; slot < layer_of_.size(); ++slot) {
             const std::size_t layer = layer_of_[slot];
-            if (layer == 0 || layer + 1 >= board_.rules.layers.size()) continue;
+            if (layer == 0 || layer + 1 >= board_.rules.layers.size()) {
+                if (penalize_outer) slot_axis_[slot] = AxisBias::outer;
+                continue;
+            }
             slot_axis_[slot] = (inner_idx % 2 == 0) ? AxisBias::horizontal : AxisBias::vertical;
             ++inner_idx;
         }
@@ -919,8 +931,10 @@ private:
             exits_[edge] -= half_w;
             update_edge_cost(edge);
         }
-        for (const std::uint32_t cell : tree.vias) {
-            via_demand_[cell] -= tree.via_weight;
+        for (std::size_t vi = 0; vi < tree.vias.size(); ++vi) {
+            const std::uint32_t cell = tree.vias[vi];
+            const std::uint32_t w = vi < tree.via_weights.size() ? tree.via_weights[vi] : tree.via_weight;
+            via_demand_[cell] -= w;
             update_via_cell_cost(cell);
         }
         wide_drill_valid_ = false;
@@ -1018,6 +1032,7 @@ private:
         own_via_[cell] = stamp_;
         via_demand_[cell] += tree.via_weight;
         tree.vias.push_back(cell);
+        tree.via_weights.push_back(tree.via_weight);
         update_via_cell_cost(cell);
         if (wide_drill_valid_) wide_drill_cost_[cell] = via_cost_;
         if (drop_over_ != nullptr && (*drop_over_)[cell] > 0) {
@@ -1083,10 +1098,13 @@ private:
 
     void expand_vias(std::uint32_t at, std::size_t slot, std::uint32_t cell, std::size_t col, std::size_t row,
                      double via_total, const GoalTarget& target, double diag_diff,
-                     std::uint32_t seen_mark, std::uint32_t closed_mark, std::uint32_t& serial) {
+                     std::uint32_t seen_mark, std::uint32_t closed_mark, std::uint32_t& serial,
+                     std::size_t slot_bias) {
         bool has_h = false;
         double h_here = 0.0;
-        for (std::size_t target_slot = 0; target_slot < layer_of_.size(); ++target_slot) {
+        const std::size_t n_slots = layer_of_.size();
+        for (std::size_t off = 0; off < n_slots; ++off) {
+            const std::size_t target_slot = (slot_bias + off) % n_slots;
             if (target_slot == slot || !usable_[target_slot]) continue;
             const std::uint32_t nbr = static_cast<std::uint32_t>(target_slot * cells_ + cell);
             NodeState& st = states_[nbr];
@@ -1105,7 +1123,7 @@ private:
     template <typename EdgeCostFn>
     void expand_node(std::uint32_t at, double base_cost, const GoalTarget& target, const std::vector<std::uint16_t>* over,
                      const double* dc, EdgeCostFn&& edge_cost, std::uint32_t seen_mark, std::uint32_t closed_mark,
-                     std::uint32_t& serial, double diag_diff, double diag_scale) {
+                     std::uint32_t& serial, double diag_diff, double diag_scale, std::size_t slot_bias) {
         const std::uint32_t sink = static_cast<std::uint32_t>(count_);
         const std::size_t slot = at / cells_;
         const std::uint32_t cell = static_cast<std::uint32_t>(at - slot * cells_);
@@ -1123,8 +1141,10 @@ private:
         const bool open_dl = has_d && has_l && states_[at + col_stride - 1].stamp != closed_mark;
         const bool open_dr = has_d && has_r && states_[at + col_stride + 1].stamp != closed_mark;
         const AxisBias axis = slot_axis_[slot];
-        const double h_mult = axis == AxisBias::vertical ? global_hv_wrong_way_ratio.value : 1.0;
-        const double v_mult = axis == AxisBias::horizontal ? global_hv_wrong_way_ratio.value : 1.0;
+        const double h_mult = axis == AxisBias::outer ? global_outer_transit_ratio.value
+                                                      : (axis == AxisBias::vertical ? global_hv_wrong_way_ratio.value : 1.0);
+        const double v_mult = axis == AxisBias::outer ? global_outer_transit_ratio.value
+                                                      : (axis == AxisBias::horizontal ? global_hv_wrong_way_ratio.value : 1.0);
         const double cost_r = (open_r || open_ur || open_dr) ? edge_cost(2 * at) * h_mult : 0.0;
         const double cost_l = (open_l || open_ul || open_dl) ? edge_cost(2 * (at - 1)) * h_mult : 0.0;
         const double cost_d = (open_d || open_dl || open_dr) ? edge_cost(2 * at + 1) * v_mult : 0.0;
@@ -1153,13 +1173,14 @@ private:
             const double diag = diag_scale * (cost_r + edge_cost(2 * lower) * h_mult + cost_d + edge_cost(2 * (at + 1) + 1) * v_mult);
             relax_grid(lower + 1, at, base_cost + diag, target, column + 1, row + 1, diag_diff, seen_mark, serial);
         }
-        if (!target.drop) expand_vias(at, slot, cell, column, row, base_cost + dcost, target, diag_diff, seen_mark, closed_mark, serial);
+        if (!target.drop)
+            expand_vias(at, slot, cell, column, row, base_cost + dcost, target, diag_diff, seen_mark, closed_mark, serial, slot_bias);
     }
 
     template <typename EdgeCostFn>
     std::optional<std::uint32_t> run_astar(const std::vector<std::uint32_t>& sources, const GoalTarget& target,
                                            const std::vector<std::uint16_t>* over, const double* dc, EdgeCostFn&& edge_cost,
-                                           std::uint32_t seen_mark, std::uint32_t closed_mark) {
+                                           std::uint32_t seen_mark, std::uint32_t closed_mark, std::size_t slot_bias) {
         const std::uint32_t sink = static_cast<std::uint32_t>(count_);
         const double diag_diff = std::sqrt(2.0) - 1.0;
         const double diag_scale = std::sqrt(2.0) / static_cast<double>(slanted_edge_count.value);
@@ -1173,7 +1194,7 @@ private:
             if (states_[at].stamp == closed_mark) continue;
             states_[at].stamp = closed_mark;
             if (at == sink || (!target.drop && goal_[at] == mark_)) return at;
-            expand_node(at, states_[at].cost, target, over, dc, edge_cost, seen_mark, closed_mark, serial, diag_diff, diag_scale);
+            expand_node(at, states_[at].cost, target, over, dc, edge_cost, seen_mark, closed_mark, serial, diag_diff, diag_scale, slot_bias);
         }
         return std::nullopt;
     }
@@ -1222,15 +1243,16 @@ private:
             const double* dc_read = nullptr;
             prepare_search_costs(net, tree, drop, sources, ec_patch, ec_read, dc_patch, dc_read);
             CostPatchGuard guard(ec_patch, edge_undo_, dc_patch, drill_undo_);
+            const std::size_t slot_bias = layer_of_.empty() ? 0 : static_cast<std::size_t>(net.net) % layer_of_.size();
             if (ec_read != nullptr) {
                 const double* ec = ec_read;
-                found = run_astar(sources, target, over, dc_read, [ec](std::uint32_t edge) { return ec[edge]; }, seen_mark, closed_mark);
+                found = run_astar(sources, target, over, dc_read, [ec](std::uint32_t edge) { return ec[edge]; }, seen_mark, closed_mark, slot_bias);
             } else {
                 const double add_tracks = static_cast<double>(tree.weight_half) / 2.0;
                 const std::vector<std::uint32_t>& allowed = void_allowed_edges(net.net);
                 found = run_astar(sources, target, over, dc_read,
                                   [&](std::uint32_t edge) { return wide_step(edge, add_tracks, net.bound, allowed); },
-                                  seen_mark, closed_mark);
+                                  seen_mark, closed_mark, slot_bias);
             }
         }
         if (!found) return false;
@@ -1266,8 +1288,24 @@ private:
                 if (pin.first <= pl && pl <= pin.last) return true;
             return false;
         };
+        const auto refresh_pin_via_cost = [&](std::uint32_t pin_w) -> const double* {
+            if (pin_w != tree.via_weight) {
+                tree.via_weight = pin_w;
+                wide_drill_valid_ = false;
+                h_drop_valid_ = false;
+            }
+            if (tree.via_weight > 1) ensure_wide_drill(tree);
+            const double* dc = tree.via_weight == 1 ? drill_cost_w1_.data() : wide_drill_cost_.data();
+            double cur_min = std::numeric_limits<double>::infinity();
+            for (std::uint32_t c = 0; c < cells_; ++c)
+                if (over[c] > 0) cur_min = std::min(cur_min, dc[c]);
+            min_over_dc_ = cur_min;
+            return dc;
+        };
         for (const GlobalPin& pin : net.pins) {
             if (spans_plane(pin)) continue;
+            const std::uint32_t pin_w = static_cast<std::uint32_t>(std::max<std::size_t>(1, pin.via_count));
+            if (pin_w != tree.via_weight) dc_base = refresh_pin_via_cost(pin_w);
             const std::vector<std::uint32_t> from = nodes_of(net, pin);
             if (from.empty() || !any_over) {
                 ++tree.missed;

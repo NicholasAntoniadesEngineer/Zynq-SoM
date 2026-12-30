@@ -317,7 +317,8 @@ bool slim_identical_to_primary(const SignalCtx& ctx, const SearchSetup& primary,
 
 bool clear_dead_usable(const SignalCtx& ctx, const SearchSetup& clear_setup) {
     return ctx.clear_dead != nullptr && clear_setup.shun.empty() && clear_setup.spurned.empty() &&
-           clear_setup.sense.empty() && !clear_setup.off_plane;
+           clear_setup.sense.empty() && !clear_setup.off_plane &&
+           clear_setup.lanes.size() == ctx.setup.search.lanes.size();
 }
 
 ClearDeadKey make_clear_dead_key(const SignalCtx& ctx, std::size_t pick, const std::vector<std::size_t>& ends,
@@ -493,6 +494,23 @@ bool try_signal_fallbacks(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::si
                                attempt.added, attempt.walled, attempt.fenced)) {
             attempt.found = std::move(single_slim);
             attempt.laid = true;
+        }
+    }
+    if (!attempt.laid && !loaded.lanes.empty()) {
+        SearchSetup open_loaded = loaded;
+        open_loaded.lanes.clear();
+        SearchSetup open_through = through;
+        open_through.lanes.clear();
+        open_through.narrowest = false;
+        PickAttemptState open_attempt;
+        bool open_fewer = false;
+        if (try_primary_and_outer_routes(ctx, goals_cache, pick, ends, open_loaded, open_through, open_attempt) ||
+            try_slim_and_tap_routes(ctx, goals_cache, ends, open_loaded, open_through, pick_carried, small_single_tap, open_attempt, open_fewer)) {
+            attempt = std::move(open_attempt);
+            fewer = open_fewer;
+        } else if (attempt.primary_walled || attempt.primary_fenced) {
+            attempt = std::move(open_attempt);
+            fewer = open_fewer;
         }
     }
     if (!attempt.laid) {

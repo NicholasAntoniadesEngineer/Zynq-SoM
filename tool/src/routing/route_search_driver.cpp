@@ -208,6 +208,7 @@ std::optional<Path> run_spine_on_window(Search& engine, const SearchSetup& setup
 SearchResult search_path(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources,
                          const std::vector<std::size_t>& goals, bool guarded, const std::pair<Point, std::size_t>* spot) {
     Search engine(world, setup, net, guarded);
+    if (spot != nullptr) engine.allow_outer_transit();
     if (spot != nullptr && (setup.surface || (setup.sense.empty() && net_carries_plane(world.board(), net))))
         engine.stay_flat();
     std::vector<Cell> starts;
@@ -380,7 +381,7 @@ SearchSetup fine_pitch_setup(const World& world, const SearchSetup& base, int ne
     SearchSetup fine_setup = base;
     fine_setup.pitch = pitch;
     const bool sub_spot = pitch < finest;
-    capped = sub_spot || board_flat_slots(world, net, pitch) > static_cast<std::uint64_t>(constants::flat_limit.value);
+    capped = sub_spot || board_flat_slots(world, net, pitch) > static_cast<std::uint64_t>(fine_flat_limit.value);
     if (capped) {
         fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(sub_spot ? fine_pitch_margin_nm.value : constants::search_margin.value));
         fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(sub_spot ? fine_pitch_budget.value : constants::probe_budget.value));
@@ -424,7 +425,7 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
     const Nm finest = static_cast<Nm>(constants::spot_pitch.value);
     const Nm min_w = effective_track_width(world, setup, net);
     const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
-    const bool wide_power_rail = setup.amps > 0 && setup.sense.empty() && min_w >= wide_floor;
+    const bool wide_power_rail = !setup.narrowest && setup.amps > 0 && setup.sense.empty() && min_w >= wide_floor;
     const bool allow_spot = !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
     const auto try_fine_pitch = [&](Nm pitch) {
         if (!allow_spot || exact.path || exact.exhausted || active.pitch <= pitch || pitch <= 0) return;
