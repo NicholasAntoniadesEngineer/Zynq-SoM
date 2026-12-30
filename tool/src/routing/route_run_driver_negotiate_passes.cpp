@@ -6,7 +6,7 @@
 
 namespace schgen::route::run_detail {
 
-constexpr NamedConstant relax_width_pass{"relax_width_pass", 1, "round", "policy",
+constexpr NamedConstant relax_width_pass{"relax_width_pass", 0, "round", "policy",
     "zero-based PathFinder negotiation round at which firm_by_rule width-locking relaxes for non-resumed tracks so narrow open nets can negotiate past wider tracks before endgame"};
 constexpr NamedConstant endgame_max_open_links{"endgame_max_open_links", 32, "links", "policy",
     "maximum remaining open connections eligible for per-net endgame rip-up passes so orders with a broken high-fanout net do not stall"};

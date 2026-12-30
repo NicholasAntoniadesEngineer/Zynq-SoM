@@ -12,7 +12,10 @@ namespace {
 
 constexpr NamedConstant signal_budget_cap{"signal_budget_cap", 600000, "points", "policy",
     "upper cap on span-scaled per-connection search budget so long cross-board nets do not explode lattice expansions"};
-[[maybe_unused]] constexpr std::array route_run_state_signal_pick_local_registry{signal_budget_cap};
+constexpr NamedConstant negotiate_clear_probe_budget{"negotiate_clear_probe_budget", 80000, "points", "policy",
+    "maximum lattice point budget spent verifying whether a zero-crossing clear detour exists after a soft negotiation search already found a crossing path"};
+[[maybe_unused]] constexpr std::array route_run_state_signal_pick_local_registry{
+    signal_budget_cap, negotiate_clear_probe_budget};
 
 bool try_bridge_stub_pts(SignalCtx& ctx, std::size_t layer, Point p_base, Point p_tip,
                          Point t_base, Point t_tip, const std::vector<Point>& pts, Nm rad_floor, Nm use_w,
@@ -389,6 +392,7 @@ bool try_primary_and_outer_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache,
         goals_now = goals_cache.goals_for(loaded.amps);
         SearchSetup clear_setup = loaded;
         clear_setup.need_blockers = false;
+        clear_setup.budget = std::min(clear_setup.budget, static_cast<std::size_t>(negotiate_clear_probe_budget.value));
         const bool use_cache = clear_dead_usable(ctx, clear_setup);
         std::optional<ClearDeadKey> key;
         if (use_cache) {
@@ -400,7 +404,7 @@ bool try_primary_and_outer_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache,
             }
         }
         SearchResult clear = seek_signal_path(ctx, clear_setup, ends, goals_now, attempt.walled, attempt.fenced);
-        if (use_cache && !clear.path && !clear.exhausted && !clear.spot_capped_exhausted) {
+        if (use_cache && !clear.path && !clear.spot_capped_exhausted) {
             ctx.clear_dead->entries.emplace_back(std::move(*key), ClearDeadEntry{attempt.walled, attempt.fenced});
         }
         if (settle_signal_path(ctx, goals_cache, ends, goals_now, clear_setup, clear,
@@ -499,7 +503,7 @@ bool try_signal_fallbacks(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::si
             attempt.laid = true;
         }
     }
-    if (!attempt.laid && !loaded.lanes.empty()) {
+    if (!attempt.laid && !loaded.lanes.empty() && (!ctx.setup.negotiate || !attempt.found.path)) {
         SearchSetup open_loaded = loaded;
         open_loaded.lanes.clear();
         SearchSetup open_through = through;

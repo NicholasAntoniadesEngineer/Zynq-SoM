@@ -11,8 +11,15 @@ constexpr NamedConstant negotiate_dual_rip_cap{"negotiate_dual_rip_cap", 6, "net
     "elevated per-step rip cap when a non-plane net's soft probe or rollback crosses blockers around multiple terminals"};
 constexpr NamedConstant dual_terminal_blocker_reach{"dual_terminal_blocker_reach", 3000000, "nm", "policy",
     "proximity radius around an open non-plane net's terminals used to detect blockers at two distinct ends requiring combined rip-up"};
+constexpr NamedConstant negotiate_relayout_budget{"negotiate_relayout_budget", 150000, "points", "policy",
+    "upper cap on per-connection search budget when re-laying displaced crossing nets during speculative PathFinder negotiation swaps"};
+constexpr NamedConstant high_open_rip_chain_min_nets{"high_open_rip_chain_min_nets", 40, "nets", "policy",
+    "minimum queued open net count during a PathFinder round above which per-net attempt chains tighten to sweep the board faster"};
+constexpr NamedConstant high_open_rip_chain_cap{"high_open_rip_chain_cap", 3, "attempts", "policy",
+    "maximum negotiation rip-up attempts per open net per visit while queued open nets exceed high_open_rip_chain_min_nets"};
 [[maybe_unused]] constexpr std::array route_run_driver_negotiate_local_registry{
-    negotiate_dual_rip_cap, dual_terminal_blocker_reach};
+    negotiate_dual_rip_cap, dual_terminal_blocker_reach, negotiate_relayout_budget,
+    high_open_rip_chain_min_nets, high_open_rip_chain_cap};
 
 struct CarryBlockers {
     std::vector<std::size_t> items;
@@ -222,12 +229,26 @@ static void lift_crossing_and_self_pierce(AttemptCtx& ac, State& open, const Run
 }
 
 static bool verify_crossing_pours(AttemptCtx& ac, const std::vector<std::size_t>& crossing,
-                                  const std::vector<State>& moved_before, const std::vector<char>& other_pour_held) {
+                                  const std::vector<State>& moved_before, const std::vector<char>& other_pour_held,
+                                  std::size_t max_lost, bool& lost_excess) {
+    lost_excess = false;
+    RunSetup relayout = ac.talks;
+    relayout.negotiate = false;
+    relayout.search.need_blockers = false;
+    relayout.search.budget = std::min(relayout.search.budget, static_cast<std::size_t>(negotiate_relayout_budget.value));
+    std::size_t lost = 0;
     for (std::size_t slot = 0; slot < crossing.size(); ++slot) {
         const std::size_t other = crossing[slot];
-        route_with_lanes(ac.ctx, ac.talks, ac.ctx.states[other], false);
+        route_with_lanes(ac.ctx, relayout, ac.ctx.states[other], false);
         const State& prev = moved_before[slot];
         const State& ost = ac.ctx.states[other];
+        if (ost.outcome.joined < prev.outcome.joined) {
+            lost += prev.outcome.joined - ost.outcome.joined;
+            if (lost > max_lost) {
+                lost_excess = true;
+                return false;
+            }
+        }
         if (prev.planned_rail) {
             if (ost.outcome.joined < prev.outcome.joined) return false;
             if (!load_of(ac.ctx.world, ost.items, BranchCluster::finished).sound) return false;
@@ -334,7 +355,11 @@ static NetAttemptOutcome execute_negotiation_rip(AttemptCtx& ac, State& open, co
         if (std::find(in_way.begin(), in_way.end(), id) == in_way.end()) in_way.push_back(id);
     lift_crossing_and_self_pierce(ac, open, held, pin, crossing, in_way, self_pierce_vias, way, way_terminal, leaning);
     if (way && (!open.job.plane || !open.done[way_terminal])) commit_negotiation_way(ac.ctx, held, open, *way, way_terminal, leaning);
-    route_with_lanes(ac.ctx, held, open, false);
+    if (open_state(open)) {
+        RunSetup open_try = held;
+        open_try.negotiate = false;
+        route_with_lanes(ac.ctx, open_try, open, false);
+    }
     const bool landed = open.job.plane ? (open.done[pin] != 0 && (self_pierce_vias.empty() || open.outcome.joined > open_before.outcome.joined))
                                        : open.outcome.joined > open_before.outcome.joined;
     const std::vector<std::size_t> residual = (!open.job.plane && !landed) ? collect_residual_blockers(ac, open, held, crossing) : std::vector<std::size_t>{};
@@ -375,7 +400,11 @@ static NetAttemptOutcome execute_negotiation_rip(AttemptCtx& ac, State& open, co
         return give_up_open_net(ac, open, held, pin, reason) ? NetAttemptOutcome{false, true} : NetAttemptOutcome{true, false};
     };
     if (!landed) return rollback_step("; moving" + names + " did not join it", true);
-    if (!verify_crossing_pours(ac, crossing, moved_before, other_pour_held)) return rollback_step("; moving" + names + " broke its power pour", false);
+    const std::size_t gained = open.outcome.joined > open_before.outcome.joined
+        ? open.outcome.joined - open_before.outcome.joined : std::size_t{0};
+    bool lost_excess = false;
+    if (!verify_crossing_pours(ac, crossing, moved_before, other_pour_held, gained, lost_excess))
+        return rollback_step(lost_excess ? "; moving" + names + " lost more links than it joined" : "; moving" + names + " broke its power pour", false);
     carry.items.clear();
     record_negotiation_success(ac, open, open_before, crossing, moved_before, step, names);
     ac.ctx.spent["moved nets and the open net laid again"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - relaid).count();
@@ -468,7 +497,10 @@ bool run_negotiate_queue(DriverContext& ctx, NegotiationState& neg, const RunSet
         bound_items(ctx.world, ctx.states[failed].items, area);
         const std::size_t failed_before = ctx.states[failed].outcome.joined;
         std::vector<std::size_t> cycle_firm = bump_reciprocal_cycles(ctx, round, failed, displaced_by);
-        const std::size_t rip_chain_limit = static_cast<std::size_t>(constants::rip_chain.value);
+        const std::size_t base_chain = static_cast<std::size_t>(constants::rip_chain.value);
+        const std::size_t rip_chain_limit = queue.size() >= static_cast<std::size_t>(high_open_rip_chain_min_nets.value)
+            ? std::min(base_chain, static_cast<std::size_t>(high_open_rip_chain_cap.value))
+            : base_chain;
         std::size_t open_term_count = 0;
         if (ctx.states[failed].job.plane) {
             for (std::size_t t = 0; t < ctx.states[failed].done.size(); ++t)
