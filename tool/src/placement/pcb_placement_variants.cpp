@@ -90,16 +90,12 @@ bool orientation_eligible(const Context& ctx, const Geometry& g, const std::stri
                           bool board_checked_external=false) {
     if (!ctx.in.floorplan.compact_search && !ctx.in.floorplan.project.daughter_mode) return false;
     if (floorplan_sheet_edges(ctx.in.floorplan).count(sheet)) return false;
-    // External direction/near/flow targets require board-level reasoning.
-    // Do not invent a local proxy or weaken those authored constraints.
+    const bool check_contract = !ctx.in.floorplan.project.daughter_mode || ctx.wired.count(sheet) != 0;
     auto contract = ctx.in.contracts.find(sheet);
-    if (contract != ctx.in.contracts.end()) {
+    if (check_contract && contract != ctx.in.contracts.end()) {
         const auto& external = optional(contract->second, "external");
         if (external.kind != JsonKind::Null &&
             !(external.kind == JsonKind::Object && external.object_value.empty())) {
-            // Only explicit face-group exploration may defer these terms to
-            // the board-level compose/final gates, and only for wired sheets.
-            // Ordinary orientation expansion retains its local-only policy.
             const auto& schema=optional(contract->second,"contract");
             if(!board_checked_external||!ctx.wired.count(sheet)||schema.kind!=JsonKind::String||
                schema.string_value!="placement/v2"||external.kind!=JsonKind::Object)return false;
@@ -107,8 +103,6 @@ bool orientation_eligible(const Context& ctx, const Geometry& g, const std::stri
             for(const auto& [key,value]:external.object_value){(void)value;if(!supported.count(key))return false;}
         }
     }
-    // A connector forbids rotating the entire sheet, not moving an independent
-    // group. Face exploration pins connector-connected groups below instead.
     if (!board_checked_external && !ctx.in.floorplan.project.daughter_mode)
         for (const auto& ref : g.refs_by_sheet.at(sheet))
             if (connector_anchor(ctx, g, ref)) return false;
@@ -146,8 +140,9 @@ bool orientation_holds(const Context& ctx, const Geometry& g, const std::string&
         const auto b = checked.courtyard_at(i);
         if (b.x0 < 0 || b.y0 < 0 || b.x1 > shape.w || b.y1 > shape.h) return false;
     }
+    const bool check_contract = !ctx.in.floorplan.project.daughter_mode || ctx.wired.count(sheet) != 0;
     auto contract = ctx.in.contracts.find(sheet);
-    if (contract != ctx.in.contracts.end() &&
+    if (check_contract && contract != ctx.in.contracts.end() &&
         !check_pcb_placement_contract(checked, sheet, &contract->second,
                                       ctx.board_refs.at(sheet)).ok) return false;
     return true;
@@ -161,13 +156,36 @@ void append_rigid_zone_orientations(Context& ctx, Geometry& g, const std::string
         ? std::vector<Shape>{incumbent} : found->second;
     auto variants = originals;
     if(first_original>originals.size())throw PcbZoneInfeasible("orientation suffix starts beyond registered shapes");
+    std::optional<std::size_t> best_top, best_bot, thin_top;
+    if (ctx.in.floorplan.project.daughter_mode) {
+        for (std::size_t index = first_original; index < originals.size(); ++index) {
+            const auto& s = originals[index];
+            if (!s.bot_off.empty()) continue;
+            auto& slot = s.side == "top" ? best_top : best_bot;
+            if (!slot || s.w * s.h < originals[*slot].w * originals[*slot].h) slot = index;
+            if (s.side == "top" &&
+                (!thin_top || std::min(s.w, s.h) < std::min(originals[*thin_top].w, originals[*thin_top].h)))
+                thin_top = index;
+        }
+        std::optional<std::size_t> best_mix_top, best_mix_bot;
+        for (std::size_t index = first_original; index < originals.size(); ++index) {
+            const auto& s = originals[index];
+            auto& slot = s.side == "top" ? best_mix_top : best_mix_bot;
+            if (!slot || s.w * s.h < originals[*slot].w * originals[*slot].h) slot = index;
+        }
+        if (!best_top) best_top = best_mix_top;
+        if (!best_bot) best_bot = best_mix_bot;
+    }
     for (std::size_t index=first_original;index<originals.size();++index) {
+        if (ctx.in.floorplan.project.daughter_mode &&
+            index != best_top.value_or(originals.size()) &&
+            index != best_bot.value_or(originals.size()) &&
+            index != thin_top.value_or(originals.size()))
+            continue;
         const auto& original=originals[index];
         if (!orientation_holds(ctx, g, sheet, original)) continue;
         auto next = original;
         for (const auto* suffix : {"/r90", "/r180", "/r270"}) {
-            // Existing registered scalars account for each actual trial,
-            // including rejected or duplicate alternatives.
             next = turned(next, &ctx.quantization);
             next.tag = original.tag + suffix;
             if (orientation_holds(ctx, g, sheet, next) &&

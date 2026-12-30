@@ -83,6 +83,7 @@ bool overmold(const ConnectorFacts& facts, const FloorplanBlock& block);
 
 struct CachedFootprint {
     Box4 bbox;
+    std::optional<Box4> body;
     int pins = 0;
     bool has_thru = false;
     bool is_bga = false;
@@ -96,7 +97,10 @@ struct Shape {
     std::string side = "top";
     std::vector<Comp> comps;
     std::vector<Box4> emi_top, emi_bot, ic_top, ic_bot, ep_top, ep_bot, sens_top, sens_bot, pour_top, pour_bot;
+    std::vector<Box4> xtal_top, xtal_bot;
     std::vector<Box4> bga_shadow_top, bga_shadow_bot, multipin_top, multipin_bot;
+    std::vector<Box4> mp_court_top, mp_court_bot;
+    std::vector<std::pair<Box4, std::size_t>> diff_jack_top;
 };
 struct SideOffer {
     std::string offered, chosen;
@@ -172,6 +176,9 @@ public:
     std::vector<CrossNet> cross_nets;
     std::vector<Box4> daughter_stitch_windows;
     std::vector<Box4> daughter_escape_corridors;
+    std::map<std::string, std::map<std::string, std::string>> ref_pad_nets;
+    std::map<std::string, int> ref_escape_nets;
+    std::map<std::string, std::set<std::size_t>> ref_diff_jacks;
     struct CrossCostMemo {
         std::vector<std::tuple<double,double,int,int>> points;
         std::vector<std::uint8_t> flags;
@@ -257,7 +264,9 @@ public:
                            int daughter_edge_align=0,
                            const std::atomic<std::size_t>* cancel_winner=nullptr,
                            std::size_t trial_index=0,
-                           bool daughter_balance_faces=false);
+                           bool daughter_balance_faces=false,
+                           const std::vector<std::string>* promote_after_bga=nullptr,
+                           std::optional<FloorplanPoint> fill_anchor=std::nullopt);
     double refine_screened_incumbent(double incumbent_estimate);
     void choose_connector_shapes();
     PackAnchorIn anchor_row(const FloorplanBlock& b,

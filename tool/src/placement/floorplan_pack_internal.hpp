@@ -108,6 +108,7 @@ struct PackContext {
     std::vector<Comp> som_comps;
     std::map<std::string, std::vector<Comp>> edge_comps;
     double lattice_step;
+    double pack_clear = clear;
     std::optional<Occupancy> occ;
     std::vector<Box4> corners;
     std::map<std::string, FloorplanPoint> centers;
@@ -122,6 +123,8 @@ struct PackContext {
     const std::atomic<std::size_t>* cancel_winner = nullptr;
     std::size_t trial_index = 0;
     std::vector<const FloorplanBlock*> live_in_occ{};
+    std::vector<std::string> daughter_promote_after_bga{};
+    std::optional<FloorplanPoint> fill_anchor{};
 
     bool is_cancelled() const {
         return cancel_winner != nullptr
@@ -151,7 +154,8 @@ bool seat_and_refine_interior(
     PackContext& ctx, std::string* failed_subject,
     const std::optional<FloorplanPoint>& first_anchor,
     const std::optional<FloorplanPoint>& second_anchor,
-    const std::optional<FloorplanPoint>& third_anchor);
+    const std::optional<FloorplanPoint>& third_anchor,
+    const std::optional<FloorplanPoint>& fill_anchor = std::nullopt);
 bool legalize_and_verify_pack(PackContext& ctx);
 double daughter_plan_conflict(const Engine& eng);
 

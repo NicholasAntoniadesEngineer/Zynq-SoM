@@ -12,8 +12,15 @@ constexpr NamedConstant quarter_turn_eps{
 constexpr NamedConstant quarter_turn_window_scale{
     "quarter_turn_window_scale", 2.0, "ratio", "policy",
     "board-extent multiplier defining the default unconstrained near-domain window"};
+constexpr NamedConstant daughter_reseat_victim_cap{
+    "daughter_reseat_victim_cap", 12, "blocks", "policy",
+    "maximum nearest placed blocks tried as eviction victims during daughter-mode reseating"};
+constexpr NamedConstant daughter_refine_edge_setback_mm{
+    "daughter_refine_edge_setback_mm", 0.30, "mm", "policy",
+    "board-edge zone origin setback preserved during daughter-mode pose refinement"};
 [[maybe_unused]] constexpr std::array floorplan_pack_reseat_local_registry{
-    quarter_turn_min_shapes, quarter_turn_eps, quarter_turn_window_scale};
+    quarter_turn_min_shapes, quarter_turn_eps, quarter_turn_window_scale,
+    daughter_reseat_victim_cap, daughter_refine_edge_setback_mm};
 
 struct SavedParticipant {
     FloorplanBlock block;
@@ -74,7 +81,7 @@ std::optional<Pose> reseat_displaced(PackContext& ctx, FloorplanBlock& e, Floorp
 bool try_reseat_pass0(PackContext& ctx, FloorplanBlock& b, FloorplanBlock& e) {
     ctx.occ_put(b);
     ctx.centers[b.name] = {b.cx(), b.cy()};
-    const auto anchor = pack_anchor(ctx.engine.anchor_row(e, ctx.centers));
+    const auto anchor = ctx.fill_anchor ? *ctx.fill_anchor : pack_anchor(ctx.engine.anchor_row(e, ctx.centers));
     const auto p = reseat_displaced(ctx, e, anchor);
     if (!p) {
         ctx.occ_pull(b);
@@ -113,7 +120,7 @@ bool try_reseat_pass2_incoming_shape(PackContext& ctx, FloorplanBlock& b, Floorp
         ctx.chosen[b.name] = s.comps;
         ctx.occ_put(b);
         ctx.centers[b.name] = {b.cx(), b.cy()};
-        const auto anchor = pack_anchor(eng.anchor_row(e, ctx.centers));
+        const auto anchor = ctx.fill_anchor ? *ctx.fill_anchor : pack_anchor(eng.anchor_row(e, ctx.centers));
         const auto next = reseat_displaced(ctx, e, anchor);
         if (!next) { ctx.occ_pull(b); continue; }
         e.x = next->x;
@@ -131,7 +138,7 @@ bool try_reseat_pass1_pose(PackContext& ctx, FloorplanBlock& b, FloorplanPoint a
     Engine& eng = ctx.engine;
     const auto first = FloorplanPoint{b.x, b.y};
     auto win = evict_window(e.x, e.y, e.w, e.h, e.fanout_reach, e.fanout_inset, map_get(ctx.chosen, e.name),
-                            b.w, b.h, b.fanout_reach, b.fanout_inset, map_get(ctx.chosen, b.name), clear);
+                            b.w, b.h, b.fanout_reach, b.fanout_inset, map_get(ctx.chosen, b.name), ctx.pack_clear);
     ctx.near_domain(b, b.shape_idx, win);
     const auto limits = *eng.in.experiment->reseat_pose_limits;
     const auto poses = ctx.occ->place_near_candidates(a.first, a.second, b.w, b.h, b.fanout_reach, b.fanout_inset,
@@ -152,7 +159,7 @@ bool try_reseat_pass1_pose(PackContext& ctx, FloorplanBlock& b, FloorplanPoint a
         b.y = p.y;
         ctx.occ_put(b);
         ctx.centers[b.name] = {b.cx(), b.cy()};
-        const auto anchor = pack_anchor(eng.anchor_row(e, ctx.centers));
+        const auto anchor = ctx.fill_anchor ? *ctx.fill_anchor : pack_anchor(eng.anchor_row(e, ctx.centers));
         const auto next = reseat_displaced(ctx, e, anchor);
         if (!next) { ctx.occ_pull(b); continue; }
         if (ctx.first_recovery && ctx.first_pose_skip) {
@@ -453,6 +460,13 @@ void refine_interior_poses(PackContext& ctx) {
         const auto unrestricted = std::make_tuple(-ctx.bw, 2 * ctx.bw, -ctx.bh, 2 * ctx.bh);
         auto win = unrestricted;
         ctx.near_domain(*b, b->shape_idx, win);
+        if (eng.in.project.daughter_mode) {
+            const double m = daughter_refine_edge_setback_mm.value;
+            std::get<0>(win) = std::max(std::get<0>(win), m);
+            std::get<1>(win) = std::min(std::get<1>(win), ctx.bw - b->w - m);
+            std::get<2>(win) = std::max(std::get<2>(win), m);
+            std::get<3>(win) = std::min(std::get<3>(win), ctx.bh - b->h - m);
+        }
         if (win != unrestricted) row.translation_window = win;
         if (b->pull && !b->pull->exclusive) row.pull_to = b->pull->to;
         refine.push_back(std::move(row));
@@ -493,7 +507,9 @@ bool retry_seat_block(PackContext& ctx, FloorplanBlock& b, FloorplanPoint a) {
     if (ctx.evict_budget < 1) return false;
     std::vector<std::tuple<double, double, double, double, std::string>> ranks;
     for (const auto* p : ctx.placed) ranks.emplace_back(p->x, p->y, p->w, p->h, p->name);
-    const auto ranked = reseat_rank(a.first, a.second, ranks);
+    auto ranked = reseat_rank(a.first, a.second, ranks);
+    const std::size_t cap = static_cast<std::size_t>(daughter_reseat_victim_cap.value);
+    if (ctx.engine.in.project.daughter_mode && ranked.size() > cap) ranked.resize(cap);
     const bool alternatives = ctx.engine.in.experiment && ctx.engine.in.experiment->reseat_pose_limits.has_value();
     if (try_reseat_single_victim(ctx, b, a, ranked, alternatives)) return true;
     if (ctx.victim_shapes && ctx.incoming_shapes && alternatives && ctx.evict_budget >= 2)
@@ -505,8 +521,10 @@ bool seat_and_refine_interior(
     PackContext& ctx, std::string* failed_subject,
     const std::optional<FloorplanPoint>& first_anchor,
     const std::optional<FloorplanPoint>& second_anchor,
-    const std::optional<FloorplanPoint>& third_anchor) {
+    const std::optional<FloorplanPoint>& third_anchor,
+    const std::optional<FloorplanPoint>& fill_anchor) {
     Engine& eng = ctx.engine;
+    ctx.fill_anchor = fill_anchor;
     for (std::size_t order_idx = 0; order_idx < ctx.order.size(); ++order_idx) {
         auto* b = ctx.order[order_idx];
         std::tie(b->w, b->h) = eng.zbox.at(b->name);
@@ -514,6 +532,7 @@ bool seat_and_refine_interior(
         const auto a = (first_anchor && order_idx == 0) ? *first_anchor
                      : (second_anchor && order_idx == 1) ? *second_anchor
                      : (third_anchor && order_idx == 2) ? *third_anchor
+                     : fill_anchor ? *fill_anchor
                      : pack_anchor(eng.anchor_row(*b, ctx.centers));
         if (ctx.seat_block(*b, a, nullptr)) {
             ctx.occ_put(*b);

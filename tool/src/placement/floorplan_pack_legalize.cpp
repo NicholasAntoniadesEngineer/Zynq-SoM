@@ -65,7 +65,7 @@ FloorplanLegalizeInput build_legalize_input(PackContext& ctx, const std::set<std
     li.index = eng.in.compose.index;
     li.metrics = eng.in.compose.metrics;
     li.channel_demand = eng.channel_demand;
-    li.clear = clear;
+    li.clear = ctx.pack_clear;
     li.origin = eng.in.origin;
     li.far_guard = sheet_far_guards(eng.in.roles);
     for (const auto& b : eng.plan.interior_blocks) {
@@ -153,7 +153,7 @@ bool run_legalize_attempt(PackContext& ctx, const FloorplanLegalizeInput& li,
     const int som_check_mask = eng.in.project.daughter_mode ? 0 : ctx.som_mask;
     const double mh_check = eng.in.project.daughter_mode ? 0.0 : mh_corner;
     if (!pairs_hold_from_layout(ints, edges, ctx.som_occ.x, ctx.som_occ.y, ctx.som_occ.w, ctx.som_occ.h,
-                                som_check_mask, ctx.som_comps, ctx.bw, ctx.bh, mh_check, occ_punch, clear, ctx.counts)) {
+                                som_check_mask, ctx.som_comps, ctx.bw, ctx.bh, mh_check, occ_punch, ctx.pack_clear, ctx.counts)) {
         ctx.rejected("post_legalizer_geometry", "", do_compact, log);
         return false;
     }

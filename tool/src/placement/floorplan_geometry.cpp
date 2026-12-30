@@ -1,7 +1,10 @@
 #include "floorplan_internal.hpp"
+#include "schgen/board_schematic.hpp"
 #include "schgen/layout_kernel.hpp"
+#include "schgen/pcb_checks.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <limits>
@@ -31,15 +34,18 @@ constexpr NamedConstant bga_coincident_pad_eps_mm{
     "bga_coincident_pad_eps_mm", 1e-6, "mm", "policy",
     "minimum center separation ignoring coincident duplicate pads during nearest-neighbor pitch scan"};
 constexpr NamedConstant bga_shadow_margin_mm{
-    "bga_shadow_margin_mm", 0.24, "mm", "physical",
-    "radial via-shadow margin grown around an array pad hull to keep opposite-face multi-pin pads clear of escape vias"};
+    "bga_shadow_margin_mm", 0.48, "mm", "physical",
+    "radial via-shadow and escape-exit margin grown around an array pad hull to keep opposite-face multi-pin pads clear of escape vias"};
 constexpr NamedConstant bga_shadow_multipin_min{
     "bga_shadow_multipin_min", 8, "pins", "policy",
     "minimum pin count of an opposite-face part excluded from sitting under an array via shadow while allowing two-pin passives"};
+constexpr NamedConstant daughter_non_crowder_inset_mm{
+    "daughter_non_crowder_inset_mm", 2.0, "mm", "policy",
+    "fanout-neutral inset assigned to non-crowding test points matching Stage-3 fanout exemption"};
 [[maybe_unused]] constexpr std::array floorplan_geometry_local_registry{
     bga_min_pads, bga_max_pitch_mm, bga_max_interior_pad_mm, bga_min_interior_names,
     bga_perimeter_inset_factor, bga_pitch_cluster_tol_mm, bga_coincident_pad_eps_mm,
-    bga_shadow_margin_mm, bga_shadow_multipin_min};
+    bga_shadow_margin_mm, bga_shadow_multipin_min, daughter_non_crowder_inset_mm};
 
 struct SmdPadCoord {
     std::string_view name;
@@ -138,6 +144,173 @@ template<class Map> const typename Map::mapped_type& get(const Map& map, const t
 bool tagged(const SexprList& node, const std::string& tag) {
     return !node.empty() && std::holds_alternative<Sexpr::Sym>(node.front().v) &&
         std::get<Sexpr::Sym>(node.front().v).name == tag;
+}
+
+void build_ref_net_index(const FloorplanInput& in,
+                         const BoardPhysicalPackages& packages,
+                         const std::map<std::string, int>& bands,
+                         std::map<std::string, std::map<std::string, std::string>>& pad_nets,
+                         std::map<std::string, int>& escape_nets) {
+    std::map<std::string, std::set<std::string>> unique_nets;
+    for (std::size_t i = 0; i < in.sheets.size(); ++i) {
+        const auto& sheet = in.sheets[i];
+        const int band = bands.count(sheet.name) ? bands.at(sheet.name) : static_cast<int>(i + 1);
+        for (const auto& net : sheet.nets) {
+            if (net.name.empty()) continue;
+            for (const auto& pin : net.pins) {
+                if (pin.ref.empty() || pin.pin.empty() || pin.ref[0] == '#') continue;
+                const std::string ref =
+                    packages.ref_of(sheet.name, pin.ref, board_renamed_ref(pin.ref, band, sheet.name));
+                pad_nets[ref][pin.pin] = net.name;
+                unique_nets[ref].insert(net.name);
+            }
+        }
+    }
+    for (const auto& [ref, nets] : unique_nets)
+        escape_nets.emplace(ref, static_cast<int>(nets.size()));
+}
+
+void record_diff_jack_pair(const std::set<std::string>& preps,
+                           const std::set<std::string>& nreps,
+                           const std::map<std::string, std::size_t>& jack_idx,
+                           std::map<std::string, std::set<std::size_t>>& diff_jacks) {
+    std::vector<std::size_t> hit_jacks;
+    std::vector<std::string> hit_refs;
+    for (const auto& r : preps) {
+        if (nreps.count(r) == 0) continue;
+        if (const auto jit = jack_idx.find(r); jit != jack_idx.end()) hit_jacks.push_back(jit->second);
+        else hit_refs.push_back(r);
+    }
+    for (const std::size_t j : hit_jacks)
+        for (const auto& r : hit_refs) diff_jacks[r].insert(j);
+}
+
+void match_diff_jack_nets(const std::map<std::string, std::set<std::string>>& net_refs,
+                          const std::map<std::string, std::size_t>& board_jack_idx,
+                          std::map<std::string, std::set<std::size_t>>& diff_jacks) {
+    const std::array<std::pair<std::string_view, std::string_view>, 4> suffixes{
+        {{"_DP", "_DN"}, {"_DP", "_DM"}, {"_P", "_N"}, {"+", "-"}}};
+    const std::array<std::pair<std::string_view, std::string_view>, 3> infixes{
+        {{"_DP_", "_DN_"}, {"_DP_", "_DM_"}, {"_P_", "_N_"}}};
+    for (const auto& [name, preps] : net_refs) {
+        bool matched = false;
+        for (const auto& [pos, neg] : suffixes) {
+            if (name.size() <= pos.size() || name.compare(name.size() - pos.size(), pos.size(), pos) != 0)
+                continue;
+            const auto mit = net_refs.find(name.substr(0, name.size() - pos.size()) + std::string(neg));
+            if (mit != net_refs.end()) {
+                record_diff_jack_pair(preps, mit->second, board_jack_idx, diff_jacks);
+                matched = true;
+            }
+            break;
+        }
+        if (matched) continue;
+        for (const auto& [pos, neg] : infixes) {
+            for (std::size_t at = name.find(pos); at != std::string::npos; at = name.find(pos, at + 1)) {
+                if (at == 0 || at + pos.size() >= name.size()) continue;
+                const auto mit = net_refs.find(name.substr(0, at) + std::string(neg) + name.substr(at + pos.size()));
+                if (mit != net_refs.end()) {
+                    record_diff_jack_pair(preps, mit->second, board_jack_idx, diff_jacks);
+                    matched = true;
+                    break;
+                }
+            }
+            if (matched) break;
+        }
+    }
+}
+
+void build_ref_diff_jacks(const FloorplanInput& in,
+                          const BoardPhysicalPackages& packages,
+                          const std::map<std::string, int>& bands,
+                          std::map<std::string, std::set<std::size_t>>& diff_jacks) {
+    if (in.som.js.empty()) return;
+    std::map<std::string, std::size_t> local_jack_idx;
+    for (std::size_t i = 0; i < in.som.js.size(); ++i)
+        if (!in.som.js[i].ref.empty()) local_jack_idx.emplace(in.som.js[i].ref, i);
+    if (local_jack_idx.empty()) return;
+    std::map<std::string, std::size_t> board_jack_idx;
+    std::map<std::string, std::set<std::string>> net_refs;
+    for (std::size_t i = 0; i < in.sheets.size(); ++i) {
+        const auto& sheet = in.sheets[i];
+        const int band = bands.count(sheet.name) ? bands.at(sheet.name) : static_cast<int>(i + 1);
+        const std::string& mconn = sheet_role(in.roles, sheet.name).module_connector;
+        if (!mconn.empty()) {
+            if (const auto jit = local_jack_idx.find(mconn); jit != local_jack_idx.end()) {
+                const std::string jref =
+                    packages.ref_of(sheet.name, mconn, board_renamed_ref(mconn, band, sheet.name));
+                board_jack_idx.emplace(jref, jit->second);
+            }
+        }
+        for (const auto& net : sheet.nets) {
+            if (net.name.empty() || net.name[0] == '+' || net.name[0] == '-') continue;
+            std::string up;
+            up.reserve(net.name.size());
+            for (const char ch : net.name)
+                up.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+            auto& refs = net_refs[up];
+            for (const auto& pin : net.pins) {
+                if (pin.ref.empty() || pin.ref[0] == '#') continue;
+                refs.insert(packages.ref_of(sheet.name, pin.ref, board_renamed_ref(pin.ref, band, sheet.name)));
+            }
+        }
+    }
+    if (!board_jack_idx.empty()) match_diff_jack_nets(net_refs, board_jack_idx, diff_jacks);
+}
+
+void init_daughter_net_maps(const FloorplanInput& in,
+                            std::map<std::string, std::map<std::string, std::string>>& pad_nets,
+                            std::map<std::string, int>& escape_nets,
+                            std::map<std::string, std::set<std::size_t>>& diff_jacks) {
+    std::map<std::string, int> bands;
+    std::map<std::string, std::int64_t> bands64;
+    for (const auto& [sheet, band] : in.sheet_index) {
+        bands[sheet] = band;
+        bands64[sheet] = band;
+    }
+    const BoardPhysicalPackages packages = board_physical_packages(in.sheets, bands64);
+    build_ref_net_index(in, packages, bands, pad_nets, escape_nets);
+    build_ref_diff_jacks(in, packages, bands, diff_jacks);
+}
+
+PcbEscapeSides daughter_comp_escape_sides(
+    const CachedFootprint& cfp, const Box4& body_box, double rot, FloorplanPoint xy,
+    const std::map<std::string, std::string>* pad_nets) {
+    std::vector<std::tuple<std::string, double, double, double, double, double>> rows;
+    std::vector<std::string> names;
+    rows.reserve(cfp.pads.size());
+    names.reserve(cfp.pads.size());
+    for (const auto& [name, type, x, y, angle, w, h] : cfp.pads) {
+        if (name.empty()) continue;
+        rows.emplace_back(type, x, y, angle, w, h);
+        names.push_back(name);
+    }
+    const auto turned = pad_boxes_local(rows, rot);
+    struct PadGroup { Box4 box; bool through = false; };
+    std::map<std::string, PadGroup> groups;
+    for (std::size_t i = 0; i < turned.size(); ++i) {
+        const auto& [type, x0, y0, x1, y1] = turned[i];
+        const Box4 b{x0 + xy.first, y0 + xy.second, x1 + xy.first, y1 + xy.second};
+        const bool thru = type == "thru_hole" || type == "np_thru_hole";
+        auto [it, inserted] = groups.emplace(names[i], PadGroup{b, thru});
+        if (!inserted) {
+            it->second.box = {std::min(it->second.box.x0, b.x0), std::min(it->second.box.y0, b.y0),
+                              std::max(it->second.box.x1, b.x1), std::max(it->second.box.y1, b.y1)};
+            it->second.through = it->second.through || thru;
+        }
+    }
+    std::vector<PcbEscapePad> epads;
+    epads.reserve(groups.size());
+    for (const auto& [name, g] : groups) {
+        bool counted = true;
+        if (pad_nets) {
+            const auto nit = pad_nets->find(name);
+            const bool conn = nit != pad_nets->end() && !nit->second.empty();
+            counted = conn && !(g.through && nit->second == pcb_ground_plane_net);
+        }
+        epads.push_back({g.box, counted});
+    }
+    return pcb_escape_sides(body_box, epads, pcb_escape_tie_mm);
 }
 }  // namespace
 
@@ -241,10 +414,13 @@ Engine::Engine(const FloorplanInput& input) : in(input) {
         if (!sheets.emplace(sheet.name, &sheet).second) throw FloorplanError("floorplan: duplicate subsystem " + repr(sheet.name));
         (void)sheet_role(in.roles, sheet.name);
     }
+    if (in.project.daughter_mode)
+        init_daughter_net_maps(in, ref_pad_nets, ref_escape_nets, ref_diff_jacks);
     module_sheet_of = module_sheets_by_connector(in.roles);
     for (const auto& [key, fp] : in.footprints) {
         CachedFootprint cached;
         cached.bbox = footprint_bbox(fp.document, 3);
+        cached.body = footprint_extent(fp.document, FootprintExtent::body, 3);
         cached.pads = scan_pad_nodes(fp.document);
         if (!std::holds_alternative<SexprList>(fp.document.v))
             throw FloorplanError("floorplan: footprint " + repr(key) + " is not a document");
@@ -398,10 +574,37 @@ std::vector<Comp> Engine::zone_components(const FloorplanZoneShape& shape, bool 
             if(key.empty())key=get(in.geometry.resolvable,ref);
             if(!key.empty()&&!is_testpoint_ref(ref)&&
                std::filesystem::path(in.footprints.at(key).source).stem().string().find("Fiducial")==std::string::npos) {
+                Box4 fan_box = *box;
+                const auto& cfp = footprint(key);
+                if (in.project.daughter_mode && cfp.body) {
+                    const Box4 body_b = offset_turned_box(*cfp.body, get(rotations, ref), xy.first, xy.second);
+                    const Box4 clamped{std::max(box->x0, body_b.x0), std::max(box->y0, body_b.y0),
+                                       std::min(box->x1, body_b.x1), std::min(box->y1, body_b.y1)};
+                    if (clamped.x1 > clamped.x0 && clamped.y1 > clamped.y0) fan_box = clamped;
+                }
+                int eff_pins = cfp.pins;
+                if (in.project.daughter_mode) {
+                    const auto eit = ref_escape_nets.find(ref);
+                    if (eit != ref_escape_nets.end()) eff_pins = eit->second;
+                }
                 const auto members=zone_fanout_members_rows_accounted(
-                    {{box->x0-child.dx,box->y0-child.dy,0,0,box->x1-box->x0,box->y1-box->y0,0,footprint(key).pins}},
+                    {{fan_box.x0-child.dx,fan_box.y0-child.dy,0,0,fan_box.x1-fan_box.x0,fan_box.y1-fan_box.y0,0,eff_pins}},
                     min_subject_pins,{{2,.20},{8,1.50}},2.0,counts);
                 std::tie(child.reach,child.inset)=zone_fanout_reach(child.w,child.h,members,min_subject_pins,counts);
+                if (in.project.daughter_mode && eff_pins >= min_subject_pins) {
+                    const auto pit = ref_pad_nets.find(ref);
+                    const Box4 esc_ref = cfp.body
+                        ? offset_turned_box(*cfp.body, get(rotations, ref), xy.first, xy.second) : *box;
+                    const PcbEscapeSides sides = daughter_comp_escape_sides(
+                        cfp, esc_ref, get(rotations, ref), xy, pit == ref_pad_nets.end() ? nullptr : &pit->second);
+                    if (!sides.west) child.reach.w = 0.0;
+                    if (!sides.east) child.reach.e = 0.0;
+                    if (!sides.north) child.reach.n = 0.0;
+                    if (!sides.south) child.reach.s = 0.0;
+                }
+            } else if (in.project.daughter_mode && is_testpoint_ref(ref)) {
+                const double nr = daughter_non_crowder_inset_mm.value;
+                child.inset = {nr, nr, nr, nr};
             }
             children.push_back(child);
         }
@@ -510,6 +713,7 @@ void Engine::prepare_geometry() {
                         const bool is_emi = zg.dual_face_refs.count(r) != 0;
                         const bool is_ic = zg.ic_refs.count(r) != 0;
                         const bool is_sens = zg.sens_refs.count(r) != 0;
+                        const bool is_xtal = zg.xtal_refs.count(r) != 0;
                         const auto pour_it = zg.thermal_pour_of.find(r);
                         const bool has_pour = pour_it != zg.thermal_pour_of.end();
                         std::string key;
@@ -518,15 +722,21 @@ void Engine::prepare_geometry() {
                         const CachedFootprint* fp = key.empty() ? nullptr : &footprint(key);
                         const bool is_bga = fp && fp->is_bga;
                         const bool is_multipin = fp && static_cast<double>(fp->pins) >= bga_shadow_multipin_min.value;
-                        if (!is_emi && !is_ic && !is_sens && !has_pour && !is_bga && !is_multipin) continue;
+                        const auto dj_it = top_face && fp && fp->pins >= min_subject_pins
+                            ? ref_diff_jacks.find(r) : ref_diff_jacks.end();
+                        const bool has_dj = dj_it != ref_diff_jacks.end();
+                        if (!is_emi && !is_ic && !is_sens && !is_xtal && !has_pour && !is_bga && !is_multipin && !has_dj)
+                            continue;
                         const double rot = get(rots, r);
                         const Box4 raw = src.mirror.count(r) ? footprint(key).bbox : zg.bbox_of.at(r);
                         const Box4 box = offset_turned_box(raw, rot, xy.first, xy.second);
+                        if (has_dj)
+                            for (const std::size_t ji : dj_it->second) dst.diff_jack_top.emplace_back(box, ji);
                         if (is_emi) (top_face ? dst.emi_top : dst.emi_bot).push_back(box);
                         if (is_sens) (top_face ? dst.sens_top : dst.sens_bot).push_back(box);
+                        if (is_xtal) (top_face ? dst.xtal_top : dst.xtal_bot).push_back(box);
                         if (has_pour) {
                             const Box4 pb = offset_turned_box(pour_it->second, rot, xy.first, xy.second);
-                            (top_face ? dst.ep_top : dst.ep_bot).push_back(pb);
                             (top_face ? dst.pour_top : dst.pour_bot).push_back(pb);
                         }
                         if (is_ic || is_bga || is_multipin) {
@@ -539,6 +749,8 @@ void Engine::prepare_geometry() {
                                             {pb.x0 + xy.first, pb.y0 + xy.second, pb.x1 + xy.first, pb.y1 + xy.second});
                                 }
                             }
+                            if (is_bga || (is_ic && is_multipin))
+                                (top_face ? dst.mp_court_top : dst.mp_court_bot).push_back(box);
                             if ((is_bga || is_multipin) && !pads.empty()) {
                                 if (const auto local_hull = boxes_union(pads)) {
                                     const Box4 hull = offset_rect(*local_hull, xy.first, xy.second);
@@ -555,13 +767,13 @@ void Engine::prepare_geometry() {
                 add_face(src.top_off, src.side == "top");
                 add_face(src.bot_off, src.side != "top");
             };
-            Shape s0{base.w,base.h,b->fanout_reach,b->fanout_inset,"top",get(co,{b->name,0}),{},{},{},{},{},{},{},{},{},{},{},{},{},{}};
+            Shape s0{base.w,base.h,b->fanout_reach,b->fanout_inset,"top",get(co,{b->name,0}),{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}};
             attach_emi_ic(s0, base);
             sets.push_back(std::move(s0));
             if (has_variants) for (std::size_t k=1; k<variants->second.size(); ++k) {
                 const auto& s = variants->second[k];
                 const auto ri = component_shapes.count({b->name,static_cast<int>(k)})?std::pair<Halo,Halo>{}:fanout(s);
-                Shape sk{s.w,s.h,ri.first,ri.second,s.side,get(co,{b->name,static_cast<int>(k)}),{},{},{},{},{},{},{},{},{},{},{},{},{},{}};
+                Shape sk{s.w,s.h,ri.first,ri.second,s.side,get(co,{b->name,static_cast<int>(k)}),{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}};
                 attach_emi_ic(sk, s);
                 sets.push_back(std::move(sk));
             }

@@ -6,8 +6,21 @@ namespace {
 constexpr NamedConstant daughter_pack_lattice_step_mm{
     "daughter_pack_lattice_step_mm", 0.25, "mm", "policy",
     "fine occupancy search lattice step for dense fixed-outline daughter boards"};
+constexpr NamedConstant daughter_pack_clear_mm{
+    "daughter_pack_clear_mm", 0.10, "mm", "policy",
+    "inter-zone courtyard clearance for dense fixed-outline daughter boards preserving non-overlapping courtyards"};
+constexpr NamedConstant daughter_evict_budget{
+    "daughter_evict_budget", 8, "evictions", "policy",
+    "maximum single-victim reseat evictions permitted per daughter-board packing attempt"};
+constexpr NamedConstant daughter_jack_court_pad_mm{
+    "daughter_jack_court_pad_mm", 0.25, "mm", "physical",
+    "courtyard overhang beyond mezzanine connector pad hull preserved on bottom-face occupancy"};
+constexpr NamedConstant daughter_fiducial_half_mm{
+    "daughter_fiducial_half_mm", 1.25, "mm", "physical",
+    "courtyard half-extent of fixed top-face optical fiducials on daughter boards"};
 [[maybe_unused]] constexpr std::array floorplan_pack_edges_local_registry{
-    daughter_pack_lattice_step_mm};
+    daughter_pack_lattice_step_mm, daughter_pack_clear_mm, daughter_evict_budget,
+    daughter_jack_court_pad_mm, daughter_fiducial_half_mm};
 
 std::vector<PackEdgeBlock> build_pack_edge_rows(Engine& eng, QuantizationCounts* counts) {
     std::vector<PackEdgeBlock> edge_rows;
@@ -68,38 +81,47 @@ void align_daughter_edge_groups(Engine& eng, double bw, double bh, int align_dir
     }
 }
 
+enum class DaughterTier { bga, constrained, mp_non_bga, single_face, flexible };
+
+DaughterTier daughter_block_tier(const PackContext& ctx, const FloorplanBlock* block) {
+    const auto it = ctx.shapes.find(block->name);
+    if (it == ctx.shapes.end() || it->second.empty()) return DaughterTier::bga;
+    bool is_bga = false, has_emi = false, has_ep = false, has_pour = false;
+    bool has_mp = false, has_top = false, has_bot = false, mono = false;
+    for (const auto& s : it->second) {
+        if (s.side == "top") has_top = true;
+        else has_bot = true;
+        if (!s.bga_shadow_top.empty() || !s.bga_shadow_bot.empty()) is_bga = true;
+        if (!s.emi_top.empty() || !s.emi_bot.empty()) has_emi = true;
+        if (!s.ep_top.empty() || !s.ep_bot.empty()) has_ep = true;
+        if (!s.pour_top.empty() || !s.pour_bot.empty()) has_pour = true;
+        if (!s.multipin_top.empty() || !s.multipin_bot.empty()) has_mp = true;
+        if (ctx.has_stitch_monolith(s.comps)) mono = true;
+    }
+    if (is_bga || (mono && !has_emi && !has_ep && !has_pour)) return DaughterTier::bga;
+    if (has_emi || has_pour || (has_mp && has_ep)) return DaughterTier::constrained;
+    if (has_mp || has_ep) return DaughterTier::mp_non_bga;
+    if (!(has_top && has_bot)) return DaughterTier::single_face;
+    return DaughterTier::flexible;
+}
+
+double daughter_min_shape_area(const PackContext& ctx, const FloorplanBlock* block) {
+    const auto it = ctx.shapes.find(block->name);
+    if (it != ctx.shapes.end() && !it->second.empty()) {
+        double best = std::numeric_limits<double>::infinity();
+        for (const auto& s : it->second) best = std::min(best, s.w * s.h);
+        return best;
+    }
+    const auto wh = ctx.engine.zbox.at(block->name);
+    return wh.first * wh.second;
+}
+
 void sort_daughter_constrained_first(PackContext& ctx) {
-    Engine& eng = ctx.engine;
-    auto constrained = [&](const FloorplanBlock* block) {
-        const auto it = ctx.shapes.find(block->name);
-        if (it == ctx.shapes.end()) return false;
-        for (const auto& s : it->second)
-            if (!s.emi_top.empty() || !s.emi_bot.empty() || !s.ep_top.empty() || !s.ep_bot.empty() ||
-                !s.pour_top.empty() || !s.pour_bot.empty() || !s.sens_top.empty() || !s.sens_bot.empty())
-                return true;
-        return false;
-    };
-    auto is_bga = [&](const FloorplanBlock* block) {
-        const auto it = ctx.shapes.find(block->name);
-        if (it == ctx.shapes.end()) return false;
-        for (const auto& s : it->second)
-            if (!s.bga_shadow_top.empty() || !s.bga_shadow_bot.empty()) return true;
-        return false;
-    };
-    auto monolith = [&](const FloorplanBlock* block) {
-        const auto it = ctx.shapes.find(block->name);
-        if (it == ctx.shapes.end() || it->second.empty()) return true;
-        for (const auto& s : it->second)
-            if (ctx.has_stitch_monolith(s.comps)) return true;
-        return false;
-    };
     std::stable_sort(ctx.order.begin(), ctx.order.end(), [&](const auto* a, const auto* b) {
-        const auto awh = eng.zbox.at(a->name), bwh = eng.zbox.at(b->name);
-        const double aa = awh.first * awh.second, ba = bwh.first * bwh.second;
-        const int ta = is_bga(a) || (monolith(a) && !constrained(a)) ? 0 : (constrained(a) ? 1 : 2);
-        const int tb = is_bga(b) || (monolith(b) && !constrained(b)) ? 0 : (constrained(b) ? 1 : 2);
+        const auto ta = daughter_block_tier(ctx, a);
+        const auto tb = daughter_block_tier(ctx, b);
         if (ta != tb) return ta < tb;
-        return aa > ba;
+        return daughter_min_shape_area(ctx, a) > daughter_min_shape_area(ctx, b);
     });
 }
 
@@ -153,7 +175,7 @@ void build_interior_order(PackContext& ctx, const std::string& promote) {
             return awh.first * awh.second > bwh.first * bwh.second;
         });
     }
-    if (eng.in.project.daughter_mode) {
+    if (eng.in.project.daughter_mode && eng.compact_order != 4) {
         auto is_bga_block = [&](const FloorplanBlock* block) {
             const auto it = ctx.shapes.find(block->name);
             if (it == ctx.shapes.end()) return false;
@@ -175,6 +197,27 @@ void build_interior_order(PackContext& ctx, const std::string& promote) {
         const auto found = std::find_if(ctx.order.begin(), ctx.order.end(),
                                         [&](const auto* b) { return b->name == promote; });
         if (found != ctx.order.end()) std::rotate(ctx.order.begin(), found, found + 1);
+    }
+    if (eng.in.project.daughter_mode && !ctx.daughter_promote_after_bga.empty()) {
+        auto is_bga = [&](const FloorplanBlock* block) {
+            const auto it = ctx.shapes.find(block->name);
+            if (it == ctx.shapes.end()) return false;
+            for (const auto& s : it->second)
+                if (!s.bga_shadow_top.empty() || !s.bga_shadow_bot.empty()) return true;
+            return false;
+        };
+        std::size_t slot = 0;
+        while (slot < ctx.order.size() && is_bga(ctx.order[slot])) ++slot;
+        for (const auto& name : ctx.daughter_promote_after_bga) {
+            if (slot >= ctx.order.size()) break;
+            const auto found = std::find_if(ctx.order.begin() + static_cast<std::ptrdiff_t>(slot),
+                                            ctx.order.end(),
+                                            [&](const auto* b) { return b->name == name; });
+            if (found != ctx.order.end()) {
+                std::rotate(ctx.order.begin() + static_cast<std::ptrdiff_t>(slot), found, found + 1);
+                ++slot;
+            }
+        }
     }
 }
 
@@ -262,24 +305,44 @@ void init_pack_occupancy(PackContext& ctx, const std::string& promote) {
     if (std::max(clear, 2 * reach_bound) > envelope + 1e-9)
         throw std::logic_error("floorplan: spatial interaction envelope underbounds fan-out reach");
     ctx.lattice_step = eng.in.project.daughter_mode ? daughter_pack_lattice_step_mm.value : occ_step;
-    ctx.occ.emplace(ctx.bw, ctx.bh, clear, envelope, reach_bound, ctx.lattice_step, frontier_half);
+    ctx.pack_clear = eng.in.project.daughter_mode ? daughter_pack_clear_mm.value : clear;
+    if (eng.in.project.daughter_mode) ctx.evict_budget = static_cast<int>(daughter_evict_budget.value);
+    ctx.occ.emplace(ctx.bw, ctx.bh, ctx.pack_clear, envelope, reach_bound, ctx.lattice_step, frontier_half);
     if (eng.in.project.daughter_mode) {
         const bool has_corridors = !eng.daughter_escape_corridors.empty();
-        for (const auto& j : eng.plan.som.js) {
-            ctx.occ->add(eng.plan.som_x + j.x - j.w / 2, eng.plan.som_y + j.y - j.h / 2,
-                         j.w, j.h, {}, {}, occ_bottom, {}, ctx.counts);
-            if (!has_corridors) ctx.daughter_bot_load += j.w * j.h;
+        const double nr = std::max(eng.max_reach, clear);
+        const Halo never_crowd_inset{nr, nr, nr, nr};
+        const double jpad = daughter_jack_court_pad_mm.value;
+        for (std::size_t idx = 0; idx < eng.plan.som.js.size(); ++idx) {
+            const auto& j = eng.plan.som.js[idx];
+            double x0 = eng.plan.som_x + j.x - j.w / 2.0 - jpad;
+            double y0 = eng.plan.som_y + j.y - j.h / 2.0 - jpad;
+            double x1 = eng.plan.som_x + j.x + j.w / 2.0 + jpad;
+            double y1 = eng.plan.som_y + j.y + j.h / 2.0 + jpad;
+            if (idx < eng.daughter_escape_corridors.size()) {
+                const auto& ec = eng.daughter_escape_corridors[idx];
+                x0 = std::min(x0, eng.plan.som_x + ec.x0);
+                y0 = std::min(y0, eng.plan.som_y + ec.y0);
+                x1 = std::max(x1, eng.plan.som_x + ec.x1);
+                y1 = std::max(y1, eng.plan.som_y + ec.y1);
+            }
+            ctx.occ->add(x0, y0, x1 - x0, y1 - y0, {}, never_crowd_inset, occ_bottom, {}, ctx.counts);
+            ctx.daughter_bot_load += (x1 - x0) * (y1 - y0);
         }
-        for (const auto& ec : eng.daughter_escape_corridors) {
-            const double ew = ec.x1 - ec.x0;
-            const double eh = ec.y1 - ec.y0;
-            ctx.occ->add(eng.plan.som_x + ec.x0, eng.plan.som_y + ec.y0,
-                         ew, eh, {}, {}, occ_bottom, {}, ctx.counts);
-            ctx.daughter_bot_load += ew * eh;
+        if (has_corridors && eng.daughter_escape_corridors.size() > eng.plan.som.js.size()) {
+            for (std::size_t idx = eng.plan.som.js.size(); idx < eng.daughter_escape_corridors.size(); ++idx) {
+                const auto& ec = eng.daughter_escape_corridors[idx];
+                const double ew = ec.x1 - ec.x0, eh = ec.y1 - ec.y0;
+                ctx.occ->add(eng.plan.som_x + ec.x0, eng.plan.som_y + ec.y0,
+                             ew, eh, {}, never_crowd_inset, occ_bottom, {}, ctx.counts);
+                ctx.daughter_bot_load += ew * eh;
+            }
         }
+        const double fh = daughter_fiducial_half_mm.value;
         for (const auto& fp : {FloorplanPoint{4.5, 4.5}, FloorplanPoint{ctx.bw - 4.5, ctx.bh - 4.5},
                                FloorplanPoint{4.5, ctx.bh - 4.5}})
-            ctx.occ->add(fp.first - 1.2, fp.second - 1.2, 2.4, 2.4, {}, {}, occ_top, {}, ctx.counts);
+            ctx.occ->add(fp.first - fh, fp.second - fh, fh + fh, fh + fh,
+                         {}, never_crowd_inset, occ_top, {}, ctx.counts);
     } else {
         ctx.occ->add(ctx.som_occ.x, ctx.som_occ.y, ctx.som_occ.w, ctx.som_occ.h,
                      {}, {}, ctx.som_mask, ctx.som_comps, ctx.counts);

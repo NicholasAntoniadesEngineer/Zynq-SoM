@@ -478,12 +478,14 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
         if (daughter) {
             auto &ok = daughter_sheet_rear_ok.emplace(p.sheet, true).first->second;
             ok = ok && daughter_low_profile && !face_top(p);
-            if (ctx.field(p.ref).source ||
-                (p.fact && p.fact->part_class == PartClass::crystal))
+            if (ctx.field(p.ref).source)
                 g.dual_face_refs.insert(p.ref);
             if (p.fact && p.fact->part_class == PartClass::integrated_circuit)
                 g.ic_refs.insert(p.ref);
-            if (ctx.field(p.ref).sensitive)
+            if (p.fact && p.fact->part_class == PartClass::crystal)
+                g.xtal_refs.insert(p.ref);
+            if (ctx.field(p.ref).sensitive ||
+                (p.fact && p.fact->part_class == PartClass::crystal))
                 g.sens_refs.insert(p.ref);
             if (emit_policy) {
                 if (const auto spec = thermal_copper_spec(*emit_policy, p.value))

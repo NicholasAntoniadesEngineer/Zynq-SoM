@@ -119,6 +119,7 @@ struct FloorplanZoneGeometry {
     std::set<std::string> dual_face_refs;
     std::set<std::string> ic_refs;
     std::set<std::string> sens_refs;
+    std::set<std::string> xtal_refs;
     std::map<std::string, Box4> thermal_pour_of;
 };
 

@@ -1018,6 +1018,17 @@ std::optional<Pose> Occupancy::place_near_impl(
             ys.emplace_back(std::abs(yv + hh - ay), yv);
         }
     }
+    auto try_bound = [](std::vector<std::pair<double, double>>& axis, double v,
+                        double lo, double hi, double limit, double clear, double size,
+                        double half, double anchor) {
+        if (!std::isfinite(v) || v < lo || v > hi || v < clear || v + size > limit - clear) return;
+        for (const auto& entry : axis) if (entry.second == v) return;
+        axis.emplace_back(std::abs(v + half - anchor), v);
+    };
+    try_bound(xs, win_x0, win_x0, win_x1, board_w_, clear_, w, hw, ax);
+    try_bound(xs, win_x1, win_x0, win_x1, board_w_, clear_, w, hw, ax);
+    try_bound(ys, win_y0, win_y0, win_y1, board_h_, clear_, h, hh, ay);
+    try_bound(ys, win_y1, win_y0, win_y1, board_h_, clear_, h, hh, ay);
     occupancy_detail::order_axis(xs);
     occupancy_detail::order_axis(ys);
     if (xs.empty() || ys.empty()) {
