@@ -286,7 +286,7 @@ constexpr NamedConstant global_hv_wrong_way_ratio{"global_hv_wrong_way_ratio", 1
     "step cost multiplier for routing orthogonal to an inner signal layer's preferred axis"};
 constexpr NamedConstant global_outer_min_inner_sig{"global_outer_min_inner_sig", 4, "layers", "policy",
     "minimum inner signal layer count to apply outer-layer transit penalty in global planning"};
-constexpr NamedConstant global_outer_transit_ratio{"global_outer_transit_ratio", 2.2, "ratio", "policy",
+constexpr NamedConstant global_outer_transit_ratio{"global_outer_transit_ratio", 3.6, "ratio", "policy",
     "step cost multiplier on outer component layers in global planning when dedicated inner signal layers carry transit"};
 constexpr NamedConstant global_overuse_corridor_ratio{"global_overuse_corridor_ratio", 0.5, "ratio", "policy",
     "global overuse per link threshold above which strict global corridor enforcement is relaxed"};

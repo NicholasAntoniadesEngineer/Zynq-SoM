@@ -165,41 +165,47 @@ bool single_layer_locked_net(const Board& board, int net) {
 
 std::vector<std::size_t> build_placed_stub(World& world, const State& state, std::size_t id, const Exit& exit,
                                            const SearchSetup& setup, const NetClass& entry, bool tapped, bool single,
-                                           bool allow_escape, const std::map<std::size_t, Item>& stub_of,
+                                           bool allow_escape, bool prefer_outer, const std::map<std::size_t, Item>& stub_of,
                                            PlacedStub& placed) {
     const Board& board = world.board();
     placed = {};
     if (state.job.plane && single && board.rules.pad_vias && try_vip_plane_stub(world, setup, entry, id, exit, placed))
         return placed.items;
-    if (allow_escape && (state.job.plane || exit.rank % 2 == 1)) {
+    const auto try_inward = [&]() -> bool {
         const std::vector<std::size_t> escape = turned_in_escape(world, setup, exit, state.job.plane, state.job.planted);
         if (!escape.empty()) {
             placed = {escape, true, false, state.job.plane};
-            return escape;
+            return true;
         }
         if (state.job.plane) {
             const std::vector<std::size_t> out_escape = turned_out_plane_escape(world, setup, exit);
             if (!out_escape.empty()) {
                 placed = {out_escape, false, true, true};
-                return out_escape;
+                return true;
             }
         }
-    }
+        return false;
+    };
     const auto found = stub_of.find(id);
-    if (found == stub_of.end()) return {};
-    Item laid = found->second;
-    if (tapped) {
-        laid.sense = true;
-        laid.owner = board.fixed[id].owner;
+    if (allow_escape && !prefer_outer && try_inward()) return placed.items;
+    if (found != stub_of.end()) {
+        Item laid = found->second;
+        if (tapped) {
+            laid.sense = true;
+            laid.owner = board.fixed[id].owner;
+        }
+        if (allow_escape && try_outer_stub_via(world, setup, state, entry, exit, laid, stub_of, placed))
+            return placed.items;
+        if (allow_escape && prefer_outer && try_inward()) return placed.items;
+        if (world.conflict(laid)) return {};
+        const std::size_t before = world.mark();
+        const std::size_t stub = world.add(laid);
+        if (!laid_sound(world, before, {stub})) return {};
+        placed.items = {stub};
+        return placed.items;
     }
-    if (world.conflict(laid)) return {};
-    const std::size_t before = world.mark();
-    const std::size_t stub = world.add(laid);
-    if (!laid_sound(world, before, {stub})) return {};
-    placed.items = {stub};
-    if (allow_escape && exit.rank % 2 == 1)
-        try_outer_stub_via(world, setup, state, entry, exit, laid, stub, placed);
-    return placed.items;
+    if (allow_escape && prefer_outer && try_inward()) return placed.items;
+    return {};
 }
 
 void place_terminal_stub(World& world, State& state, std::size_t index, std::size_t id, const Exit& exit,
@@ -219,10 +225,11 @@ void place_terminal_stub(World& world, State& state, std::size_t index, std::siz
     const bool hold_same_net_run = !state.job.plane && exit.same_net_run && !tapped && paired.count(state.job.net) == 0;
     const bool escape_base = !single_layer_locked_net(board, state.job.net) && !hold_same_net_run &&
                              !near_pair_row && paired.count(state.job.net) == 0 && single;
+    const bool allow_escape = escape_base && (state.job.plane || exit.rank % 2 == 1 || cut);
+    const bool prefer_outer = !state.job.plane && exit.rank % 2 == 0;
     PlacedStub placed;
     const auto place = [&]() -> std::vector<std::size_t> {
-        return build_placed_stub(world, state, id, exit, setup, entry, tapped, single,
-                                 escape_base && (state.job.plane || exit.rank % 2 == 1 || cut), stub_of, placed);
+        return build_placed_stub(world, state, id, exit, setup, entry, tapped, single, allow_escape, prefer_outer, stub_of, placed);
     };
     if (keeper.lay(world, place).empty()) return;
     ++made.laid;

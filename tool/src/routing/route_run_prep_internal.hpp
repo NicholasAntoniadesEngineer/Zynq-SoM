@@ -144,8 +144,9 @@ std::vector<std::size_t> turned_in_escape(World& world, const SearchSetup& setup
 std::vector<std::size_t> turned_out_plane_escape(World& world, const SearchSetup& setup, const Exit& exit);
 bool try_vip_plane_stub(World& world, const SearchSetup& setup, const NetClass& entry, std::size_t id,
                         const Exit& exit, PlacedStub& placed);
-void try_outer_stub_via(World& world, const SearchSetup& setup, const State& state, const NetClass& entry,
-                        const Exit& exit, const Item& laid, std::size_t stub, PlacedStub& placed);
+bool try_outer_stub_via(World& world, const SearchSetup& setup, const State& state, const NetClass& entry,
+                        const Exit& exit, const Item& laid, const std::map<std::size_t, Item>& stub_of,
+                        PlacedStub& placed);
 void lay_bga_fanout(World& world, const SearchSetup& setup, std::vector<State>& states,
                     const std::set<int>& paired, Keeper& keeper, Stubs& made);
 

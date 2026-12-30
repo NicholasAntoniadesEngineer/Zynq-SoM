@@ -82,6 +82,13 @@ bool Search::open_cell(const Cell& cell) {
     return free;
 }
 
+bool Search::guarded_step_clear(const Cell& from, const Cell& to) const {
+    const Nm seg_half = std::max(half_at(from), half_at(to));
+    const Item seg = own({ItemKind::track, net_, to.layer, to.layer, capsule(point(from), point(to), seg_half), 0, {}, 0});
+    return within(seg.shape, board_.outline, board_.rules.edge_clearance) &&
+           !world_.first_conflict_ignoring(seg, partner_) && !shunned(seg);
+}
+
 bool Search::pair_clear_probes(const Cell& cell, int heading, int side) const {
     const Point at = point(cell);
     for (const int which : {1, -1}) {

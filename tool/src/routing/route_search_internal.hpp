@@ -61,8 +61,10 @@ inline constexpr NamedConstant hv_wrong_way_ratio{"hv_wrong_way_ratio", 1.80, "r
     "step-cost multiplier applied to orthogonal wrong-way moves on inner signal layers with an alternating preferred routing axis"};
 inline constexpr NamedConstant hv_outer_min_inner_signal_layers{"hv_outer_min_inner_signal_layers", 4, "layers", "policy",
     "minimum inner signal layer count required to apply outer-layer transit penalty in detailed search"};
-inline constexpr NamedConstant hv_outer_transit_ratio{"hv_outer_transit_ratio", 2.20, "ratio", "policy",
+inline constexpr NamedConstant hv_outer_transit_ratio{"hv_outer_transit_ratio", 3.60, "ratio", "policy",
     "step-cost multiplier applied to component-bearing outer layers when at least four inner signal layers carry long transit routes"};
+inline constexpr NamedConstant plane_drop_outer_reach_nm{"plane_drop_outer_reach_nm", 3000000, "nm", "policy",
+    "maximum outer-layer surface reach for direct plane-drop vias on low-current non-reference rails when at least four inner signal layers exist so off-pour pins route via inner layers instead of surface walls"};
 inline constexpr NamedConstant inner_nonbound_via_nm{"inner_nonbound_via_nm", 1600000, "nm", "policy",
     "equivalent track-length via cost for transitions between two inner signal layers on non-bound nets when alternating directional routing is active"};
 inline constexpr NamedConstant fine_flat_limit{"fine_flat_limit", 12000000, "slots", "policy",
@@ -75,7 +77,7 @@ inline constexpr NamedConstant soft_blocker_slot_cap{"soft_blocker_slot_cap", 40
     pour_blocker_site_cap, pour_blocker_site_spacing, deferred_pour_site_cap, gang_anchor_tol,
     fixed_hash_sample_cap, bitgrid_cache_cap, hv_min_inner_signal_layers, hv_pref_diag_ratio,
     hv_wrong_way_ratio, hv_outer_min_inner_signal_layers, hv_outer_transit_ratio,
-    inner_nonbound_via_nm, fine_flat_limit, soft_blocker_slot_cap};
+    plane_drop_outer_reach_nm, inner_nonbound_via_nm, fine_flat_limit, soft_blocker_slot_cap};
 
 inline constexpr int directions = 8;
 inline constexpr int undirected = 8;
@@ -662,6 +664,7 @@ public:
     bool parts(const Cell& from, const Cell& to);
     std::uint8_t evaluate_open_probe(const Cell& cell, std::vector<std::size_t>& scratch, std::vector<std::size_t>* soft_out) const;
     bool open_cell(const Cell& cell);
+    bool guarded_step_clear(const Cell& from, const Cell& to) const;
     bool pair_clear_probes(const Cell& cell, int heading, int side) const;
     bool pair_clear(const Cell& cell, int heading, int side);
     bool corner_clear_probes(const Cell& cell, int from, int to, int side) const;
@@ -792,7 +795,7 @@ private:
     int net_;
     const Board& board_;
     const std::vector<std::uint32_t>* way_ = nullptr;
-    Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0, spine_run_ = 0, gang_reach_ = 0, gang_drill_ = 0, gang_via_half_ = 0, narrow_reach_ = 0;
+    Nm half_ = 0, sag_ = 0, raw_sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0, spine_run_ = 0, gang_reach_ = 0, gang_drill_ = 0, gang_via_half_ = 0, narrow_reach_ = 0;
     std::vector<Point> gang_, gang_alt_;
     mutable std::vector<Item> gang_vias_scratch_, gang_vias_scratch_alt_;
     std::int64_t least_run_ = 0;
@@ -839,6 +842,7 @@ private:
     std::vector<std::array<std::int64_t, directions>> dir_step_cost_;
     std::int64_t inner_via_ = 0;
     bool hv_active_ = false;
+    bool guarded_ = false;
     std::size_t opened_ = 0;
     bool exhausted_ = false;
 

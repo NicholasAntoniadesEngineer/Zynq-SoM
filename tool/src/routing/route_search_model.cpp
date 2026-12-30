@@ -274,7 +274,9 @@ void Search::init_splits_and_costs(const NetClass& entry, bool guarded) {
     }
     soft_split_active_ = !bound_ && !net_on_plane_ && setup_.sense.empty() && any_routable_layer_has_split;
     const Nm reach = half_ + entry.clearance;
-    sag_ = guarded ? setup_.pitch * setup_.pitch / (4 * std::max<Nm>(reach, 1)) + 1 : 0;
+    guarded_ = guarded;
+    raw_sag_ = setup_.pitch * setup_.pitch / (4 * std::max<Nm>(reach, 1)) + 1;
+    sag_ = (guarded && setup_.soft_from != 0) ? raw_sag_ : 0;
     greed_ = static_cast<std::int64_t>(setup_.greed * static_cast<double>(greed_base));
     index_lanes();
     cross_ = static_cast<Nm>(constants::cross_length.value) * straight / setup_.pitch;
@@ -576,6 +578,7 @@ void Search::as_spine(const PairShape& shape) {
     partner_ = shape.partner;
     partner_on_plane_ = net_carries_plane(board_, partner_);
     spine_half_ = shape.half;
+    sag_ = raw_sag_;
     spine_via_ = shape.via_half;
     spine_drill_ = shape.via_drill;
     spine_run_ = shape.via_run;

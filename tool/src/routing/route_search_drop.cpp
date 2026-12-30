@@ -263,8 +263,20 @@ struct PlaneDropState {
         return std::nullopt;
     }
 
+    Nm outer_drop_reach() const {
+        const Nm full = static_cast<Nm>(constants::budget_span.value);
+        if (setup.surface || setup.soft_from != 0 || board.references.count(net) != 0 ||
+            setup.amps >= constants::power_redundant_via_amps.value)
+            return full;
+        std::size_t inner_sig = 0;
+        for (std::size_t l = 1; l + 1 < board.rules.layers.size(); ++l)
+            if (board.rules.layers[l].kind == LayerKind::signal) ++inner_sig;
+        if (inner_sig < static_cast<std::size_t>(hv_outer_min_inner_signal_layers.value)) return full;
+        return std::min(full, static_cast<Nm>(plane_drop_outer_reach_nm.value));
+    }
+
     std::optional<SearchResult> run_pass(bool require_dam, Nm vip_inset, bool force_narrow) {
-        const Nm pitch = setup.pitch, reach = static_cast<Nm>(constants::budget_span.value);
+        const Nm pitch = setup.pitch, reach = outer_drop_reach();
         const Nm column = (seed.x - board.outline.x0 + pitch / 2) / pitch;
         const Nm row = (seed.y - board.outline.y0 + pitch / 2) / pitch;
         const std::size_t site_limit = require_dam ? static_cast<std::size_t>(constants::drop_sites_max.value) : static_cast<std::size_t>(constants::drop_sites.value);

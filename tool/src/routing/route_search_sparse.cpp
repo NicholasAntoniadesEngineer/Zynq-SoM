@@ -284,6 +284,9 @@ void SparseState::expand_neighbors(const Open& next, const Visit& here, int via_
         const Cell cell{here.cell.column + step_x[heading], here.cell.row + step_y[heading], here.cell.layer};
         if ((engine.oriented_ || !goal(cell)) && engine.barred(cell)) continue;
         if ((!goal(cell) || !engine.setup_.sense.empty()) && !engine.open_cell(cell)) continue;
+        if (engine.guarded_ && engine.setup_.soft_from == 0 && engine.spine_half_ == 0 &&
+            !engine.guarded_step_clear(here.cell, cell))
+            continue;
         const bool split_step = (engine.bound_ || (engine.soft_split_active_ && engine.layer_has_split_[here.cell.layer] != 0)) && engine.parts(here.cell, cell);
         if (engine.bound_ && split_step) continue;
         if (engine.oriented_) {

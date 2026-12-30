@@ -147,47 +147,60 @@ bool try_vip_plane_stub(World& world, const SearchSetup& setup, const NetClass& 
     return true;
 }
 
-void try_outer_stub_via(World& world, const SearchSetup& setup, const State& state, const NetClass& entry,
-                        const Exit& exit, const Item& laid, std::size_t stub, PlacedStub& placed) {
+namespace {
+
+bool outer_via_clear_of_stubs(const Item& drilled, const Item& pad, Nm clearance,
+                              const std::map<std::size_t, Item>& stub_of) {
+    for (const auto& [other_id, other_stub] : stub_of) {
+        if (other_stub.first != pad.first || other_stub.net == pad.net) continue;
+        if (!apart(drilled.shape, other_stub.shape, clearance)) return false;
+    }
+    return true;
+}
+
+}
+
+bool try_outer_stub_via(World& world, const SearchSetup& setup, const State& state, const NetClass& entry,
+                        const Exit& exit, const Item& laid, const std::map<std::size_t, Item>& stub_of,
+                        PlacedStub& placed) {
     const Board& board = world.board();
+    const Item& pad = board.fixed[exit.pad];
     const Nm dam = static_cast<Nm>(constants::mask_dam_gap.value);
     const Nm vip_inset = setup.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : Nm{0};
     const Nm min_outer = exit.length / 2 + board.rules.vias[entry.via].pad / 2 + dam;
-    const Nm cur_outer = static_cast<Nm>(std::llround(length_of(exit.centre, exit.end)));
-    const Point dam_end = exit.along_x ? Point{exit.centre.x + exit.sign * min_outer, exit.centre.y}
-                                       : Point{exit.centre.x, exit.centre.y + exit.sign * min_outer};
-    const Point site = cur_outer < min_outer ? dam_end : exit.end;
-    const Item drilled = via(board, state.job.net, site);
-    const bool fouls = !within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled).has_value() ||
-                       !world.pierces_safely(drilled) || !world.has_pad_mask_dam(drilled, dam, vip_inset) ||
-                       !via_vip_inset_ok(world, drilled) || !world.pours_admit(drilled);
-    if (fouls) return;
-    bool site_lands = false;
-    for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
-        const Layer& on = board.rules.layers[layer];
-        if (on.kind == LayerKind::plane && on.carries(state.job.net) &&
-            on.holds(state.job.net, site, drilled.shape.radius + entry.clearance, world.plane(layer)) &&
-            world.lands_on_main_plane(layer, drilled))
-            site_lands = true;
-    }
-    if (state.job.plane && !site_lands) return;
-    const std::size_t holed = world.mark();
-    std::vector<std::size_t> check_items{stub};
-    if (site != exit.end) {
-        Item ext = laid;
-        ext.shape = capsule(exit.end, site, laid.shape.radius);
-        if (world.conflict(ext)) {
-            world.rollback(holed);
-            return;
+    const Nm max_sweep = std::min(setup.neck, static_cast<Nm>(constants::lane_length.value));
+    for (Nm reach = min_outer; reach <= min_outer + max_sweep; reach += setup.pitch) {
+        const Point site = exit.along_x ? Point{exit.centre.x + exit.sign * reach, exit.centre.y}
+                                        : Point{exit.centre.x, exit.centre.y + exit.sign * reach};
+        const Item drilled = via(board, state.job.net, site);
+        if (!within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled).has_value() ||
+            !world.pierces_safely(drilled) || !world.has_pad_mask_dam(drilled, dam, vip_inset) ||
+            !via_vip_inset_ok(world, drilled) || !world.pours_admit(drilled) ||
+            !outer_via_clear_of_stubs(drilled, pad, entry.clearance, stub_of))
+            continue;
+        bool site_lands = false;
+        for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
+            const Layer& on = board.rules.layers[layer];
+            if (on.kind == LayerKind::plane && on.carries(state.job.net) &&
+                on.holds(state.job.net, site, drilled.shape.radius + entry.clearance, world.plane(layer)) &&
+                world.lands_on_main_plane(layer, drilled))
+                site_lands = true;
         }
-        check_items.push_back(world.add(ext));
+        if (state.job.plane && !site_lands) continue;
+        Item stem = laid;
+        stem.shape = capsule(exit.centre, site, laid.shape.radius);
+        if (world.conflict(stem)) continue;
+        const std::size_t holed = world.mark();
+        std::vector<std::size_t> items{world.add(stem)};
+        if (!has_same_via(world, drilled)) items.push_back(world.add(drilled));
+        if (laid_sound(world, holed, items)) {
+            placed.items = std::move(items);
+            placed.drilled = true;
+            placed.lands = site_lands;
+            return true;
+        }
     }
-    if (!has_same_via(world, drilled)) check_items.push_back(world.add(drilled));
-    if (laid_sound(world, holed, check_items)) {
-        for (std::size_t ci = 1; ci < check_items.size(); ++ci) placed.items.push_back(check_items[ci]);
-        placed.drilled = true;
-        placed.lands = site_lands;
-    }
+    return false;
 }
 
 }

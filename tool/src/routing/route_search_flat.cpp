@@ -877,6 +877,8 @@ void FlatState::try_neighbor(NeighborCtx& ctx, int heading, int bend, std::int64
         if (ctx.check_lanes && barred_flat(ns, cell)) return;
         if (!open_flat(ns, ctx.layer_slot, cell)) return;
     }
+    if (engine.guarded_ && !has_soft && engine.spine_half_ == 0 && !engine.guarded_step_clear(ctx.here_cell, cell))
+        return;
     bool split_step = false;
     if (ctx.check_split) {
         split_step = check_split_step(ctx, ns, cell, heading);
