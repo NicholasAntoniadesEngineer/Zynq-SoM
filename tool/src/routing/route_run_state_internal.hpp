@@ -269,6 +269,15 @@ void try_small_pad_escape(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::si
                           const std::vector<std::size_t>& ends, const SearchSetup& esc_loaded,
                           PickAttemptState& attempt);
 
+inline std::vector<Lane> vippo_guard_lanes_only(const Board& board, const std::vector<Lane>& lanes) {
+    std::vector<Lane> kept;
+    for (const Lane& lane : lanes) {
+        if (lane.stub < board.fixed.size() && lane.layer != board.fixed[lane.stub].first)
+            kept.push_back(lane);
+    }
+    return kept;
+}
+
 void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened,
                  bool senses_only, bool multi_via_only, ClearDeadCache* clear_dead, std::size_t lanes_epoch);
 void route_signal_state(World& world, const RunSetup& setup, State& state, std::size_t fixed,

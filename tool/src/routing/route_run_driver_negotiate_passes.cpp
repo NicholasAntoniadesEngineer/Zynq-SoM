@@ -22,13 +22,15 @@ constexpr NamedConstant compact_min_vias{"compact_min_vias", 3, "vias", "policy"
     "minimum via count at or above which a complete signal net is eligible for inter-round compaction between PathFinder passes"};
 constexpr NamedConstant compact_net_budget{"compact_net_budget", 80000, "points", "policy",
     "upper search budget per bloated net during inter-round compaction so shortening passes stay fast"};
+constexpr NamedConstant compact_via_weight_ratio{"compact_via_weight_ratio", 2.0, "ratio", "policy",
+    "multiplier on base via length equivalence used by inter-round compaction to prioritize shedding redundant mid-board vias"};
 constexpr NamedConstant high_open_requeue_min_nets{"high_open_requeue_min_nets", 40, "nets", "policy",
     "minimum open net count in a PathFinder round above which per-round requeues tighten so rounds complete faster and trigger inter-round compaction sooner"};
 constexpr NamedConstant high_open_requeue_cap{"high_open_requeue_cap", 1, "requeues", "policy",
     "maximum per-net requeues within a single PathFinder round when open nets exceed high_open_requeue_min_nets"};
 [[maybe_unused]] constexpr std::array route_run_driver_negotiate_passes_local_registry{
     relax_width_pass, endgame_max_open_links, rip_cap_escalate_min_opens, rip_cap_step, rip_cap_max,
-    compact_detour_ratio, compact_min_vias, compact_net_budget,
+    compact_detour_ratio, compact_min_vias, compact_net_budget, compact_via_weight_ratio,
     high_open_requeue_min_nets, high_open_requeue_cap};
 
 void init_negotiation_talks(DriverContext& ctx, RunSetup& talks) {
@@ -238,11 +240,13 @@ static std::size_t harvest_after_compact(DriverContext& ctx, const RunSetup& com
 static void compact_bloated_nets(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks) {
     RunSetup compact = talks;
     compact.negotiate = false;
+    compact.search.history = nullptr;
     compact.search.need_blockers = false;
     compact.search.greed = constants::tidy_greed.value;
     compact.search.budget = std::min(compact.search.budget, static_cast<std::size_t>(compact_net_budget.value));
+    const double via_weight = static_cast<double>(ctx.setup.search.via) * compact_via_weight_ratio.value;
     const auto weight = [&](const NetOutcome& o) {
-        return o.length + static_cast<double>(o.vias) * static_cast<double>(ctx.setup.search.via);
+        return o.length + static_cast<double>(o.vias) * via_weight;
     };
     const std::size_t compact_mark = ctx.world.mark();
     const std::vector<State> saved_states = ctx.states;
@@ -320,13 +324,19 @@ static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, con
         auto [aborted, open_now] = collect_open_nets(ctx, abort_fail_fast, skip_doomed);
         if (aborted) return true;
         if (open_now.empty()) break;
-        if (round > 0 || (ctx.loaded_ckpt && ctx.loaded_ckpt->has_congestion)) {
-            compact_bloated_nets(ctx, neg, talks);
-            auto [ab3, open3] = collect_open_nets(ctx, abort_fail_fast, skip_doomed);
-            if (ab3) return true;
-            open_now = std::move(open3);
-            if (open_now.empty()) break;
-        }
+        compact_bloated_nets(ctx, neg, talks);
+        auto [ab3, open3] = collect_open_nets(ctx, abort_fail_fast, skip_doomed);
+        if (ab3) return true;
+        open_now = std::move(open3);
+        if (open_now.empty()) break;
+        std::stable_sort(open_now.begin(), open_now.end(), [&](std::size_t a, std::size_t b) {
+            const State& sa = ctx.states[a];
+            const State& sb = ctx.states[b];
+            const std::size_t la = sa.outcome.links - sa.outcome.joined;
+            const std::size_t lb = sb.outcome.links - sb.outcome.joined;
+            if (la != lb) return la < lb;
+            return sa.job.span < sb.job.span;
+        });
         ctx.report.pass_failures.push_back(open_now.size());
         ctx.report.passes = round + 1;
         const std::size_t pass_mark = ctx.world.mark(), pass_had = joined_now(ctx);

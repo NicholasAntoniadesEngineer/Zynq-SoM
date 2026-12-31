@@ -314,13 +314,13 @@ bool Search::is_inner_signal(std::size_t layer) const {
 }
 
 std::int64_t Search::via_cost_between(std::size_t from_layer, std::size_t to_layer) const {
-    if (hv_active_ && !bound_ && spine_half_ == 0 && is_inner_signal(from_layer) && is_inner_signal(to_layer))
+    if (hv_active_ && spine_half_ == 0 && (is_inner_signal(from_layer) || !is_inner_signal(to_layer)))
         return inner_via_;
     return via_;
 }
 
 std::int64_t Search::min_via_cost_from(std::size_t from_layer) const {
-    if (hv_active_ && !bound_ && spine_half_ == 0 && is_inner_signal(from_layer)) return inner_via_;
+    if (hv_active_ && spine_half_ == 0 && is_inner_signal(from_layer)) return inner_via_;
     return via_;
 }
 

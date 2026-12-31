@@ -504,20 +504,30 @@ bool try_signal_fallbacks(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::si
         }
     }
     if (!attempt.laid && !loaded.lanes.empty() && (!ctx.setup.negotiate || !attempt.found.path || !attempt.found.crossed.empty())) {
-        SearchSetup open_loaded = loaded;
-        open_loaded.lanes.clear();
-        SearchSetup open_through = through;
-        open_through.lanes.clear();
-        open_through.narrowest = false;
-        PickAttemptState open_attempt;
-        bool open_fewer = false;
-        if (try_primary_and_outer_routes(ctx, goals_cache, pick, ends, open_loaded, open_through, open_attempt) ||
-            try_slim_and_tap_routes(ctx, goals_cache, ends, open_loaded, open_through, pick_carried, small_single_tap, open_attempt, open_fewer)) {
-            attempt = std::move(open_attempt);
-            fewer = open_fewer;
-        } else if (attempt.primary_walled || attempt.primary_fenced) {
-            attempt = std::move(open_attempt);
-            fewer = open_fewer;
+        const std::vector<Lane> vippo_lanes = vippo_guard_lanes_only(ctx.world.board(), loaded.lanes);
+        const auto retry_with_lanes = [&](const std::vector<Lane>& next_lanes) {
+            SearchSetup open_loaded = loaded;
+            open_loaded.lanes = next_lanes;
+            SearchSetup open_through = through;
+            open_through.lanes = next_lanes;
+            open_through.narrowest = false;
+            PickAttemptState open_attempt;
+            bool open_fewer = false;
+            if (try_primary_and_outer_routes(ctx, goals_cache, pick, ends, open_loaded, open_through, open_attempt) ||
+                try_slim_and_tap_routes(ctx, goals_cache, ends, open_loaded, open_through, pick_carried, small_single_tap, open_attempt, open_fewer)) {
+                attempt = std::move(open_attempt);
+                fewer = open_fewer;
+                return true;
+            }
+            if (attempt.primary_walled || attempt.primary_fenced) {
+                attempt = std::move(open_attempt);
+                fewer = open_fewer;
+            }
+            return false;
+        };
+        const bool tried_vippo = vippo_lanes.size() < loaded.lanes.size() && retry_with_lanes(vippo_lanes);
+        if (!tried_vippo && !attempt.laid && (ctx.setup.negotiate || vippo_lanes.empty())) {
+            retry_with_lanes({});
         }
     }
     if (!attempt.laid) {

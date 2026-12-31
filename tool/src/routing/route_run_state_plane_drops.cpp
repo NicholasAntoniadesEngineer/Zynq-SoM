@@ -350,11 +350,21 @@ void route_plane_drops_pass(PlaneCtx& ctx) {
             best_drilled = std::max(best_drilled, attempt.drilled);
         }
         if (!attempt.ok && !base_drop.lanes.empty()) {
-            SearchSetup open_drop = base_drop;
-            open_drop.lanes.clear();
-            attempt = run_plane_drops_from(ctx, pad_sources, ctx.job.terminals[index].centre, pad_layer,
-                                           amps, required, desired, open_drop, true, true);
-            best_drilled = std::max(best_drilled, attempt.drilled);
+            const std::vector<Lane> vippo_lanes = vippo_guard_lanes_only(ctx.board, base_drop.lanes);
+            if (vippo_lanes.size() < base_drop.lanes.size()) {
+                SearchSetup guarded_drop = base_drop;
+                guarded_drop.lanes = vippo_lanes;
+                attempt = run_plane_drops_from(ctx, pad_sources, ctx.job.terminals[index].centre, pad_layer,
+                                               amps, required, desired, guarded_drop, true, true);
+                best_drilled = std::max(best_drilled, attempt.drilled);
+            }
+            if (!attempt.ok) {
+                SearchSetup open_drop = base_drop;
+                open_drop.lanes.clear();
+                attempt = run_plane_drops_from(ctx, pad_sources, ctx.job.terminals[index].centre, pad_layer,
+                                               amps, required, desired, open_drop, true, true);
+                best_drilled = std::max(best_drilled, attempt.drilled);
+            }
         }
         if (!attempt.ok) {
             if (required > 1 && best_drilled > 0) {
