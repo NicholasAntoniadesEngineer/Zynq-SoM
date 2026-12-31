@@ -147,6 +147,18 @@ struct PlaneDropState {
             failed_geom.insert(sk);
             return false;
         }
+        if (setup.soft_from == 0 && !setup.lanes.empty()) {
+            const Nm keep = std::max(probe.shape.radius, probe.drill > 0 ? probe.drill / 2 + board.rules.hole_clearance : Nm{0});
+            const Shape guard = disc(at, keep);
+            for (const Lane& lane : setup.lanes) {
+                if (lane.net == net || lane.layer == 0 || lane.layer + 1 >= board.rules.layers.size()) continue;
+                if (lane.layer < probe.first || lane.layer > probe.last) continue;
+                if (touching(guard, rectangle(lane.box))) {
+                    failed_geom.insert(sk);
+                    return false;
+                }
+            }
+        }
         if (require_dam && !world.has_pad_mask_dam(probe, mask_dam, vip_inset)) return false;
         bool on_main = false;
         for (std::size_t layer = probe.first; layer <= probe.last && !on_main; ++layer)
@@ -184,6 +196,50 @@ struct PlaneDropState {
             return false;
         }
         return true;
+    }
+
+    bool bridge_segment_ok(const Item& seg, std::vector<std::size_t>& seg_crossed) const {
+        if (!within(seg.shape, board.outline, board.rules.edge_clearance)) return false;
+        for (const std::size_t sid : setup.shun) {
+            if (!world.present(sid)) continue;
+            const Item& other = world.item(sid);
+            if (other.first <= seg.last && seg.first <= other.last && touching(seg.shape, other.shape)) return false;
+        }
+        if (setup.soft_from == 0) return !world.first_conflict_ignoring(seg, no_net);
+        world.conflicts_into(seg, flat_arena.scratch, no_net);
+        for (const std::size_t id : flat_arena.scratch) {
+            if (id < setup.soft_from || std::binary_search(setup.firm.begin(), setup.firm.end(), id)) return false;
+            seg_crossed.push_back(id);
+        }
+        return true;
+    }
+
+    bool try_bridge_empty_drop(Point at, const SearchSetup& aimed, SearchResult& found) const {
+        const Nm full_w = std::max(effective_track_width(world, aimed, net), board.rules.least_track);
+        const Nm narrow_w = std::max(neck_floor_for(board, aimed, net, std::numeric_limits<Nm>::max()), board.rules.least_track);
+        const std::array<Nm, 2> widths{full_w, narrow_w};
+        for (std::size_t wi = 0; wi < widths.size(); ++wi) {
+            if (wi > 0 && widths[wi] == widths[0]) continue;
+            const Nm try_w = widths[wi];
+            for (const std::size_t id : sources) {
+                const Item& src = world.item(id);
+                if (src.first > pad.first || pad.first > src.last) continue;
+                const Box sb = src.shape.bound();
+                Point anchor{std::clamp(at.x, sb.x0, sb.x1), std::clamp(at.y, sb.y0, sb.y1)};
+                if (!touching(disc(anchor, 0), src.shape)) anchor = Point{(sb.x0 + sb.x1) / 2, (sb.y0 + sb.y1) / 2};
+                if (anchor == at) continue;
+                Item seg = track(board, net, pad.first, anchor, at);
+                seg.shape = capsule(anchor, at, try_w / 2);
+                std::vector<std::size_t> seg_crossed;
+                if (!touching(seg.shape, src.shape) || !bridge_segment_ok(seg, seg_crossed)) continue;
+                found.path->items.push_back(seg);
+                found.path->length = length_of(anchor, at);
+                found.path->least_width = try_w;
+                found.crossed.insert(found.crossed.end(), seg_crossed.begin(), seg_crossed.end());
+                return true;
+            }
+        }
+        return false;
     }
 
     std::optional<SearchResult> consider(Point at, bool require_dam, Nm vip_inset, bool force_narrow, bool defer_capped,
@@ -244,6 +300,10 @@ struct PlaneDropState {
             return std::nullopt;
         }
         snap_end_to_point(world, aimed, *found.path, false, at);
+        if (found.path->items.empty() && !try_bridge_empty_drop(at, aimed, found)) {
+            ++quad_fails[q];
+            return std::nullopt;
+        }
         const Nm vip_std = static_cast<Nm>(constants::vip_edge_inset.value);
         if (vip_inset > vip_std && found.path->length > constants::large_pad_vip_detour_cap.value) {
             ++quad_fails[q];
@@ -265,8 +325,10 @@ struct PlaneDropState {
 
     Nm outer_drop_reach() const {
         const Nm full = static_cast<Nm>(constants::budget_span.value);
+        const Nm drill = board.rules.vias[entry.via].drill;
         if (setup.surface || setup.soft_from != 0 || board.references.count(net) != 0 ||
-            setup.amps >= constants::power_redundant_via_amps.value)
+            setup.amps >= constants::power_redundant_via_amps.value ||
+            (setup.amps > 0.0 && vias_for(setup.amps, drill) > 1))
             return full;
         std::size_t inner_sig = 0;
         for (std::size_t l = 1; l + 1 < board.rules.layers.size(); ++l)

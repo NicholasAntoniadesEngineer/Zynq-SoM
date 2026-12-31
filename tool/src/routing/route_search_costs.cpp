@@ -85,8 +85,12 @@ bool Search::open_cell(const Cell& cell) {
 bool Search::guarded_step_clear(const Cell& from, const Cell& to) const {
     const Nm seg_half = std::max(half_at(from), half_at(to));
     const Item seg = own({ItemKind::track, net_, to.layer, to.layer, capsule(point(from), point(to), seg_half), 0, {}, 0});
-    return within(seg.shape, board_.outline, board_.rules.edge_clearance) &&
-           !world_.first_conflict_ignoring(seg, partner_) && !shunned(seg);
+    if (!within(seg.shape, board_.outline, board_.rules.edge_clearance) || shunned(seg)) return false;
+    if (setup_.soft_from == 0) return !world_.first_conflict_ignoring(seg, partner_);
+    world_.conflicts_into(seg, flat_arena.scratch, partner_);
+    return std::all_of(flat_arena.scratch.begin(), flat_arena.scratch.end(), [&](std::size_t id) {
+        return id >= setup_.soft_from && !is_firm(id);
+    });
 }
 
 bool Search::pair_clear_probes(const Cell& cell, int heading, int side) const {

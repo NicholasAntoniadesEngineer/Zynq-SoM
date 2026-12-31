@@ -228,6 +228,14 @@ static bool try_commit_ref_via(DriverContext& ctx, std::size_t index, State& st,
     if (same_drill || ctx.world.conflict(cand) || !ctx.world.pierces_safely(cand) || !ctx.world.pours_admit(cand) ||
         !ctx.world.has_pad_mask_dam(cand, dam, vip_inset) || !via_vip_inset_ok(ctx.world, cand))
         return false;
+    if (ctx.lanes_dirty) rebuild_active_lanes(ctx);
+    const Nm keep = std::max(cand.shape.radius, cand.drill > 0 ? cand.drill / 2 + ctx.board.rules.hole_clearance : Nm{0});
+    const Shape guard = disc(spot, keep);
+    for (const Lane& lane : ctx.active_lanes) {
+        if (lane.net == st.job.net || lane.layer == 0 || lane.layer + 1 >= ctx.board.rules.layers.size()) continue;
+        if (lane.layer < cand.first || lane.layer > cand.last) continue;
+        if (touching(guard, rectangle(lane.box))) return false;
+    }
     const std::size_t mark = ctx.world.mark();
     std::vector<std::size_t> added;
     Refusal refusal;
@@ -295,6 +303,26 @@ static void drop_single_ref_plane_vias_for_net(DriverContext& ctx, std::size_t i
     }
 }
 
+constexpr NamedConstant pre_lock_multi_via_min{"pre_lock_multi_via_min", 4, "vias", "policy",
+    "minimum per-terminal plane via count that pre-drops before locked switch-node power nets so heavy multi-via thermal pads are not lassoed on outer layers"};
+[[maybe_unused]] constexpr std::array route_run_driver_senses_local_registry{pre_lock_multi_via_min};
+
+static bool run_multi_via_pre_pass(DriverContext& ctx, std::size_t min_vias) {
+    for (std::size_t index = 0; index < ctx.states.size(); ++index) {
+        if (check_stopped(ctx)) return false;
+        State& st = ctx.states[index];
+        if (!st.job.plane || st.coupled) continue;
+        const NetClass& entry = ctx.board.rules.classes[ctx.board.nets[static_cast<std::size_t>(st.job.net)].net_class];
+        const Nm drill = ctx.board.rules.vias[entry.via].drill;
+        if (!std::any_of(st.amps.begin(), st.amps.end(), [&](double a) { return vias_for(a, drill) >= min_vias; })) continue;
+        route_with_lanes(ctx, ctx.setup, st, false, true);
+        st.outcome.failure.clear();
+        st.outcome.spent = false;
+        st.wall_items.clear();
+    }
+    return true;
+}
+
 bool run_first_pass_stage(DriverContext& ctx) {
     std::vector<std::size_t> locked_power_order, rest_order;
     for (std::size_t index = 0; index < ctx.states.size(); ++index) {
@@ -302,22 +330,12 @@ bool run_first_pass_stage(DriverContext& ctx) {
         else rest_order.push_back(index);
     }
     std::size_t first_done = 0;
+    if (!run_multi_via_pre_pass(ctx, static_cast<std::size_t>(pre_lock_multi_via_min.value))) return false;
     for (const std::size_t index : locked_power_order) {
         if (check_stopped(ctx)) return false;
         run_first_pass_net(ctx, index, first_done);
     }
-    for (std::size_t index = 0; index < ctx.states.size(); ++index) {
-        if (check_stopped(ctx)) return false;
-        State& st = ctx.states[index];
-        if (!st.job.plane || ctx.board.references.count(st.job.net) != 0) continue;
-        const NetClass& entry = ctx.board.rules.classes[ctx.board.nets[static_cast<std::size_t>(st.job.net)].net_class];
-        const Nm drill = ctx.board.rules.vias[entry.via].drill;
-        if (!std::any_of(st.amps.begin(), st.amps.end(), [&](double a) { return vias_for(a, drill) >= 2; })) continue;
-        route_with_lanes(ctx, ctx.setup, st, false, true);
-        st.outcome.failure.clear();
-        st.outcome.spent = false;
-        st.wall_items.clear();
-    }
+    if (!run_multi_via_pre_pass(ctx, 2)) return false;
     for (std::size_t index = 0; index < ctx.states.size(); ++index) {
         if (check_stopped(ctx)) return false;
         State& st = ctx.states[index];

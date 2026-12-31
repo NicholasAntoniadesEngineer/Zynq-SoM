@@ -11,15 +11,26 @@ constexpr NamedConstant negotiate_dual_rip_cap{"negotiate_dual_rip_cap", 6, "net
     "elevated per-step rip cap when a non-plane net's soft probe or rollback crosses blockers around multiple terminals"};
 constexpr NamedConstant dual_terminal_blocker_reach{"dual_terminal_blocker_reach", 3000000, "nm", "policy",
     "proximity radius around an open non-plane net's terminals used to detect blockers at two distinct ends requiring combined rip-up"};
-constexpr NamedConstant negotiate_relayout_budget{"negotiate_relayout_budget", 150000, "points", "policy",
+constexpr NamedConstant negotiate_relayout_budget{"negotiate_relayout_budget", 80000, "points", "policy",
     "upper cap on per-connection search budget when re-laying displaced crossing nets during speculative PathFinder negotiation swaps"};
+constexpr NamedConstant negotiate_plane_relayout_budget{"negotiate_plane_relayout_budget", 30000, "points", "policy",
+    "upper cap on per-terminal search budget when re-laying displaced plane nets during speculative PathFinder negotiation swaps so multi-drop ground rips fail fast"};
+constexpr NamedConstant negotiate_max_plane_drops_lifted{"negotiate_max_plane_drops_lifted", 10, "drops", "policy",
+    "maximum number of displaced plane-drop terminals allowed in a single speculative PathFinder rip-up before aborting the swap"};
+constexpr NamedConstant negotiate_reshuffle_tries{"negotiate_reshuffle_tries", 1, "tries", "policy",
+    "maximum priority-front relayout order reshuffles attempted after an open net lands when displaced crossing nets exceed max_lost"};
+constexpr NamedConstant negotiate_reshuffle_max_nets{"negotiate_reshuffle_max_nets", 4, "nets", "policy",
+    "maximum displaced crossing net count eligible for priority-front relayout order reshuffling so large speculative swaps fail fast"};
+constexpr NamedConstant negotiate_max_rip_toll{"negotiate_max_rip_toll", 4.0, "ratio", "policy",
+    "upper cap on per-net PathFinder crossing toll multiplier so wide power rails are not permanently frozen after one rip"};
 constexpr NamedConstant high_open_rip_chain_min_nets{"high_open_rip_chain_min_nets", 40, "nets", "policy",
     "minimum queued open net count during a PathFinder round above which per-net attempt chains tighten to sweep the board faster"};
 constexpr NamedConstant high_open_rip_chain_cap{"high_open_rip_chain_cap", 3, "attempts", "policy",
     "maximum negotiation rip-up attempts per open net per visit while queued open nets exceed high_open_rip_chain_min_nets"};
 [[maybe_unused]] constexpr std::array route_run_driver_negotiate_local_registry{
     negotiate_dual_rip_cap, dual_terminal_blocker_reach, negotiate_relayout_budget,
-    high_open_rip_chain_min_nets, high_open_rip_chain_cap};
+    negotiate_plane_relayout_budget, negotiate_max_plane_drops_lifted, negotiate_reshuffle_tries,
+    negotiate_reshuffle_max_nets, negotiate_max_rip_toll, high_open_rip_chain_min_nets, high_open_rip_chain_cap};
 
 struct CarryBlockers {
     std::vector<std::size_t> items;
@@ -185,30 +196,39 @@ static void select_non_plane_crossing(AttemptCtx& ac, const State& open, const R
     }
 }
 
-static void lift_crossing_and_self_pierce(AttemptCtx& ac, State& open, const RunSetup& held, std::size_t pin,
-                                          const std::vector<std::size_t>& crossing, const std::vector<std::size_t>& in_way,
-                                          const std::vector<std::size_t>& self_pierce_vias, std::optional<Path>& way,
-                                          std::size_t& way_terminal, bool& leaning) {
+static std::size_t lift_crossing_and_self_pierce(AttemptCtx& ac, State& open, const RunSetup& held, std::size_t pin,
+                                                 const std::vector<std::size_t>& crossing, const std::vector<std::size_t>& in_way,
+                                                 const std::vector<std::size_t>& self_pierce_vias, std::optional<Path>& way,
+                                                 std::size_t& way_terminal, bool& leaning) {
     const float hist_cap = static_cast<float>(constants::congestion_cap.value);
     const float rip_bump = static_cast<float>(constants::congestion_bump.value * (1.0 + static_cast<double>(ac.round) * constants::congestion_round_gain.value));
     for (const std::size_t id : in_way)
         if (ac.ctx.world.present(id)) ac.ctx.congestion.bump_item(ac.ctx.world.item(id), rip_bump, hist_cap);
+    std::size_t lifted_plane_drops = 0;
     for (const std::size_t other : crossing) {
         Nm widest = ac.ctx.board.rules.least_track;
         for (const std::size_t id : in_way)
             if (ac.ctx.world.present(id) && ac.ctx.world.item(id).net == ac.ctx.states[other].job.net && ac.ctx.world.item(id).kind == ItemKind::track)
                 widest = std::max(widest, 2 * ac.ctx.world.item(id).shape.radius);
-        if (ac.ctx.states[other].job.plane)
-            for (const auto& [kind, count] : lift_drops(ac.ctx.world, ac.ctx.states[other], in_way)) ac.ctx.lifts[kind] += count;
-        else
+        if (ac.ctx.states[other].job.plane) {
+            for (const auto& [kind, count] : lift_drops(ac.ctx.world, ac.ctx.states[other], in_way)) {
+                ac.ctx.lifts[kind] += count;
+                lifted_plane_drops += count;
+            }
+        } else {
             ++ac.ctx.lifts[lift_paths(ac.ctx.world, ac.ctx.states[other], in_way)];
+        }
         refresh_lanes_for(ac.ctx, other);
-        ac.ctx.tolls[static_cast<std::size_t>(ac.ctx.states[other].job.net)] +=
-            constants::rip_toll.value * static_cast<double>(ac.round + 1) * static_cast<double>(widest) /
-            static_cast<double>(std::max<Nm>(1, ac.ctx.board.rules.least_track));
+        double& net_toll = ac.ctx.tolls[static_cast<std::size_t>(ac.ctx.states[other].job.net)];
+        net_toll = std::min(negotiate_max_rip_toll.value,
+                            net_toll + constants::rip_toll.value * static_cast<double>(ac.round + 1) * static_cast<double>(widest) /
+                                           static_cast<double>(std::max<Nm>(1, ac.ctx.board.rules.least_track)));
     }
-    if (self_pierce_vias.empty()) return;
-    for (const auto& [kind, count] : lift_drops(ac.ctx.world, open, self_pierce_vias)) ac.ctx.lifts[kind] += count;
+    if (self_pierce_vias.empty()) return lifted_plane_drops;
+    for (const auto& [kind, count] : lift_drops(ac.ctx.world, open, self_pierce_vias)) {
+        ac.ctx.lifts[kind] += count;
+        lifted_plane_drops += count;
+    }
     refresh_lanes_for(ac.ctx, ac.failed);
     SearchSetup drop_search = held.search;
     drop_search.lanes = ac.ctx.active_lanes;
@@ -226,39 +246,92 @@ static void lift_crossing_and_self_pierce(AttemptCtx& ac, State& open, const Run
         way_terminal = pin;
         leaning = false;
     }
+    return lifted_plane_drops;
 }
 
-static bool verify_crossing_pours(AttemptCtx& ac, const std::vector<std::size_t>& crossing,
-                                  const std::vector<State>& moved_before, const std::vector<char>& other_pour_held,
-                                  std::size_t max_lost, bool& lost_excess) {
+static bool run_crossing_order(AttemptCtx& ac, const std::vector<std::size_t>& crossing,
+                               const std::vector<State>& moved_before, const std::vector<char>& other_pour_held,
+                               const std::vector<std::size_t>& order, std::size_t max_lost,
+                               bool& lost_excess, std::optional<std::size_t>& failed_slot) {
     lost_excess = false;
+    failed_slot.reset();
     RunSetup relayout = ac.talks;
     relayout.negotiate = false;
     relayout.search.need_blockers = false;
-    relayout.search.budget = std::min(relayout.search.budget, static_cast<std::size_t>(negotiate_relayout_budget.value));
+    const std::size_t sig_budget = std::min(relayout.search.budget, static_cast<std::size_t>(negotiate_relayout_budget.value));
+    const std::size_t plane_budget = std::min(sig_budget, static_cast<std::size_t>(negotiate_plane_relayout_budget.value));
     std::size_t lost = 0;
-    for (std::size_t slot = 0; slot < crossing.size(); ++slot) {
+    for (const std::size_t slot : order) {
         const std::size_t other = crossing[slot];
-        route_with_lanes(ac.ctx, relayout, ac.ctx.states[other], false);
         const State& prev = moved_before[slot];
+        relayout.search.budget = prev.job.plane ? plane_budget : sig_budget;
+        route_with_lanes(ac.ctx, relayout, ac.ctx.states[other], false);
         const State& ost = ac.ctx.states[other];
         if (ost.outcome.joined < prev.outcome.joined) {
             lost += prev.outcome.joined - ost.outcome.joined;
             if (lost > max_lost) {
                 lost_excess = true;
+                failed_slot = slot;
                 return false;
             }
         }
-        if (prev.planned_rail) {
-            if (ost.outcome.joined < prev.outcome.joined) return false;
-            if (!load_of(ac.ctx.world, ost.items, BranchCluster::finished).sound) return false;
+        if (prev.planned_rail && (ost.outcome.joined < prev.outcome.joined ||
+                                  !load_of(ac.ctx.world, ost.items, BranchCluster::finished).sound)) {
+            failed_slot = slot;
+            return false;
         }
         if (!other_pour_held[slot]) continue;
         for (std::size_t t = 0; t < ost.amps.size() && t < prev.done.size() && t < ost.done.size(); ++t)
-            if (ost.amps[t] > 0.0 && prev.done[t] && !ost.done[t]) return false;
-        if (!ac.ctx.world.pour_holds(ost.job.net)) return false;
+            if (ost.amps[t] > 0.0 && prev.done[t] && !ost.done[t]) {
+                failed_slot = slot;
+                return false;
+            }
+        if (!ac.ctx.world.pour_holds(ost.job.net)) {
+            failed_slot = slot;
+            return false;
+        }
     }
     return true;
+}
+
+static bool verify_crossing_pours(AttemptCtx& ac, const std::vector<std::size_t>& crossing,
+                                  const std::vector<State>& moved_before, const std::vector<char>& other_pour_held,
+                                  std::size_t max_lost, bool& lost_excess, std::optional<std::size_t>& failed_other) {
+    lost_excess = false;
+    failed_other.reset();
+    std::vector<std::size_t> order(crossing.size());
+    for (std::size_t i = 0; i < crossing.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        const State& sa = moved_before[a];
+        const State& sb = moved_before[b];
+        if (sa.job.plane != sb.job.plane) return !sa.job.plane;
+        if (sa.outcome.links != sb.outcome.links) return sa.outcome.links > sb.outcome.links;
+        return sa.job.span > sb.job.span;
+    });
+    const std::size_t after_open_mark = ac.ctx.world.mark();
+    std::vector<State> lifted_states;
+    const bool allow_reshuffle = crossing.size() >= 2 && crossing.size() <= static_cast<std::size_t>(negotiate_reshuffle_max_nets.value);
+    const std::size_t max_tries = allow_reshuffle ? 1 + static_cast<std::size_t>(negotiate_reshuffle_tries.value) : 1;
+    if (max_tries > 1) {
+        lifted_states.reserve(crossing.size());
+        for (const std::size_t other : crossing) lifted_states.push_back(ac.ctx.states[other]);
+    }
+    for (std::size_t attempt = 0; attempt < max_tries; ++attempt) {
+        std::optional<std::size_t> failed_slot;
+        if (run_crossing_order(ac, crossing, moved_before, other_pour_held, order, max_lost, lost_excess, failed_slot))
+            return true;
+        if (failed_slot) failed_other = crossing[*failed_slot];
+        if (!lost_excess || !failed_slot || attempt + 1 >= max_tries) return false;
+        const auto pos = std::find(order.begin(), order.end(), *failed_slot);
+        if (pos == order.end() || pos == order.begin()) return false;
+        ac.ctx.world.rollback(after_open_mark);
+        for (std::size_t slot = 0; slot < crossing.size(); ++slot) ac.ctx.states[crossing[slot]] = lifted_states[slot];
+        ac.ctx.lanes_dirty = true;
+        const std::size_t front_slot = *pos;
+        order.erase(pos);
+        order.insert(order.begin(), front_slot);
+    }
+    return false;
 }
 
 static void record_negotiation_success(AttemptCtx& ac, State& open, const State& open_before,
@@ -353,11 +426,22 @@ static NetAttemptOutcome execute_negotiation_rip(AttemptCtx& ac, State& open, co
     capture_crossing_snapshot(ac.ctx, crossing, moved_before, other_pour_held);
     for (const std::size_t id : self_pierce_vias)
         if (std::find(in_way.begin(), in_way.end(), id) == in_way.end()) in_way.push_back(id);
-    lift_crossing_and_self_pierce(ac, open, held, pin, crossing, in_way, self_pierce_vias, way, way_terminal, leaning);
+    const std::size_t lifted_plane_drops = lift_crossing_and_self_pierce(ac, open, held, pin, crossing, in_way, self_pierce_vias, way, way_terminal, leaning);
+    if (!open.job.plane && lifted_plane_drops > static_cast<std::size_t>(negotiate_max_plane_drops_lifted.value)) {
+        ac.ctx.world.rollback(step);
+        open = open_before;
+        for (std::size_t slot = 0; slot < crossing.size(); ++slot) ac.ctx.states[crossing[slot]] = moved_before[slot];
+        ac.ctx.lanes_dirty = true;
+        for (const std::size_t id : in_way)
+            if (ac.ctx.world.present(id) && ac.ctx.board.references.count(ac.ctx.world.item(id).net) != 0)
+                ac.firm.push_back(id);
+        return {false, true};
+    }
     if (way && (!open.job.plane || !open.done[way_terminal])) commit_negotiation_way(ac.ctx, held, open, *way, way_terminal, leaning);
     if (open_state(open)) {
         RunSetup open_try = held;
         open_try.negotiate = false;
+        open_try.search.budget = std::min(open_try.search.budget, static_cast<std::size_t>(negotiate_relayout_budget.value));
         route_with_lanes(ac.ctx, open_try, open, false);
     }
     const bool landed = open.job.plane ? (open.done[pin] != 0 && (self_pierce_vias.empty() || open.outcome.joined > open_before.outcome.joined))
@@ -366,7 +450,7 @@ static NetAttemptOutcome execute_negotiation_rip(AttemptCtx& ac, State& open, co
     std::string names;
     for (const std::size_t other : crossing) names += " " + net_name(ac.ctx, other);
     if (names.empty() && !self_pierce_vias.empty()) names = " sibling plane drops";
-    auto rollback_step = [&](const std::string& reason, bool pour_ok) -> NetAttemptOutcome {
+    auto rollback_step = [&](const std::string& reason, bool pour_ok, std::optional<std::size_t> blamed_other) -> NetAttemptOutcome {
         ac.ctx.world.rollback(step);
         open = open_before;
         for (std::size_t slot = 0; slot < crossing.size(); ++slot) ac.ctx.states[crossing[slot]] = moved_before[slot];
@@ -390,21 +474,22 @@ static NetAttemptOutcome execute_negotiation_rip(AttemptCtx& ac, State& open, co
             if (in_way.size() <= 1 || !pour_ok || crossing.size() <= 1) {
                 ac.firm.insert(ac.firm.end(), in_way.begin(), in_way.end());
             } else {
-                const int last_net = ac.ctx.states[crossing.back()].job.net;
+                const int blamed_net = ac.ctx.states[blamed_other.value_or(crossing.back())].job.net;
                 for (const std::size_t id : in_way)
-                    if (ac.ctx.world.present(id) && ac.ctx.world.item(id).net == last_net) ac.firm.push_back(id);
+                    if (ac.ctx.world.present(id) && ac.ctx.world.item(id).net == blamed_net) ac.firm.push_back(id);
             }
             return {false, true};
         }
         carry.items.clear();
         return give_up_open_net(ac, open, held, pin, reason) ? NetAttemptOutcome{false, true} : NetAttemptOutcome{true, false};
     };
-    if (!landed) return rollback_step("; moving" + names + " did not join it", true);
+    if (!landed) return rollback_step("; moving" + names + " did not join it", true, std::nullopt);
     const std::size_t gained = open.outcome.joined > open_before.outcome.joined
         ? open.outcome.joined - open_before.outcome.joined : std::size_t{0};
     bool lost_excess = false;
-    if (!verify_crossing_pours(ac, crossing, moved_before, other_pour_held, gained, lost_excess))
-        return rollback_step(lost_excess ? "; moving" + names + " lost more links than it joined" : "; moving" + names + " broke its power pour", false);
+    std::optional<std::size_t> blamed_other;
+    if (!verify_crossing_pours(ac, crossing, moved_before, other_pour_held, gained, lost_excess, blamed_other))
+        return rollback_step(lost_excess ? "; moving" + names + " lost more links than it joined" : "; moving" + names + " broke its power pour", false, blamed_other);
     carry.items.clear();
     record_negotiation_success(ac, open, open_before, crossing, moved_before, step, names);
     ac.ctx.spent["moved nets and the open net laid again"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - relaid).count();
@@ -495,6 +580,8 @@ bool run_negotiate_queue(DriverContext& ctx, NegotiationState& neg, const RunSet
         std::optional<Box> area;
         for (const Terminal& terminal : ctx.states[failed].job.terminals) bound_items(ctx.world, terminal.items, area);
         bound_items(ctx.world, ctx.states[failed].items, area);
+        bound_items(ctx.world, ctx.states[failed].wall_items, area);
+        if (area) area = layout::grown(*area, talks.search.margin);
         const std::size_t failed_before = ctx.states[failed].outcome.joined;
         std::vector<std::size_t> cycle_firm = bump_reciprocal_cycles(ctx, round, failed, displaced_by);
         const std::size_t base_chain = static_cast<std::size_t>(constants::rip_chain.value);

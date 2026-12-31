@@ -877,7 +877,7 @@ void FlatState::try_neighbor(NeighborCtx& ctx, int heading, int bend, std::int64
         if (ctx.check_lanes && barred_flat(ns, cell)) return;
         if (!open_flat(ns, ctx.layer_slot, cell)) return;
     }
-    if (engine.guarded_ && !has_soft && engine.spine_half_ == 0 && !engine.guarded_step_clear(ctx.here_cell, cell))
+    if (engine.guarded_ && engine.spine_half_ == 0 && !engine.guarded_step_clear(ctx.here_cell, cell))
         return;
     bool split_step = false;
     if (ctx.check_split) {
@@ -918,6 +918,10 @@ void FlatState::expand_neighbors(std::uint32_t slot, std::uint32_t here_xy, cons
         const CongestionMap& h = *engine.setup_.history;
         if (here_cell.layer < h.layers) hist_plane = h.track.data() + here_cell.layer * h.rows * h.columns;
     }
+    const std::int64_t* dir_costs = (engine.hv_active_ && engine.is_inner_signal(here_cell.layer) &&
+                                     engine.in_bga_escape(engine.point(here_cell)))
+                                        ? engine.bga_iso_step_cost_.data()
+                                        : engine.dir_step_cost_[here_cell.layer].data();
     NeighborCtx ctx{slot,
                     static_cast<std::size_t>(grid.layer_to_slot[here_cell.layer]),
                     here_cell,
@@ -929,7 +933,7 @@ void FlatState::expand_neighbors(std::uint32_t slot, std::uint32_t here_xy, cons
                     from_is_soft,
                     from_is_soft ? arena.soft_slot_span[slot] : SoftSpan{},
                     hist_plane,
-                    engine.dir_step_cost_[here_cell.layer].data(),
+                    dir_costs,
                     false,
                     0};
     if (here_heading != undirected) {

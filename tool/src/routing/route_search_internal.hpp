@@ -55,9 +55,9 @@ inline constexpr NamedConstant bitgrid_cache_cap{"bitgrid_cache_cap", 4, "entrie
     "LRU cache capacity for pre-rasterized pair-width, envelope, and via fixed-obstacle bitgrids"};
 inline constexpr NamedConstant hv_min_inner_signal_layers{"hv_min_inner_signal_layers", 2, "layers", "policy",
     "minimum inner signal layer count required before alternating horizontal and vertical preferred-direction routing costs activate"};
-inline constexpr NamedConstant hv_pref_diag_ratio{"hv_pref_diag_ratio", 1.15, "ratio", "policy",
+inline constexpr NamedConstant hv_pref_diag_ratio{"hv_pref_diag_ratio", 2.05, "ratio", "policy",
     "step-cost multiplier applied to diagonal moves on inner signal layers with an alternating preferred routing axis"};
-inline constexpr NamedConstant hv_wrong_way_ratio{"hv_wrong_way_ratio", 1.80, "ratio", "policy",
+inline constexpr NamedConstant hv_wrong_way_ratio{"hv_wrong_way_ratio", 1.45, "ratio", "policy",
     "step-cost multiplier applied to orthogonal wrong-way moves on inner signal layers with an alternating preferred routing axis"};
 inline constexpr NamedConstant hv_outer_min_inner_signal_layers{"hv_outer_min_inner_signal_layers", 4, "layers", "policy",
     "minimum inner signal layer count required to apply outer-layer transit penalty in detailed search"};
@@ -65,19 +65,28 @@ inline constexpr NamedConstant hv_outer_transit_ratio{"hv_outer_transit_ratio", 
     "step-cost multiplier applied to component-bearing outer layers when at least four inner signal layers carry long transit routes"};
 inline constexpr NamedConstant plane_drop_outer_reach_nm{"plane_drop_outer_reach_nm", 3000000, "nm", "policy",
     "maximum outer-layer surface reach for direct plane-drop vias on low-current non-reference rails when at least four inner signal layers exist so off-pour pins route via inner layers instead of surface walls"};
-inline constexpr NamedConstant inner_nonbound_via_nm{"inner_nonbound_via_nm", 1600000, "nm", "policy",
+inline constexpr NamedConstant inner_nonbound_via_nm{"inner_nonbound_via_nm", 5000000, "nm", "policy",
     "equivalent track-length via cost for transitions between two inner signal layers on non-bound nets when alternating directional routing is active"};
 inline constexpr NamedConstant fine_flat_limit{"fine_flat_limit", 12000000, "slots", "policy",
     "maximum flat-arena slot count allowed for sub-lattice fine-pitch retries before falling back to sparse search"};
 inline constexpr NamedConstant soft_blocker_slot_cap{"soft_blocker_slot_cap", 4096, "slots", "policy",
     "maximum soft-blocked and soft-touched flat-arena slots retained for deferred blocker replay on failed soft searches"};
+inline constexpr NamedConstant bga_escape_min_pads{"bga_escape_min_pads", 64, "pads", "policy",
+    "minimum single-layer SMD pad count on a component before isotropic inner-layer BGA escape activates inside its footprint"};
+inline constexpr NamedConstant bga_escape_min_axis{"bga_escape_min_axis", 6, "rows", "policy",
+    "minimum distinct X and Y pad-grid coordinates required to classify a multi-pad component as a 2D area-array BGA for isotropic escape"};
+inline constexpr NamedConstant bga_escape_axis_tol_nm{"bga_escape_axis_tol_nm", 150000, "nm", "policy",
+    "coordinate clustering tolerance used when counting distinct X and Y rows of a candidate BGA pad array"};
+inline constexpr NamedConstant bga_escape_margin_nm{"bga_escape_margin_nm", 1000000, "nm", "policy",
+    "outward expansion around a detected BGA pad array where inner signal layers allow isotropic orthogonal escape before H/V transit bias applies"};
 [[maybe_unused]] inline constexpr std::array route_search_local_registry{
     ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns,
     bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max,
     pour_blocker_site_cap, pour_blocker_site_spacing, deferred_pour_site_cap, gang_anchor_tol,
     fixed_hash_sample_cap, bitgrid_cache_cap, hv_min_inner_signal_layers, hv_pref_diag_ratio,
     hv_wrong_way_ratio, hv_outer_min_inner_signal_layers, hv_outer_transit_ratio,
-    plane_drop_outer_reach_nm, inner_nonbound_via_nm, fine_flat_limit, soft_blocker_slot_cap};
+    plane_drop_outer_reach_nm, inner_nonbound_via_nm, fine_flat_limit, soft_blocker_slot_cap,
+    bga_escape_min_pads, bga_escape_min_axis, bga_escape_axis_tol_nm, bga_escape_margin_nm};
 
 inline constexpr int directions = 8;
 inline constexpr int undirected = 8;
@@ -840,11 +849,19 @@ private:
     std::size_t firm_bit_len_ = 0;
     std::vector<OwnVipPad> own_vip_pads_;
     std::vector<std::array<std::int64_t, directions>> dir_step_cost_;
+    std::array<std::int64_t, directions> bga_iso_step_cost_{};
+    std::vector<Box> bga_boxes_;
     std::int64_t inner_via_ = 0;
     bool hv_active_ = false;
     bool guarded_ = false;
     std::size_t opened_ = 0;
     bool exhausted_ = false;
+
+    bool in_bga_escape(Point at) const {
+        for (const Box& b : bga_boxes_)
+            if (at.x >= b.x0 && at.x <= b.x1 && at.y >= b.y0 && at.y <= b.y1) return true;
+        return false;
+    }
 
     friend struct SparseState;
     friend struct FlatState;

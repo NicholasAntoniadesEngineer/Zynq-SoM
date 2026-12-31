@@ -144,14 +144,21 @@ bool adjacent_to_pair(const Board& board, const std::map<RowKey, std::set<std::s
     return false;
 }
 
-bool open_ahead(const World& world, const Exit& way, const Lane& lane, int net) {
+bool open_ahead_of_parts(const World& world, const Exit& way, const Lane& lane, int net) {
     const Board& board = world.board();
     const Nm far = way.along_x ? lane.box.x1 - lane.box.x0 : lane.box.y1 - lane.box.y0;
     const Point beyond = way.along_x ? Point{way.end.x + way.sign * far, way.end.y} : Point{way.end.x, way.end.y + way.sign * far};
     const Item ahead{ItemKind::track, net, lane.layer, lane.layer, capsule(way.end, beyond, (stub_floor_of(board, net) + 1) / 2), 0, {}, 0};
     const std::vector<std::size_t> met = world.conflicts(ahead);
-    return within(ahead.shape, board.outline, board.rules.edge_clearance) &&
-           std::none_of(met.begin(), met.end(), [&](std::size_t other) { return other < board.fixed.size(); });
+    return std::none_of(met.begin(), met.end(), [&](std::size_t other) { return other < board.fixed.size(); });
+}
+
+bool open_ahead(const World& world, const Exit& way, const Lane& lane, int net) {
+    const Board& board = world.board();
+    const Nm far = way.along_x ? lane.box.x1 - lane.box.x0 : lane.box.y1 - lane.box.y0;
+    const Point beyond = way.along_x ? Point{way.end.x + way.sign * far, way.end.y} : Point{way.end.x, way.end.y + way.sign * far};
+    const Item ahead{ItemKind::track, net, lane.layer, lane.layer, capsule(way.end, beyond, (stub_floor_of(board, net) + 1) / 2), 0, {}, 0};
+    return within(ahead.shape, board.outline, board.rules.edge_clearance) && open_ahead_of_parts(world, way, lane, net);
 }
 
 bool single_layer_locked_net(const Board& board, int net) {
@@ -220,12 +227,13 @@ void place_terminal_stub(World& world, State& state, std::size_t index, std::siz
     const bool bulk_multi = state.job.plane && board.nets[static_cast<std::size_t>(state.job.net)].bulk && !state.amps.empty() &&
                             state.amps[index] >= constants::power_redundant_via_amps.value;
     const bool single = !tapped && !bulk_multi && (state.amps.empty() || vias_for(state.amps[index], board.rules.vias[entry.via].drill) <= 1);
+    const bool cut_by_part = planned.has_value() && !open_ahead_of_parts(world, exit, *planned, state.job.net);
     const bool cut = planned.has_value() && !open_ahead(world, exit, *planned, state.job.net);
     const bool near_pair_row = adjacent_to_pair(board, pair_row_ranks, pair_pads, exit);
     const bool hold_same_net_run = !state.job.plane && exit.same_net_run && !tapped && paired.count(state.job.net) == 0;
     const bool escape_base = !single_layer_locked_net(board, state.job.net) && !hold_same_net_run &&
                              !near_pair_row && paired.count(state.job.net) == 0 && single;
-    const bool allow_escape = escape_base && (state.job.plane || exit.rank % 2 == 1 || cut);
+    const bool allow_escape = escape_base && (state.job.plane || exit.rank % 2 == 1 || cut_by_part);
     const bool prefer_outer = !state.job.plane && exit.rank % 2 == 0;
     PlacedStub placed;
     const auto place = [&]() -> std::vector<std::size_t> {
@@ -311,7 +319,7 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                 place_terminal_stub(world, state, index, id, exit->second, planned, setup, paired, stub_of, pair_row_ranks, pair_pads, keeper, lanes, made);
             }
     }
-    lay_bga_fanout(world, setup, states, paired, keeper, made);
+    lay_bga_fanout(world, setup, states, paired, keeper, lanes, made);
     if (partial) add_partial_guard_lanes(world, states, lane_of, exit_of, lanes);
     return made;
 }

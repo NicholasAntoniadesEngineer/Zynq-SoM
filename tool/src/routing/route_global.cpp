@@ -290,10 +290,19 @@ constexpr NamedConstant global_outer_transit_ratio{"global_outer_transit_ratio",
     "step cost multiplier on outer component layers in global planning when dedicated inner signal layers carry transit"};
 constexpr NamedConstant global_overuse_corridor_ratio{"global_overuse_corridor_ratio", 0.5, "ratio", "policy",
     "global overuse per link threshold above which strict global corridor enforcement is relaxed"};
+constexpr NamedConstant global_bga_min_pads{"global_bga_min_pads", 64, "pads", "policy",
+    "minimum single-layer SMD pad count on a component before isotropic inner-layer global escape activates"};
+constexpr NamedConstant global_bga_min_axis{"global_bga_min_axis", 6, "rows", "policy",
+    "minimum distinct X and Y pad-grid coordinates required to classify a component as a 2D area-array BGA in global planning"};
+constexpr NamedConstant global_bga_axis_tol_nm{"global_bga_axis_tol_nm", 150000, "nm", "policy",
+    "coordinate clustering tolerance used when counting distinct X and Y rows of a candidate BGA pad array in global planning"};
+constexpr NamedConstant global_bga_margin_nm{"global_bga_margin_nm", 1000000, "nm", "policy",
+    "outward expansion around a detected BGA pad array where inner layers allow isotropic global escape"};
 [[maybe_unused]] constexpr std::array route_global_local_registry{
     slanted_edge_count, global_measure_parallel_min_cells, global_min_cell_nm,
     global_hv_min_inner_sig, global_hv_wrong_way_ratio, global_outer_min_inner_sig,
-    global_outer_transit_ratio, global_overuse_corridor_ratio};
+    global_outer_transit_ratio, global_overuse_corridor_ratio,
+    global_bga_min_pads, global_bga_min_axis, global_bga_axis_tol_nm, global_bga_margin_nm};
 
 enum class AxisBias : std::uint8_t { none, horizontal, vertical, outer };
 
@@ -408,6 +417,7 @@ public:
         init_axis_bias();
         cells_ = columns_ * rows_;
         count_ = cells_ * layer_of_.size();
+        init_bga_cells();
         via_tracks_ = static_cast<double>(kind.pad + base.clearance) / static_cast<double>(pitch_);
         via_cost_ = static_cast<double>(via_length) / static_cast<double>(cell_);
         allocate_tables();
@@ -524,6 +534,57 @@ private:
         }
     }
 
+    static std::size_t distinct_coord_count(std::vector<Nm>& vals, Nm tol) {
+        if (vals.empty()) return 0;
+        std::sort(vals.begin(), vals.end());
+        std::size_t count = 1;
+        Nm prev = vals.front();
+        for (std::size_t i = 1; i < vals.size(); ++i)
+            if (vals[i] - prev > tol) {
+                prev = vals[i];
+                ++count;
+            }
+        return count;
+    }
+
+    void init_bga_cells() {
+        bga_cell_.assign(cells_, 0);
+        std::unordered_map<std::string, std::vector<Point>> by_part;
+        for (const Item& item : board_.fixed) {
+            if (item.kind != ItemKind::pad || item.first != item.last || item.owner.empty()) continue;
+            const std::size_t dot = item.owner.find('.');
+            const Box pb = item.shape.bound();
+            by_part[dot == std::string::npos ? item.owner : item.owner.substr(0, dot)].push_back({(pb.x0 + pb.x1) / 2, (pb.y0 + pb.y1) / 2});
+        }
+        const std::size_t min_pads = static_cast<std::size_t>(global_bga_min_pads.value);
+        const std::size_t min_axis = static_cast<std::size_t>(global_bga_min_axis.value);
+        const Nm tol = static_cast<Nm>(global_bga_axis_tol_nm.value);
+        const Nm margin = static_cast<Nm>(global_bga_margin_nm.value);
+        for (const auto& [part, pts] : by_part) {
+            if (pts.size() < min_pads) continue;
+            std::vector<Nm> xs, ys;
+            xs.reserve(pts.size());
+            ys.reserve(pts.size());
+            Nm x0 = pts.front().x, x1 = x0, y0 = pts.front().y, y1 = y0;
+            for (const Point p : pts) {
+                xs.push_back(p.x);
+                ys.push_back(p.y);
+                x0 = std::min(x0, p.x);
+                x1 = std::max(x1, p.x);
+                y0 = std::min(y0, p.y);
+                y1 = std::max(y1, p.y);
+            }
+            if (distinct_coord_count(xs, tol) < min_axis || distinct_coord_count(ys, tol) < min_axis) continue;
+            const Nm gx0 = x0 - margin, gx1 = x1 + margin, gy0 = y0 - margin, gy1 = y1 + margin;
+            const std::size_t c0 = gx0 <= board_.outline.x0 ? 0 : std::min(columns_ - 1, static_cast<std::size_t>((gx0 - board_.outline.x0) / cell_));
+            const std::size_t c1 = gx1 <= board_.outline.x0 ? 0 : std::min(columns_ - 1, static_cast<std::size_t>((gx1 - board_.outline.x0) / cell_));
+            const std::size_t r0 = gy0 <= board_.outline.y0 ? 0 : std::min(rows_ - 1, static_cast<std::size_t>((gy0 - board_.outline.y0) / cell_));
+            const std::size_t r1 = gy1 <= board_.outline.y0 ? 0 : std::min(rows_ - 1, static_cast<std::size_t>((gy1 - board_.outline.y0) / cell_));
+            for (std::size_t r = r0; r <= r1; ++r)
+                for (std::size_t c = c0; c <= c1; ++c) bga_cell_[r * columns_ + c] = 1;
+        }
+    }
+
     std::size_t via_capacity(std::uint32_t cell) const {
         return sites_[cell].size() + vippo_sites_[cell].size();
     }
@@ -621,7 +682,8 @@ private:
 
     void measure_via_rows(const ViaKind& kind, const NetClass& base, std::size_t row_begin, std::size_t row_end) {
         const Box& outline = board_.outline;
-        const Nm step = kind.pad + base.clearance;
+        const Nm step = std::max({kind.pad + base.clearance, kind.drill + board_.rules.hole_spacing,
+                                  (kind.drill + kind.pad) / 2 + board_.rules.hole_clearance});
         for (std::size_t row = row_begin; row < row_end; ++row)
             for (std::size_t column = 0; column < columns_; ++column) {
                 const Nm left = outline.x0 + static_cast<Nm>(column) * cell_, top = outline.y0 + static_cast<Nm>(row) * cell_;
@@ -1141,10 +1203,11 @@ private:
         const bool open_dl = has_d && has_l && states_[at + col_stride - 1].stamp != closed_mark;
         const bool open_dr = has_d && has_r && states_[at + col_stride + 1].stamp != closed_mark;
         const AxisBias axis = slot_axis_[slot];
+        const bool bga_iso = axis != AxisBias::outer && bga_cell_[cell_of(at)] != 0;
         const double h_mult = axis == AxisBias::outer ? global_outer_transit_ratio.value
-                                                      : (axis == AxisBias::vertical ? global_hv_wrong_way_ratio.value : 1.0);
+                                                      : ((!bga_iso && axis == AxisBias::vertical) ? global_hv_wrong_way_ratio.value : 1.0);
         const double v_mult = axis == AxisBias::outer ? global_outer_transit_ratio.value
-                                                      : (axis == AxisBias::horizontal ? global_hv_wrong_way_ratio.value : 1.0);
+                                                      : ((!bga_iso && axis == AxisBias::horizontal) ? global_hv_wrong_way_ratio.value : 1.0);
         const double cost_r = (open_r || open_ur || open_dr) ? edge_cost(2 * at) * h_mult : 0.0;
         const double cost_l = (open_l || open_ul || open_dl) ? edge_cost(2 * (at - 1)) * h_mult : 0.0;
         const double cost_d = (open_d || open_dl || open_dr) ? edge_cost(2 * at + 1) * v_mult : 0.0;
@@ -1440,6 +1503,7 @@ private:
     std::vector<std::int32_t> slot_of_;
     std::vector<std::size_t> layer_of_;
     std::vector<AxisBias> slot_axis_;
+    std::vector<char> bga_cell_;
     double via_tracks_ = 0, via_cost_ = 0, pressure_ = 0;
     std::vector<std::uint16_t> capacity_;
     std::vector<std::uint8_t> split_;

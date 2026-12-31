@@ -170,22 +170,84 @@ void Search::init_vip_pads(const NetClass& entry) {
     }
 }
 
+static std::size_t count_distinct_coords(std::vector<Nm>& vals, Nm tol) {
+    if (vals.empty()) return 0;
+    std::sort(vals.begin(), vals.end());
+    std::size_t count = 1;
+    Nm prev = vals.front();
+    for (std::size_t i = 1; i < vals.size(); ++i)
+        if (vals[i] - prev > tol) {
+            prev = vals[i];
+            ++count;
+        }
+    return count;
+}
+
+static const std::vector<Box>& cached_bga_boxes(const Board& board) {
+    struct Cache {
+        const Board* board = nullptr;
+        const Item* fixed_ptr = nullptr;
+        std::size_t fixed_size = 0;
+        Box outline{};
+        std::vector<Box> boxes;
+    };
+    thread_local Cache cache;
+    if (cache.board == &board && cache.fixed_ptr == board.fixed.data() && cache.fixed_size == board.fixed.size() &&
+        cache.outline.x0 == board.outline.x0 && cache.outline.y0 == board.outline.y0 &&
+        cache.outline.x1 == board.outline.x1 && cache.outline.y1 == board.outline.y1)
+        return cache.boxes;
+    cache = {&board, board.fixed.data(), board.fixed.size(), board.outline, {}};
+    std::unordered_map<std::string, std::vector<Point>> by_part;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.first != item.last || item.owner.empty()) continue;
+        const std::size_t dot = item.owner.find('.');
+        const Box pb = item.shape.bound();
+        by_part[dot == std::string::npos ? item.owner : item.owner.substr(0, dot)].push_back({(pb.x0 + pb.x1) / 2, (pb.y0 + pb.y1) / 2});
+    }
+    const std::size_t min_pads = static_cast<std::size_t>(bga_escape_min_pads.value);
+    const std::size_t min_axis = static_cast<std::size_t>(bga_escape_min_axis.value);
+    const Nm tol = static_cast<Nm>(bga_escape_axis_tol_nm.value);
+    const Nm margin = static_cast<Nm>(bga_escape_margin_nm.value);
+    for (const auto& [part, pts] : by_part) {
+        if (pts.size() < min_pads) continue;
+        std::vector<Nm> xs, ys;
+        xs.reserve(pts.size());
+        ys.reserve(pts.size());
+        Nm x0 = pts.front().x, x1 = x0, y0 = pts.front().y, y1 = y0;
+        for (const Point p : pts) {
+            xs.push_back(p.x);
+            ys.push_back(p.y);
+            x0 = std::min(x0, p.x);
+            x1 = std::max(x1, p.x);
+            y0 = std::min(y0, p.y);
+            y1 = std::max(y1, p.y);
+        }
+        if (count_distinct_coords(xs, tol) >= min_axis && count_distinct_coords(ys, tol) >= min_axis)
+            cache.boxes.push_back({x0 - margin, y0 - margin, x1 + margin, y1 + margin});
+    }
+    return cache.boxes;
+}
+
 void Search::init_dir_costs() {
     const std::size_t layer_count = board_.rules.layers.size();
     std::array<std::int64_t, directions> iso{};
     for (int h = 0; h < directions; ++h)
         iso[static_cast<std::size_t>(h)] = (h & 1) == 0 ? straight : diagonal;
     dir_step_cost_.assign(layer_count, iso);
+    bga_iso_step_cost_ = iso;
     std::size_t inner_signal_layers = 0;
     for (std::size_t l = 0; l < layer_count; ++l)
         if (is_inner_signal(l)) ++inner_signal_layers;
     hv_active_ = inner_signal_layers >= static_cast<std::size_t>(hv_min_inner_signal_layers.value);
-    inner_via_ = std::min(via_, static_cast<Nm>(inner_nonbound_via_nm.value) * straight / setup_.pitch);
+    inner_via_ = static_cast<Nm>(inner_nonbound_via_nm.value) * straight / setup_.pitch;
     if (!hv_active_) return;
+    bga_boxes_ = cached_bga_boxes(board_);
     const std::int64_t diag_hv = static_cast<std::int64_t>(std::llround(static_cast<double>(diagonal) * hv_pref_diag_ratio.value));
     const std::int64_t wrong_hv = static_cast<std::int64_t>(std::llround(static_cast<double>(straight) * hv_wrong_way_ratio.value));
     const std::int64_t outer_straight = static_cast<std::int64_t>(std::llround(static_cast<double>(straight) * hv_outer_transit_ratio.value));
     const std::int64_t outer_diag = static_cast<std::int64_t>(std::llround(static_cast<double>(diagonal) * hv_outer_transit_ratio.value));
+    for (int h = 0; h < directions; ++h)
+        bga_iso_step_cost_[static_cast<std::size_t>(h)] = (h & 1) == 0 ? straight : diag_hv;
     const bool penalize_outer = inner_signal_layers >= static_cast<std::size_t>(hv_outer_min_inner_signal_layers.value);
     std::size_t inner_idx = 0;
     for (std::size_t l = 0; l < layer_count; ++l) {
@@ -276,7 +338,7 @@ void Search::init_splits_and_costs(const NetClass& entry, bool guarded) {
     const Nm reach = half_ + entry.clearance;
     guarded_ = guarded;
     raw_sag_ = setup_.pitch * setup_.pitch / (4 * std::max<Nm>(reach, 1)) + 1;
-    sag_ = (guarded && setup_.soft_from != 0) ? raw_sag_ : 0;
+    sag_ = 0;
     greed_ = static_cast<std::int64_t>(setup_.greed * static_cast<double>(greed_base));
     index_lanes();
     cross_ = static_cast<Nm>(constants::cross_length.value) * straight / setup_.pitch;
@@ -521,7 +583,12 @@ bool Search::in_sight(int net, Point from, Point to, std::size_t layer) const {
 
 bool Search::in_lane(const Item& drilled) const {
     if (lanes_.empty()) return false;
-    const Box bound = drilled.shape.bound();
+    const Nm keep = std::max(drilled.shape.radius,
+                             drilled.drill > 0 ? drilled.drill / 2 + board_.rules.hole_clearance : Nm{0});
+    const Shape guard = (drilled.shape.count == 1 && keep > drilled.shape.radius)
+                            ? disc(drilled.shape.core[0], keep)
+                            : drilled.shape;
+    const Box bound = guard.bound();
     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
         if (layer >= lane_has_layer_.size() || !lane_has_layer_[layer]) continue;
         const Box& lb = lane_bounds_[layer];
@@ -531,7 +598,7 @@ bool Search::in_lane(const Item& drilled) const {
                 const auto bucket = lanes_.find(cell_key({column, row, layer}));
                 if (bucket == lanes_.end()) continue;
                 for (const std::size_t index : bucket->second)
-                    if (touching(drilled.shape, rectangle(setup_.lanes[index].box))) return true;
+                    if (touching(guard, rectangle(setup_.lanes[index].box))) return true;
             }
     }
     return false;

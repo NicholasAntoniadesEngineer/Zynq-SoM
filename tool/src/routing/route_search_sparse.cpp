@@ -263,6 +263,10 @@ void SparseState::relax_step(Key parent_key, const Visit& here, const Cell& cell
 }
 
 void SparseState::expand_neighbors(const Open& next, const Visit& here, int via_in_heading) {
+    const auto& dir_costs = (engine.hv_active_ && engine.is_inner_signal(here.cell.layer) &&
+                             engine.in_bga_escape(engine.point(here.cell)))
+                                ? engine.bga_iso_step_cost_
+                                : engine.dir_step_cost_[here.cell.layer];
     for (int heading = 0; heading < directions; ++heading) {
         int bend = 0;
         std::int64_t via_rev_cost = 0;
@@ -284,7 +288,7 @@ void SparseState::expand_neighbors(const Open& next, const Visit& here, int via_
         const Cell cell{here.cell.column + step_x[heading], here.cell.row + step_y[heading], here.cell.layer};
         if ((engine.oriented_ || !goal(cell)) && engine.barred(cell)) continue;
         if ((!goal(cell) || !engine.setup_.sense.empty()) && !engine.open_cell(cell)) continue;
-        if (engine.guarded_ && engine.setup_.soft_from == 0 && engine.spine_half_ == 0 &&
+        if (engine.guarded_ && engine.spine_half_ == 0 &&
             !engine.guarded_step_clear(here.cell, cell))
             continue;
         const bool split_step = (engine.bound_ || (engine.soft_split_active_ && engine.layer_has_split_[here.cell.layer] != 0)) && engine.parts(here.cell, cell);
@@ -297,7 +301,7 @@ void SparseState::expand_neighbors(const Open& next, const Visit& here, int via_
             if (bend > 0 && !engine.corner_clear(here.cell, here.heading, heading, side)) continue;
         }
         const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
-        const std::int64_t dir_cost = engine.dir_step_cost_[here.cell.layer][static_cast<std::size_t>(heading)];
+        const std::int64_t dir_cost = dir_costs[static_cast<std::size_t>(heading)];
         const std::int64_t cost = here.cost + dir_cost + bend * engine.turn_ + via_rev_cost + engine.crossing(here.cell, cell) +
                                   engine.stray(cell, step_len) + engine.hist_step(cell, step_len) + engine.xtalk_step(cell, heading, step_len) +
                                   (split_step ? engine.soft_split_cost_ : std::int64_t{0});

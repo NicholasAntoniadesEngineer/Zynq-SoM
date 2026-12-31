@@ -12,12 +12,24 @@ constexpr NamedConstant endgame_max_open_links{"endgame_max_open_links", 32, "li
     "maximum remaining open connections eligible for per-net endgame rip-up passes so orders with a broken high-fanout net do not stall"};
 constexpr NamedConstant rip_cap_escalate_min_opens{"rip_cap_escalate_min_opens", 20, "nets", "policy",
     "minimum open net count in a PathFinder negotiation round above which the per-exchange rip cap escalates progressively with round index"};
-constexpr NamedConstant rip_cap_step{"rip_cap_step", 4, "nets", "policy",
+constexpr NamedConstant rip_cap_step{"rip_cap_step", 2, "nets", "policy",
     "per-round increment added to the base rip cap when open net count exceeds rip_cap_escalate_min_opens"};
-constexpr NamedConstant rip_cap_max{"rip_cap_max", 16, "nets", "policy",
+constexpr NamedConstant rip_cap_max{"rip_cap_max", 6, "nets", "policy",
     "maximum per-exchange rip cap reached by progressive escalation during high-open-count PathFinder negotiation rounds"};
+constexpr NamedConstant compact_detour_ratio{"compact_detour_ratio", 1.35, "ratio", "policy",
+    "minimum routed-length to Manhattan-span ratio above which a complete signal net is eligible for inter-round compaction between PathFinder passes"};
+constexpr NamedConstant compact_min_vias{"compact_min_vias", 3, "vias", "policy",
+    "minimum via count at or above which a complete signal net is eligible for inter-round compaction between PathFinder passes"};
+constexpr NamedConstant compact_net_budget{"compact_net_budget", 80000, "points", "policy",
+    "upper search budget per bloated net during inter-round compaction so shortening passes stay fast"};
+constexpr NamedConstant high_open_requeue_min_nets{"high_open_requeue_min_nets", 40, "nets", "policy",
+    "minimum open net count in a PathFinder round above which per-round requeues tighten so rounds complete faster and trigger inter-round compaction sooner"};
+constexpr NamedConstant high_open_requeue_cap{"high_open_requeue_cap", 1, "requeues", "policy",
+    "maximum per-net requeues within a single PathFinder round when open nets exceed high_open_requeue_min_nets"};
 [[maybe_unused]] constexpr std::array route_run_driver_negotiate_passes_local_registry{
-    relax_width_pass, endgame_max_open_links, rip_cap_escalate_min_opens, rip_cap_step, rip_cap_max};
+    relax_width_pass, endgame_max_open_links, rip_cap_escalate_min_opens, rip_cap_step, rip_cap_max,
+    compact_detour_ratio, compact_min_vias, compact_net_budget,
+    high_open_requeue_min_nets, high_open_requeue_cap};
 
 void init_negotiation_talks(DriverContext& ctx, RunSetup& talks) {
     talks = ctx.setup;
@@ -204,6 +216,97 @@ static bool has_relaxable_wide_copper(const DriverContext& ctx) {
     return false;
 }
 
+static std::size_t harvest_after_compact(DriverContext& ctx, const RunSetup& compact,
+                                         const std::pair<std::size_t, std::size_t>& base_faults) {
+    const std::size_t harvest_mark = ctx.world.mark();
+    const std::vector<State> harvest_states = ctx.states;
+    const std::size_t before = joined_now(ctx);
+    retry_open_nets_non_regressive(ctx, compact);
+    const std::size_t harvested = joined_now(ctx) - before;
+    if (harvested == 0) return 0;
+    const std::pair<std::size_t, std::size_t> hf = faults_now(ctx);
+    if (hf.first > base_faults.first || hf.second > base_faults.second) {
+        ctx.world.rollback(harvest_mark);
+        ctx.states = harvest_states;
+        ctx.lanes_dirty = true;
+        return 0;
+    }
+    ctx.known_faults = hf;
+    return harvested;
+}
+
+static void compact_bloated_nets(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks) {
+    RunSetup compact = talks;
+    compact.negotiate = false;
+    compact.search.need_blockers = false;
+    compact.search.greed = constants::tidy_greed.value;
+    compact.search.budget = std::min(compact.search.budget, static_cast<std::size_t>(compact_net_budget.value));
+    const auto weight = [&](const NetOutcome& o) {
+        return o.length + static_cast<double>(o.vias) * static_cast<double>(ctx.setup.search.via);
+    };
+    const std::size_t compact_mark = ctx.world.mark();
+    const std::vector<State> saved_states = ctx.states;
+    const std::pair<std::size_t, std::size_t> before_faults = faults_at_start(ctx);
+    std::size_t shortened = 0;
+    double saved_nm = 0.0;
+    for (State& st : ctx.states) {
+        if (check_stopped(ctx)) break;
+        const bool has_coupled = std::any_of(st.paths.begin(), st.paths.end(), [](const State::Laid& l) { return l.coupled; });
+        if (st.job.plane || st.coupled || st.kelvin_coupled || st.resumed || st.planned_rail || has_coupled ||
+            st.outcome.joined != st.outcome.links || st.items.empty())
+            continue;
+        const bool bloated = (st.job.span > 0.0 && st.outcome.length > st.job.span * compact_detour_ratio.value) ||
+                             st.outcome.vias >= static_cast<std::size_t>(compact_min_vias.value);
+        if (!bloated) continue;
+        const std::size_t mark = ctx.world.mark();
+        const State before = st;
+        lift(ctx.world, st);
+        ctx.lanes_dirty = true;
+        route_with_lanes(ctx, compact, st, false);
+        if (st.outcome.joined == before.outcome.joined && weight(st.outcome) < weight(before.outcome)) {
+            saved_nm += weight(before.outcome) - weight(st.outcome);
+            ++shortened;
+            std::optional<Box> area;
+            bound_items(ctx.world, before.items, area);
+            bound_items(ctx.world, st.items, area);
+            if (area) neg.moved_log.push_back({++neg.clock, *area});
+            continue;
+        }
+        ctx.world.rollback(mark);
+        st = before;
+        ctx.lanes_dirty = true;
+    }
+    if (shortened == 0) return;
+    const std::pair<std::size_t, std::size_t> after_faults = faults_now(ctx);
+    if (after_faults.first > before_faults.first || after_faults.second > before_faults.second) {
+        ctx.world.rollback(compact_mark);
+        ctx.states = saved_states;
+        ctx.lanes_dirty = true;
+        ctx.known_faults = before_faults;
+        return;
+    }
+    ctx.known_faults = after_faults;
+    neg.settled_fail.clear();
+    const std::size_t harvested = harvest_after_compact(ctx, compact, after_faults);
+    tell(ctx, "inter-round compact: " + std::to_string(shortened) + " nets shortened, saved " +
+              std::to_string(saved_nm / layout::constants::nano_scale.value) + " mm" +
+              (harvested > 0 ? ", harvested +" + std::to_string(harvested) + " links" : ""));
+}
+
+static std::pair<bool, std::vector<std::size_t>> collect_open_nets(
+    const DriverContext& ctx,
+    const std::function<bool(const State&)>& abort_fail_fast,
+    const std::function<bool(const State&)>& skip_doomed) {
+    std::vector<std::size_t> out;
+    for (std::size_t index = 0; index < ctx.states.size(); ++index) {
+        if (!open_state(ctx.states[index])) continue;
+        if (abort_fail_fast(ctx.states[index])) return {true, {}};
+        if (skip_doomed(ctx.states[index])) continue;
+        out.push_back(index);
+    }
+    return {false, std::move(out)};
+}
+
 static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,
                                   const std::function<bool(const State&)>& abort_fail_fast,
                                   const std::function<bool(const State&)>& skip_doomed) {
@@ -214,14 +317,16 @@ static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, con
     for (std::size_t round = 0; round < ctx.setup.passes; ++round) {
         const bool relax_width = round >= relax_round;
         if (round == relax_round && has_relaxable_wide_copper(ctx)) neg.settled_fail.clear();
-        std::vector<std::size_t> open_now;
-        for (std::size_t index = 0; index < ctx.states.size(); ++index) {
-            if (!open_state(ctx.states[index])) continue;
-            if (abort_fail_fast(ctx.states[index])) return true;
-            if (skip_doomed(ctx.states[index])) continue;
-            open_now.push_back(index);
-        }
+        auto [aborted, open_now] = collect_open_nets(ctx, abort_fail_fast, skip_doomed);
+        if (aborted) return true;
         if (open_now.empty()) break;
+        if (round > 0 || (ctx.loaded_ckpt && ctx.loaded_ckpt->has_congestion)) {
+            compact_bloated_nets(ctx, neg, talks);
+            auto [ab3, open3] = collect_open_nets(ctx, abort_fail_fast, skip_doomed);
+            if (ab3) return true;
+            open_now = std::move(open3);
+            if (open_now.empty()) break;
+        }
         ctx.report.pass_failures.push_back(open_now.size());
         ctx.report.passes = round + 1;
         const std::size_t pass_mark = ctx.world.mark(), pass_had = joined_now(ctx);
@@ -233,12 +338,13 @@ static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, con
         std::vector<std::size_t> requeues(ctx.states.size(), 0);
         std::size_t pass_ripped = 0;
         const std::size_t round_clock = neg.clock;
-        const std::size_t escalate_min = static_cast<std::size_t>(rip_cap_escalate_min_opens.value);
-        const std::size_t round_rip_cap = open_now.size() > escalate_min
-            ? std::min(static_cast<std::size_t>(rip_cap_max.value),
-                       rip_most_cap + round * static_cast<std::size_t>(rip_cap_step.value))
+        const std::size_t round_rip_cap = open_now.size() > static_cast<std::size_t>(rip_cap_escalate_min_opens.value)
+            ? std::min(static_cast<std::size_t>(rip_cap_max.value), rip_most_cap + round * static_cast<std::size_t>(rip_cap_step.value))
             : rip_most_cap;
-        if (!run_negotiate_queue(ctx, neg, talks, round, round_rip_cap, max_requeue, true, relax_width, queue, queued, requeues, pass_ripped))
+        const std::size_t round_requeue_cap = open_now.size() >= static_cast<std::size_t>(high_open_requeue_min_nets.value)
+            ? std::min(max_requeue, static_cast<std::size_t>(high_open_requeue_cap.value))
+            : max_requeue;
+        if (!run_negotiate_queue(ctx, neg, talks, round, round_rip_cap, round_requeue_cap, true, relax_width, queue, queued, requeues, pass_ripped))
             return false;
         retry_open_nets_tracked(ctx, neg, talks, round_clock, true);
         if (!evaluate_pathfinder_pass(ctx, round, pass_mark, pass_had, pass_faults, pass_states, pass_ripped, stalled_passes))

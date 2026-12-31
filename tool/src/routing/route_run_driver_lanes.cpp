@@ -133,6 +133,9 @@ void init_active_lanes(DriverContext& ctx, const std::vector<Lane>& source_lanes
         ctx.state_lane_indices[index].clear();
         for (std::size_t terminal = 0; terminal < ctx.states[index].stubs.size(); ++terminal)
             for (const std::size_t id : ctx.states[index].stubs[terminal]) stub_owner[id] = {index, terminal};
+        for (std::size_t terminal = 0; terminal < ctx.states[index].job.terminals.size(); ++terminal)
+            for (const std::size_t id : ctx.states[index].job.terminals[terminal].items)
+                stub_owner.try_emplace(id, index, terminal);
     }
     ctx.lane_owners.assign(ctx.all_lanes.size(), std::nullopt);
     for (std::size_t i = 0; i < ctx.all_lanes.size(); ++i) {

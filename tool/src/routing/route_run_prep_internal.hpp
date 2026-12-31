@@ -148,7 +148,7 @@ bool try_outer_stub_via(World& world, const SearchSetup& setup, const State& sta
                         const Exit& exit, const Item& laid, const std::map<std::size_t, Item>& stub_of,
                         PlacedStub& placed);
 void lay_bga_fanout(World& world, const SearchSetup& setup, std::vector<State>& states,
-                    const std::set<int>& paired, Keeper& keeper, Stubs& made);
+                    const std::set<int>& paired, Keeper& keeper, std::vector<Lane>& lanes, Stubs& made);
 
 std::string bridge_part_of_owner(const std::string& owner);
 std::string bridge_part_of(const Board& board, const Terminal& terminal);

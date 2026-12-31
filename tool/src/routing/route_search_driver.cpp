@@ -18,9 +18,14 @@ constexpr NamedConstant fine_pitch_budget{"fine_pitch_budget", 25000, "points", 
     "maximum lattice point budget permitted for sub-lattice fine-pitch retries"};
 constexpr NamedConstant fine_pitch_max_span_nm{"fine_pitch_max_span_nm", 6000000, "nm", "policy",
     "maximum source-to-goal Manhattan span eligible for quarter-lattice fine-pitch fallback search"};
+constexpr NamedConstant fine_soft_clear_budget{"fine_soft_clear_budget", 30000, "points", "policy",
+    "upper search budget for bounded half-lattice clear probes triggered when full-lattice soft negotiation search only found a crossing path"};
+constexpr NamedConstant fine_exhausted_max_span_nm{"fine_exhausted_max_span_nm", 12000000, "nm", "policy",
+    "maximum source-to-goal Manhattan span eligible for a bounded half-lattice fallback even after full-lattice budget exhaustion"};
 [[maybe_unused]] constexpr std::array route_search_driver_local_registry{
     pair_spurn_base_mult, pair_spurn_retry_step, pair_spurn_reach_cap,
-    fine_pitch_margin_nm, fine_pitch_budget, fine_pitch_max_span_nm};
+    fine_pitch_margin_nm, fine_pitch_budget, fine_pitch_max_span_nm,
+    fine_soft_clear_budget, fine_exhausted_max_span_nm};
 
 Nm span_of(const World& world, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
     Box box = world.item(sources.front()).shape.bound();
@@ -412,6 +417,26 @@ void retry_guarded_at_pitch(const World& world, const SearchSetup& setup, const 
     guarded = std::move(fine);
 }
 
+std::optional<SearchResult> try_fine_clear_before_cross(const World& world, const SearchSetup& active, int net,
+                                                        const std::vector<std::size_t>& sources,
+                                                        const std::vector<std::size_t>& goals, Nm finest,
+                                                        SearchResult& exact) {
+    if (active.pitch <= finest || finest <= 0) return std::nullopt;
+    SearchSetup clear_fine = active;
+    clear_fine.pitch = finest;
+    clear_fine.soft_from = 0;
+    clear_fine.need_blockers = false;
+    clear_fine.budget = std::min(clear_fine.budget, static_cast<std::size_t>(fine_soft_clear_budget.value));
+    clear_fine.margin_rounds = 1;
+    SearchResult hit = search_path(world, clear_fine, net, sources, goals, false);
+    exact.opened += hit.opened;
+    if (hit.path && sound_path(world, clear_fine, *hit.path)) {
+        hit.opened = exact.opened;
+        return hit;
+    }
+    return std::nullopt;
+}
+
 SearchResult checked_search(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
     SearchSetup active = pitched_setup(world, setup, net, &sources, &goals);
     SearchResult exact = search_path(world, active, net, sources, goals, false);
@@ -427,23 +452,33 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
     const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
     const bool wide_power_rail = !setup.narrowest && setup.amps > 0 && setup.sense.empty() && min_w >= wide_floor;
     const bool allow_spot = !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
-    const auto try_fine_pitch = [&](Nm pitch) {
-        if (!allow_spot || exact.path || exact.exhausted || active.pitch <= pitch || pitch <= 0) return;
+    const auto try_fine_pitch = [&](Nm pitch, bool allow_after_exhaust) {
+        if (!allow_spot || exact.path || active.pitch <= pitch || pitch <= 0) return;
+        if (exact.exhausted && !allow_after_exhaust) return;
         bool capped = false;
-        const SearchSetup fine_setup = fine_pitch_setup(world, active, net, pitch, finest, capped);
+        SearchSetup fine_setup = fine_pitch_setup(world, active, net, pitch, finest, capped);
+        if (exact.exhausted) {
+            capped = true;
+            fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(fine_soft_clear_budget.value));
+            fine_setup.margin_rounds = 1;
+        }
         SearchResult fine = search_path(world, fine_setup, net, sources, goals, false);
         fine.opened += exact.opened;
         if (capped && !fine.path) {
             fine.spot_capped_exhausted = fine.spot_capped_exhausted || fine.exhausted || exact.spot_capped_exhausted;
-            fine.exhausted = false;
+            fine.exhausted = exact.exhausted;
         }
         carry_pour_blockers(setup, exact, fine);
         exact = std::move(fine);
         if (exact.path) active = fine_setup;
     };
-    try_fine_pitch(finest);
-    if (setup.soft_from == 0 && span_of(world, sources, goals) <= static_cast<Nm>(fine_pitch_max_span_nm.value))
-        try_fine_pitch(finest >> 1);
+    const Nm span_nm = span_of(world, sources, goals);
+    try_fine_pitch(finest, setup.need_blockers && span_nm <= static_cast<Nm>(fine_exhausted_max_span_nm.value));
+    if (setup.soft_from == 0 && span_nm <= static_cast<Nm>(fine_pitch_max_span_nm.value))
+        try_fine_pitch(finest >> 1, false);
+    if (allow_spot && setup.soft_from != 0 && exact.path && !exact.crossed.empty())
+        if (auto clear_hit = try_fine_clear_before_cross(world, active, net, sources, goals, finest, exact))
+            return std::move(*clear_hit);
     if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
     if (sound_path(world, active, *exact.path)) return exact;
     SearchResult guarded = search_path(world, active, net, sources, goals, true);

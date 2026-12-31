@@ -503,7 +503,7 @@ bool try_signal_fallbacks(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::si
             attempt.laid = true;
         }
     }
-    if (!attempt.laid && !loaded.lanes.empty() && (!ctx.setup.negotiate || !attempt.found.path)) {
+    if (!attempt.laid && !loaded.lanes.empty() && (!ctx.setup.negotiate || !attempt.found.path || !attempt.found.crossed.empty())) {
         SearchSetup open_loaded = loaded;
         open_loaded.lanes.clear();
         SearchSetup open_through = through;

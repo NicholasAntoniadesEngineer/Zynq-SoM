@@ -455,7 +455,16 @@ bool laid_before(const Board& board, const Job& a, const Job& b) {
     const auto local = [&](const Job& job) { return !job.plane && job.span <= constants::local_span.value; };
     if (local(a) != local(b)) return local(a);
     if (a.plane != b.plane) return a.plane;
-    if (!local(a) && !a.plane) {
+    const Nm base_track = board.rules.classes.empty() ? board.rules.least_track : board.rules.classes.front().track;
+    const auto wide_trunk = [&](const Job& job) {
+        if (job.plane) return false;
+        const Net& ne = board.nets[static_cast<std::size_t>(job.net)];
+        const NetClass& nc = board.rules.classes[ne.net_class];
+        return nc.track > base_track || ne.min_track > base_track;
+    };
+    const bool wide_a = wide_trunk(a), wide_b = wide_trunk(b);
+    if (wide_a != wide_b) return wide_a;
+    if (!local(a) && !a.plane && !wide_a) {
         const BgaNetMap& bga = bga_nets_for(board);
         if (bga.has_bga) {
             const std::size_t min_ring = static_cast<std::size_t>(bga_interior_min_ring.value);

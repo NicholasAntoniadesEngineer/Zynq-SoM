@@ -329,8 +329,42 @@ std::map<std::size_t, std::pair<std::size_t, std::size_t>> index_single_pad_term
 
 }
 
+static void add_bga_vippo_guard_lanes(const World& world, const std::vector<BgaPart>& bgas,
+                                      const std::map<std::size_t, std::pair<std::size_t, std::size_t>>& pad_to_term,
+                                      const std::vector<State>& states, const std::set<int>& paired,
+                                      std::vector<Lane>& lanes) {
+    const Board& board = world.board();
+    if (!board.rules.pad_vias) return;
+    const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
+    for (const BgaPart& bga : bgas) {
+        for (const BgaPad& ball : bga.balls) {
+            const auto found = pad_to_term.find(ball.id);
+            if (found == pad_to_term.end()) continue;
+            const auto [si, ti] = found->second;
+            const State& st = states[si];
+            const int net = st.job.net;
+            if (net == no_net || st.job.plane || st.coupled || paired.count(net) != 0) continue;
+            if (ti < st.stubs.size() && !st.stubs[ti].empty()) continue;
+            if (single_layer_locked(board, net)) continue;
+            const Item& pad = board.fixed[ball.id];
+            const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class];
+            const ViaKind& vk = board.rules.vias[entry.via];
+            if (!contains_disc(pad.shape, ball.centre, vk.pad / 2 + vip_inset)) continue;
+            const Item probe = via(board, net, ball.centre);
+            if (!within(probe.shape, board.outline, board.rules.edge_clearance) || !world.clear_of(probe)) continue;
+            const Nm keep = std::max(vk.pad / 2 + entry.clearance, vk.drill / 2 + board.rules.hole_clearance) +
+                            board.rules.least_track / 2;
+            const Box box{ball.centre.x - keep, ball.centre.y - keep, ball.centre.x + keep, ball.centre.y + keep};
+            for (std::size_t layer = vk.first; layer <= vk.last && layer < board.rules.layers.size(); ++layer) {
+                if (layer == pad.first || board.rules.layers[layer].kind != LayerKind::signal) continue;
+                lanes.push_back({box, layer, net, ball.id, ball.centre});
+            }
+        }
+    }
+}
+
 void lay_bga_fanout(World& world, const SearchSetup& setup, std::vector<State>& states,
-                    const std::set<int>& paired, Keeper& keeper, Stubs& made) {
+                    const std::set<int>& paired, Keeper& keeper, std::vector<Lane>& lanes, Stubs& made) {
     const Board& board = world.board();
     const std::vector<BgaPart> bgas = detect_bga_parts(board);
     if (bgas.empty()) return;
@@ -382,6 +416,7 @@ void lay_bga_fanout(World& world, const SearchSetup& setup, std::vector<State>& 
             try_fine_pitch_breakout(world, setup, bga, ball, st, ti, keeper, made);
         }
     }
+    add_bga_vippo_guard_lanes(world, bgas, pad_to_term, states, paired, lanes);
 }
 
 }
