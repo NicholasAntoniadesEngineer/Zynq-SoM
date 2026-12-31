@@ -231,10 +231,12 @@ Load load_of(const World& world, const std::vector<std::size_t>& added, BranchCl
 bool drilled(const Item& item);
 bool has_same_via(const World& world, const Item& drilled);
 bool via_vip_inset_ok(const World& world, const Item& drilled, Nm min_inset = static_cast<Nm>(vip_min_inset.value));
-bool commit(World& world, const Path& path, std::vector<std::size_t>& added, Refusal& refusal);
+bool commit(World& world, const Path& path, std::vector<std::size_t>& added, Refusal& refusal,
+            const SearchSetup* overlap_guard = nullptr);
 void note_walls(const World& world, const std::vector<std::size_t>& blockers, std::size_t fixed, int self, Point about, std::map<int, double>& nearest, std::vector<std::size_t>& seen);
 bool lay_jointly(World& world, SearchSetup& setup, const std::function<SearchResult(const SearchSetup&)>& find, SearchResult& found, bool searched, std::vector<std::size_t>& added,
-                 const std::function<bool(const SearchResult&)>& usable, bool sound, Load* failed_load = nullptr, double floor_amps = 0.0, std::size_t max_spurns = 0);
+                 const std::function<bool(const SearchResult&)>& usable, bool sound, Load* failed_load = nullptr, double floor_amps = 0.0, std::size_t max_spurns = 0,
+                 const SearchSetup* overlap_guard = nullptr);
 bool lay_admitted(World& world, SearchSetup& setup, const std::function<SearchResult(const SearchSetup&)>& find, SearchResult& found, std::vector<std::size_t>& added);
 std::string spurned_note(bool spurned);
 bool lay_loaded(World& world, SearchSetup setup, int net, const std::vector<std::size_t>& sources, std::vector<std::size_t> goals, bool drop, bool merge,

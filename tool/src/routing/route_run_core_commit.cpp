@@ -42,8 +42,20 @@ std::optional<Item> vip_center_snap(const World& world, const Item& drilled, Nm 
     return std::nullopt;
 }
 
+bool item_blocked(const World& world, const Item& item, const SearchSetup* overlap_guard) {
+    if (overlap_guard == nullptr || overlap_guard->soft_from == 0) return world.conflict(item).has_value();
+    std::vector<std::size_t> hits;
+    world.conflicts_into(item, hits);
+    for (const std::size_t id : hits) {
+        if (id < overlap_guard->soft_from ||
+            std::binary_search(overlap_guard->firm.begin(), overlap_guard->firm.end(), id))
+            return true;
+    }
+    return false;
+}
+
 bool stage_commit_items(World& world, const Path& path, std::size_t mark, std::vector<std::size_t>& added,
-                        std::vector<Item>& new_vias, Refusal& refusal) {
+                        std::vector<Item>& new_vias, Refusal& refusal, const SearchSetup* overlap_guard) {
     const std::vector<Point> empty_drills;
     for (const Item& item : path.items) {
         if (has_same_via(world, item)) continue;
@@ -59,7 +71,7 @@ bool stage_commit_items(World& world, const Path& path, std::size_t mark, std::v
                 refusal = {item.shape.core[0], empty_drills};
                 return false;
             }
-            if (world.conflict(item)) {
+            if (item_blocked(world, item, overlap_guard)) {
                 world.rollback(mark);
                 added.clear();
                 return false;
@@ -67,7 +79,7 @@ bool stage_commit_items(World& world, const Path& path, std::size_t mark, std::v
             new_vias.push_back(item);
             continue;
         }
-        if (world.conflict(item)) {
+        if (item_blocked(world, item, overlap_guard)) {
             world.rollback(mark);
             added.clear();
             return false;
@@ -78,7 +90,7 @@ bool stage_commit_items(World& world, const Path& path, std::size_t mark, std::v
 }
 
 bool commit_via_cluster(World& world, std::size_t mark, const std::vector<Item>& cluster, std::vector<Point>& drills,
-                        std::vector<std::size_t>& added, Refusal& refusal) {
+                        std::vector<std::size_t>& added, Refusal& refusal, const SearchSetup* overlap_guard) {
     for (const Item& v : cluster) {
         if (!world.via_connects_plane(v)) {
             world.rollback(mark);
@@ -90,7 +102,7 @@ bool commit_via_cluster(World& world, std::size_t mark, const std::vector<Item>&
     const bool fast_ok = cluster.size() == 1 ? world.pours_admit(cluster.front()) : world.pours_admit_group(cluster);
     const std::size_t drills_before = drills.size();
     for (const Item& v : cluster) {
-        if (world.conflict(v)) {
+        if (item_blocked(world, v, overlap_guard)) {
             world.rollback(mark);
             added.clear();
             return false;
@@ -193,10 +205,11 @@ bool via_vip_inset_ok(const World& world, const Item& drilled, Nm min_inset) {
     return true;
 }
 
-bool commit(World& world, const Path& path, std::vector<std::size_t>& added, Refusal& refusal) {
+bool commit(World& world, const Path& path, std::vector<std::size_t>& added, Refusal& refusal,
+            const SearchSetup* overlap_guard) {
     const std::size_t mark = world.mark();
     std::vector<Item> new_vias;
-    if (!stage_commit_items(world, path, mark, added, new_vias, refusal)) return false;
+    if (!stage_commit_items(world, path, mark, added, new_vias, refusal, overlap_guard)) return false;
     if (new_vias.empty()) return true;
     const Board& board = world.board();
     const auto cluster_reach_for = [&](const Item& v) -> double {
@@ -222,7 +235,7 @@ bool commit(World& world, const Path& path, std::vector<std::size_t>& added, Ref
                 }
             }
         }
-        if (!commit_via_cluster(world, mark, cluster, drills, added, refusal)) return false;
+        if (!commit_via_cluster(world, mark, cluster, drills, added, refusal, overlap_guard)) return false;
     }
     return true;
 }
@@ -244,7 +257,7 @@ void note_walls(const World& world, const std::vector<std::size_t>& blockers, st
 bool lay_jointly(World& world, SearchSetup& setup, const std::function<SearchResult(const SearchSetup&)>& find,
                  SearchResult& found, bool searched, std::vector<std::size_t>& added,
                  const std::function<bool(const SearchResult&)>& usable, bool sound, Load* failed_load, double floor_amps,
-                 std::size_t max_spurns) {
+                 std::size_t max_spurns, const SearchSetup* overlap_guard) {
     std::vector<Point> kept = setup.spurned, instead;
     bool refused = false, flipped_earlier = false;
     std::size_t site_spurns = 0;
@@ -264,7 +277,7 @@ bool lay_jointly(World& world, SearchSetup& setup, const std::function<SearchRes
         try_snap_single_via(world, *found.path);
         Refusal refusal;
         const std::size_t mark = world.mark();
-        if (commit(world, *found.path, added, refusal)) {
+        if (commit(world, *found.path, added, refusal, overlap_guard)) {
             if (!sound) return true;
             const Load load = load_of(world, added, BranchCluster::growing, floor_amps);
             if (load.sound) return true;

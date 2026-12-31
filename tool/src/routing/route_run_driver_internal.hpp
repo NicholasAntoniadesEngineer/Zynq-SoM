@@ -244,6 +244,7 @@ bool run_negotiate_queue(DriverContext& ctx, NegotiationState& neg, const RunSet
                          std::deque<std::size_t>& queue, std::vector<char>& queued, std::vector<std::size_t>& requeues, std::size_t& pass_ripped);
 void route_with_dam_fallback(DriverContext& ctx, const RunSetup& base, State& st);
 void retry_open_nets_non_regressive(DriverContext& ctx, const RunSetup& talks);
+bool run_overlap_pathfinder_wave(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks);
 bool run_negotiation_stage(DriverContext& ctx, RunSetup& talks);
 
 bool run_caged_recovery_stage(DriverContext& ctx, NegotiationState& neg, const RunSetup& talks,

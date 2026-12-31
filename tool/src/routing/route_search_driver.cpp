@@ -313,8 +313,16 @@ SearchResult search_path(const World& world, const SearchSetup& setup, int net, 
 }
 
 bool sound_path(const World& world, const SearchSetup& setup, const Path& path) {
+    std::vector<std::size_t> hits;
     return std::none_of(path.items.begin(), path.items.end(), [&](const Item& item) {
-        if (world.conflict(item)) return true;
+        if (setup.soft_from == 0) {
+            if (world.conflict(item)) return true;
+        } else {
+            world.conflicts_into(item, hits);
+            for (const std::size_t id : hits)
+                if (id < setup.soft_from || std::binary_search(setup.firm.begin(), setup.firm.end(), id))
+                    return true;
+        }
         for (const std::size_t id : setup.shun) {
             if (!world.present(id)) continue;
             const Item& other = world.item(id);
@@ -479,7 +487,7 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
     if (allow_spot && setup.soft_from != 0 && exact.path && !exact.crossed.empty())
         if (auto clear_hit = try_fine_clear_before_cross(world, active, net, sources, goals, finest, exact))
             return std::move(*clear_hit);
-    if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
+    if (!exact.path) return exact;
     if (sound_path(world, active, *exact.path)) return exact;
     SearchResult guarded = search_path(world, active, net, sources, goals, true);
     guarded.opened += exact.opened;

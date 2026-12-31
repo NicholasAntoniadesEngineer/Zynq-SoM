@@ -371,12 +371,14 @@ bool settle_signal_path(SignalCtx& ctx, SignalGoalsCache& goals_cache, const std
     const auto seek = [&](SearchSetup s) {
         return seek_signal_path(ctx, std::move(s), ends, goals_now, walled, fenced);
     };
+    const bool allow_ov = ctx.setup.allow_overlap && wanted.soft_from != 0;
     const auto no_foreign = [&](const SearchResult& laid) {
-        return foreign_nets(ctx.world, ctx.job.net, laid).empty();
+        return allow_ov || foreign_nets(ctx.world, ctx.job.net, laid).empty();
     };
     for (std::size_t attempt = 0; attempt < static_cast<std::size_t>(constants::merge_tries.value); ++attempt) {
         Load load;
-        if (lay_jointly(ctx.world, trying, seek, result, attempt == 0, added, no_foreign, true, &load, ctx.load_floor)) {
+        if (lay_jointly(ctx.world, trying, seek, result, attempt == 0, added, no_foreign, true, &load, ctx.load_floor,
+                        0, allow_ov ? &trying : nullptr)) {
             return true;
         }
         if (load.sound || !result.path || !no_foreign(result)) return false;

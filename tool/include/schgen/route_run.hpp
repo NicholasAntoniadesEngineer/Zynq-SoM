@@ -220,6 +220,7 @@ struct RunSetup {
     std::string checkpoint_out = {};
     bool cleanup_only = false;
     bool reopen_negotiate = false;
+    bool allow_overlap = false;
 };
 
 struct NetOutcome {

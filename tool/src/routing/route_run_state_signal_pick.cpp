@@ -365,7 +365,7 @@ bool try_primary_and_outer_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache,
                                   const std::vector<std::size_t>& ends, const SearchSetup& loaded,
                                   const SearchSetup& through, PickAttemptState& attempt) {
     std::vector<std::size_t> goals_now;
-    if (prefer_outer_signal(ctx, loaded)) {
+    if (!ctx.setup.allow_overlap && prefer_outer_signal(ctx, loaded)) {
         SearchSetup surf = ctx.setup.negotiate ? through : loaded;
         surf.surface = true;
         surf.need_blockers = false;
@@ -573,10 +573,13 @@ bool try_connect_signal_pick(SignalCtx& ctx, std::size_t pick, const std::vector
                              bool small_single_tap, bool record_failure) {
     loaded.ignore_fixed_blockers = true;
     if (!record_failure) loaded.need_blockers = false;
-    const std::size_t budget_cap = std::max(ctx.setup.search.budget, static_cast<std::size_t>(signal_budget_cap.value));
+    const std::size_t budget_cap = ctx.setup.allow_overlap
+                                       ? ctx.setup.search.budget
+                                       : std::max(ctx.setup.search.budget, static_cast<std::size_t>(signal_budget_cap.value));
     const std::size_t scaled_budget = static_cast<std::size_t>(
         static_cast<double>(loaded.budget) * nearest / constants::budget_span.value);
-    loaded.budget = std::clamp(scaled_budget, static_cast<std::size_t>(constants::budget_floor.value), budget_cap);
+    const std::size_t budget_lo = std::min(static_cast<std::size_t>(constants::budget_floor.value), budget_cap);
+    loaded.budget = std::clamp(scaled_budget, budget_lo, budget_cap);
     const bool both_sides = ctx.fed > 0.0 && ctx.drawn > 0.0;
     double pick_fed = 0.0, pick_drawn = 0.0;
     for (const std::size_t member : pick_members) {

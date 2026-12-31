@@ -325,6 +325,9 @@ static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, con
         if (aborted) return true;
         if (open_now.empty()) break;
         compact_bloated_nets(ctx, neg, talks);
+        if (round == 0 && (!ctx.loaded_ckpt || !ctx.loaded_ckpt->has_congestion) && run_overlap_pathfinder_wave(ctx, neg, talks)) {
+            compact_bloated_nets(ctx, neg, talks);
+        }
         auto [ab3, open3] = collect_open_nets(ctx, abort_fail_fast, skip_doomed);
         if (ab3) return true;
         open_now = std::move(open3);
