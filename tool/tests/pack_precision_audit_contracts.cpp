@@ -8,15 +8,15 @@ int main(int argc,char** argv) { try {
     const auto scan=[](const char* root,const std::vector<CppAuditSource>& files) {
         CppAuditOptions options;
         options.workers=1;
-        options.flags={"-I"+(std::filesystem::path(root)/"native/include").string(),
-                       "-I"+(std::filesystem::path(root)/"native/src").string()};
+        options.flags={"-I"+(std::filesystem::path(root)/"tool/include").string(),
+                       "-I"+(std::filesystem::path(root)/"tool/src").string()};
         return scan_cpp_audit_sources(root,files,options);
     };
     const std::set<std::string> consumers{
-        "native/src/pack.cpp::schgen::shelf_pack","native/src/pack.cpp::schgen::grid_controls",
-        "native/src/pack_edges.cpp::schgen::pack_edges","native/src/pack_edges.cpp::schgen::hf_cap_pose",
-        "native/src/pack_edges.cpp::schgen::rounded_run_coordinate"};
-    const std::vector<CppAuditSource> files{{"native/src/pack.cpp"},{"native/src/pack_edges.cpp"}};
+        "tool/src/placement/pack.cpp::schgen::shelf_pack","tool/src/placement/pack.cpp::schgen::grid_controls",
+        "tool/src/placement/pack_edges.cpp::schgen::pack_edges","tool/src/placement/pack_edges.cpp::schgen::hf_cap_pose",
+        "tool/src/placement/pack_edges.cpp::schgen::rounded_run_coordinate"};
+    const std::vector<CppAuditSource> files{{"tool/src/placement/pack.cpp"},{"tool/src/placement/pack_edges.cpp"}};
     // The AST reports a direct raw call and its callee DeclRefExpr separately.
     // Match the audit's public diagnostic identity, not duplicate AST events.
     const auto identities=[](const CppSourceCensus& census,const std::set<std::string>& selected) {
@@ -37,7 +37,7 @@ int main(int argc,char** argv) { try {
     const auto after=scan(argv[argc-1],files);
     for(const auto& site:after.quantization)
         if(consumers.count(site.function))throw std::runtime_error("raw boundary left in consumer: "+site.site);
-    const auto scalars=scan(argv[argc-1],{{"native/src/pack_precision.cpp"}});
+    const auto scalars=scan(argv[argc-1],{{"tool/src/placement/pack_precision.cpp"}});
     NativeQuantizations all,selected;register_native_quantizations(all);
     for(const auto& declaration:all.declarations())
         if(pack_precision_fixture::added(declaration.name))selected.declare(declaration);
@@ -48,7 +48,7 @@ int main(int argc,char** argv) { try {
     NativeLedger no_policy;const auto checked=check_native_audits(scalars,no_policy,selected);
     if(!checked.ok)throw std::runtime_error(checked.summary());
     for(const auto& name:pack_precision_fixture::names) {
-        const auto symbol="native/src/pack_precision.cpp::schgen::"+name;
+        const auto symbol="tool/src/placement/pack_precision.cpp::schgen::"+name;
         if(!scalars.functions.count(symbol)||!std::any_of(scalars.quantization.begin(),scalars.quantization.end(),
             [&](const auto& site){return site.function==symbol;}))
             throw std::runtime_error("registered name has no actual scalar boundary: "+name);

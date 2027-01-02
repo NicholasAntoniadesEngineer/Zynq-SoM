@@ -6,7 +6,7 @@ add_library(schgen_floorplan_receipt_observed OBJECT
 target_include_directories(schgen_floorplan_receipt_observed PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(schgen_floorplan_receipt_observed PRIVATE
     -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
-set_property(TARGET schgen_floorplan_receipt_observed PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
+schgen_disable_target_lto(schgen_floorplan_receipt_observed)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(schgen_floorplan_receipt_observed PRIVATE -finstrument-functions-after-inlining)
 else()
@@ -19,5 +19,5 @@ target_include_directories(schgen_floorplan_receipt_contracts PRIVATE ${SCHGEN_S
 target_link_libraries(schgen_floorplan_receipt_contracts PRIVATE schgen_core)
 target_compile_options(schgen_floorplan_receipt_contracts PRIVATE
     -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
-set_property(TARGET schgen_floorplan_receipt_contracts PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
+schgen_disable_target_lto(schgen_floorplan_receipt_contracts)
 add_test(NAME native_floorplan_receipt_contracts COMMAND schgen_floorplan_receipt_contracts)

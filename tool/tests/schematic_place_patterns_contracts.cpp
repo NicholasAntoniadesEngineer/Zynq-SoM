@@ -300,11 +300,11 @@ int main(int argc, char** argv) {
     try {
         if (argc != 2) throw std::runtime_error("usage: schematic_place_patterns_contracts REPOSITORY_ROOT");
         const fs::path root(argv[1]);
-        SymbolLibrary lib(std::vector<fs::path>{root / "schgen/lib", root / "native/tests/data/schematic_place_chain/symbols"});
+        SymbolLibrary lib(std::vector<fs::path>{root / "schgen/lib", root / "tool/tests/data/schematic_place_chain/symbols"});
         ground_template(lib); side_pin_chain(lib); divider_ladder(lib); trunk_port_tail(lib);
         power_path(lib); compact_retry(lib); pack_relocates(lib); enclosing_taps(lib); bus_drawn_one_way(lib); pack_near_served_part(lib);
-        SymbolLibrary headers(std::vector<fs::path>{root / "native/tests/data/schematic_place_patterns/symbols", root / "schgen/lib",
-                                                    root / "native/tests/data/schematic_place_chain/symbols"});
+        SymbolLibrary headers(std::vector<fs::path>{root / "tool/tests/data/schematic_place_patterns/symbols", root / "schgen/lib",
+                                                    root / "tool/tests/data/schematic_place_chain/symbols"});
         backup_selector_three_way(headers); backup_selector_in_series(headers);
         several_parts_on_one_pin(lib); branched_floating_node(lib);
         std::cout << "schematic place pattern contracts passed\n";

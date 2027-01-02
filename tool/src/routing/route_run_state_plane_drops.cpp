@@ -30,11 +30,13 @@ inline constexpr NamedConstant bga_vip_max_pad_nm{"bga_vip_max_pad_nm", 600000, 
     "maximum pad span for an array ball pad distinguished from larger discrete passive or thermal pads when prioritizing direct VIPPOs"};
 inline constexpr NamedConstant bulk_single_pin_amps{"bulk_single_pin_amps", 0.15, "A", "policy",
     "minimum per-terminal current on a bulk rail required to mandate redundant multi-via drops and full bulk trunk width rather than relying on parallel array pins"};
+inline constexpr NamedConstant multi_via_busbar_radius_mult{"multi_via_busbar_radius_mult", 2, "pitches", "policy",
+    "maximum octilinear via-pitch radius multiplier searched when branching a companion plane via off an existing drop via for multi-via terminals"};
 [[maybe_unused]] inline constexpr std::array route_run_plane_drops_local_registry{
     decap_gnd_local_drop_cap, local_via_share_reach, local_via_share_max_len,
     local_via_share_decap_reach, local_via_share_max_pads, local_via_share_decap_max_pads,
     local_via_share_try_cap, low_power_narrow_amps, bga_vip_min_pads,
-    bga_vip_max_pad_nm, bulk_single_pin_amps};
+    bga_vip_max_pad_nm, bulk_single_pin_amps, multi_via_busbar_radius_mult};
 
 std::set<std::string> collect_bga_vip_parts(const PlaneCtx& ctx) {
     std::set<std::string> out;
@@ -496,6 +498,18 @@ DropAttempt run_plane_drops_from(PlaneCtx& ctx, const std::vector<std::size_t>& 
     const bool pour_held_before = amps > 0.0 ? ctx.world.pour_holds(ctx.job.net) : true;
     const std::size_t mark = ctx.world.mark();
     DropAttempt res;
+    const Nm max_mult = static_cast<Nm>(multi_via_busbar_radius_mult.value);
+    const auto try_busbar_fallback = [&]() {
+        if (res.drilled == 0) return false;
+        for (Nm mult = 1; mult <= max_mult; ++mult) {
+            if (try_compact_busbar_around(ctx.world, ctx.job.net, drop, amps, focus_pt, res.laid, pad_layer,
+                                          mult, res.laid, res.length, drop.spurned)) {
+                ++res.drilled;
+                return true;
+            }
+        }
+        return false;
+    };
     for (std::size_t count = 0; count < desired; ++count) {
         if (count == 1 && desired >= 2 && required == 1 && res.drilled == 1 &&
             try_compact_busbar_around(ctx.world, ctx.job.net, drop, amps, focus_pt, res.laid, pad_layer,
@@ -503,7 +517,10 @@ DropAttempt run_plane_drops_from(PlaneCtx& ctx, const std::vector<std::size_t>& 
             ++res.drilled;
             continue;
         }
-        if (!add_single_plane_drop(ctx, base_sources, focus_pt, drop, res, record_failure && count < required)) break;
+        if (!add_single_plane_drop(ctx, base_sources, focus_pt, drop, res, record_failure && count < required) &&
+            !try_busbar_fallback()) {
+            break;
+        }
     }
     if (res.drilled < required) {
         ctx.world.rollback(mark);
@@ -513,7 +530,7 @@ DropAttempt run_plane_drops_from(PlaneCtx& ctx, const std::vector<std::size_t>& 
     if (amps > 0.0 && !ctx.world.pour_holds(ctx.job.net)) {
         const std::size_t extra = 2 * required;
         while (res.drilled < extra && !ctx.world.pour_holds(ctx.job.net)) {
-            if (!add_single_plane_drop(ctx, base_sources, focus_pt, drop, res, false)) break;
+            if (!add_single_plane_drop(ctx, base_sources, focus_pt, drop, res, false) && !try_busbar_fallback()) break;
         }
     }
     if (amps > 0.0 && pour_held_before && !ctx.world.pour_holds(ctx.job.net)) {

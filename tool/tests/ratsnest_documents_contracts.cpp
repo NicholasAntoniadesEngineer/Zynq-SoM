@@ -102,19 +102,19 @@ void boundaries(PcbModel m,const fs::path& scratch){
 int main(int argc,char** argv){try{
     if(argc!=3)throw std::runtime_error("usage: ratsnest_documents_contracts REPOSITORY SCRATCH_PARENT");
     const fs::path root=argv[1];fs::create_directories(argv[2]);auto pattern=(fs::path(argv[2])/"run-XXXXXX").string();std::vector<char> path(pattern.begin(),pattern.end());path.push_back(0);if(!mkdtemp(path.data()))throw std::runtime_error("mkdtemp failed");const fs::path scratch=path.data();std::cout<<"scratch: "<<scratch<<"\n";
-    const auto fixture_path=root/"native/tests/data/ratsnest_documents/reference.json";
+    const auto fixture_path=root/"tool/tests/data/ratsnest_documents/reference.json";
     require(pcb_sha256(read(fixture_path))=="1ea831184f877aa5426631aff845f8e7f2d633987caa2f3c0786b3e3b93ad784","immutable reference fixture");
     const auto fixture=parse_json_file(fixture_path.string());
     const auto& raster=field(fixture,"raster");ratsnest_detail::Raster im(91,79);
     for(const auto& line:field(raster,"lines").array_value){const auto& p=field(line,"points").array_value;const auto& c=field(line,"color").array_value;
         im.line(p[0].number_value,p[1].number_value,p[2].number_value,p[3].number_value,{static_cast<unsigned char>(c[0].number_value),static_cast<unsigned char>(c[1].number_value),static_cast<unsigned char>(c[2].number_value),static_cast<unsigned char>(c[3].number_value)},static_cast<int>(num(line,"width")));}
     check_image({"raster.png",im.png(),im.width,im.height},field(raster,"image"),scratch);std::cout<<"raster octants and clipping exact\n";
-    const auto summary_path=root/"native/tests/data/ratsnest_documents/summary.json";
+    const auto summary_path=root/"tool/tests/data/ratsnest_documents/summary.json";
     require(pcb_sha256(read(summary_path))=="6e9db9806c3b38e0c6199e90ec0129882ddb2eb668bcf2e83e0240406d802907","immutable summary fixture");
     const auto summaries=parse_json_file(summary_path.string());
     const auto fps=pool(field(fixture,"footprints"));for(const auto& row:field(fixture,"mutations").array_value){auto m=pcb_model_from_json(field(row,"model"),fps, explicit_sheet_roles(field(row,"model")));test_case(m,row,scratch/str(row,"name"));
         RatsnestPublication r;r.png_top="/repo/board/renders/ratsnest_top.png";r.png_bottom="/repo/board/renders/ratsnest_bottom.png";r.svg="/repo/board/docs/RATSNEST.svg";r.board_w=m.board_w;r.board_h=m.board_h;r.n_top=m.n_top;r.n_bottom=m.n_bottom;r.cross_mm=num(row,"cross_mm");r.total_mm=num(row,"total_mm");r.n_cross=static_cast<int>(num(row,"n_cross"));require(ratsnest_document_summary(r,"/repo")==str(summaries,str(row,"name")),"summary exact");}
-    for(const auto& expected:field(fixture,"projects").array_value){const auto name=str(expected,"name");const auto raw=parse_json_file((root/"native/tests/data/pcb_emit"/(name+".json")).string());test_case(pcb_model_from_json(field(raw,"model"),pool(field(raw,"footprints")), explicit_sheet_roles(field(raw,"model"))),expected,scratch/name);}
+    for(const auto& expected:field(fixture,"projects").array_value){const auto name=str(expected,"name");const auto raw=parse_json_file((root/"tool/tests/data/pcb_emit"/(name+".json")).string());test_case(pcb_model_from_json(field(raw,"model"),pool(field(raw,"footprints")), explicit_sheet_roles(field(raw,"model"))),expected,scratch/name);}
     boundaries(pcb_model_from_json(field(field(fixture,"mutations").array_value.front(),"model"),fps, explicit_sheet_roles(field(field(fixture,"mutations").array_value.front(),"model"))),scratch);
     std::cout<<assertions<<" ratsnest document assertions passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

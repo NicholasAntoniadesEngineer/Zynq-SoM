@@ -11,18 +11,18 @@ int main(int argc,char** argv){try{
     if(argc!=2&&argc!=3&&!scalars_only)throw std::runtime_error("[before-root] after-root [--scalars-only]");
     const char* after_root=argv[scalars_only?2:argc-1];
     using namespace schgen;
-    const std::vector<CppAuditSource> consumers{{"native/src/floorplan_svg.cpp"},
-        {"native/src/pcb_project.cpp"},{"native/src/pcb_silk.cpp"},
-        {"native/src/ratsnest_gate.cpp"},{"native/src/pcb_escape_copper.cpp"},
-        {"native/src/pcb_escape_plan.cpp"}};
+    const std::vector<CppAuditSource> consumers{{"tool/src/placement/floorplan_svg.cpp"},
+        {"tool/src/pcb/pcb_project.cpp"},{"tool/src/pcb/pcb_silk.cpp"},
+        {"tool/src/placement/ratsnest_gate.cpp"},{"tool/src/pcb/pcb_escape_copper.cpp"},
+        {"tool/src/pcb/pcb_escape_plan.cpp"}};
     auto scan=[&](const char* root,const std::vector<CppAuditSource>& files){
         const auto directory=std::filesystem::absolute(root);
         CppAuditOptions options;
         // Use the existing serial scanner path for this focused proof. The
         // separately retained default-worker ASan run exhausts its worker stack.
         options.workers=1;
-        options.flags={"-I"+(directory/"native/include").string(),
-            "-I"+(directory/"native/src").string(),"-ffp-contract=off"};
+        options.flags={"-I"+(directory/"tool/include").string(),
+            "-I"+(directory/"tool/src").string(),"-ffp-contract=off"};
         return scan_cpp_audit_sources(directory,files,options);
     };
     if(!scalars_only){
@@ -37,7 +37,7 @@ int main(int argc,char** argv){try{
     for(const auto& site:after.quantization)std::cout<<site.site<<' '<<site.function<<' '<<site.detector<<'\n';
     if(after.n_files!=6||!after.quantization.empty())throw std::runtime_error("consumer boundary not extracted");
     }
-    const auto scalars=scan(after_root,{{"native/src/output_precision.cpp"}});
+    const auto scalars=scan(after_root,{{"tool/src/core/output_precision.cpp"}});
     NativeLedger no_policy;NativeQuantizations registered;
     NativeQuantizations all;register_native_quantizations(all);
     for(const auto& declaration:all.declarations())
@@ -54,7 +54,7 @@ int main(int argc,char** argv){try{
         if(declaration.arity!=arity)throw std::runtime_error("incorrect scalar arity: "+declaration.name);
     }
     for(const auto& name:output_precision_fixture::names){
-        const auto symbol="native/src/output_precision.cpp::schgen::"+name;
+        const auto symbol="tool/src/core/output_precision.cpp::schgen::"+name;
         if(!scalars.functions.count(symbol)||!std::any_of(scalars.quantization.begin(),scalars.quantization.end(),
             [&](const auto& site){return site.function==symbol;}))
             throw std::runtime_error("registration does not own a detected scalar boundary: "+name);

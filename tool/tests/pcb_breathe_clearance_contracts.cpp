@@ -43,7 +43,7 @@ struct Replay {
            bool reverse) {
         // Same immutable inputs/helpers as pcb_placement_fixture.hpp. Do not
         // call load(): its interface/mapping tail reads live project hardware.
-        const auto base=root/"native/tests/data";
+        const auto base=root/"tool/tests/data";
         const auto fp=parse_json_file((base/"floorplan"/(name+".json")).string());
         const auto& input=field(fp,"input");
         const auto emit=parse_json_file((base/"pcb_emit"/(name+".json")).string());

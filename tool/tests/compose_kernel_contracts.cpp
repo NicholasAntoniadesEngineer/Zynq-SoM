@@ -22,7 +22,7 @@ void equal(double actual,double expected,const std::string &label) {
 int main(int argc,char **argv) {
     try {
         if(argc!=2)throw std::runtime_error("usage: compose_kernel_contracts REPO_ROOT");
-        const auto base=std::filesystem::path(argv[1])/"native/tests/data/compose_repair";
+        const auto base=std::filesystem::path(argv[1])/"tool/tests/data/compose_repair";
         const auto roots=parse_json_file((base/"kernel_regressions.json").string());
         for(const auto &r:field(roots,"channel").array_value) {
             const auto n=static_cast<int>(number(r,"n"));

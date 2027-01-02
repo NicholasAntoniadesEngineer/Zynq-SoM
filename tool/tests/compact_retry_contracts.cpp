@@ -33,7 +33,13 @@ void setup(Engine& e,const Case& c){
     for(std::size_t i=0;i<c.blocks.size();++i){
         const auto& s=c.blocks[i];FloorplanBlock b;b.name="b"+std::to_string(i);b.kind="interior";b.zone="E";b.x=-11;b.y=-13;b.w=s.w;b.h=s.h;b.shape_idx=0;
         e.plan.interior_blocks.push_back(b);e.zbox[b.name]={s.w,s.h};e.som_pull[b.name]=s.priority;
-        for(int k=0;k<s.variants;++k)e.shape_sets[1][b.name].push_back({s.w,s.h,{}, {},k%2?"bottom":"top",{}});
+        for(int k=0;k<s.variants;++k){
+            floorplan_detail::Shape sh;
+            sh.w=s.w;
+            sh.h=s.h;
+            sh.side=k%2?"bottom":"top";
+            e.shape_sets[1][b.name].push_back(std::move(sh));
+        }
     }
     if(c.terminal_trap){
         // Intentionally inconsistent nominal/candidate dimensions force a
@@ -41,7 +47,13 @@ void setup(Engine& e,const Case& c){
         // physical candidates are too large; none may be accepted.
         FloorplanBlock b;b.name="terminal";b.kind="interior";b.zone="E";b.x=-11;b.y=-13;b.w=1;b.h=1;
         e.plan.interior_blocks.push_back(b);e.zbox[b.name]={1,1};e.som_pull[b.name]=0;
-        for(int k=0;k<4;++k)e.shape_sets[1][b.name].push_back({c.w*2,c.h*2,{}, {},"top",{}});
+        for(int k=0;k<4;++k){
+            floorplan_detail::Shape sh;
+            sh.w=c.w*2;
+            sh.h=c.h*2;
+            sh.side="top";
+            e.shape_sets[1][b.name].push_back(std::move(sh));
+        }
     }
     e.plan.accounting.quantization_engagements.clear();
     e.plan.accounting.quantization_engagements["entry-sentinel"]=19;

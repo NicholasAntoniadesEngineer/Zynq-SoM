@@ -49,9 +49,9 @@ void provenance(const std::filesystem::path& root){
     }
     require(p.providers_complete()&&p.ledger_declarations.size()==92,"current complete provider census");
     for(const auto* board:{"carrier","devkit_mini"}){
-        const auto file=root/"native/tests/data/floorplan"/(std::string(board)+".json");
+        const auto file=root/"tool/tests/data/floorplan"/(std::string(board)+".json");
         const auto original=parse_json_file(file.string());const auto& expected=board_policy_reference::field(original,"expected");
-        const auto migrated=board_policy_reference::migrate(expected,root/"native/tests/data");
+        const auto migrated=board_policy_reference::migrate(expected,root/"tool/tests/data");
         require(board_policy_reference::field(expected,"ledger").array_value.size()+22==board_policy_reference::field(migrated,"ledger").array_value.size(),"only reviewed replacement and nine additional preserved policies change ledger population");
         // Byte-level geometry/count comparisons live in floorplan_contracts and
         // pcb_placement_contracts; this helper may alter ONLY these two fields.

@@ -182,7 +182,7 @@ JsonNode blobs_json(const std::vector<std::set<std::string>>& blobs) {
     return each(blobs, [](const auto& b) { return each(b, [](const auto& r) { return j(r); }); });
 }
 void split_and_blobs(const fs::path& repo, const JsonNode& baseline, SymbolLibrary& lib) {
-    const auto frozen = parse_json_file((repo / "native/tests/data/schematic_place/classifications.json").string());
+    const auto frozen = parse_json_file((repo / "tool/tests/data/schematic_place/classifications.json").string());
     std::size_t cases = 0;
     for (const auto& record : field(baseline,"real").array_value) {
         const auto source = str(field(record,"source"));
@@ -380,7 +380,7 @@ JsonNode segments_json(const std::vector<VisualSegment>& segs) {
     });
 }
 void full_entry_contracts(const fs::path& repo,SymbolLibrary& lib) {
-    const auto baseline=parse_json_file((repo/"native/tests/data/schematic_place_pages/full_pages.json").string());
+    const auto baseline=parse_json_file((repo/"tool/tests/data/schematic_place_pages/full_pages.json").string());
     require(str(field(baseline,"schema"))=="schgen.schematic_place.full_pages_baseline/1","full pages schema");
     std::size_t count=0;
     for (const auto& record : field(baseline,"cases").array_value) {
@@ -414,9 +414,9 @@ int main(int argc,char** argv) {
     try {
         if (argc!=2) throw std::runtime_error("usage: schematic_place_pages_contracts <repository>");
         const auto repo=fs::canonical(argv[1]);
-        const auto baseline=parse_json_file((repo/"native/tests/data/schematic_place_pages/pages.json").string());
+        const auto baseline=parse_json_file((repo/"tool/tests/data/schematic_place_pages/pages.json").string());
         require(str(field(baseline,"schema"))=="schgen.schematic_place.pages_baseline/1","pages fixture schema");
-        SymbolLibrary lib(std::vector<fs::path>{repo/"native/tests/data/symbols/kicad",repo/"schgen/lib",repo/"parts"});
+        SymbolLibrary lib(std::vector<fs::path>{repo/"tool/tests/data/symbols/kicad",repo/"schgen/lib",repo/"parts"});
         split_and_blobs(repo,baseline,lib);
         probe_contracts(baseline,lib);
         translation_contracts(baseline);

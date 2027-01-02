@@ -181,7 +181,7 @@ void units(const std::filesystem::path &base) {
 void real_ledgers(const std::filesystem::path &root,const std::string &project) {
     auto fixture=placement_fixture::load(root,project);
     auto model=pcb_model_from_json(fixture.model,fixture.expected_pool, explicit_sheet_roles(fixture.model));
-    const auto rows=field(parse_json_file((root/"native/tests/data/compose_repair"/(project+"_strict.json")).string()),"rows").array_value;
+    const auto rows=field(parse_json_file((root/"tool/tests/data/compose_repair"/(project+"_strict.json")).string()),"rows").array_value;
     for(const auto &r:rows) {
         auto changed=model;
         if(string(r,"name")=="moved_power_first")for(auto &inst:changed.insts)if(inst.sheet=="power"){inst.x+=100;break;}
@@ -250,7 +250,7 @@ FloorplanTermIndex index_from(const J &n) {
 double value(const J &n){if(n.kind==JsonKind::Number)return n.number_value;return n.string_value=="-Infinity"?-INFINITY:INFINITY;}
 void predictions(const std::filesystem::path &root) {
     auto f=placement_fixture::load(root,"devkit_mini");
-    const auto oracle=parse_json_file((root/"native/tests/data/compose_repair/predictions_strict.json").string());
+    const auto oracle=parse_json_file((root/"tool/tests/data/compose_repair/predictions_strict.json").string());
     for(const auto &r:field(oracle,"predictions").array_value) {
         const auto e=edit(field(r,"edit"),string(r,"type"));std::string error;
         try {
@@ -295,7 +295,7 @@ struct Scratch {
 };
 void workflow(const std::filesystem::path &root) {
     auto f=placement_fixture::load(root,"devkit_mini");const auto base=pcb_model_from_json(f.model,f.expected_pool, explicit_sheet_roles(f.model));
-    const auto oracle=parse_json_file((root/"native/tests/data/compose_repair/workflow_strict.json").string());
+    const auto oracle=parse_json_file((root/"tool/tests/data/compose_repair/workflow_strict.json").string());
     auto initial=base;
     initial.insts.erase(std::remove_if(initial.insts.begin(),initial.insts.end(),[](const auto &i){return i.sheet!="uart_bridge"&&i.sheet!="usb_uart_connector";}),initial.insts.end());
     for(auto &i:initial.insts)if(i.sheet=="uart_bridge")i.x+=50.;
@@ -362,7 +362,7 @@ void workflow(const std::filesystem::path &root) {
     }
 }
 void ranking(const std::filesystem::path &root) {
-    auto oracle=parse_json_file((root/"native/tests/data/compose_repair/ranking.json").string());std::vector<ComposeCandidate> cases;
+    auto oracle=parse_json_file((root/"tool/tests/data/compose_repair/ranking.json").string());std::vector<ComposeCandidate> cases;
     for(const auto &row:field(oracle,"candidates").array_value) {
         ComposeCandidate c;c.edit=edit(field(row,"edit"),"AddPull");c.area=field(row,"area").number_value;c.spilled=strings(field(row,"spilled"));c.error=string(row,"error");
         for(const auto &r:field(row,"evaluations").array_value) {
@@ -410,7 +410,7 @@ void ranking(const std::filesystem::path &root) {
     }
 }
 void kernels(const std::filesystem::path &root) {
-    const auto oracle=parse_json_file((root/"native/tests/data/compose_repair/kernel_regressions.json").string());
+    const auto oracle=parse_json_file((root/"tool/tests/data/compose_repair/kernel_regressions.json").string());
     for(const auto &r:field(oracle,"channel").array_value)require(channel_demand_mm(static_cast<int>(field(r,"n").number_value),6,2.,.2)==field(r,"expected").number_value,"independent channel-demand rounding");
     for(const auto &r:field(oracle,"facing").array_value) {
         const auto a=placement_fixture::point(field(r,"zone")),b=placement_fixture::point(field(r,"output")),c=placement_fixture::point(field(r,"down"));
@@ -424,7 +424,7 @@ int main(int argc,char **argv) {
     try {
         if(argc!=2)throw std::runtime_error("usage: compose_repair_contracts REPO_ROOT");
         schgen::apply_run_config(std::filesystem::path(argv[1])/schgen::run_config_file,"carrier");
-        const std::filesystem::path root=argv[1];acceptance_evidence();flow_preference_repairs();units(root/"native/tests/data/compose_repair");
+        const std::filesystem::path root=argv[1];acceptance_evidence();flow_preference_repairs();units(root/"tool/tests/data/compose_repair");
         for(const auto *project:{"carrier","devkit_mini"})real_ledgers(root,project);
         workflow(root);
         ranking(root);

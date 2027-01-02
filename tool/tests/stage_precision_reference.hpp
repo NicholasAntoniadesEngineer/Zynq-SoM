@@ -25,7 +25,7 @@ std::size_t direction_counts(const std::filesystem::path& root,
     // Separate additive data captured through actual scalar function entries;
     // the independent Python geometry and old count fixtures stay unchanged.
     const auto additions = parse_json_file(
-        (root / "native/tests/data/connector_precision/stage_additive_counts.json").string());
+        (root / "tool/tests/data/connector_precision/stage_additive_counts.json").string());
     const auto expected = static_cast<std::size_t>(field(additions, context).number_value);
     const auto it = result.quantization_engagements.find("stage_direction_component");
     require((it == result.quantization_engagements.end() ? 0 : it->second) == expected,
@@ -157,7 +157,7 @@ void input_guards(const PcbStageInput &original) {
 void mutations(const std::filesystem::path &root, const JsonNode &fixture,
                const PcbFootprintPool &pool) {
     const auto mutants =
-        parse_json_file((root / "native/tests/data/pcb_placement/stage_mutations.json").string());
+        parse_json_file((root / "tool/tests/data/pcb_placement/stage_mutations.json").string());
     for (const auto &test : field(mutants, "cases").array_value) {
         auto sheet = field(test, "sheet").string_value, id = field(test, "mutation").string_value;
         const auto &cases = field(fixture, "cases").array_value;
@@ -250,14 +250,14 @@ void mutations(const std::filesystem::path &root, const JsonNode &fixture,
 }
 void baseline(const std::filesystem::path &root, const std::string &name) {
     const auto fixture = parse_json_file(
-        (root / "native/tests/data/pcb_placement" / (name + "_stages.json")).string());
+        (root / "tool/tests/data/pcb_placement" / (name + "_stages.json")).string());
     const auto emit =
-        parse_json_file((root / "native/tests/data/pcb_emit" / (name + ".json")).string());
+        parse_json_file((root / "tool/tests/data/pcb_emit" / (name + ".json")).string());
     PcbFootprintPool pool;
     for (const auto &[path, bytes] : field(emit, "footprints").object_value)
         pool[path] = pcb_check_footprint(path, bytes.string_value);
     const auto floorplan =
-        parse_json_file((root / "native/tests/data/floorplan" / (name + ".json")).string());
+        parse_json_file((root / "tool/tests/data/floorplan" / (name + ".json")).string());
     for (const auto &[key, doc] : field(field(floorplan, "input"), "footprints").object_value) {
         (void)key;
         auto source = field(doc, "source").string_value;

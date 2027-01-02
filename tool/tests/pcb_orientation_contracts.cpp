@@ -331,8 +331,13 @@ void unit(){
  FloorplanBlock block;block.name="unit";block.kind="interior";block.zone="E";
  block.w=single.w;block.h=single.h;
  selector.plan.interior_blocks.push_back(block);selector.zbox["unit"]={single.w,single.h};
- for(const auto& candidate:whole_once)
-  selector.shape_sets[1]["unit"].push_back({candidate.w,candidate.h,{},{},candidate.side,{}});
+ for(const auto& candidate:whole_once){
+  floorplan_detail::Shape s;
+  s.w=candidate.w;
+  s.h=candidate.h;
+  s.side=candidate.side;
+  selector.shape_sets[1]["unit"].push_back(std::move(s));
+ }
  demand(selector.attempt_pack_impl(false),"generated whole-bottom offers cannot satisfy required-bottom selection");
  const auto& placed=selector.plan.interior_blocks.at(0);
  demand(placed.shape_idx>0&&placed.side=="bottom"&&whole_once.at(placed.shape_idx).side=="bottom",
@@ -451,7 +456,7 @@ void live(const std::filesystem::path& root){
    auto reviewed=f.input;
    reviewed.contracts.at("usb_pd")=parse_json_file((root/"subsystems/usb_pd/placement_contract.json").string());
    reviewed.contracts.at("power")=parse_json_file((root/"subsystems/power/placement_contract.json").string());
-   reviewed.floorplan.spec=load_floorplan_spec((root/"native/tests/data/floorplans/carrier.json").string());
+   reviewed.floorplan.spec=load_floorplan_spec((root/"tool/tests/data/floorplans/carrier.json").string());
    const auto reviewed_zones=build_pcb_zone_geometry(reviewed);
    const auto reviewed_plan=prepare_pcb_floorplan(reviewed,reviewed_zones);
    demand(std::none_of(reviewed_plan.compose.index.hard.begin(),reviewed_plan.compose.index.hard.end(),

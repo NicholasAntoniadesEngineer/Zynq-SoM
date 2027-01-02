@@ -132,6 +132,8 @@ PcbEmitPolicy pcb_emit_policy(const ProjectConfig &c) {
     p.default_track = c.default_track_mm ? std::max(*c.default_track_mm, fab_trace) : std::max(0.10, fab_trace);
     p.default_clearance = c.default_clearance_mm ? std::max(*c.default_clearance_mm, fab_space) : std::max(0.10, fab_space);
     p.power_clearance = c.power_clearance_mm ? std::max(*c.power_clearance_mm, fab_space) : std::max(0.15, fab_space);
+    if (c.power_track_mm)
+        p.power_track = std::max(*c.power_track_mm, fab_trace);
     if (p.signal_via_size <= fine_pitch_via_max_mm.value) {
         p.pour_clearance = std::max(fine_pitch_pour_clearance_mm.value, fab_space);
         p.gnd_plane_clearance = p.pour_clearance;

@@ -1,0 +1,15 @@
+{
+  "id": "zynq_df40c_apron_escape",
+  "kind": "negotiate",
+  "tier": "cropped",
+  "board": "zynq_som",
+  "target_nets": [],
+  "target_pins": [],
+  "only_nets": ["GND", "+1V8", "+3V3_SOM", "+3V3_SC"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "passes": 1,
+  "expect_pass": false
+}

@@ -40,7 +40,7 @@ bool failing(const AssemblyPartsVerdict& verdict, const std::string& fragment) {
 }
 
 void recorded(const std::filesystem::path& root) {
-    const std::filesystem::path folder = root / "native/tests/data/assembly";
+    const std::filesystem::path folder = root / "tool/tests/data/assembly";
     const AssemblyTransport transport = [&](const AssemblyRequest& request) {
         const std::string& url = request.url;
         const std::string code = url.substr(url.find_last_of("/=") + 1);

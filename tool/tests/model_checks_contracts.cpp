@@ -253,7 +253,7 @@ void mutation_contracts() {
 
 int main(int argc,char** argv) {
     try {
-        fs::path root=argc>1?argv[1]:".";auto dir=root/"native/tests/data/model_checks";
+        fs::path root=argc>1?argv[1]:".";auto dir=root/"tool/tests/data/model_checks";
         auto corpus=parse_json_file((dir/"circuits.json").string());
         auto projects=parse_json_file((dir/"projects.json").string());
         auto cases=parse_json_file((dir/"cases.json").string());

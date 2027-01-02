@@ -97,7 +97,7 @@ int main(int argc,char** argv) {
     try {
         require(argc==2,"usage: subsystem_authoring_contracts REPOSITORY");
         const std::filesystem::path root=argv[1];
-        require(open_part_catalog((root/"native/catalog.bin").string()),"cannot open part catalog");
+        require(open_part_catalog((root/"tool/catalog.bin").string()),"cannot open part catalog");
         SymbolLibrary symbols(root);AuthoringContext context;
         context.pins=[&](const auto& lib)->std::optional<std::set<std::string>>{try{return symbols.pin_numbers(lib);}catch(const SymbolError&){return std::nullopt;}};
         context.library=root/subsystem_library_folder;
@@ -106,7 +106,7 @@ int main(int argc,char** argv) {
         require(library.size()==library_count,"library coverage");
         std::size_t cases=0,oracles=0;
         for(const auto& def:library) {
-            const auto oracle=root/"native/tests/data/authoring"/(def.name+".json");
+            const auto oracle=root/"tool/tests/data/authoring"/(def.name+".json");
             if(!std::filesystem::is_regular_file(oracle))continue;
             ++oracles;
             const auto fixture=parse_json_file(oracle.string());

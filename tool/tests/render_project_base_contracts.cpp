@@ -61,7 +61,7 @@ int main(int argc,char** argv) {
         const auto repo=fs::canonical(argv[1]); Scratch scratch;
         const auto model=repo/"parts/AO3400A/AO3400A.wrl",step=repo/"parts/AO3400A/AO3400A.step";
         const auto model_before=read(model),step_before=read(step);
-        const auto board_template=read(repo/"native/tests/data/render_models/asset_complete.kicad_pcb");
+        const auto board_template=read(repo/"tool/tests/data/render_models/asset_complete.kicad_pcb");
         auto absolute=board_template; replace(absolute,"@MODEL@",model.string());
         const auto control=scratch.path/"control/fixture.kicad_pcb"; write(control,absolute);
         Render3dOptions options; options.width=240; options.height=180; options.quality="basic";

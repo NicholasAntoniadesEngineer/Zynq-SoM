@@ -125,7 +125,7 @@ void aux_boundary(const CircuitSheetIr& services,const CircuitSheetIr& usb){
 int main(int argc,char** argv){
     try{
         require(argc==2,"usage: downstream_i2c_contracts REPOSITORY");const std::filesystem::path root=argv[1];
-        require(open_part_catalog((root/"native/catalog.bin").string()),"native catalog unavailable");
+        require(open_part_catalog((root/"tool/catalog.bin").string()),"native catalog unavailable");
         struct Close{~Close(){close_part_catalog();}}close;
         std::size_t lookups=0;ProjectAuthoringInput author;author.project_root=root/"carrier";author.context.library=root/subsystem_library_folder;
         author.context.part=[&](const std::string& name){++lookups;return lookup_part_catalog(name);};

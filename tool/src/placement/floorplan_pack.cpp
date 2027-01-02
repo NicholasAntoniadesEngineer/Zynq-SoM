@@ -25,10 +25,20 @@ constexpr NamedConstant daughter_fail_first_retries{
 constexpr NamedConstant daughter_zero_conflict_eps{
     "daughter_zero_conflict_eps", 1e-6, "mm2", "policy",
     "conflict area threshold below which a daughter packing trial is treated as zero-conflict for early completion"};
+constexpr NamedConstant daughter_bay_shift_frac{
+    "daughter_bay_shift_frac", 0.08, "ratio", "policy",
+    "horizontal board-span offset diversifying bay-centered daughter array anchors"};
+constexpr NamedConstant daughter_bay_y_shift_frac{
+    "daughter_bay_y_shift_frac", 0.08, "ratio", "policy",
+    "vertical board-span offset diversifying bay-centered daughter array anchors"};
+constexpr NamedConstant daughter_bay_edge_bias{
+    "daughter_bay_edge_bias", 0.35, "ratio", "policy",
+    "fraction placing secondary anchor inboard along bay side during bay-centered packing"};
 [[maybe_unused]] constexpr std::array floorplan_pack_local_registry{
     daughter_anchor_half, daughter_center_x_frac, daughter_center_y_frac,
     daughter_anchor_quarter, daughter_anchor_three_quarter,
-    daughter_fail_first_retries, daughter_zero_conflict_eps};
+    daughter_fail_first_retries, daughter_zero_conflict_eps,
+    daughter_bay_shift_frac, daughter_bay_y_shift_frac, daughter_bay_edge_bias};
 
 void expand_shape_replay_frontier(
     const Engine::ShapeChoiceTrace& trace,
@@ -106,6 +116,8 @@ struct TrialOutcome {
     std::optional<FloorplanPlan> plan;
     std::map<std::string, SideOffer> offers;
     double conflict = std::numeric_limits<double>::infinity();
+    double array_orient_score = std::numeric_limits<double>::infinity();
+    std::size_t array_crossings = std::numeric_limits<std::size_t>::max();
     double est = std::numeric_limits<double>::infinity();
 };
 
@@ -140,6 +152,51 @@ std::vector<AnchorTriple> build_daughter_anchor_triples(double bw, double bh) {
         {{0.0, bh * h}, FloorplanPoint{bw * t, bh * t}, FloorplanPoint{0.0, bh}}};
 }
 
+std::vector<AnchorTriple> build_bay_triples_for_phase(
+    const Engine& eng, const std::string& lead, double bw, double bh, std::size_t bay_phase) {
+    const auto bay = pack_detail::daughter_receptacle_bay_center(eng);
+    const auto centroid = pack_detail::daughter_receptacle_centroid(eng, lead);
+    if (!bay && !centroid) return {};
+    const FloorplanPoint bc = bay ? *bay : *centroid;
+    const FloorplanPoint cc = centroid ? *centroid : bc;
+    const double h = daughter_anchor_half.value;
+    const double q = daughter_anchor_quarter.value;
+    const double t = daughter_anchor_three_quarter.value;
+    const double dx = bw * daughter_bay_shift_frac.value;
+    const double dy = bh * daughter_bay_y_shift_frac.value;
+    const double eb = daughter_bay_edge_bias.value;
+    FloorplanPoint primary = bc;
+    if (bay_phase == 0) primary = {bc.first, bc.second};
+    else if (bay_phase == 1) primary = {std::max(0.0, bc.first - dx), bc.second};
+    else if (bay_phase == 2) primary = cc;
+    else if (bay_phase == 3) primary = {bc.first, std::min(bh, bc.second + dy)};
+    return {
+        {primary, FloorplanPoint{0.0, bh * h}, FloorplanPoint{0.0, 0.0}},
+        {primary, FloorplanPoint{0.0, bh * h}, FloorplanPoint{0.0, bh}},
+        {primary, FloorplanPoint{bw * eb, bh * q}, FloorplanPoint{0.0, bh}},
+        {primary, FloorplanPoint{bw * eb, bh * t}, FloorplanPoint{0.0, 0.0}}};
+}
+
+void append_daughter_bay_trials(std::vector<DaughterTrial>& trials,
+                                const Engine& eng,
+                                const std::vector<int>& edge_aligns,
+                                const std::vector<const FloorplanBlock*>& interior,
+                                double bw, double bh, std::size_t bay_phase) {
+    if (interior.empty()) return;
+    const auto bay_triples = build_bay_triples_for_phase(eng, interior.front()->name, bw, bh, bay_phase);
+    const std::array<FloorplanPoint, 4> fills{{{0.0, 0.0}, {0.0, bh}, {bw, 0.0}, {bw, bh}}};
+    for (const int edge_align : edge_aligns) {
+        for (const int order_mode : {4, 1, 2, 0}) {
+            for (const auto& fill : fills) {
+                for (const auto& triple : bay_triples) {
+                    trials.push_back({edge_align, order_mode, true, true, interior.front()->name,
+                                      triple.a0, triple.a1, triple.a2, fill});
+                }
+            }
+        }
+    }
+}
+
 std::pair<std::vector<DaughterTrial>, std::size_t> build_daughter_trials(
     Engine& eng, const FloorplanPlan& start_plan) {
     const auto anchor_triples = build_daughter_anchor_triples(start_plan.board_w, start_plan.board_h);
@@ -154,6 +211,14 @@ std::pair<std::vector<DaughterTrial>, std::size_t> build_daughter_trials(
     std::vector<DaughterTrial> trials;
     const double bw = start_plan.board_w, bh = start_plan.board_h;
     const std::array<FloorplanPoint, 4> corners{{{bw, bh}, {bw, 0.0}, {0.0, bh}, {0.0, 0.0}}};
+    if (pack_detail::daughter_bay_seed(eng)) {
+        const std::size_t stride = eng.in.daughter_stride ? eng.in.daughter_stride : std::size_t{1};
+        const std::size_t bay_phase = ((eng.in.daughter_seed % stride) - (stride / 2)) % 4;
+        append_daughter_bay_trials(trials, eng, edge_aligns, interior, bw, bh, bay_phase);
+        const std::size_t bay_count = trials.size();
+        append_balanced_daughter_trials(trials, edge_aligns, interior, anchor_triples, bw, bh);
+        return {std::move(trials), bay_count};
+    }
     append_balanced_daughter_trials(trials, edge_aligns, interior, anchor_triples, bw, bh);
     const std::size_t primary_count = trials.size();
     if (!interior.empty()) {
@@ -240,6 +305,8 @@ void run_single_daughter_trial(Engine& w, bool compact, const FloorplanPlan& sta
     out.rejection_reasons = std::move(w.rejection_reasons);
     if (!ok) return;
     out.conflict = pack_detail::daughter_plan_conflict(w);
+    out.array_orient_score = pack_detail::daughter_array_total_orient_score(w);
+    out.array_crossings = pack_detail::daughter_array_total_crossings(w);
     out.est = w.estimate();
     out.plan = std::move(w.plan);
     out.offers = std::move(w.side_offers);
@@ -292,10 +359,16 @@ bool run_daughter_recovery_parallel(Engine& eng, bool compact,
     restore_base();
     std::size_t win = trials.size();
     if (pick_best) {
+        const bool bay_mode = pack_detail::daughter_bay_seed(eng);
         std::vector<std::size_t> passed;
         for (std::size_t i = 0; i < trials.size(); ++i)
             if (outcomes[i].plan) passed.push_back(i);
         std::sort(passed.begin(), passed.end(), [&](std::size_t a, std::size_t b) {
+            if (bay_mode)
+                return std::tie(outcomes[a].conflict, outcomes[a].array_orient_score,
+                                outcomes[a].array_crossings, outcomes[a].est, a) <
+                       std::tie(outcomes[b].conflict, outcomes[b].array_orient_score,
+                                outcomes[b].array_crossings, outcomes[b].est, b);
             return std::tie(outcomes[a].conflict, outcomes[a].est, a) <
                    std::tie(outcomes[b].conflict, outcomes[b].est, b);
         });
@@ -320,10 +393,15 @@ bool attempt_daughter_recovery(Engine& eng, bool compact,
     const auto [all_trials, batch] = build_daughter_trials(eng, start_plan);
     const std::size_t stride = eng.in.daughter_stride ? eng.in.daughter_stride : std::size_t{1};
     const std::size_t phase = eng.in.daughter_seed % stride;
+    const bool bay_mode = pack_detail::daughter_bay_seed(eng);
     if (eng.in.worker_threads > 1 && !eng.in.experiment && !eng.shape_replay_trace && all_trials.size() > 1) {
         const std::size_t primary_end = std::min(all_trials.size(), batch);
         std::vector<DaughterTrial> slice;
-        for (std::size_t i = phase; i < primary_end; i += stride) slice.push_back(all_trials[i]);
+        if (bay_mode) {
+            slice.assign(all_trials.begin(), all_trials.begin() + static_cast<std::ptrdiff_t>(primary_end));
+        } else {
+            for (std::size_t i = phase; i < primary_end; i += stride) slice.push_back(all_trials[i]);
+        }
         if (!slice.empty() && run_daughter_recovery_parallel(eng, compact, start_plan, start_offers, slice, true))
             return true;
         if (primary_end < all_trials.size()) {

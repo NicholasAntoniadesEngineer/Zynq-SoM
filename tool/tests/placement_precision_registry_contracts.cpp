@@ -52,14 +52,14 @@ void declarations(){
     }
     const auto manifest=native_board_policy_audit_sources();
     require(std::count_if(manifest.begin(),manifest.end(),[](const auto& s){
-        return s.path=="native/src/placement_precision.cpp";})==1,"scalar manifest source exactly once");
+        return s.path=="tool/src/placement/placement_precision.cpp";})==1,"scalar manifest source exactly once");
     const auto minimum=board_pipeline_audit_sources();
     require(std::count_if(minimum.begin(),minimum.end(),[](const auto& s){
-        return s.path=="native/src/placement_precision.cpp";})==1,"minimum manifest source exactly once");
+        return s.path=="tool/src/placement/placement_precision.cpp";})==1,"minimum manifest source exactly once");
     for(std::size_t i=0;i<names.size();++i){
         const auto d=std::find_if(ds.begin(),ds.end(),[&](const auto& v){return v.name==names[i];});
         const std::string value=i==18?"int(value)":i==14?"round(value, 3)":"round(value, 4)";
-        require(d!=ds.end()&&d->arity==1&&d->symbol=="native/src/placement_precision.cpp::schgen::"+names[i]
+        require(d!=ds.end()&&d->arity==1&&d->symbol=="tool/src/placement/placement_precision.cpp::schgen::"+names[i]
             &&d->value==value&&!d->basis.empty()&&d->proof_class=="pre-proof","exact scalar metadata");
         std::int64_t invocation=0;
         for(double x:{-0.,0.,.00005,-.00005,1.23455,-1.23455,39.9}){

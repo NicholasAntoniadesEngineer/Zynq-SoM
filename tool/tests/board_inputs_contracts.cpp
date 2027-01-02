@@ -262,7 +262,7 @@ int main(int argc, char** argv) {
             const auto input = load_board_inputs(paths, circuits, schgen::load_sheet_roles(paths, circuits), link, nets);
             require(input.netlist.size() == 1 && input.netlist[0].first == "caller-net",
                     "caller extracted netlist must not be replaced");
-            const auto reference = parse_json_file((root / "native/tests/data/floorplan" / (std::string(project) + ".json")).string());
+            const auto reference = parse_json_file((root / "tool/tests/data/floorplan" / (std::string(project) + ".json")).string());
             const auto& expected = field(reference, "input");
             require(input.floorplan.compose.corridors.empty(), "generated prior corridors leaked into board inputs");
             require(input.floorplan.sheets.size() == circuits.size() && !circuits.empty(), "live sheet count");

@@ -1,0 +1,1 @@
+{"passed": false, "runtime_s": 28.394926833, "coupled": 0, "pairs": 0, "open": 0, "faults": 370, "dfm_errors": 0, "missing_mm": 0, "area_mm2": 0, "detail": "5 pieces of stray copper; 105 pins with too little copper for their current"}

@@ -1,7 +1,22 @@
 #include "layout_stage_internal.hpp"
 
 namespace schgen::layout {
+namespace detail {
+bool variant_is_true_2d_bga(const Variant& variant);
+}
 namespace {
+
+constexpr NamedConstant perimeter_ic_max_pads{
+    "perimeter_ic_max_pads", 48, "pads", "policy",
+    "maximum SMD pad count for integrated circuits scored for differential-pair and oscillator perimeter facing and opposite-face array shadow clearance"};
+constexpr NamedConstant bga_shadow_margin_nm{
+    "bga_shadow_margin_nm", 1000000, "nm", "physical",
+    "minimum perimeter escape depth from differential-pair or oscillator pads clear of an opposite-face fine-pitch array footprint"};
+constexpr NamedConstant perimeter_edge_min_offset_nm{
+    "perimeter_edge_min_offset_nm", 100000, "nm", "policy",
+    "minimum pad offset from component body center along the dominant axis required to treat a pad as residing on a perimeter edge"};
+[[maybe_unused]] constexpr std::array layout_stage_turn_local_registry{
+    perimeter_ic_max_pads, bga_shadow_margin_nm, perimeter_edge_min_offset_nm};
 
 int orient_sign(Point origin, Point a, Point b) {
     const __int128 cross = static_cast<__int128>(a.x - origin.x) * (b.y - origin.y) -
@@ -359,8 +374,127 @@ bool is_hot_loop_cap(const Problem& problem, const TurnRules& rules, std::size_t
     return false;
 }
 
+struct FacingScore {
+    std::size_t bga_shadow = 0;
+    std::size_t facing_away = 0;
+    double xtal_span = 0.0;
+};
+
+struct ArrayFootprintBox {
+    std::size_t part = 0;
+    Face face = Face::top;
+    Box pad_hull{};
+};
+
+std::vector<ArrayFootprintBox> collect_array_pad_hulls(const Kernel& kernel) {
+    const Problem& problem = kernel.problem();
+    std::vector<ArrayFootprintBox> out;
+    for (std::size_t part = 0; part < problem.parts.size(); ++part) {
+        if (kernel.parked(part)) continue;
+        const Pose& pose = kernel.placement()[part];
+        const Variant& var = problem.footprints[problem.parts[part].footprint].on(pose.face);
+        if (!detail::variant_is_true_2d_bga(var)) continue;
+        std::optional<Box> hull;
+        for (const PadShape& pad : var.pads) {
+            if (pad.through) continue;
+            const Box pb = placed(pad.box, pose.at, pose.turn);
+            hull = hull ? united(*hull, pb) : pb;
+        }
+        if (hull) out.push_back({part, pose.face, *hull});
+    }
+    return out;
+}
+
+std::vector<int> collect_crystal_nets(const Kernel& kernel, std::size_t part) {
+    const Problem& problem = kernel.problem();
+    const Part& subject = problem.parts[part];
+    std::vector<int> out;
+    for (const int net_id : subject.pad_nets) {
+        if (net_id == no_net) continue;
+        const Net& net = problem.nets[static_cast<std::size_t>(net_id)];
+        if (net.category != Category::signal) continue;
+        if (std::find(out.begin(), out.end(), net_id) != out.end()) continue;
+        for (const Pin& pin : net.pins) {
+            if (pin.part == part || kernel.parked(pin.part)) continue;
+            if (problem.parts[pin.part].part_class == PartClass::crystal) {
+                out.push_back(net_id);
+                break;
+            }
+        }
+    }
+    return out;
+}
+
+bool pad_hits_bga_shadow(const std::vector<ArrayFootprintBox>& bgas, std::size_t part,
+                         Face face, Point pc, int out_x, int out_y) {
+    const Nm margin = static_cast<Nm>(bga_shadow_margin_nm.value);
+    const Box probe{
+        std::min(pc.x, pc.x + static_cast<Nm>(out_x) * margin),
+        std::min(pc.y, pc.y + static_cast<Nm>(out_y) * margin),
+        std::max(pc.x, pc.x + static_cast<Nm>(out_x) * margin),
+        std::max(pc.y, pc.y + static_cast<Nm>(out_y) * margin)};
+    for (const ArrayFootprintBox& ab : bgas) {
+        if (ab.part == part || ab.face == face) continue;
+        if (probe.x1 >= ab.pad_hull.x0 && probe.x0 <= ab.pad_hull.x1 &&
+            probe.y1 >= ab.pad_hull.y0 && probe.y0 <= ab.pad_hull.y1)
+            return true;
+    }
+    return false;
+}
+
+FacingScore perimeter_facing_score(
+    const Kernel& kernel, const std::vector<ArrayFootprintBox>& bgas, std::size_t part,
+    const std::vector<std::pair<std::size_t, std::size_t>>& part_diff_pairs,
+    const std::vector<int>& crystal_nets) {
+    FacingScore score;
+    if (part_diff_pairs.empty() && crystal_nets.empty()) return score;
+    const Problem& problem = kernel.problem();
+    const Part& subject = problem.parts[part];
+    if (subject.part_class != PartClass::integrated_circuit) return score;
+    const Pose& pose = kernel.placement()[part];
+    const Variant& var = problem.footprints[subject.footprint].on(pose.face);
+    if (detail::variant_is_true_2d_bga(var)) return score;
+    if (var.pads.size() > static_cast<std::size_t>(perimeter_ic_max_pads.value)) return score;
+    const Box body = body_at(problem, part, pose);
+    const Nm bcx = (body.x0 + body.x1) / 2;
+    const Nm bcy = (body.y0 + body.y1) / 2;
+    const Nm min_off = static_cast<Nm>(perimeter_edge_min_offset_nm.value);
+    const auto is_diff = [&](int net_id) {
+        for (const auto& [p, n] : part_diff_pairs)
+            if (net_id == static_cast<int>(p) || net_id == static_cast<int>(n)) return true;
+        return false;
+    };
+    const std::size_t limit = std::min(var.pads.size(), subject.pad_nets.size());
+    for (std::size_t p = 0; p < limit; ++p) {
+        const int net_id = subject.pad_nets[p];
+        if (net_id == no_net || var.pads[p].through) continue;
+        const bool crit_xtal = std::find(crystal_nets.begin(), crystal_nets.end(), net_id) != crystal_nets.end();
+        if (!crit_xtal && !is_diff(net_id)) continue;
+        const Point pc = placed(var.pads[p].centre, pose.at, pose.turn);
+        const Nm dx = pc.x - bcx, dy = pc.y - bcy;
+        if (std::max(std::abs(dx), std::abs(dy)) < min_off) continue;
+        const int ox = std::abs(dx) >= std::abs(dy) ? (dx > 0 ? 1 : -1) : 0;
+        const int oy = ox == 0 ? (dy > 0 ? 1 : -1) : 0;
+        if (pad_hits_bga_shadow(bgas, part, pose.face, pc, ox, oy)) ++score.bga_shadow;
+        if (!crit_xtal) continue;
+        for (const Pin& pin : problem.nets[static_cast<std::size_t>(net_id)].pins) {
+            if (pin.part == part || kernel.parked(pin.part)) continue;
+            if (problem.parts[pin.part].part_class != PartClass::crystal) continue;
+            if (const auto cp = pad_centroid(kernel, pin.part, static_cast<std::size_t>(net_id))) {
+                const __int128 dot = static_cast<__int128>(ox) * (cp->x - pc.x) +
+                                     static_cast<__int128>(oy) * (cp->y - pc.y);
+                if (dot < 0) ++score.facing_away;
+                score.xtal_span += std::hypot(static_cast<double>(cp->x - pc.x),
+                                              static_cast<double>(cp->y - pc.y));
+            }
+        }
+    }
+    return score;
+}
+
 struct TurnState {
     std::size_t shield = 0;
+    FacingScore facing;
     DiffScore ds;
     std::size_t loop_cross = 0;
     double loop_euclid = 0.0;
@@ -370,11 +504,13 @@ struct TurnState {
     std::optional<Pose> pose;
 };
 
-TurnState measure_turn_state(Kernel& kernel, const TurnRules& rules, std::size_t part,
+TurnState measure_turn_state(Kernel& kernel, const TurnRules& rules,
+                             const std::vector<ArrayFootprintBox>& bgas, std::size_t part,
                              const std::vector<std::pair<std::size_t, std::size_t>>& part_diff_pairs,
-                             const Pose& candidate) {
+                             const std::vector<int>& crystal_nets, const Pose& candidate) {
     const auto [loop_cross, loop_euclid] = local_loop_score(kernel, rules, part);
     return {connector_shield_sightline_hits(kernel, part, candidate),
+            perimeter_facing_score(kernel, bgas, part, part_diff_pairs, crystal_nets),
             diff_crossings(kernel, part, part_diff_pairs),
             loop_cross,
             loop_euclid,
@@ -386,51 +522,66 @@ TurnState measure_turn_state(Kernel& kernel, const TurnRules& rules, std::size_t
 
 bool accept_nudged_turn(const TurnState& base, const TurnState& cand, bool hot_cap) {
     const bool shield_better = cand.shield < base.shield;
+    const bool shadow_better = cand.shield <= base.shield && cand.facing.bga_shadow < base.facing.bga_shadow;
     const bool diff_better =
-        cand.shield <= base.shield &&
-        std::tie(cand.ds.all_reversed, cand.ds.hard_cross, cand.ds.flow_reversals) <
-            std::tie(base.ds.all_reversed, base.ds.hard_cross, base.ds.flow_reversals);
+        cand.shield <= base.shield && cand.facing.bga_shadow <= base.facing.bga_shadow &&
+        std::tie(cand.ds.all_reversed, cand.ds.hard_cross, cand.ds.flow_reversals, cand.facing.facing_away) <
+            std::tie(base.ds.all_reversed, base.ds.hard_cross, base.ds.flow_reversals, base.facing.facing_away);
     const bool diff_ok =
-        cand.shield <= base.shield &&
-        std::tie(cand.ds.all_reversed, cand.ds.hard_cross, cand.ds.flow_reversals) <=
-            std::tie(base.ds.all_reversed, base.ds.hard_cross, base.ds.flow_reversals);
+        cand.shield <= base.shield && cand.facing.bga_shadow <= base.facing.bga_shadow &&
+        std::tie(cand.ds.all_reversed, cand.ds.hard_cross, cand.ds.flow_reversals, cand.facing.facing_away) <=
+            std::tie(base.ds.all_reversed, base.ds.hard_cross, base.ds.flow_reversals, base.facing.facing_away);
     const bool loop_better =
         base.loop_cross > 0 && diff_ok &&
         std::tie(cand.loop_cross, cand.loop_euclid) < std::tie(base.loop_cross, base.loop_euclid);
     const bool cap_better =
         hot_cap && diff_ok && cand.loop_cross <= base.loop_cross &&
         std::tie(cand.pulled, cand.routed, cand.return_gap) < std::tie(base.pulled, base.routed, base.return_gap);
-    return shield_better || diff_better || loop_better || cap_better;
+    return shield_better || shadow_better || diff_better || loop_better || cap_better;
+}
+
+bool better_turn_state(const TurnState& cand, const TurnState& best) {
+    return std::tie(cand.shield, cand.facing.bga_shadow, cand.ds.all_reversed, cand.ds.hard_cross,
+                    cand.ds.flow_reversals, cand.facing.facing_away, cand.ds.diff_span, cand.facing.xtal_span,
+                    cand.loop_cross, cand.loop_euclid, cand.pulled, cand.routed, cand.return_gap) <
+           std::tie(best.shield, best.facing.bga_shadow, best.ds.all_reversed, best.ds.hard_cross,
+                    best.ds.flow_reversals, best.facing.facing_away, best.ds.diff_span, best.facing.xtal_span,
+                    best.loop_cross, best.loop_euclid, best.pulled, best.routed, best.return_gap);
+}
+
+std::vector<std::pair<std::size_t, std::size_t>> collect_part_diff_pairs(
+    const Part& subject, const std::vector<std::pair<std::size_t, std::size_t>>& all_diff_pairs) {
+    std::vector<std::pair<std::size_t, std::size_t>> out;
+    for (const auto& [net_p, net_n] : all_diff_pairs) {
+        const bool has_p = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_p)) !=
+                           subject.pad_nets.end();
+        const bool has_n = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_n)) !=
+                           subject.pad_nets.end();
+        if (has_p && has_n) out.emplace_back(net_p, net_n);
+    }
+    return out;
 }
 
 bool turn_single_part(Kernel& kernel, const TurnRules& rules,
+                      const std::vector<ArrayFootprintBox>& bgas,
                       const std::vector<std::pair<std::size_t, std::size_t>>& all_diff_pairs,
                       const std::vector<Point>& nudge_offsets, std::size_t part) {
     const Problem& problem = kernel.problem();
     const Part& subject = problem.parts[part];
     if (subject.fixed || subject.edge || subject.pad_nets.size() < 2) return false;
     if (subject.pad_nets.size() == 2 && subject.pad_nets.front() == subject.pad_nets.back()) return false;
-    std::vector<std::pair<std::size_t, std::size_t>> part_diff_pairs;
-    for (const auto& [net_p, net_n] : all_diff_pairs) {
-        const bool has_p = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_p)) !=
-                           subject.pad_nets.end();
-        const bool has_n = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_n)) !=
-                           subject.pad_nets.end();
-        if (has_p && has_n) part_diff_pairs.emplace_back(net_p, net_n);
-    }
+    const auto part_diff_pairs = collect_part_diff_pairs(subject, all_diff_pairs);
+    const std::vector<int> crystal_nets =
+        subject.part_class == PartClass::integrated_circuit ? collect_crystal_nets(kernel, part) : std::vector<int>{};
     const bool hot_cap = is_hot_loop_cap(problem, rules, part);
     const Pose base_pose = kernel.placement()[part];
-    const TurnState base = measure_turn_state(kernel, rules, part, part_diff_pairs, base_pose);
+    const TurnState base = measure_turn_state(kernel, rules, bgas, part, part_diff_pairs, crystal_nets, base_pose);
     TurnState best = base;
     best.pose.reset();
     const auto consider = [&](const Pose& candidate, bool is_nudged) {
-        const TurnState cand = measure_turn_state(kernel, rules, part, part_diff_pairs, candidate);
+        const TurnState cand = measure_turn_state(kernel, rules, bgas, part, part_diff_pairs, crystal_nets, candidate);
         if (is_nudged && !accept_nudged_turn(base, cand, hot_cap)) return;
-        if (std::tie(cand.shield, cand.ds.all_reversed, cand.ds.hard_cross, cand.ds.flow_reversals,
-                     cand.ds.diff_span, cand.loop_cross, cand.loop_euclid, cand.pulled, cand.routed, cand.return_gap) <
-            std::tie(best.shield, best.ds.all_reversed, best.ds.hard_cross, best.ds.flow_reversals,
-                     best.ds.diff_span, best.loop_cross, best.loop_euclid, best.pulled, best.routed, best.return_gap))
-            best = cand;
+        if (better_turn_state(cand, best)) best = cand;
     };
     for (int quarter = 1; quarter < turn_count; ++quarter) {
         Pose pose = base_pose;
@@ -438,7 +589,7 @@ bool turn_single_part(Kernel& kernel, const TurnRules& rules,
         if (kernel.move(part, pose)) {
             consider(pose, false);
             if (!kernel.move(part, base_pose)) kernel.force({{part, base_pose}});
-        } else if (!part_diff_pairs.empty() || base.loop_cross > 0 || hot_cap || base.shield > 0) {
+        } else if (!part_diff_pairs.empty() || !crystal_nets.empty() || base.loop_cross > 0 || hot_cap || base.shield > 0) {
             for (const Point by : nudge_offsets) {
                 if (by.x == 0 && by.y == 0) continue;
                 Pose nudged = pose;
@@ -525,6 +676,7 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
     const Problem& problem = kernel.problem();
     const std::vector<std::pair<std::size_t, std::size_t>> all_diff_pairs = diff_pair_nets(problem);
     const TurnRules rules = build_turn_rules(problem);
+    const std::vector<ArrayFootprintBox> bgas = collect_array_pad_hulls(kernel);
     std::size_t turned = 0;
     const Nm start = kernel.routed_length();
     const std::vector<Point> nudge_offsets =
@@ -533,7 +685,7 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
     for (std::size_t round = 0; round < rounds; ++round) {
         std::size_t round_turned = 0;
         for (std::size_t part = 0; part < problem.parts.size(); ++part) {
-            if (turn_single_part(kernel, rules, all_diff_pairs, nudge_offsets, part)) {
+            if (turn_single_part(kernel, rules, bgas, all_diff_pairs, nudge_offsets, part)) {
                 ++turned;
                 ++round_turned;
             }

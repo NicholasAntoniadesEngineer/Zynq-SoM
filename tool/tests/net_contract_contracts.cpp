@@ -258,7 +258,7 @@ int main(int argc, char** argv) {
         const char* created = ::mkdtemp(pattern.data());
         require(created != nullptr, "allocate unique private test scratch");
         const fs::path scratch = created;
-        const auto fixture = parse_json_file((repo / "native/tests/data/net_contract/legacy_reference.json").string());
+        const auto fixture = parse_json_file((repo / "tool/tests/data/net_contract/legacy_reference.json").string());
         live_project(repo, scratch, fixture, "carrier"); live_project(repo, scratch, fixture, "devkit_mini");
         adversarial(scratch, fixture);
         std::cout << "PASS: " << assertions << " native net-contract assertions; " << compiled_headers

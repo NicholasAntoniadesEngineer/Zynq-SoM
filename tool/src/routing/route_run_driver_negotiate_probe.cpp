@@ -1,11 +1,16 @@
 #include "route_run_driver_internal.hpp"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <tuple>
 #include <unordered_set>
 
 namespace schgen::route::run_detail {
+
+constexpr NamedConstant negotiate_busbar_radius_mult{"negotiate_busbar_radius_mult", 2, "pitches", "policy",
+    "maximum octilinear via-pitch radius multiplier searched when reinforcing a committed plane drop via during negotiation"};
+[[maybe_unused]] constexpr std::array route_run_driver_negotiate_probe_local_registry{negotiate_busbar_radius_mult};
 
 Nm own_width_of(const Board& board, const State& state, std::size_t pin) {
     const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(state.job.net)].net_class];
@@ -176,7 +181,7 @@ static void collect_plane_wall_blockers(AttemptCtx& ac, State& open, const RunSe
                                         const std::vector<std::size_t>& hard_walls, const SearchResult& through,
                                         const std::vector<std::size_t>& pour_hits, std::vector<std::size_t>& in_way,
                                         std::vector<std::size_t>& crossing, std::vector<std::size_t>& self_pierce_vias) {
-    const std::size_t rip_net_cap = static_cast<std::size_t>(constants::rip_nets.value);
+    const std::size_t rip_net_cap = std::max(ac.rip_cap, static_cast<std::size_t>(constants::rip_nets.value));
     std::unordered_set<int> selected_pour_nets;
     for (const std::size_t id : pour_hits) {
         if (!is_movable_foreign_item(ac.ctx, ac.failed, open.job.net, held.search.firm, id)) continue;
@@ -295,8 +300,13 @@ static bool reinforce_committed_plane_way(DriverContext& ctx, const RunSetup& he
                                                     (pour_held_before && !ctx.world.pour_holds(open.job.net))); ++t) {
             const std::vector<std::size_t> comp = copper_from(ctx.world, open.job.net, way_seeds);
             double bus_len = 0.0;
-            if (try_compact_busbar_around(ctx.world, open.job.net, extra_s, extra_s.amps,
-                                          open.job.terminals[way_terminal].centre, comp, pad_layer, Nm{1}, added, bus_len, extra_s.spurned)) {
+            bool bus_added = false;
+            const Nm max_mult = static_cast<Nm>(negotiate_busbar_radius_mult.value);
+            for (Nm mult = 1; mult <= max_mult && !bus_added; ++mult) {
+                bus_added = try_compact_busbar_around(ctx.world, open.job.net, extra_s, extra_s.amps,
+                                                      open.job.terminals[way_terminal].centre, comp, pad_layer, mult, added, bus_len, extra_s.spurned);
+            }
+            if (bus_added) {
                 extra_len += bus_len;
                 ++extra_vias;
                 continue;

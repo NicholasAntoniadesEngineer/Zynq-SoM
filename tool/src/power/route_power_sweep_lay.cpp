@@ -271,9 +271,9 @@ bool evaluate_layer_move_pairs(const LayContext& ctx, const std::map<int, std::s
             std::vector<PowerPlan>& trial = trials[index - offset];
             const Nm trial_lacking = lacking_plans(trial);
             const std::size_t trial_seated = seated_plans(trial);
-            if (trial_seated < held_before) continue;
+            if (before == 0 && trial_seated < held_before) continue;
             const bool improves = trial_lacking < best_lacking ||
-                                  (trial_lacking <= best_lacking && trial_seated > best_seated);
+                                  (trial_lacking == best_lacking && trial_seated > best_seated);
             if (!improves) continue;
             pick = pairs[index];
             best = std::move(trial);
@@ -320,12 +320,119 @@ std::vector<MoveCandidate> layer_move_candidates(const std::vector<PowerPlan>& p
     return out;
 }
 
+struct LayerSwapPair {
+    int from_net = no_net;
+    std::size_t from_share = 0;
+    int to_net = no_net;
+    std::size_t to_share = 0;
+};
+
+bool evaluate_layer_swap_pairs(const LayContext& ctx, const std::map<int, std::size_t>& given,
+                               const std::vector<PowerPlan>& plans,
+                               const std::vector<LayerSwapPair>& swaps,
+                               std::optional<LayerSwapPair>& pick, std::vector<PowerPlan>& best) {
+    const Nm before = lacking_plans(plans);
+    const std::size_t held_before = seated_plans(plans);
+    Nm best_lacking = before;
+    std::size_t best_seated = held_before;
+    const std::size_t batch = std::max<std::size_t>(1, ctx.workers);
+    for (std::size_t offset = 0; offset < swaps.size(); offset += batch) {
+        const std::size_t end = std::min(swaps.size(), offset + batch);
+        const auto run_swap = [&](std::size_t index) {
+            const LayerSwapPair& sw = swaps[index];
+            std::map<int, std::size_t> tried = given;
+            tried[sw.from_net] = sw.to_share;
+            tried[sw.to_net] = sw.from_share;
+            std::vector<PowerPlan> trial = plans;
+            trial[sw.from_share] = planned_single(ctx, tried, sw.from_share, trial, ctx.trial_relief);
+            trial[sw.to_share] = planned_single(ctx, tried, sw.to_share, trial, ctx.trial_relief);
+            return trial;
+        };
+        std::vector<std::vector<PowerPlan>> trials;
+        if (end - offset <= 1) {
+            trials.push_back(run_swap(offset));
+        } else {
+            std::vector<std::future<std::vector<PowerPlan>>> running;
+            running.reserve(end - offset);
+            for (std::size_t index = offset; index < end; ++index)
+                running.push_back(std::async(std::launch::async, run_swap, index));
+            for (auto& task : running) trials.push_back(task.get());
+        }
+        for (std::size_t index = offset; index < end; ++index) {
+            std::vector<PowerPlan>& trial = trials[index - offset];
+            const Nm trial_lacking = lacking_plans(trial);
+            const std::size_t trial_seated = seated_plans(trial);
+            if (trial_lacking >= before) continue;
+            const bool improves = trial_lacking < best_lacking ||
+                                  (trial_lacking == best_lacking && trial_seated > best_seated);
+            if (!improves) continue;
+            pick = swaps[index];
+            best = std::move(trial);
+            best_lacking = trial_lacking;
+            best_seated = trial_seated;
+        }
+    }
+    return pick.has_value();
+}
+
+bool try_layer_swap_round(const LayContext& ctx, const std::vector<MoveCandidate>& candidates,
+                          std::size_t round, std::map<int, std::size_t>& given,
+                          std::vector<PowerPlan>& plans, std::string& moves_out) {
+    const std::size_t shares = ctx.layers.size();
+    const std::size_t swap_axis_offset = 2 * static_cast<std::size_t>(constants::share_rounds.value) + round;
+    std::set<std::pair<int, int>> tried_swaps;
+    for (const MoveCandidate& cand : candidates) {
+        std::vector<int> movers{cand.net};
+        for (const auto& entry : given)
+            if (entry.first != cand.net && entry.second == cand.from && overlap_of(ctx.pins, cand.net, entry.first) > 0)
+                movers.push_back(entry.first);
+        seed_shuffle(movers, ctx.variant.seed, constants::axis_offer.value, 2 * round + 1);
+        std::vector<std::size_t> targets;
+        for (std::size_t to = 0; to < shares; ++to)
+            if (to != cand.from) targets.push_back(to);
+        seed_shuffle(targets, ctx.variant.seed, constants::axis_offer.value, 2 * round + 2);
+        std::vector<LayerSwapPair> swaps;
+        for (const int mover_from : movers) {
+            for (const std::size_t to : targets) {
+                std::vector<int> opposites;
+                for (const auto& entry : given)
+                    if (entry.second == to) opposites.push_back(entry.first);
+                seed_shuffle(opposites, ctx.variant.seed, constants::axis_offer.value, swap_axis_offset + to);
+                for (const int mover_to : opposites) {
+                    const auto key = std::make_pair(std::min(mover_from, mover_to), std::max(mover_from, mover_to));
+                    if (tried_swaps.insert(key).second)
+                        swaps.push_back({mover_from, cand.from, mover_to, to});
+                }
+            }
+        }
+        if (swaps.empty()) continue;
+        const Nm before = lacking_plans(plans);
+        const std::size_t held_before = seated_plans(plans);
+        std::optional<LayerSwapPair> pick;
+        std::vector<PowerPlan> best;
+        if (!evaluate_layer_swap_pairs(ctx, given, plans, swaps, pick, best)) continue;
+        moves_out += "  " + ctx.board.nets[static_cast<std::size_t>(pick->from_net)].name + " (" + ctx.layer_names[pick->from_share] +
+                     ") swapped with " + ctx.board.nets[static_cast<std::size_t>(pick->to_net)].name + " (" + ctx.layer_names[pick->to_share] +
+                     ") because " + ctx.board.nets[static_cast<std::size_t>(cand.net)].name +
+                     (cand.stranded ? " had stranded pins on " : " was too narrow on ") + ctx.layer_names[cand.from] +
+                     ": copper short by " + std::to_string(layout::to_mm(before)) + " mm in all before, " +
+                     std::to_string(layout::to_mm(lacking_plans(best))) + " mm after, " +
+                     std::to_string(held_before) + " seated pins before, " + std::to_string(seated_plans(best)) + " after\n";
+        given[pick->from_net] = pick->to_share;
+        given[pick->to_net] = pick->from_share;
+        plans = std::move(best);
+        return true;
+    }
+    return false;
+}
+
 void run_layer_move_rounds(const LayContext& ctx, std::map<int, std::size_t>& given,
                            std::vector<PowerPlan>& plans, std::string& moves_out) {
     const std::size_t shares = ctx.layers.size();
     for (std::size_t round = 0; shares > 1 && round < static_cast<std::size_t>(constants::share_rounds.value); ++round) {
         const std::vector<MoveCandidate> candidates = layer_move_candidates(plans);
         if (candidates.empty()) break;
+        const Nm round_before = lacking_plans(plans);
         bool moved = false;
         std::set<std::pair<int, std::size_t>> tried_pairs;
         for (const MoveCandidate& cand : candidates) {
@@ -358,6 +465,11 @@ void run_layer_move_rounds(const LayContext& ctx, std::map<int, std::size_t>& gi
             plans = std::move(best);
             moved = true;
             break;
+        }
+        if (lacking_plans(plans) > 0 && (!moved || lacking_plans(plans) >= round_before)) {
+            const std::vector<MoveCandidate> swap_candidates = moved ? layer_move_candidates(plans) : candidates;
+            if (!swap_candidates.empty() && try_layer_swap_round(ctx, swap_candidates, round, given, plans, moves_out))
+                moved = true;
         }
         if (!moved) break;
     }

@@ -137,7 +137,7 @@ void golden(const fs::path& root){
                 "no-render never blesses or alters old imagery");
         require(read(c.reports/"golden.txt").find("SKIP:")==0,"golden report discloses missing current evidence");
     }
-    Temp tmp;const auto reference=parse_json_file((root/"native/tests/data/board_pipeline/golden_reference.json").string());
+    Temp tmp;const auto reference=parse_json_file((root/"tool/tests/data/board_pipeline/golden_reference.json").string());
     for(const auto& sample:field(reference,"cases").array_value){
         const auto w=static_cast<unsigned>(field(sample,"w").number_value),h=static_cast<unsigned>(field(sample,"h").number_value);
         std::vector<unsigned char> pixels(static_cast<std::size_t>(w)*h*4);
@@ -361,7 +361,7 @@ void live_electrical(const fs::path& root){
     // Passing live-board checks must not mask one detected, unmodelled clamp.
     auto unsupported_options=o;unsupported_options.output_root=tmp.path/"unsupported-model";
     Context unsupported(paths,unsupported_options);unsupported.circuits=c.circuits;unsupported.power_policy=legacy_power_policy(root);
-    const auto fixture=parse_json_file((root/"native/tests/data/spice/046_buck_en_unknown_zener.json").string());
+    const auto fixture=parse_json_file((root/"tool/tests/data/spice/046_buck_en_unknown_zener.json").string());
     unsupported.roles=c.roles;
     for(const auto& sheet:field(fixture,"sheets").array_value){
         unsupported.circuits.push_back({field(sheet,"name").string_value,{},decode_intermediate_circuit_ir(field(sheet,"circuit"))});
@@ -374,7 +374,7 @@ void live_electrical(const fs::path& root){
             "board pipeline published partial SPICE success despite an unmodelled clamp");
 }
 void authored_inputs(const fs::path& root){
-    require(open_part_catalog((root/"native/catalog.bin").string()),"open repository part catalog");
+    require(open_part_catalog((root/"tool/catalog.bin").string()),"open repository part catalog");
     for(const auto* project:{"carrier","devkit_mini"}){
         const auto paths=resolve_project_paths(root,fs::path(project));
         auto authored=author_board_pipeline_inputs(paths);
@@ -452,7 +452,7 @@ int main(int argc,char** argv){
         precision_receipt_contracts::run();
         if(argc<2||argc>3)throw std::runtime_error("usage: board_pipeline_contracts REPOSITORY [--live-kicad]");
         const fs::path root=argv[1];
-        const auto reference=parse_json_file((root/"native/tests/data/board_pipeline/python_reference.json").string());
+        const auto reference=parse_json_file((root/"tool/tests/data/board_pipeline/python_reference.json").string());
         cc(field(reference,"cc"));ledger();policy(reference);coverage();golden(root);isolated_ratchet();board_search_accounting();
         final_manifest(root);failed_inputs(root);seed_choice_without_routing();purity_precondition(root);live_electrical(root);authored_inputs(root);
         if(argc==3){

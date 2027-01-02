@@ -463,26 +463,36 @@ bool via_overlaps_rect(const Sexpr& via, const Rect2& crop) {
     return rects_overlap({*x - r, *y - r, *x + r, *y + r}, crop);
 }
 
-bool footprint_overlaps_rect(const Sexpr& fp, const Rect2& crop, std::set<int>& kept_net_nums) {
+std::optional<Sexpr> crop_footprint_node(const Sexpr& fp, const Rect2& crop, std::set<int>& kept_net_nums) {
     const Sexpr* at = child(fp, "at");
-    if (!at) return false;
+    if (!at) return std::nullopt;
     const double fx = number_at(*at, 1).value_or(0.0);
     const double fy = number_at(*at, 2).value_or(0.0);
     const double frot = number_at(*at, 3).value_or(0.0);
-    bool keep = pt_in_rect(fx, fy, crop);
-    for (const Sexpr* pad : children(fp, "pad")) {
-        if (rects_overlap(pad_world_box(*pad, fx, fy, frot), crop)) {
-            keep = true;
-            break;
+    const std::vector<const Sexpr*> pads = children(fp, "pad");
+    if (pads.empty()) {
+        if (!pt_in_rect(fx, fy, crop)) return std::nullopt;
+        return fp;
+    }
+    std::size_t kept_pads = 0;
+    for (const Sexpr* pad : pads) {
+        if (rects_overlap(pad_world_box(*pad, fx, fy, frot), crop)) ++kept_pads;
+    }
+    if (kept_pads == 0) return std::nullopt;
+    Sexpr copy = fp;
+    if (kept_pads < pads.size()) {
+        if (SexprList* items = list_of_mut(copy)) {
+            items->erase(std::remove_if(items->begin(), items->end(), [&](const Sexpr& sub) {
+                return head(sub) == "pad" && !rects_overlap(pad_world_box(sub, fx, fy, frot), crop);
+            }), items->end());
         }
     }
-    if (!keep) return false;
-    for (const Sexpr* pad : children(fp, "pad")) {
+    for (const Sexpr* pad : children(copy, "pad")) {
         if (const auto num = node_net_number(*pad)) {
             if (*num != 0) kept_net_nums.insert(*num);
         }
     }
-    return true;
+    return copy;
 }
 
 bool graphic_overlaps_rect(const Sexpr& node, const Rect2& crop) {
@@ -700,7 +710,8 @@ CroppedCollections partition_pcb_nodes(const SexprList& root_items, const Rect2&
         if (is_header_tag(tag)) {
             col.headers.push_back(node);
         } else if (tag == "footprint") {
-            if (footprint_overlaps_rect(node, crop, col.kept_net_nums)) col.footprints.push_back(node);
+            if (auto kept = crop_footprint_node(node, crop, col.kept_net_nums))
+                col.footprints.push_back(std::move(*kept));
         } else if (tag == "segment") {
             if (auto kept = crop_segment_node(node, crop)) {
                 if (const auto num = node_net_number(*kept)) col.kept_net_nums.insert(*num);
@@ -770,6 +781,22 @@ Rect2 compute_crop_rect(const Sexpr& pcb, const std::map<int, std::string>& num_
     return crop;
 }
 
+std::set<std::string> collect_wanted_nets(const Sexpr& pcb, const std::map<int, std::string>& num_to_name,
+                                          const CropRequest& req) {
+    std::set<std::string> wanted(req.target_nets.begin(), req.target_nets.end());
+    if (req.target_pins.empty()) return wanted;
+    const std::set<std::string> wanted_pins(req.target_pins.begin(), req.target_pins.end());
+    for (const Sexpr* fp : children(pcb, "footprint")) {
+        const std::string ref = footprint_reference(*fp);
+        for (const Sexpr* pad : children(*fp, "pad")) {
+            if (wanted_pins.count(ref + "." + text_at(*pad, 1)) == 0) continue;
+            const std::string net_name = node_net_name(*pad, num_to_name);
+            if (!net_name.empty()) wanted.insert(net_name);
+        }
+    }
+    return wanted;
+}
+
 }
 
 CropResult crop_pcb_conflict(const CropRequest& req) {
@@ -788,13 +815,14 @@ CropResult crop_pcb_conflict(const CropRequest& req) {
     std::optional<route::RunSetup> raw_setup;
     if (!req.setup_json.empty())
         raw_setup = route::read_setup(parse_json_text(req.setup_json, "crop_setup"));
+    const std::set<std::string> wanted_nets = collect_wanted_nets(pcb, num_to_name, req);
     CroppedCollections col = partition_pcb_nodes(*root_items, crop);
     const auto keep_named_net = [&](const std::string& net_name) {
         if (const auto it = name_to_num.find(net_name); it != name_to_num.end())
             col.kept_net_nums.insert(it->second);
     };
     keep_named_net("GND");
-    for (const std::string& net_name : req.target_nets) keep_named_net(net_name);
+    for (const std::string& net_name : wanted_nets) keep_named_net(net_name);
     if (raw_setup) {
         for (const std::string& ref_net : raw_setup->references) keep_named_net(ref_net);
     }
@@ -807,7 +835,6 @@ CropResult crop_pcb_conflict(const CropRequest& req) {
     route::Board validated = route::board_from_pcb(sexpr_loads(result.pcb_text), req.project);
     result.nets_kept = validated.nets.size();
     if (raw_setup) {
-        const std::set<std::string> wanted_nets(req.target_nets.begin(), req.target_nets.end());
         auto validate_with = [&](bool drop_bg_planes) {
             route::Board check_board = route::board_from_pcb(sexpr_loads(result.pcb_text), req.project);
             const std::string setup_str =

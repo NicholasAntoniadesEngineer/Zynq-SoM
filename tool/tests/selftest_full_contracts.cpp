@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
         }
         require(argc == 3, "usage: selftest_full_contracts <repository> <real-resistor-footprint>");
         const auto root = fs::absolute(argv[1]); const auto executable = fs::absolute(argv[0]).string();
-        const auto reference = parse_json_file((root / "native/tests/data/selftest_full/python_reference.json").string());
+        const auto reference = parse_json_file((root / "tool/tests/data/selftest_full/python_reference.json").string());
         require(field(reference,"exit_code").number_value == 0, "Python reference run passed");
         Scratch scratch; SymbolLibrary library(root);
         auto fixtures = selftest_model_fixtures(resistor(argv[2]));

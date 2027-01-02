@@ -232,14 +232,14 @@
     {
       "name": "HP64_IO00",
       "pins": [
-        "U1.AC9"
+        "U1.AB8"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO01",
       "pins": [
-        "U1.AD9"
+        "U1.AG8"
       ],
       "class": "port"
     },
@@ -253,14 +253,14 @@
     {
       "name": "HP64_IO03",
       "pins": [
-        "U1.AE8"
+        "U1.AH9"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO04",
       "pins": [
-        "U1.AB8"
+        "U1.AC9"
       ],
       "class": "port"
     },
@@ -274,147 +274,147 @@
     {
       "name": "HP64_IO06",
       "pins": [
-        "U1.AD7"
+        "U1.AD9"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO07",
       "pins": [
-        "U1.AE7"
+        "U1.AF7"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO08",
       "pins": [
-        "U1.AB7"
+        "U1.AD5"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO09",
       "pins": [
-        "U1.AC7"
+        "U1.AH8"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO10",
       "pins": [
-        "U1.AB6"
+        "U1.AD4"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO11",
       "pins": [
-        "U1.AC6"
+        "U1.AH7"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO12",
       "pins": [
-        "U1.AG9"
+        "U1.AG6"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO13",
       "pins": [
-        "U1.AH9"
+        "U1.AG9"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO14",
       "pins": [
-        "U1.AF8"
+        "U1.AG5"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO15",
       "pins": [
-        "U1.AG8"
+        "U1.AF6"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO16",
       "pins": [
-        "U1.AH8"
+        "U1.AF5"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO17",
       "pins": [
-        "U1.AH7"
+        "U1.AF3"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO18",
       "pins": [
-        "U1.AG6"
+        "U1.AE5"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO19",
       "pins": [
-        "U1.AG5"
+        "U1.AE3"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO20",
       "pins": [
-        "U1.AF7"
+        "U1.AH3"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO21",
       "pins": [
-        "U1.AF6"
+        "U1.AH4"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO22",
       "pins": [
-        "U1.AE5"
+        "U1.AG3"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO23",
       "pins": [
-        "U1.AF5"
+        "U1.AG4"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO24",
       "pins": [
-        "U1.AD5"
+        "U1.AE7"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO25",
       "pins": [
-        "U1.AD4"
+        "U1.AC4"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO26",
       "pins": [
-        "U1.AC4"
+        "U1.AE8"
       ],
       "class": "port"
     },
@@ -428,42 +428,42 @@
     {
       "name": "HP64_IO28",
       "pins": [
-        "U1.AB4"
+        "U1.AH6"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO29",
       "pins": [
-        "U1.AB3"
+        "U1.AH2"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO30",
       "pins": [
-        "U1.AD2"
+        "U1.AH1"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO31",
       "pins": [
-        "U1.AD1"
+        "U1.AF8"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO32",
       "pins": [
-        "U1.AB2"
+        "U1.AE4"
       ],
       "class": "port"
     },
     {
       "name": "HP64_IO33",
       "pins": [
-        "U1.AC2"
+        "U1.AF2"
       ],
       "class": "port"
     },
@@ -477,280 +477,280 @@
     {
       "name": "HP65_IO00",
       "pins": [
-        "U1.W8"
+        "U1.K8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO01",
       "pins": [
-        "U1.Y8"
+        "U1.J9"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO02",
       "pins": [
-        "U1.U9"
+        "U1.K9"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO03",
       "pins": [
-        "U1.V9"
+        "U1.J7"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO04",
       "pins": [
-        "U1.U8"
+        "U1.H7"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO05",
       "pins": [
-        "U1.V8"
+        "U1.H9"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO06",
       "pins": [
-        "U1.R8"
+        "U1.L8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO07",
       "pins": [
-        "U1.T8"
+        "U1.M8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO08",
       "pins": [
-        "U1.R7"
+        "U1.K7"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO09",
       "pins": [
-        "U1.T7"
+        "U1.P9"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO10",
       "pins": [
-        "U1.R6"
+        "U1.N9"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO11",
       "pins": [
-        "U1.T6"
+        "U1.N8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO12",
       "pins": [
-        "U1.L1"
+        "U1.L7"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO13",
       "pins": [
-        "U1.K1"
+        "U1.M6"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO14",
       "pins": [
-        "U1.J1"
+        "U1.L6"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO15",
       "pins": [
-        "U1.H1"
+        "U1.L5"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO16",
       "pins": [
-        "U1.K2"
+        "U1.K4"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO17",
       "pins": [
-        "U1.J2"
+        "U1.V9"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO18",
       "pins": [
-        "U1.H4"
+        "U1.K3"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO19",
       "pins": [
-        "U1.H3"
+        "U1.U9"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO20",
       "pins": [
-        "U1.K4"
+        "U1.L2"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO21",
       "pins": [
-        "U1.K3"
+        "U1.L3"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO22",
       "pins": [
-        "U1.L3"
+        "U1.P7"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO23",
       "pins": [
-        "U1.L2"
+        "U1.T8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO24",
       "pins": [
-        "U1.L7"
+        "U1.P6"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO25",
       "pins": [
-        "U1.L6"
+        "U1.R8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO26",
       "pins": [
-        "U1.M6"
+        "U1.V8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO27",
       "pins": [
-        "U1.L5"
+        "U1.U8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO28",
       "pins": [
-        "U1.N7"
+        "U1.N6"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO29",
       "pins": [
-        "U1.N6"
+        "U1.N7"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO30",
       "pins": [
-        "U1.P7"
+        "U1.T7"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO31",
       "pins": [
-        "U1.P6"
+        "U1.R7"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO32",
       "pins": [
-        "U1.N9"
+        "U1.W8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO33",
       "pins": [
-        "U1.N8"
+        "U1.Y8"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO34",
       "pins": [
-        "U1.M8"
+        "U1.J2"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO35",
       "pins": [
-        "U1.L8"
+        "U1.K2"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO36",
       "pins": [
-        "U1.J5"
+        "U1.K1"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO37",
       "pins": [
-        "U1.J4"
+        "U1.R6"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO38",
       "pins": [
-        "U1.J6"
+        "U1.L1"
       ],
       "class": "port"
     },
     {
       "name": "HP65_IO39",
       "pins": [
-        "U1.H6"
+        "U1.T6"
       ],
       "class": "port"
     },
@@ -806,33 +806,33 @@
   ],
   "unconnected": [
     "U1.AB1",
+    "U1.AB2",
+    "U1.AB3",
+    "U1.AB4",
+    "U1.AB5",
+    "U1.AB6",
+    "U1.AB7",
     "U1.AC1",
-    "U1.AG4",
-    "U1.AH4",
-    "U1.AG3",
-    "U1.AH3",
-    "U1.AE3",
-    "U1.AF3",
+    "U1.AC2",
+    "U1.AC6",
+    "U1.AC7",
+    "U1.AD1",
+    "U1.AD2",
+    "U1.AD7",
     "U1.AE2",
-    "U1.AF2",
-    "U1.AH2",
-    "U1.AH1",
     "U1.AF1",
     "U1.AG1",
-    "U1.AB5",
-    "U1.AE4",
-    "U1.AH6",
-    "U1.J7",
-    "U1.H7",
-    "U1.K8",
-    "U1.K7",
-    "U1.K9",
-    "U1.J9",
-    "U1.H9",
-    "U1.H8",
+    "U1.H1",
     "U1.H2",
+    "U1.H3",
+    "U1.H4",
+    "U1.H6",
+    "U1.H8",
+    "U1.J1",
+    "U1.J4",
+    "U1.J5",
+    "U1.J6",
     "U1.K5",
-    "U1.P9",
     "U1.G1",
     "U1.F1",
     "U1.E1",

@@ -120,7 +120,7 @@ void legacy_reports(const fs::path& root,const JsonNode& library) {
     write_authoring_gate_report(s.path/"library-report.txt",report.summary());
     require(read(s.path/"library-report.txt")==at(library,"summary").string_value+"\n","legacy library publication bytes changed");
     for(const auto* project:{"carrier","devkit_mini"}) {
-        const auto fixture=parse_json_file((root/"native/tests/data/authoring"/(std::string("gate_")+project+".json")).string());
+        const auto fixture=parse_json_file((root/"tool/tests/data/authoring"/(std::string("gate_")+project+".json")).string());
         const auto base=s.path/project/"subsystems";
         for(const auto& row:at(fixture,"packages").array_value) {
             const auto name=at(row,"name").string_value;
@@ -208,7 +208,7 @@ void mutations(const fs::path& root) {
     require(fail.summary()!=rendered,"summary must observe current reports");
 }
 void connectors(const fs::path& root,const std::string& project) {
-    const auto fixture=parse_json_file((root/"native/tests/data/authoring"/("connector_"+project+".json")).string());
+    const auto fixture=parse_json_file((root/"tool/tests/data/authoring"/("connector_"+project+".json")).string());
     for(const auto& row:at(fixture,"cases").array_value) {
         auto som=load_som_interface(module_root_of(root/project)/module_interface_file);
         auto mapping=link_mapping_from_json(parse_json_file((root/project/"som_mapping.json").string()),load_board_module(root/project).do_not_load_straps);
@@ -336,16 +336,16 @@ void native_packages(const fs::path& root) {
 int main(int argc,char** argv) {
     try {
         require(argc==2,"usage: authoring_gates_contracts REPOSITORY");const fs::path root=argv[1];
-        require(open_part_catalog((root/"native/catalog.bin").string()),"open catalog");
+        require(open_part_catalog((root/"tool/catalog.bin").string()),"open catalog");
         default_mode_contracts(root);
-        const auto library=parse_json_file((root/"native/tests/data/authoring/gate_library.json").string());
+        const auto library=parse_json_file((root/"tool/tests/data/authoring/gate_library.json").string());
         constexpr auto mode=AuthoringPackageMode::native_assets;
         auto result=check_subsystem_structure(root/"subsystems",native_subsystem_factories(shelf(root)));
         require(result.ok()&&result.n_ok()==library_packages,"real library gate failed: "+result.summary());
         require(result.exit_code()==0&&result.mode==mode,"real repository must use the native hard gate");
         legacy_reports(root,library);
         for(const auto* project:{"carrier","devkit_mini"}) {
-            const auto fixture=parse_json_file((root/"native/tests/data/authoring"/(std::string("gate_")+project+".json")).string());
+            const auto fixture=parse_json_file((root/"tool/tests/data/authoring"/(std::string("gate_")+project+".json")).string());
             auto factories=project_factories(root,project);
             for(const auto& p:at(fixture,"packages").array_value) {
                 auto f=std::find_if(factories.begin(),factories.end(),[&](const auto& x){return x.name==at(p,"name").string_value;});

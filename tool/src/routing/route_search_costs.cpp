@@ -215,11 +215,19 @@ std::int64_t Search::toll(const std::vector<std::size_t>& ids, const std::vector
     return cost;
 }
 
-std::int64_t Search::crossing(const Cell& from, const Cell& cell) const {
+std::int64_t Search::crossing(const Cell& from, const Cell& cell, std::int64_t step_len) const {
     const auto found = soft_.find(cell_key(cell));
     if (found == soft_.end()) return 0;
     const auto before = soft_.find(cell_key(from));
-    return ride_ + toll(found->second, before == soft_.end() ? nullptr : &before->second);
+    const std::int64_t entry_toll = toll(found->second, before == soft_.end() ? nullptr : &before->second);
+    std::int64_t step_toll = 0;
+    if (setup_.overlap_step_ratio > 0.0) {
+        const std::int64_t active_toll = toll(found->second, nullptr);
+        step_toll = static_cast<std::int64_t>(std::llround(
+            static_cast<double>(active_toll) * setup_.overlap_step_ratio *
+            static_cast<double>(step_len) / static_cast<double>(straight)));
+    }
+    return ride_ + entry_toll + step_toll;
 }
 
 std::int64_t Search::drilling(const Cell& cell, bool alt) const {
@@ -235,7 +243,19 @@ std::int64_t Search::stray(const Cell& cell, std::int64_t length) const {
 std::int64_t Search::hist_step(const Cell& cell, std::int64_t length) const {
     if (setup_.history == nullptr) return 0;
     const float h = setup_.history->track_at(cell.layer, point(cell));
-    return h <= 0 ? 0 : static_cast<std::int64_t>(std::llround(static_cast<double>(length) * static_cast<double>(h) * constants::congestion_weight.value));
+    if (h <= 0) return 0;
+    std::int64_t cost = static_cast<std::int64_t>(std::llround(static_cast<double>(length) * static_cast<double>(h) * constants::congestion_weight.value));
+    if (cost > 0 && setup_.overlap_hist_mult > 0.0 && cross_ > 0) {
+        const auto found = soft_.find(cell_key(cell));
+        if (found != soft_.end()) {
+            const std::int64_t active_toll = toll(found->second, nullptr);
+            if (active_toll > 0)
+                cost = static_cast<std::int64_t>(std::llround(
+                    static_cast<double>(cost) * (1.0 + setup_.overlap_hist_mult *
+                                                 (static_cast<double>(active_toll) / static_cast<double>(cross_)))));
+        }
+    }
+    return cost;
 }
 
 std::int64_t Search::hist_via(const Cell& cell) const {

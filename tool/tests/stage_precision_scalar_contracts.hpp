@@ -58,7 +58,7 @@ void scalar_contracts(){
     const auto declarations=registry.declarations();
     for(std::size_t i=0;i<names.size();++i){
         const auto d=std::find_if(declarations.begin(),declarations.end(),[&](const auto& x){return x.name==names[i];});
-        require(d!=declarations.end()&&d->arity==1&&d->symbol=="native/src/stage_precision.cpp::schgen::"+names[i],"genuine scalar identity/arity");
+        require(d!=declarations.end()&&d->arity==1&&d->symbol=="tool/src/core/stage_precision.cpp::schgen::"+names[i],"genuine scalar identity/arity");
         begin();const auto result=registry.invoke(names[i],{1.23455});const auto calls=end();
         const auto expected=i<15?py_round(1.23455,i==14?3:4):1.;
         require(bits(result)==bits(expected)&&calls==QuantizationCounts{{names[i],1}},"registry calls actual scalar exactly once");

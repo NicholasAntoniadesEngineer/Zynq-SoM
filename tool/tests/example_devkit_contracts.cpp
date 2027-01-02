@@ -60,7 +60,7 @@ void authoring(const fs::path& root,SymbolLibrary& library,const AuthoringContex
     for(std::size_t i=0;i<defs.size();++i){
         const auto& def=defs[i];const auto& c=sheets[i];
         require(def.name==names[i] && c.name==names[i],"original PROJECT ordering");
-        const auto reference=parse_json_file((root/"native/tests/data/example_devkit"/(def.name+".json")).string());
+        const auto reference=parse_json_file((root/"tool/tests/data/example_devkit"/(def.name+".json")).string());
         exact(def.metadata,at(reference,"meta"),def.name+": four metadata records");
         exact(authored_circuit_json(c),at(reference,"bound"),def.name+": original wrapper IR");
         const auto base=author_subsystem(def.name,SubsystemMeta{},context);
@@ -200,7 +200,7 @@ int main(int argc,char** argv){
         require(argc==2 || argc==3,"usage: example_devkit_contracts REPOSITORY [--live]");
         if(argc==3)require(std::string(argv[2])=="--live","only --live enables KiCad checks");
         const fs::path root=fs::absolute(argv[1]);
-        require(open_part_catalog((root/"native/catalog.bin").string()),"open existing catalog");
+        require(open_part_catalog((root/"tool/catalog.bin").string()),"open existing catalog");
         SymbolLibrary library(root);auto context=make_authoring_context(root);
         authoring(root,library,context);
         require(!ExampleDevkitResult{}.ok(),"unexecuted example cannot pass");

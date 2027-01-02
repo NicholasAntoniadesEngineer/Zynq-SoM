@@ -31,11 +31,22 @@ constexpr NamedConstant daughter_jack_exit_margin_mm{
 constexpr NamedConstant daughter_jack_diff_pad_mm{
     "daughter_jack_diff_pad_mm", 0.25, "mm", "physical",
     "courtyard overhang beyond mezzanine connector pad hull included in opposite-face differential-pair gap clearance"};
+constexpr NamedConstant daughter_array_peak_axis_weight_mm{
+    "daughter_array_peak_axis_weight_mm", 25.0, "mm", "policy",
+    "wirelength-equivalent penalty per crossing in the dominant E-W or N-S die axis during daughter-bay array orientation scoring"};
+constexpr NamedConstant daughter_array_signal_pin_cap{
+    "daughter_array_signal_pin_cap", 8, "pins", "policy",
+    "maximum net pin count included in external signal wirelength and die-axis crossing scoring for daughter-bay arrays"};
+constexpr NamedConstant daughter_face_anchor_half{
+    "daughter_face_anchor_half", 0.5, "ratio", "policy",
+    "half-span factor positioning unplaced sheet face anchors at board-edge midpoints during array orientation scoring"};
 [[maybe_unused]] constexpr std::array floorplan_pack_seat_local_registry{
     bga_pair_shadow_weight, daughter_face_balance_slack, daughter_shape_area_ratio,
     daughter_halo_load_weight, daughter_edge_setback_mm,
     daughter_fiducial_inset_mm, daughter_fiducial_half_mm,
-    daughter_jack_exit_margin_mm, daughter_jack_diff_pad_mm};
+    daughter_jack_exit_margin_mm, daughter_jack_diff_pad_mm,
+    daughter_array_peak_axis_weight_mm, daughter_array_signal_pin_cap,
+    daughter_face_anchor_half};
 
 enum class OccShadowBit {
     top, bottom,
@@ -227,6 +238,16 @@ double daughter_conn_conflict(const Engine& eng, const Shape& s, double x, doubl
         ov += boxes_overlap_area(s.emi_bot, x, y, {jb}, 0.0, 0.0, conn_fringe);
         ov += boxes_overlap_area(s.ep_top, x, y, {jb}, 0.0, 0.0);
         ov += boxes_overlap_area(s.pour_top, x, y, {jb}, 0.0, 0.0);
+        ov += boxes_overlap_area(s.ep_bot, x, y, {jb}, 0.0, 0.0);
+        ov += boxes_overlap_area(s.pour_bot, x, y, {jb}, 0.0, 0.0);
+    }
+    if (!s.ep_bot.empty() || !s.pour_bot.empty() || !s.ep_top.empty() || !s.pour_top.empty()) {
+        for (const auto& j : eng.plan.som.js) {
+            const Box4 jb{eng.plan.som_x + j.x - j.w / 2.0, eng.plan.som_y + j.y - j.h / 2.0,
+                          eng.plan.som_x + j.x + j.w / 2.0, eng.plan.som_y + j.y + j.h / 2.0};
+            for (const auto* boxes : {&s.ep_bot, &s.pour_bot, &s.ep_top, &s.pour_top})
+                ov += boxes_overlap_area(*boxes, x, y, {jb}, 0.0, 0.0);
+        }
     }
     if (!s.bga_shadow_top.empty() || !s.multipin_top.empty()) {
         const double exit_m = daughter_jack_exit_margin_mm.value;
@@ -295,6 +316,8 @@ void append_daughter_jack_guards(std::vector<std::tuple<Box4, int>>& out,
             push_clamped_guard(out, fp.first - fh, fp.second - fh, fp.first + fh, fp.second + fh, -pc, bm);
     }
     const double exit_m = daughter_jack_exit_margin_mm.value;
+    const int ep_bot_mask = (flags.has_ep ? occ_bit(OccShadowBit::ep_bot) : 0) |
+                            (flags.has_pour ? occ_bit(OccShadowBit::pour_bot) : 0);
     for (const auto& j : ctx.engine.plan.som.js) {
         const double x0 = ctx.engine.plan.som_x + j.x - j.w / 2.0, y0 = ctx.engine.plan.som_y + j.y - j.h / 2.0;
         const double x1 = ctx.engine.plan.som_x + j.x + j.w / 2.0, y1 = ctx.engine.plan.som_y + j.y + j.h / 2.0;
@@ -303,6 +326,7 @@ void append_daughter_jack_guards(std::vector<std::tuple<Box4, int>>& out,
             push_clamped_guard(out, x0, y0, x1, y1, exit_m - pc, occ_bit(OccShadowBit::mp_top));
         if (flags.has_ep_top)
             push_clamped_guard(out, x0, y0, x1, y1, -pc, occ_bit(OccShadowBit::ep_top) | occ_bit(OccShadowBit::pour_top));
+        if (ep_bot_mask) push_clamped_guard(out, x0, y0, x1, y1, -pc, ep_bot_mask);
         if (flags.has_emi)
             push_clamped_guard(out, x0, y0, x1, y1, conn_fringe - pc, occ_bit(OccShadowBit::emi_top) | occ_bit(OccShadowBit::emi_bot));
     }
@@ -311,6 +335,7 @@ void append_daughter_jack_guards(std::vector<std::tuple<Box4, int>>& out,
         const double x1 = ctx.engine.plan.som_x + ec.x1, y1 = ctx.engine.plan.som_y + ec.y1;
         if (flags.has_ep_top)
             push_clamped_guard(out, x0, y0, x1, y1, -pc, occ_bit(OccShadowBit::ep_top) | occ_bit(OccShadowBit::pour_top));
+        if (ep_bot_mask) push_clamped_guard(out, x0, y0, x1, y1, -pc, ep_bot_mask);
         if (flags.has_emi)
             push_clamped_guard(out, x0, y0, x1, y1, conn_fringe - pc, occ_bit(OccShadowBit::emi_top) | occ_bit(OccShadowBit::emi_bot));
     }
@@ -535,11 +560,13 @@ double daughter_emi_conflict(const PackContext& ctx, const Shape& cand, const Se
 }
 
 template<class EvalFn>
-void select_face_balanced_hit(PackContext& ctx, const std::vector<Shape>& variants,
+void select_face_balanced_hit(PackContext& ctx, const std::string& name,
+                              const std::vector<Shape>& variants,
                               const std::vector<SeatShapeHit>& hits,
                               double incumbent, double challenger, EvalFn& evaluate,
                               SeatShapeHit& best, double& selected) {
     const Engine& eng = ctx.engine;
+    const bool is_array = daughter_bay_seed(eng) && daughter_is_array_block(ctx, name);
     using GuardKey = std::tuple<bool, double>;
     std::vector<GuardKey> guards;
     std::vector<double> peaks, areas;
@@ -563,16 +590,20 @@ void select_face_balanced_hit(PackContext& ctx, const std::vector<Shape>& varian
     for (std::size_t i = 0; i < hits.size(); ++i)
         if (guards[i] == best_guard && peaks[i] <= peak_cap) min_area = std::min(min_area, areas[i]);
     const double area_cap = min_area * daughter_shape_area_ratio.value;
-    std::optional<std::tuple<double, double, double, double, int>> best_rank;
+    std::optional<std::tuple<double, double, double, double, double, int>> best_rank;
     std::size_t best_idx = 0;
     double best_wire = incumbent;
     for (std::size_t i = 0; i < hits.size(); ++i) {
         if (guards[i] != best_guard || peaks[i] > peak_cap || areas[i] > area_cap) continue;
         const auto& h = hits[i];
         const double wire = i == 0 ? incumbent : (i == 1 ? challenger : evaluate(h, true).value());
-        const auto cand = ctx.fill_anchor
-            ? std::make_tuple(h.dist_key, areas[i], peaks[i], wire, h.index)
-            : std::make_tuple(wire, areas[i], peaks[i], h.dist_key, h.index);
+        const auto jm = is_array ? daughter_array_jack_metrics(eng, name, h.index, h.x, h.y)
+                                 : DaughterArrayJackMetrics{};
+        const auto cand = (is_array && jm.edges > 0)
+            ? std::make_tuple(jm.orient_score_mm, static_cast<double>(jm.crossings), areas[i], peaks[i], wire, h.index)
+            : (ctx.fill_anchor
+                ? std::make_tuple(h.dist_key, areas[i], peaks[i], wire, 0.0, h.index)
+                : std::make_tuple(wire, areas[i], peaks[i], h.dist_key, 0.0, h.index));
         if (!best_rank || cand < *best_rank) {
             best_rank = cand;
             best_idx = i;
@@ -698,7 +729,7 @@ void select_best_from_multiple_hits(PackContext& ctx, FloorplanBlock& b,
     double selected = incumbent;
     std::vector<double> evaluated;
     if (balance_faces && !observe_selection) {
-        select_face_balanced_hit(ctx, variants, hits, incumbent, challenger, evaluate, best, selected);
+        select_face_balanced_hit(ctx, b.name, variants, hits, incumbent, challenger, evaluate, best, selected);
     } else if (area_first && !observe_selection) {
         select_area_first_hit(ctx, variants, hits, incumbent, challenger, evaluate, best, selected);
     } else {
@@ -1054,6 +1085,251 @@ double daughter_plan_conflict(const Engine& eng) {
             const auto [sb, bx, by] = placed[j];
             total += daughter_pair_conflict(*sa, ax, ay, *sb, bx, by, emi_fringe);
         }
+    }
+    return total;
+}
+
+namespace {
+std::optional<FloorplanPoint> array_zone_pin_xy(
+    const CrossPart& part, const CrossNetPin& pin, int shape_idx, double bx, double by) {
+    if (shape_idx < 0 || static_cast<std::size_t>(shape_idx) >= pin.pad_slot_by_shape.size())
+        return std::nullopt;
+    const int slot = pin.pad_slot_by_shape[static_cast<std::size_t>(shape_idx)];
+    if (slot < 0 || static_cast<std::size_t>(slot) >= part.pad_table.size())
+        return std::nullopt;
+    const auto& pts = part.pad_table[static_cast<std::size_t>(slot)];
+    if (pts.empty()) return std::nullopt;
+    FloorplanPoint off = part.offset;
+    if (shape_idx > 0) {
+        if (static_cast<std::size_t>(shape_idx) >= part.shape_offsets_vec.size() ||
+            !part.shape_offsets_vec[static_cast<std::size_t>(shape_idx)])
+            return std::nullopt;
+        off = *part.shape_offsets_vec[static_cast<std::size_t>(shape_idx)];
+    }
+    return FloorplanPoint{bx + off.first + pts.front().first, by + off.second + pts.front().second};
+}
+
+std::optional<FloorplanPoint> array_jack_pin_xy(
+    const Engine& eng, const CrossPart& part, const CrossNetPin& pin) {
+    if (pin.pad_slot_by_shape.empty()) return std::nullopt;
+    const int slot = pin.pad_slot_by_shape.front();
+    if (slot < 0 || static_cast<std::size_t>(slot) >= part.pad_table.size())
+        return std::nullopt;
+    const auto& pts = part.pad_table[static_cast<std::size_t>(slot)];
+    if (pts.empty()) return std::nullopt;
+    return FloorplanPoint{
+        eng.plan.som_x + part.offset.first + pts.front().first,
+        eng.plan.som_y + part.offset.second + pts.front().second};
+}
+}
+
+bool daughter_bay_seed(const Engine& eng) {
+    if (!eng.in.project.daughter_mode) return false;
+    const std::size_t stride = eng.in.daughter_stride ? eng.in.daughter_stride : std::size_t{1};
+    if (stride < 2) return false;
+    return (eng.in.daughter_seed % stride) >= (stride / 2);
+}
+
+bool daughter_is_array_block(const PackContext& ctx, const std::string& name) {
+    if (!ctx.engine.in.project.daughter_mode) return false;
+    const auto it = ctx.shapes.find(name);
+    if (it == ctx.shapes.end()) return false;
+    for (const auto& s : it->second)
+        if (!s.bga_shadow_top.empty() || !s.bga_shadow_bot.empty()) return true;
+    return false;
+}
+
+std::optional<FloorplanPoint> daughter_receptacle_centroid(
+    const Engine& eng, const std::string& sheet) {
+    if (!eng.in.project.daughter_mode || eng.plan.som.js.empty()) return std::nullopt;
+    double wx = 0.0, wy = 0.0, total = 0.0;
+    if (const auto nit = eng.nets_by_sheet.find(sheet); nit != eng.nets_by_sheet.end()) {
+        for (const std::size_t idx : nit->second) {
+            const auto& net = eng.cross_nets[idx];
+            if (net.pins.size() != 2) continue;
+            const auto& p0 = eng.cross_parts[net.pins[0].part];
+            const auto& p1 = eng.cross_parts[net.pins[1].part];
+            const bool a = p0.owner == CrossPart::Owner::Zone && p0.key == sheet &&
+                           p1.owner == CrossPart::Owner::SomJack;
+            const bool b = p1.owner == CrossPart::Owner::Zone && p1.key == sheet &&
+                           p0.owner == CrossPart::Owner::SomJack;
+            if (!a && !b) continue;
+            const auto& jp = a ? p1 : p0;
+            wx += eng.plan.som_x + jp.offset.first;
+            wy += eng.plan.som_y + jp.offset.second;
+            total += 1.0;
+        }
+    }
+    if (total > 0.0) return FloorplanPoint{wx / total, wy / total};
+    for (const auto& j : eng.plan.som.js) {
+        wx += eng.plan.som_x + j.x;
+        wy += eng.plan.som_y + j.y;
+        total += 1.0;
+    }
+    return FloorplanPoint{wx / total, wy / total};
+}
+
+std::optional<FloorplanPoint> daughter_receptacle_bay_center(const Engine& eng) {
+    if (!eng.in.project.daughter_mode || eng.plan.som.js.empty()) return std::nullopt;
+    const double bw = eng.plan.board_w;
+    const double bh = eng.plan.board_h;
+    double x0 = 0.0, y0 = 0.0, x1 = bw, y1 = bh;
+    double min_jx0 = bw, max_jx1 = 0.0, min_jy0 = bh, max_jy1 = 0.0;
+    bool has_left = false, has_right = false, has_top = false, has_bottom = false;
+    for (const auto& j : eng.plan.som.js) {
+        const double jx0 = eng.plan.som_x + j.x - j.w / 2.0;
+        const double jx1 = eng.plan.som_x + j.x + j.w / 2.0;
+        const double jy0 = eng.plan.som_y + j.y - j.h / 2.0;
+        const double jy1 = eng.plan.som_y + j.y + j.h / 2.0;
+        min_jx0 = std::min(min_jx0, jx0);
+        max_jx1 = std::max(max_jx1, jx1);
+        min_jy0 = std::min(min_jy0, jy0);
+        max_jy1 = std::max(max_jy1, jy1);
+        const double dl = jx0, dr = bw - jx1, dt = jy0, db = bh - jy1;
+        const double dmin = std::min({dl, dr, dt, db});
+        if (dmin == dt && j.w >= j.h) { y0 = std::max(y0, jy1); has_top = true; }
+        else if (dmin == db && j.w >= j.h) { y1 = std::min(y1, jy0); has_bottom = true; }
+        else if (dmin == dl && j.h > j.w) { x0 = std::max(x0, jx1); has_left = true; }
+        else if (dmin == dr && j.h > j.w) { x1 = std::min(x1, jx0); has_right = true; }
+    }
+    if (!has_left && has_right && min_jx0 < x1) x0 = std::max(x0, min_jx0);
+    if (!has_right && has_left && max_jx1 > x0) x1 = std::min(x1, max_jx1);
+    if (!has_top && has_bottom && min_jy0 < y1) y0 = std::max(y0, min_jy0);
+    if (!has_bottom && has_top && max_jy1 > y0) y1 = std::min(y1, max_jy1);
+    if (x1 <= x0 || y1 <= y0) return std::nullopt;
+    return FloorplanPoint{(x0 + x1) / 2.0, (y0 + y1) / 2.0};
+}
+
+std::optional<Box4> array_block_bounds(
+    const Engine& eng, const std::string& sheet, int shape_idx, double bx, double by) {
+    const int policy = eng.plan.punch_free ? 1 : 0;
+    const auto& shapes = eng.shape_sets[policy];
+    const auto sit = shapes.find(sheet);
+    if (sit == shapes.end() || shape_idx < 0 ||
+        static_cast<std::size_t>(shape_idx) >= sit->second.size())
+        return std::nullopt;
+    const Shape& s = sit->second[static_cast<std::size_t>(shape_idx)];
+    return Box4{bx, by, bx + s.w, by + s.h};
+}
+
+std::optional<FloorplanPoint> sheet_face_anchor_point(const Engine& eng, const std::string& sheet) {
+    const double bw = eng.plan.board_w;
+    const double bh = eng.plan.board_h;
+    const double half = daughter_face_anchor_half.value;
+    for (const auto& [name, face] : eng.in.project.module_face_anchors) {
+        if (name != sheet) continue;
+        const char f = edge_char(face);
+        if (f == 'W') return FloorplanPoint{0.0, bh * half};
+        if (f == 'E') return FloorplanPoint{bw, bh * half};
+        if (f == 'N') return FloorplanPoint{bw * half, 0.0};
+        if (f == 'S') return FloorplanPoint{bw * half, bh};
+    }
+    return std::nullopt;
+}
+
+std::optional<FloorplanPoint> array_external_target_xy(
+    const Engine& eng, const CrossPart& part, const CrossNetPin& pin) {
+    if (part.owner == CrossPart::Owner::SomJack) return array_jack_pin_xy(eng, part, pin);
+    if (part.owner != CrossPart::Owner::Zone) return std::nullopt;
+    for (const auto& b : eng.plan.interior_blocks) {
+        if (b.name != part.key) continue;
+        if (const auto pt = array_zone_pin_xy(part, pin, b.shape_idx, b.x, b.y)) return pt;
+        return FloorplanPoint{b.cx(), b.cy()};
+    }
+    for (const auto& eb : eng.plan.edge_blocks)
+        if (eb.name == part.key) return FloorplanPoint{eb.cx(), eb.cy()};
+    return sheet_face_anchor_point(eng, part.key);
+}
+
+void record_array_axis_cross(
+    const Box4& die, FloorplanPoint zp, FloorplanPoint tp, DaughterArrayJackMetrics& out) {
+    const double half = daughter_face_anchor_half.value;
+    const double cx = (die.x0 + die.x1) * half;
+    const double cy = (die.y0 + die.y1) * half;
+    if ((zp.first > cx && tp.first < die.x0) || (zp.first < cx && tp.first > die.x1))
+        ++out.cross_ew;
+    if ((zp.second > cy && tp.second < die.y0) || (zp.second < cy && tp.second > die.y1))
+        ++out.cross_ns;
+}
+
+void score_array_net(
+    const Engine& eng, const std::string& sheet, int shape_idx, double bx, double by,
+    const std::optional<Box4>& die, const CrossNet& net,
+    std::vector<std::tuple<double, double, double, double>>& jack_edges,
+    DaughterArrayJackMetrics& out) {
+    if (net.pins.size() > static_cast<std::size_t>(daughter_array_signal_pin_cap.value)) return;
+    for (std::size_t i = 0; i < net.pins.size(); ++i) {
+        const auto& p0 = eng.cross_parts[net.pins[i].part];
+        if (p0.owner != CrossPart::Owner::Zone || p0.key != sheet) continue;
+        const auto zp = array_zone_pin_xy(p0, net.pins[i], shape_idx, bx, by);
+        if (!zp) continue;
+        for (std::size_t j = 0; j < net.pins.size(); ++j) {
+            if (j == i) continue;
+            const auto& p1 = eng.cross_parts[net.pins[j].part];
+            if (p1.owner == CrossPart::Owner::Zone && p1.key == sheet) continue;
+            const auto tp = array_external_target_xy(eng, p1, net.pins[j]);
+            if (!tp) continue;
+            out.wirelength_mm += std::hypot(zp->first - tp->first, zp->second - tp->second);
+            ++out.edges;
+            if (die) record_array_axis_cross(*die, *zp, *tp, out);
+            if (net.pins.size() == 2 && p1.owner == CrossPart::Owner::SomJack)
+                jack_edges.emplace_back(zp->first, zp->second, tp->first, tp->second);
+        }
+    }
+}
+
+DaughterArrayJackMetrics daughter_array_jack_metrics(
+    const Engine& eng, const std::string& sheet, int shape_idx, double bx, double by) {
+    DaughterArrayJackMetrics out;
+    if (!eng.in.project.daughter_mode) return out;
+    const auto nit = eng.nets_by_sheet.find(sheet);
+    if (nit == eng.nets_by_sheet.end()) return out;
+    const auto die = array_block_bounds(eng, sheet, shape_idx, bx, by);
+    std::vector<std::tuple<double, double, double, double>> jack_edges;
+    for (const std::size_t idx : nit->second)
+        score_array_net(eng, sheet, shape_idx, bx, by, die, eng.cross_nets[idx], jack_edges, out);
+    for (std::size_t i = 0; i < jack_edges.size(); ++i) {
+        const auto [ax0, ay0, ax1, ay1] = jack_edges[i];
+        for (std::size_t j = i + 1; j < jack_edges.size(); ++j) {
+            const auto [bx0, by0, bx1, by1] = jack_edges[j];
+            if (segments_cross(ax0, ay0, ax1, ay1, bx0, by0, bx1, by1)) ++out.crossings;
+        }
+    }
+    const double peak = static_cast<double>(std::max(out.cross_ew, out.cross_ns));
+    out.orient_score_mm = out.wirelength_mm + daughter_array_peak_axis_weight_mm.value * peak;
+    return out;
+}
+
+std::size_t daughter_array_total_crossings(const Engine& eng) {
+    if (!eng.in.project.daughter_mode) return 0;
+    const int policy = eng.plan.punch_free ? 1 : 0;
+    const auto& shapes = eng.shape_sets[policy];
+    std::size_t total = 0;
+    for (const auto& b : eng.plan.interior_blocks) {
+        const auto it = shapes.find(b.name);
+        if (it == shapes.end()) continue;
+        const bool is_array = std::any_of(it->second.begin(), it->second.end(), [](const Shape& s) {
+            return !s.bga_shadow_top.empty() || !s.bga_shadow_bot.empty();
+        });
+        if (!is_array) continue;
+        total += daughter_array_jack_metrics(eng, b.name, b.shape_idx, b.x, b.y).crossings;
+    }
+    return total;
+}
+
+double daughter_array_total_orient_score(const Engine& eng) {
+    if (!eng.in.project.daughter_mode) return 0.0;
+    const int policy = eng.plan.punch_free ? 1 : 0;
+    const auto& shapes = eng.shape_sets[policy];
+    double total = 0.0;
+    for (const auto& b : eng.plan.interior_blocks) {
+        const auto it = shapes.find(b.name);
+        if (it == shapes.end()) continue;
+        const bool is_array = std::any_of(it->second.begin(), it->second.end(), [](const Shape& s) {
+            return !s.bga_shadow_top.empty() || !s.bga_shadow_bot.empty();
+        });
+        if (!is_array) continue;
+        total += daughter_array_jack_metrics(eng, b.name, b.shape_idx, b.x, b.y).orient_score_mm;
     }
     return total;
 }

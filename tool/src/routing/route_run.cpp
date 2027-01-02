@@ -163,6 +163,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
     if (ctx.start_stage < RouteStage::pre_cleanup) run_pre_cleanup_stage(ctx, talks);
     if (auto out = maybe_stop_after(ctx, RouteStage::pre_cleanup)) return *out;
     if (ctx.start_stage < RouteStage::complete) run_complete_stage(ctx);
+    if (!ctx.stated.checkpoint_out.empty() && ctx.stated.stop_after == RouteStage::complete)
+        save_stage_checkpoint(ctx, RouteStage::complete);
     return finish_report(ctx, true);
 }
 

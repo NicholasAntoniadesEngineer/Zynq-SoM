@@ -353,7 +353,7 @@ void registry_and_boards(const std::filesystem::path& root){
     for(int i=0;i<6;++i){
         const auto declarations=registry.declarations();
         const auto d=std::find_if(declarations.begin(),declarations.end(),[&](const auto& row){return row.name==names[i];});
-        require(d!=declarations.end()&&d->symbol==std::string("native/src/occupancy_precision.cpp::schgen::")+names[i]
+        require(d!=declarations.end()&&d->symbol==std::string("tool/src/placement/occupancy_precision.cpp::schgen::")+names[i]
             &&d->arity==(i<4?1u:2u),"registry binds exact operation and arity");
         const std::vector<double> args=i<4?std::vector<double>{1.23455}:std::vector<double>{3.25,1.};
         for(auto& n:entries)n=0;observing=true;const auto value=registry.invoke(names[i],args);observing=false;

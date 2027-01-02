@@ -19,7 +19,7 @@ std::vector<std::string> strings(const JsonNode& a){std::vector<std::string> out
 struct Temp{fs::path path;Temp(){auto s=(fs::temp_directory_path()/"schgen_policy_contract_XXXXXX").string();if(!::mkdtemp(s.data()))throw std::runtime_error("mkdtemp");path=s;}~Temp(){std::error_code ec;fs::remove_all(path,ec);}};
 const NativeLedgerDeclaration& declaration(const NativeBoardPolicy& p,const std::string& name){for(const auto& d:p.ledger_declarations)if(d.name==name)return d;throw std::runtime_error("missing declaration "+name);}
 void metadata(const fs::path& root){
-    const auto reference=parse_json_file((root/"native/tests/data/board_policy/python_reference.json").string());
+    const auto reference=parse_json_file((root/"tool/tests/data/board_policy/python_reference.json").string());
     const auto actual=floorplan_ledger_policy();std::vector<std::string> assumptions;std::vector<FloorplanLedgerPolicy> calcs;
     for(const auto& d:actual){if(d.kind=="ASSUME")assumptions.push_back(d.name);else calcs.push_back(d);require(!d.basis.empty(),"authored basis retained");
         require(d.basis.size()<=88,"ledger import basis limit exceeded: "+d.name);}
@@ -58,7 +58,7 @@ void metadata(const fs::path& root){
     for(std::size_t k=0;k<expected.size();++k){require(calcs[k].name==field(expected[k],"name").string_value,"calculation name");const auto inputs=(calcs[k].name=="est_via_ordinary"||calcs[k].name=="est_via_impedance")?std::vector<std::string>{"via_cost"}:strings(field(expected[k],"inputs"));require(calcs[k].inputs==inputs,"ordered input contract including truthful native via policy");require(calcs[k].repeated==field(expected[k],"repeated").bool_value,"conditional/repeated semantics");}
     const auto stages=native_board_pipeline_metadata();const auto& es=field(reference,"stages").array_value;require(stages.stages.size()==es.size(),"stage census");
     for(std::size_t i=0;i<es.size();++i){const auto& s=stages.stages[i];const auto& e=es[i].array_value;require(s.name==e[0].string_value&&s.domain==e[1].string_value&&s.may_move==e[2].bool_value&&s.tracked==e[3].bool_value,"independent stage order/domain/movement policy");require(!s.validated_by.empty()&&!s.desc.empty(),"stage proof/description nonempty");}
-    const auto fb=parse_json_file((root/"native/tests/data/verification_audits/python_state.json").string());
+    const auto fb=parse_json_file((root/"tool/tests/data/verification_audits/python_state.json").string());
     // Reviewed additions: thermal recovery (831fd14e), paired relocation
     // (e9e8cd54), axis reuse (15854cc4),
     // shape-prefix replay (82e5b5a2) and ordering hints (7e36716c).
@@ -183,16 +183,16 @@ void providers(const fs::path& root){
     // Immutable original Python assumptions remain byte-identical in the
     // producer; this change exposes metadata without modifying its math/output.
     for(const auto* project:{"carrier","devkit_mini"}){
-        auto reference=parse_json_file((root/"native/tests/data/floorplan"/(std::string(project)+".json")).string());
+        auto reference=parse_json_file((root/"tool/tests/data/floorplan"/(std::string(project)+".json")).string());
         FloorplanInput base;base.som.w=30;base.som.h=40;floorplan_detail::Engine engine(base);engine.ledger_open();
-        const auto migrated=board_policy_reference::migrate(field(reference,"expected"),root/"native/tests/data");
+        const auto migrated=board_policy_reference::migrate(field(reference,"expected"),root/"tool/tests/data");
         const auto& rows=field(migrated,"ledger").array_value;
         for(const auto& row:engine.plan.accounting.decisions){auto hit=std::find_if(rows.begin(),rows.end(),[&](const auto& r){return field(r,"kind").string_value==row.kind&&field(r,"name").string_value==row.name;});require(hit!=rows.end(),"independent producer assumption exists");require(field(*hit,"text").string_value==row.text,"immutable producer assumption text");}
     }
     const auto files=native_board_policy_audit_sources();std::set<std::string> names;for(const auto& f:files){require(names.insert(f.path).second&&fs::is_regular_file(root/f.path),"explicit unique existing decision file: "+f.path);require(f.path.find(".py")==f.path.npos,"no Python source audit input");}
     for(const auto& f:board_pipeline_audit_sources())require(names.count(f.path),"host minimum audit scope retained");
     for(const auto& manifest:{files,board_pipeline_audit_sources()})
-        require(std::count_if(manifest.begin(),manifest.end(),[](const auto& f){return f.path=="native/src/occupancy_axis_order_internal.hpp";})==1,
+        require(std::count_if(manifest.begin(),manifest.end(),[](const auto& f){return f.path=="tool/src/placement/occupancy_axis_order_internal.hpp";})==1,
                 "axis-order implementation header owns audit coverage exactly once");
     for(const auto& d:policy.ledger_declarations)for(const auto& cover:d.covers)require(names.count(cover.substr(0,cover.find("::"))),"covered symbol owner included");
     auto bad=in;bad.place_clear=-1;rejects([&]{make_native_board_policy(paths,bad);},"negative clearance rejects");bad=in;bad.cross_budget_k=std::numeric_limits<double>::infinity();rejects([&]{make_native_board_policy(paths,bad);},"nonfinite cross coefficient rejects");
@@ -219,7 +219,7 @@ void compiler_contract(const fs::path& root){
     // Scan the real helper explicitly, then mutate only a scratch copy to
     // prove newly introduced policy and rounding cannot hide in this header.
     {
-        const std::string owner="native/src/occupancy_axis_order_internal.hpp";
+        const std::string owner="tool/src/placement/occupancy_axis_order_internal.hpp";
         const auto census=scan_cpp_audit_sources(root,{{owner}});
         const auto function=owner+"::schgen::occupancy_detail::order_axis";
         require(census.functions.count(function)==1,"real axis-order definition is visible");
@@ -232,7 +232,7 @@ void compiler_contract(const fs::path& root){
         require(position!=std::string::npos,"axis-order mutation anchor exists");
         code.insert(position,"    constexpr double unreviewed_axis_margin=0.125;\n"
             "    if(!axis.empty())axis.front().first=__builtin_floor(axis.front().first+unreviewed_axis_margin);\n");
-        Temp scratch;fs::create_directories(scratch.path/"native/src");publish_text(scratch.path/owner,code);
+        Temp scratch;fs::create_directories(scratch.path/"tool/src/placement");publish_text(scratch.path/owner,code);
         const auto mutated=scan_cpp_audit_sources(scratch.path,{{owner}});
         require(std::any_of(mutated.constants.begin(),mutated.constants.end(),[&](const auto& c){return c.symbol==function+"::unreviewed_axis_margin";}),
                 "unreviewed axis policy mutation remains visible");
@@ -247,17 +247,17 @@ void compiler_contract(const fs::path& root){
     require(!check_native_audits(temp.path,{{"policy.cpp"}},l,q).ok,"real compiler rejects added unreviewed constant");
     // One real problematic required file proves metadata cannot greenwash the
     // existing raw/buried sites. Do not assert fragile diagnostic counts.
-    CppAuditOptions opts;opts.flags={"-I"+(root/"native/include").string(),"-I"+(root/"native/src").string()};
-    const auto source=scan_cpp_audit_sources(root,{{"native/src/pcb_placement_breathe.cpp"},{"native/src/precision_ops.cpp"},{"native/include/schgen/board_decision_policy.hpp"}},opts);
-    require(std::any_of(source.constants.begin(),source.constants.end(),[](const auto& x){return x.symbol=="native/include/schgen/board_decision_policy.hpp::schgen::board_decision_policy::breathe_epsilon_mm";}),"actual lifted breathe epsilon remains visible in its defining header");
+    CppAuditOptions opts;opts.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string()};
+    const auto source=scan_cpp_audit_sources(root,{{"tool/src/placement/pcb_placement_breathe.cpp"},{"tool/src/core/precision_ops.cpp"},{"tool/include/schgen/board_decision_policy.hpp"}},opts);
+    require(std::any_of(source.constants.begin(),source.constants.end(),[](const auto& x){return x.symbol=="tool/include/schgen/board_decision_policy.hpp::schgen::board_decision_policy::breathe_epsilon_mm";}),"actual lifted breathe epsilon remains visible in its defining header");
     ProjectPaths paths;paths.repository_root=root;FloorplanInput input;
     const auto policy=make_native_board_policy(paths,input);
     for(const auto& d:policy.ledger_declarations)for(const auto& cover:d.covers)
-        if(cover.find("native/include/schgen/board_decision_policy.hpp::")==0)
+        if(cover.find("tool/include/schgen/board_decision_policy.hpp::")==0)
             require(std::count_if(source.constants.begin(),source.constants.end(),[&](const auto& constant){return constant.symbol==cover;})==1,
                     "reviewed shared policy has exactly one actual compiler-resolved storage: "+d.name);
     require(!source.quantization.empty(),"actual precision implementation sites remain visible, not exempted");
-    require(std::all_of(source.quantization.begin(),source.quantization.end(),[](const auto& q){return q.function.find("native/src/precision_ops.cpp::schgen::")==0;}),"breathe raw sites are extracted into actual scalar operations");
+    require(std::all_of(source.quantization.begin(),source.quantization.end(),[](const auto& q){return q.function.find("tool/src/core/precision_ops.cpp::schgen::")==0;}),"breathe raw sites are extracted into actual scalar operations");
 }
 }
 int main(int argc,char** argv){try{if(argc<2||argc>3)throw std::runtime_error("usage: board_policy_contracts REPO [--compiler]");const fs::path root=fs::absolute(argv[1]);metadata(root);providers(root);defects();if(argc==3){if(std::string(argv[2])!="--compiler")throw std::runtime_error("unknown mode");compiler_contract(root);}std::cout<<"Native board policy: "<<checks<<" contracts passed\n";return 0;}catch(const std::exception& e){std::cerr<<"Native board policy: "<<e.what()<<'\n';return 1;}}

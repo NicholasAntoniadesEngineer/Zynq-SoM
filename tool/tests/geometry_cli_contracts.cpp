@@ -267,7 +267,7 @@ int main(int argc, char** argv) {
         fs::create_directories(base);
         auto pattern = (base / "geometry-contracts-XXXXXX").string();
         require(::mkdtemp(pattern.data()) != nullptr, "private test directory"); const fs::path work = pattern;
-        const auto reference = parse_json_file((repo / "native/tests/data/geometry_cli/legacy_cli.json").string());
+        const auto reference = parse_json_file((repo / "tool/tests/data/geometry_cli/legacy_cli.json").string());
         parser(reference); safety(repo, work);
         if (argc == 4) {
             const std::string mode = argv[3]; require(mode == "--live-kicad" || mode == "--live-apply", "unknown live mode");

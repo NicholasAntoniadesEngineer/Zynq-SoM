@@ -160,7 +160,7 @@ void perpendicular_retry_accounting(){
 #endif
 void compose(std::ostream& out,const std::filesystem::path& root){
     using namespace placement_fixture;
-    const auto fixture=parse_json_file((root/"native/tests/data/floorplan/compose.json").string());
+    const auto fixture=parse_json_file((root/"tool/tests/data/floorplan/compose.json").string());
     for(const auto& row:fixture.array_value){
         FloorplanLegalizeInput in;in.board_w=number(row,"width");in.board_h=100;in.som_core_page={65,65,85,85};
         in.compact=field(row,"compact").bool_value;
@@ -257,12 +257,12 @@ int main(int argc,char** argv){try{
 #endif
     kernels(out);compose(out,argv[1]);
     if(argc==3&&std::string(argv[2])=="--kernels-only"){
-        const auto baseline=placement_fixture::read(std::filesystem::path(argv[1])/"native/tests/data/legalize_accounting/legacy_output.txt");
+        const auto baseline=placement_fixture::read(std::filesystem::path(argv[1])/"tool/tests/data/legalize_accounting/legacy_output.txt");
         require(out.str()==baseline.substr(0,baseline.find("BOARD 0\n")),"pre-change kernel/compose output drift");
         std::cerr<<"legalize accounting kernel/compose contracts PASS\n";return 0;
     }
 #ifndef LEGALIZE_LEGACY_PROBE
-    const auto baseline=placement_fixture::read(std::filesystem::path(argv[1])/"native/tests/data/legalize_accounting/legacy_output.txt");
+    const auto baseline=placement_fixture::read(std::filesystem::path(argv[1])/"tool/tests/data/legalize_accounting/legacy_output.txt");
     require(out.str()==baseline.substr(0,baseline.find("BOARD 0\n")),"immutable kernel/compose geometry and receipts drift");
     std::ostringstream board_output;boards(board_output,argv[1]);
     if(argc==3)require(out.str()==placement_fixture::read(argv[2]).substr(0,placement_fixture::read(argv[2]).find("BOARD 0\n")),"supplied kernel/compose baseline drift");
@@ -273,7 +273,7 @@ int main(int argc,char** argv){try{
 #ifdef LEGALIZE_LEGACY_PROBE
         std::cout<<out.str();
 #else
-        require(out.str()==placement_fixture::read(std::filesystem::path(argv[1])/"native/tests/data/legalize_accounting/legacy_output.txt"),"immutable pre-change geometry/decisions/legacy counts drift");
+        require(out.str()==placement_fixture::read(std::filesystem::path(argv[1])/"tool/tests/data/legalize_accounting/legacy_output.txt"),"immutable pre-change geometry/decisions/legacy counts drift");
 #endif
     }
 #endif

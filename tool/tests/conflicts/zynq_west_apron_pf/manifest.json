@@ -1,0 +1,15 @@
+{
+  "id": "zynq_west_apron_pf",
+  "kind": "negotiate",
+  "tier": "cropped",
+  "board": "zynq_som",
+  "target_nets": [],
+  "target_pins": [],
+  "only_nets": ["HP65_IO00", "HP65_IO01", "HP65_IO02", "HP65_IO03", "HP65_IO04", "HP65_IO05", "HP65_IO06", "HP65_IO07", "HP65_IO08", "HP65_IO09", "PS_MIO36_1V8", "PS_MIO37_1V8", "PS_MIO38_CAN0_TX", "SDIO_CLK", "SDIO_CMD", "SDIO_D0", "SDIO_D1", "SDIO_D2", "SDIO_D3", "HD26_IO16", "HD26_IO06", "HD26_IO02", "HD25_IO03", "HD25_IO00", "HD25_IO01", "HD26_IO14", "HD26_IO08", "HD26_IO00", "HD25_IO04", "HD25_IO07", "HD26_IO10", "HD26_IO12", "HD25_IO11", "HD25_IO09", "HD26_IO20", "HD26_IO15", "HD25_IO12", "HD25_IO13", "HD25_IO05", "HD26_IO11", "HD26_IO17", "HD26_IO18", "HD25_IO14", "HD25_IO02", "HD26_IO09", "HD26_IO19", "HD25_IO08", "HD25_IO06", "HD26_IO04", "HD26_IO01", "HD26_IO21", "HD25_IO10", "HD25_IO15", "HD26_IO22", "HD26_IO23", "HD25_IO16", "HD26_IO03", "HD25_IO17", "HD25_IO18", "HD26_IO13", "HD26_IO05", "HD26_IO07", "HD24_IO02", "HD24_IO00", "HD24_IO06", "HD24_IO04", "HD24_IO10", "HD24_IO08", "HD24_IO01", "HD24_IO09"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "passes": 1,
+  "expect_pass": false
+}

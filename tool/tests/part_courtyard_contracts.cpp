@@ -130,7 +130,7 @@ int main(int argc, char** argv) {
         require(courts(corrected) == 4, "source contains precisely four rectangle edges");
         auto checked = corrected; require(remove_zero(checked) == 0, "source has no degenerate court edges");
         std::size_t cases = 0, variants = 0, changed = 0, removed = 0; bool found = false;
-        for (const auto& entry : fs::directory_iterator(root / "native/tests/data/part_gen")) {
+        for (const auto& entry : fs::directory_iterator(root / "tool/tests/data/part_gen")) {
             if (entry.path().extension() != ".json") continue;
             ++cases; const auto ref = parse_json_file(entry.path().string());
             const auto n = field(ref, "name").string_value;

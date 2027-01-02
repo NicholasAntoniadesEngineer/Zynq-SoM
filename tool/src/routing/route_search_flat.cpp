@@ -571,10 +571,16 @@ bool FlatState::open_flat(std::uint32_t slot, std::size_t layer_slot, const Cell
 std::int64_t FlatState::crossing_flat(std::uint32_t from_slot, std::uint32_t to_slot) const {
     if (!has_soft || arena.legal_gen[to_slot] != legal_s || (arena.legal_val[to_slot] & val_soft) == 0) return 0;
     const SoftSpan to_span = arena.soft_slot_span[to_slot];
-    if (arena.legal_gen[from_slot] != legal_s || (arena.legal_val[from_slot] & val_soft) == 0)
-        return engine.ride_ + toll_span(to_span.offset, to_span.length, 0, 0);
-    const SoftSpan from_span = arena.soft_slot_span[from_slot];
-    return engine.ride_ + toll_span(to_span.offset, to_span.length, from_span.offset, from_span.length);
+    const std::int64_t active_toll = toll_span(to_span.offset, to_span.length, 0, 0);
+    const std::int64_t entry_toll = (arena.legal_gen[from_slot] != legal_s || (arena.legal_val[from_slot] & val_soft) == 0)
+                                        ? active_toll
+                                        : toll_span(to_span.offset, to_span.length,
+                                                    arena.soft_slot_span[from_slot].offset,
+                                                    arena.soft_slot_span[from_slot].length);
+    const std::int64_t step_toll = engine.setup_.overlap_step_ratio > 0.0
+        ? static_cast<std::int64_t>(std::llround(static_cast<double>(active_toll) * engine.setup_.overlap_step_ratio))
+        : std::int64_t{0};
+    return engine.ride_ + entry_toll + step_toll;
 }
 
 std::int64_t FlatState::drilling_flat(std::uint32_t xy, bool alt) const {
@@ -885,19 +891,31 @@ void FlatState::try_neighbor(NeighborCtx& ctx, int heading, int bend, std::int64
         if (engine.bound_ && split_step) return;
     }
     std::int64_t cross_cost = 0;
+    std::int64_t active_toll = 0;
     if (has_soft && arena.legal_gen[ns] == legal_s && (arena.legal_val[ns] & val_soft) != 0) {
         const SoftSpan to_span = arena.soft_slot_span[ns];
-        cross_cost = engine.ride_ + (ctx.from_is_soft
-                                         ? toll_span(to_span.offset, to_span.length, ctx.from_span.offset, ctx.from_span.length)
-                                         : toll_span(to_span.offset, to_span.length, 0, 0));
+        active_toll = toll_span(to_span.offset, to_span.length, 0, 0);
+        const std::int64_t entry_toll = ctx.from_is_soft
+            ? toll_span(to_span.offset, to_span.length, ctx.from_span.offset, ctx.from_span.length)
+            : active_toll;
+        const std::int64_t step_toll = engine.setup_.overlap_step_ratio > 0.0
+            ? static_cast<std::int64_t>(std::llround(static_cast<double>(active_toll) * engine.setup_.overlap_step_ratio *
+                                                     static_cast<double>(step_len) / static_cast<double>(straight)))
+            : std::int64_t{0};
+        cross_cost = engine.ride_ + entry_toll + step_toll;
     }
     std::int64_t hist_cost = 0;
     if (ctx.hist_plane != nullptr) {
         const float v = ctx.hist_plane[arena.hist_row[static_cast<std::size_t>(nr - grid.min_row)] +
                                        arena.hist_col[static_cast<std::size_t>(nc - grid.min_col)]];
-        if (v > 0)
+        if (v > 0) {
             hist_cost = static_cast<std::int64_t>(std::llround(static_cast<double>(step_len) * static_cast<double>(v) *
                                                                constants::congestion_weight.value));
+            if (hist_cost > 0 && active_toll > 0 && engine.setup_.overlap_hist_mult > 0.0 && engine.cross_ > 0)
+                hist_cost = static_cast<std::int64_t>(std::llround(
+                    static_cast<double>(hist_cost) * (1.0 + engine.setup_.overlap_hist_mult *
+                                                      (static_cast<double>(active_toll) / static_cast<double>(engine.cross_)))));
+        }
     }
     const std::int64_t stray_cost = has_way ? stray_node(get_gnode(), step_len) : 0;
     const std::int64_t cost = base_cost + cross_cost + stray_cost + hist_cost +

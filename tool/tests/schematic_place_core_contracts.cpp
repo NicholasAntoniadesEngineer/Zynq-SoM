@@ -377,8 +377,8 @@ int main(int argc, char** argv) {
     try {
         if (argc != 2) throw std::runtime_error("usage: schematic_place_core_contracts <repository>");
         const fs::path repo = fs::canonical(argv[1]);
-        const auto data = repo / "native/tests/data/schematic_place";
-        SymbolLibrary lib(std::vector<fs::path>{repo / "native/tests/data/symbols/kicad", repo / "schgen/lib", repo / "parts"});
+        const auto data = repo / "tool/tests/data/schematic_place";
+        SymbolLibrary lib(std::vector<fs::path>{repo / "tool/tests/data/symbols/kicad", repo / "schgen/lib", repo / "parts"});
         real_classifications(data, lib);
         primitives(data, lib);
         chain_contracts(data, lib);

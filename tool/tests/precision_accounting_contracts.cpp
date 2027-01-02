@@ -48,7 +48,7 @@ void registry(){
     for(std::size_t i=0;i<names.size();++i){
         const auto declarations=q.declarations();const auto d=std::find_if(declarations.begin(),declarations.end(),[&](const auto& x){return x.name==names[i];});
         require(d!=declarations.end()&&d->arity==arguments[i].size(),"honest callback arity "+names[i]);
-        require(d->symbol=="native/src/precision_ops.cpp::schgen::"+names[i],"actual compiled implementation identity");
+        require(d->symbol=="tool/src/core/precision_ops.cpp::schgen::"+names[i],"actual compiled implementation identity");
         begin();const auto result=q.invoke(names[i],arguments[i]);const auto calls=end();
         require(result==expected[i]&&calls==QuantizationCounts{{names[i],1}},"registry invokes exactly its real scalar function");
     }

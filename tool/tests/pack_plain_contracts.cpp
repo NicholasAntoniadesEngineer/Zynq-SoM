@@ -57,7 +57,7 @@ int main(){try{
   require(threw&&plain_fixture::end()==QuantizationCounts{{name,1}}&&full.at(name)==std::numeric_limits<std::size_t>::max());
   auto declaration=std::find_if(declarations.begin(),declarations.end(),[&](const auto& d){return d.name==name;});
   require(declaration!=declarations.end()&&declaration->arity==(op.digits<0?2u:1u)&&
-    declaration->symbol=="native/src/pack_plain_precision.cpp::schgen::"+name);
+    declaration->symbol=="tool/src/placement/pack_plain_precision.cpp::schgen::"+name);
   const std::vector<double> args=op.digits<0?std::vector<double>{1.23455,4}:std::vector<double>{1.23455};
   plain_fixture::begin();const auto v=registry.invoke(name,args);
   require(bits(v)==bits(py_round(1.23455,digits))&&plain_fixture::end()==QuantizationCounts{{name,1}});

@@ -90,7 +90,7 @@ int main(){try{
  for(const auto& d:all.declarations())if(search_proof::added(d.name))r.declare(d);
  require(r.declarations().size()==9);
  for(const auto& d:r.declarations()){
-  require(d.arity==1&&d.symbol=="native/src/pack_search_precision.cpp::schgen::"+d.name);
+  require(d.arity==1&&d.symbol=="tool/src/placement/pack_search_precision.cpp::schgen::"+d.name);
   const std::array<double,9> expected{{2.,1.235,1.2346,2.,1.,1.,1.23455,1.2346,1.2346}};
   const auto index=static_cast<std::size_t>(std::find(search_proof::names.begin(),search_proof::names.end(),d.name)-search_proof::names.begin());
   search_proof::begin();require(r.invoke(d.name,{1.23455})==expected.at(index));

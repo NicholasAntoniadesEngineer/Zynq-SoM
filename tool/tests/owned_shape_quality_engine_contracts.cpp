@@ -55,17 +55,19 @@ FloorplanInput input(int variants) {
 }
 struct Result { FloorplanPlan plan; Offers side; int chosen; };
 Result pack(const FloorplanInput& in, const std::set<int>& infeasible = {}, bool corrupt_restriction=false) {
-    // Same minimal actual-engine setup style as compact_retry_contracts.
-    // No wrapper/reimplemented selector, mock estimator or comparator sorting.
     Engine e(in); e.board_size(80, 70); e.plan.punch_free = true;
     if(corrupt_restriction)e.owned_shape_choices["pilot"]=0;
     FloorplanBlock b; b.name = "pilot"; b.kind = "interior"; b.zone = "E";
     b.w = 8; b.h = 6; b.x = -11; b.y = -13;
     e.plan.interior_blocks.push_back(b); e.zbox[b.name] = {8, 6};
     const auto& shapes = in.geometry.shapes.at("pilot");
-    for (std::size_t i = 0; i < shapes.size(); ++i)
-        e.shape_sets[1][b.name].push_back({infeasible.count(static_cast<int>(i)) ? 200. : shapes[i].w,
-            shapes[i].h, {}, {}, shapes[i].side, {}});
+    for (std::size_t i = 0; i < shapes.size(); ++i) {
+        floorplan_detail::Shape s;
+        s.w = infeasible.count(static_cast<int>(i)) ? 200. : shapes[i].w;
+        s.h = shapes[i].h;
+        s.side = shapes[i].side;
+        e.shape_sets[1][b.name].push_back(std::move(s));
+    }
     e.plan.accounting.quantization_engagements = {{"entry-sentinel", 19}};
     require(e.attempt_pack_impl(false), "actual engine fixture did not pack");
     const auto& placed = e.plan.interior_blocks.at(0);
@@ -338,7 +340,7 @@ void pilots(const char* root, const char* catalog) {
         parse_json_file((paths.project_root / "som_mapping.json").string()), paths.module.do_not_load_straps);
     require(link.ok(), "live link failed");
     BoardInputOptions options; options.compact_search = true;
-        options.floorplan_spec = paths.project_root.parent_path() / "native/tests/data/floorplans/carrier.json";
+        options.floorplan_spec = paths.project_root.parent_path() / "tool/tests/data/floorplans/carrier.json";
     auto in = load_board_inputs(paths, circuits, schgen::load_sheet_roles(paths, circuits), link,
         extract_netlist(test::fresh_project_schematic(paths,circuits)), options);
     in.floorplan.sheets.erase(std::remove_if(in.floorplan.sheets.begin(), in.floorplan.sheets.end(),

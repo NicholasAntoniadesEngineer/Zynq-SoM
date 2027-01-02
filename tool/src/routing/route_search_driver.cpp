@@ -459,7 +459,7 @@ SearchResult checked_search(const World& world, const SearchSetup& setup, int ne
     const Nm min_w = effective_track_width(world, setup, net);
     const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
     const bool wide_power_rail = !setup.narrowest && setup.amps > 0 && setup.sense.empty() && min_w >= wide_floor;
-    const bool allow_spot = !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
+    const bool allow_spot = !setup.lattice_only && !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
     const auto try_fine_pitch = [&](Nm pitch, bool allow_after_exhaust) {
         if (!allow_spot || exact.path || active.pitch <= pitch || pitch <= 0) return;
         if (exact.exhausted && !allow_after_exhaust) return;

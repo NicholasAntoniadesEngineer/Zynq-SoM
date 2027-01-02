@@ -7,7 +7,7 @@
 - SoM outline + connector positions: `som/Zynq_SoM.kicad_pcb` (Edge.Cuts bbox + connector footprints, parsed live)
 - block sizes: per-part courtyards (`parts/<MPN>/<MPN>.kicad_mod` F.CrtYd; KiCad-standard footprints from the dims in their names), big parts raw + small parts x3.5 routing factor
 - edge pinning + zones: connector parts in each sheet netlist + linker module-connector bindings (incl. `expect=` deferrals)
-- electrical notes: `native/src/constraints.cpp` (JLC06161H-3313), `native/src/power_checks.cpp` analysis, typed ports (1.8V SDIO)
+- electrical notes: `tool/src/core/constraints.cpp` (JLC06161H-3313), `tool/src/power/power_checks.cpp` analysis, typed ports (1.8V SDIO)
 
 ## Extracted SoM geometry
 
@@ -41,7 +41,7 @@ Outline derivation: SoM 50x42 + 7mm halo + 11mm connector band/edge -> core 86x7
 | power_som | E | (68, 74, 28.98 x 9.1) | 23 | 263.7 |  |
 | uart_bridge | @usb_uart_connector | (59, 16, 16.78 x 10.805) | 10 | 181.3 |  |
 
-## Routing constraint classes (JLC06161H-3313 — from native/src/constraints.cpp)
+## Routing constraint classes (JLC06161H-3313 — from tool/src/core/constraints.cpp)
 
 | class | nets | geometry (track/gap mm) | match budget |
 |---|---|---|---|

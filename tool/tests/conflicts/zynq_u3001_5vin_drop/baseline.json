@@ -1,0 +1,1 @@
+{"passed": false, "runtime_s": 1.617643875, "coupled": 0, "pairs": 0, "open": 3, "faults": 10, "dfm_errors": 0, "missing_mm": 0, "area_mm2": 0, "detail": "3 of 19 connections open; 1 pins with too little copper for their current; 1 pours too narrow for their current or not measured"}

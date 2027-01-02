@@ -372,7 +372,7 @@ int main(int argc, char** argv) {
     try {
         require(argc == 2 || (argc == live_argc && std::string(argv[2]) == "--live"), "usage: board_pages_contracts <repository> [--live]");
         const auto repo = fs::canonical(argv[1]);
-        SymbolLibrary lib(std::vector<fs::path>{repo / "native/tests/data/symbols/kicad", repo / "schgen/lib", repo / "parts"});
+        SymbolLibrary lib(std::vector<fs::path>{repo / "tool/tests/data/symbols/kicad", repo / "schgen/lib", repo / "parts"});
         policy_contracts(lib);
         path_hint_contracts();
         anchor_contracts(lib);

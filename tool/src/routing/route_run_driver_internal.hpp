@@ -162,6 +162,7 @@ struct DriverContext {
     std::map<int, std::size_t> index_of;
     std::vector<PairReturnRecord> pair_returns;
     std::size_t lanes_epoch = 0;
+    ClearDeadCache clear_dead{};
 };
 
 struct DriverSnapshot {

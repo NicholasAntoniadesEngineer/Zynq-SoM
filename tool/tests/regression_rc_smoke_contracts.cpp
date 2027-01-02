@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
         auto pattern = (fs::temp_directory_path() / "schgen-regression-rc-XXXXXX").string();
         require(::mkdtemp(pattern.data()) != nullptr, "mkdtemp failed"); scratch = pattern;
         std::cout << "RC SMOKE ARTIFACTS: " << scratch << '\n';
-        const auto input = parse_json_file((root / "native/tests/data/schematic/cases.json").string());
+        const auto input = parse_json_file((root / "tool/tests/data/schematic/cases.json").string());
         const JsonNode* row = nullptr;
         for (const auto& candidate : field(input, "cases").array_value)
             if (field(candidate, "name").string_value == "m1-rc") row = &candidate;
@@ -69,7 +69,7 @@ int main(int argc, char** argv) {
             }
         require(pins == 6, "original RC six pins must be exercised");
         const auto clean = emit_schematic(design, resolver).text;
-        require(clean == read(root / "native/tests/data/schematic/m1-rc.kicad_sch"),
+        require(clean == read(root / "tool/tests/data/schematic/m1-rc.kicad_sch"),
                 "native RC emission differs from independent Python golden");
         for (const std::string variant : {"clean", "open", "short", "undriven"}) {
             auto changed = design;

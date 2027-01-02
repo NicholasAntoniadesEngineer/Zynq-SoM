@@ -166,6 +166,9 @@ struct SearchSetup {
     bool ignore_fixed_blockers = false;
     bool collect_pour_blockers_on_soft = false;
     std::size_t margin_rounds = 0;
+    bool lattice_only = false;
+    double overlap_step_ratio = 0.0;
+    double overlap_hist_mult = 0.0;
 };
 
 struct Path {

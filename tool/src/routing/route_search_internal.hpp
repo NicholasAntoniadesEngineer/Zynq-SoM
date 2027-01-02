@@ -692,7 +692,7 @@ public:
     }
     bool soft(const std::vector<std::size_t>& found) const;
     std::int64_t toll(const std::vector<std::size_t>& ids, const std::vector<std::size_t>* held) const;
-    std::int64_t crossing(const Cell& from, const Cell& cell) const;
+    std::int64_t crossing(const Cell& from, const Cell& cell, std::int64_t step_len = straight) const;
     std::int64_t drilling(const Cell& cell, bool alt = false) const;
     std::int64_t stray(const Cell& cell, std::int64_t length) const;
     std::int64_t hist_step(const Cell& cell, std::int64_t length) const;

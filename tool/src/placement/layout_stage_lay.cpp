@@ -7,6 +7,15 @@ bool variant_is_true_2d_bga(const Variant& variant);
 }
 namespace {
 
+constexpr NamedConstant bga_snap_nudge_cap{
+    "bga_snap_nudge_cap", 24, "parts", "policy",
+    "maximum movable parts co-shifted during minimal conflict-driven fine-pitch array lattice alignment"};
+constexpr NamedConstant bga_snap_nudge_hops{
+    "bga_snap_nudge_hops", 4, "hops", "policy",
+    "maximum neighbor expansion hops when collecting movable parts for fine-pitch array lattice alignment"};
+[[maybe_unused]] constexpr std::array layout_stage_lay_local_registry{
+    bga_snap_nudge_cap, bga_snap_nudge_hops};
+
 Nm nearest_lattice(Nm value, Nm modulus) {
     const Nm half = modulus / 2;
     const Nm rem = value % modulus;
@@ -14,16 +23,23 @@ Nm nearest_lattice(Nm value, Nm modulus) {
     return -rem >= half ? value - (modulus + rem) : value - rem;
 }
 
-std::vector<Point> bga_phase_candidates(Point from, Nm modulus) {
-    const Nm sx = nearest_lattice(from.x, modulus);
-    const Nm sy = nearest_lattice(from.y, modulus);
+std::optional<Point> first_smd_pad_local(const Variant& variant) {
+    for (const PadShape& pad : variant.pads)
+        if (!pad.through) return pad.centre;
+    return std::nullopt;
+}
+
+std::vector<Point> bga_phase_candidates(Point origin, Nm rx, Nm ry, Nm modulus) {
+    const Nm dx_base = nearest_lattice(rx, modulus) - rx;
+    const Nm dy_base = nearest_lattice(ry, modulus) - ry;
     std::vector<Point> cands;
     cands.reserve(9);
     for (const Nm ox : {-modulus, Nm{0}, modulus})
-        for (const Nm oy : {-modulus, Nm{0}, modulus}) cands.push_back(Point{sx + ox, sy + oy});
+        for (const Nm oy : {-modulus, Nm{0}, modulus})
+            cands.push_back(Point{origin.x + dx_base + ox, origin.y + dy_base + oy});
     std::sort(cands.begin(), cands.end(), [&](const Point& a, const Point& b) {
-        const Nm adx = a.x - from.x, ady = a.y - from.y;
-        const Nm bdx = b.x - from.x, bdy = b.y - from.y;
+        const Nm adx = a.x - origin.x, ady = a.y - origin.y;
+        const Nm bdx = b.x - origin.x, bdy = b.y - origin.y;
         const Nm ad2 = adx * adx + ady * ady;
         const Nm bd2 = bdx * bdx + bdy * bdy;
         return std::tie(ad2, a.x, a.y) < std::tie(bd2, b.x, b.y);
@@ -31,25 +47,22 @@ std::vector<Point> bga_phase_candidates(Point from, Nm modulus) {
     return cands;
 }
 
-bool snap_bga_part(Kernel& kernel, const Bundles& clusters, std::size_t part, Nm modulus) {
-    const Problem& problem = kernel.problem();
-    const Pose pose = kernel.placement()[part];
-    if (pose.at.x % modulus == 0 && pose.at.y % modulus == 0) return false;
-    const std::vector<Point> cands = bga_phase_candidates(pose.at, modulus);
-    for (const Point target : cands) {
-        if (kernel.move(part, Pose{target, pose.turn, pose.face})) return true;
-    }
+bool is_nudgeable_part(const Kernel& kernel, std::size_t part) {
+    if (kernel.parked(part)) return false;
+    const Part& item = kernel.problem().parts[part];
+    return !item.fixed && !item.edge && !item.corner;
+}
+
+bool try_snap_unit(Kernel& kernel, const Bundles& clusters, std::size_t part, Point from,
+                   const std::vector<Point>& cands) {
     const std::vector<std::size_t>& unit = clusters.units[clusters.unit_of[part]];
     if (unit.size() <= 1) return false;
-    for (const std::size_t member : unit) {
-        if (kernel.parked(member)) return false;
-        const Part& m = problem.parts[member];
-        if (m.fixed || m.edge || m.corner) return false;
-    }
+    for (const std::size_t member : unit)
+        if (!is_nudgeable_part(kernel, member)) return false;
     std::vector<Move> moves;
     moves.reserve(unit.size());
     for (const Point target : cands) {
-        const Point delta{target.x - pose.at.x, target.y - pose.at.y};
+        const Point delta{target.x - from.x, target.y - from.y};
         moves.clear();
         for (const std::size_t member : unit) {
             Pose mp = kernel.placement()[member];
@@ -61,9 +74,185 @@ bool snap_bga_part(Kernel& kernel, const Bundles& clusters, std::size_t part, Nm
     return false;
 }
 
+bool gap_breaks_under_shift(const Problem& problem, const PadGap& rule, Nm limit,
+                            const Placement& before_pl, const Placement& after_pl) {
+    const Nm before = pad_gap_length(problem, rule, before_pl);
+    const Nm after = pad_gap_length(problem, rule, after_pl);
+    const Nm guard = problem.rules.compare_guard;
+    const bool ok_before = rule.sense == Sense::at_most ? before <= limit + guard : before >= limit - guard;
+    const bool ok_after = rule.sense == Sense::at_most ? after <= limit + guard : after >= limit - guard;
+    if (ok_after) return false;
+    return ok_before || (rule.sense == Sense::at_most ? after > before : after < before);
+}
+
+bool is_nudge_partner_allowed(const Kernel& kernel, std::size_t part) {
+    if (!is_nudgeable_part(kernel, part)) return false;
+    const Problem& problem = kernel.problem();
+    const Variant& variant = problem.footprints[problem.parts[part].footprint].on(kernel.placement()[part].face);
+    return !detail::variant_is_true_2d_bga(variant);
+}
+
+bool breaks_external_pad_gap(const Kernel& kernel, std::size_t part, Point shift, const std::vector<char>& in_set) {
+    const Problem& problem = kernel.problem();
+    const Placement& base = kernel.placement();
+    Placement trial = base;
+    trial[part].at = shifted(trial[part].at, shift);
+    for (std::size_t idx = 0; idx < problem.constraints.pad_gaps.size(); ++idx) {
+        const PadGap& rule = problem.constraints.pad_gaps[idx];
+        if (rule.anchor != part && rule.member != part) continue;
+        const std::size_t other = rule.anchor == part ? rule.member : rule.anchor;
+        if (in_set[other]) continue;
+        if (gap_breaks_under_shift(problem, rule, kernel.pad_gap_limit(idx), base, trial)) return true;
+    }
+    return false;
+}
+
+Point choose_blocker_shift(const Kernel& kernel, std::size_t blocker, Point delta, const std::vector<char>& in_set) {
+    if (delta.x != 0 && delta.y != 0) {
+        for (const Point candidate : {delta, Point{0, delta.y}, Point{delta.x, 0}})
+            if (!breaks_external_pad_gap(kernel, blocker, candidate, in_set)) return candidate;
+    }
+    return delta;
+}
+
+bool expand_gap_partners(const Kernel& kernel, std::vector<std::size_t>& selected,
+                         std::vector<char>& in_set, std::size_t cap, Placement& shifted_pl) {
+    const Problem& problem = kernel.problem();
+    const Placement& base = kernel.placement();
+    const auto& rules = problem.constraints.pad_gaps;
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (std::size_t idx = 0; idx < rules.size(); ++idx) {
+            const PadGap& rule = rules[idx];
+            if (in_set[rule.anchor] == in_set[rule.member]) continue;
+            if (!gap_breaks_under_shift(problem, rule, kernel.pad_gap_limit(idx), base, shifted_pl)) continue;
+            const std::size_t fixed_end = in_set[rule.anchor] ? rule.anchor : rule.member;
+            const std::size_t partner = in_set[rule.anchor] ? rule.member : rule.anchor;
+            if (!is_nudge_partner_allowed(kernel, partner) || selected.size() >= cap) return false;
+            const Point step{shifted_pl[fixed_end].at.x - base[fixed_end].at.x,
+                             shifted_pl[fixed_end].at.y - base[fixed_end].at.y};
+            in_set[partner] = 1;
+            selected.push_back(partner);
+            shifted_pl[partner].at = shifted(shifted_pl[partner].at, step);
+            changed = true;
+        }
+    }
+    return true;
+}
+
+std::optional<Point> dispersion_counter_step(const Kernel& kernel, std::size_t part,
+                                               const Pose& trial, const Box& hull,
+                                               std::size_t& axis_flag) {
+    const Problem& problem = kernel.problem();
+    const Variant& variant = problem.footprints[problem.parts[part].footprint].on(trial.face);
+    const Box moved = placed(variant.gate_box, trial.at, trial.turn);
+    if (moved.y1 > hull.y1) { axis_flag = 0; return Point{0, moved.y1 - hull.y1}; }
+    if (moved.y0 < hull.y0) { axis_flag = 1; return Point{0, moved.y0 - hull.y0}; }
+    if (moved.x1 > hull.x1) { axis_flag = 2; return Point{moved.x1 - hull.x1, 0}; }
+    if (moved.x0 < hull.x0) { axis_flag = 3; return Point{moved.x0 - hull.x0, 0}; }
+    return std::nullopt;
+}
+
+bool add_dispersion_counterparts(const Kernel& kernel, std::vector<std::size_t>& selected,
+                                 std::vector<char>& in_set, std::size_t cap,
+                                 Placement& shifted_pl) {
+    const Problem& problem = kernel.problem();
+    const Placement& base = kernel.placement();
+    bool added = false;
+    for (std::size_t idx = 1; idx < selected.size(); ++idx) {
+        const std::size_t member = selected[idx];
+        const auto rej = kernel.rejection(member, shifted_pl[member]);
+        if (!rej || rej->kind != Breach::dispersion) continue;
+        const std::string& grp = problem.parts[member].group;
+        std::optional<Box> hull;
+        for (std::size_t k = 0; k < problem.parts.size(); ++k) {
+            if (!problem.parts[k].cohesion_member || problem.parts[k].group != grp || kernel.parked(k)) continue;
+            const Variant& v = problem.footprints[problem.parts[k].footprint].on(base[k].face);
+            const Box gb = placed(v.gate_box, base[k].at, base[k].turn);
+            hull = hull ? united(*hull, gb) : gb;
+        }
+        if (!hull) continue;
+        std::size_t axis_flag = 0;
+        const auto step = dispersion_counter_step(kernel, member, shifted_pl[member], *hull, axis_flag);
+        if (!step) continue;
+        for (std::size_t k = 0; k < problem.parts.size(); ++k) {
+            if (in_set[k] || !problem.parts[k].cohesion_member || problem.parts[k].group != grp) continue;
+            if (kernel.parked(k)) continue;
+            const Variant& v = problem.footprints[problem.parts[k].footprint].on(base[k].face);
+            const Box gb = placed(v.gate_box, base[k].at, base[k].turn);
+            const bool match = (axis_flag == 0 && gb.y0 == hull->y0) || (axis_flag == 1 && gb.y1 == hull->y1) ||
+                               (axis_flag == 2 && gb.x0 == hull->x0) || (axis_flag == 3 && gb.x1 == hull->x1);
+            if (!match) continue;
+            if (!is_nudge_partner_allowed(kernel, k) || selected.size() >= cap) return false;
+            in_set[k] = 1;
+            selected.push_back(k);
+            shifted_pl[k].at = shifted(shifted_pl[k].at, *step);
+            added = true;
+        }
+    }
+    return added;
+}
+
+bool try_snap_nudge_target(Kernel& kernel, std::size_t part, Point delta) {
+    const std::size_t cap = static_cast<std::size_t>(bga_snap_nudge_cap.value);
+    const std::size_t max_hops = static_cast<std::size_t>(bga_snap_nudge_hops.value);
+    std::vector<char> in_set(kernel.problem().parts.size(), 0);
+    std::vector<std::size_t> selected{part};
+    in_set[part] = 1;
+    Placement shifted_pl = kernel.placement();
+    shifted_pl[part].at = shifted(shifted_pl[part].at, delta);
+    const BlockerPolicy policy{&kernel, [](const void* raw, std::size_t blocker) -> bool {
+        return is_nudge_partner_allowed(*static_cast<const Kernel*>(raw), blocker);
+    }, nullptr, 0};
+    std::vector<Move> moves;
+    for (std::size_t hop = 0; hop <= max_hops; ++hop) {
+        if (!expand_gap_partners(kernel, selected, in_set, cap, shifted_pl)) return false;
+        moves.clear();
+        moves.reserve(selected.size());
+        for (const std::size_t member : selected) moves.push_back({member, shifted_pl[member]});
+        if (kernel.move_many(moves)) return true;
+        if (hop == max_hops) break;
+        const Probe probe = kernel.probe(moves, &policy);
+        if (!probe.placeable || probe.blockers.empty()) {
+            if (add_dispersion_counterparts(kernel, selected, in_set, cap, shifted_pl)) continue;
+            return false;
+        }
+        bool added = false;
+        for (const std::size_t blocker : probe.blockers) {
+            if (in_set[blocker]) continue;
+            if (!is_nudge_partner_allowed(kernel, blocker) || selected.size() >= cap) return false;
+            const Point step = choose_blocker_shift(kernel, blocker, delta, in_set);
+            in_set[blocker] = 1;
+            selected.push_back(blocker);
+            shifted_pl[blocker].at = shifted(shifted_pl[blocker].at, step);
+            added = true;
+        }
+        if (!added) return false;
+    }
+    return false;
+}
+
+bool snap_bga_part(Kernel& kernel, const Bundles& clusters, std::size_t part, Nm modulus) {
+    const Problem& problem = kernel.problem();
+    const Pose pose = kernel.placement()[part];
+    const Variant& variant = problem.footprints[problem.parts[part].footprint].on(pose.face);
+    const std::optional<Point> local_pad = first_smd_pad_local(variant);
+    const Point pad_pt = local_pad ? placed(*local_pad, pose.at, pose.turn) : pose.at;
+    const Box out = problem.board.outline();
+    const Nm rx = pad_pt.x - out.x0;
+    const Nm ry = pad_pt.y - out.y0;
+    if (rx % modulus == 0 && ry % modulus == 0) return false;
+    const std::vector<Point> cands = bga_phase_candidates(pose.at, rx, ry, modulus);
+    for (const Point target : cands)
+        if (kernel.move(part, Pose{target, pose.turn, pose.face})) return true;
+    if (try_snap_unit(kernel, clusters, part, pose.at, cands)) return true;
+    for (const Point target : cands)
+        if (try_snap_nudge_target(kernel, part, Point{target.x - pose.at.x, target.y - pose.at.y})) return true;
+    return false;
+}
+
 bool snap_bga_phase(Kernel& kernel) {
     const Problem& problem = kernel.problem();
-    if (!problem.board.fixed_outline) return false;
     const Nm modulus = static_cast<Nm>(constants::bga_phase_snap_nm.value);
     if (modulus <= 0) return false;
     const Bundles clusters = bundle(problem);
@@ -591,10 +780,11 @@ void finalize_lay_problem(Kernel& kernel, const SqueezeOptions& settings, StageR
     result.reseat = attract(kernel, settings.pitch, static_cast<Nm>(constants::sink_reach.value));
     result.rear_after = stage_detail::count_rear_parts(kernel.placement());
     std::tie(result.turned, result.turned_gain) = stage_detail::turn_about(kernel, settings.pitch);
-    if (kernel.problem().board.fixed_outline) (void)snap_bga_phase(kernel);
+    (void)snap_bga_phase(kernel);
     const std::vector<RepairRow> settled = seat_taps(kernel, settings);
     result.repairs.insert(result.repairs.end(), settled.begin(), settled.end());
     stage_detail::follow_taps(kernel, settings, {});
+    (void)snap_bga_phase(kernel);
     kernel.verify();
     if (!kernel.violations().empty() || !kernel.outline_holds()) {
         std::string left;
@@ -633,7 +823,7 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
     clear_module_core_crowding(kernel, held, settings, result, bundle(held));
     std::optional<SqueezeSeed> plain_seed;
     run_lay_plan_and_arrange(kernel, settings, flags, result, plain_seed);
-    if (held.board.fixed_outline && snap_bga_phase(kernel)) plain_seed.reset();
+    if (snap_bga_phase(kernel)) plain_seed.reset();
     const Snapshot seated = kernel.snapshot();
     std::vector<ParallelJob> jobs = collect_balance_jobs(kernel, settings, flags, seated, result, std::move(plain_seed));
     std::vector<ParallelOutcome> outcomes = execute_balance_jobs(kernel, settings, jobs);

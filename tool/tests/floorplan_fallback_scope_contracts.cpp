@@ -36,7 +36,7 @@ void receipt(const std::string& label,const std::vector<std::string>& prefix,con
     require(entries==observed.size(),"independent entries equal independently retained exit identities");
 }
 FloorplanInput frozen(const std::filesystem::path& root,const char* project){
-    return input(field(parse_json_file((root/"native/tests/data/floorplan"/(std::string(project)+".json")).string()),"input"));
+    return input(field(parse_json_file((root/"tool/tests/data/floorplan"/(std::string(project)+".json")).string()),"input"));
 }
 std::string without_events(FloorplanPlan value){
     value.accounting.fallback_events.clear();std::ostringstream out;

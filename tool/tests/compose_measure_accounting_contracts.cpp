@@ -39,7 +39,7 @@ QuantizationCounts projection(const PcbPlacementInput& input, const PcbModel& mo
 void measurements(const std::filesystem::path& root, const std::string& project) {
     auto f = load(root, project);
     const auto base = pcb_model_from_json(f.model, f.expected_pool, explicit_sheet_roles(f.model));
-    const auto oracle = parse_json_file((root / "native/tests/data/compose_repair" /
+    const auto oracle = parse_json_file((root / "tool/tests/data/compose_repair" /
                                        (project + "_strict.json")).string());
     for (const auto& row : field(oracle, "rows").array_value) {
         auto model = base;
@@ -90,7 +90,7 @@ void commands(const std::filesystem::path& root) {
     initial.insts.erase(std::remove_if(initial.insts.begin(), initial.insts.end(),
         [](const auto& i) { return i.sheet != "uart_bridge" && i.sheet != "usb_uart_connector"; }), initial.insts.end());
     for (auto& i : initial.insts) if (i.sheet == "uart_bridge") i.x += 50.;
-    const auto oracle = parse_json_file((root / "native/tests/data/compose_repair/workflow_strict.json").string());
+    const auto oracle = parse_json_file((root / "tool/tests/data/compose_repair/workflow_strict.json").string());
     std::map<std::string,std::string> outputs;
     for (const auto& row : field(oracle, "drivers").array_value) for (bool collect : {false, true}) {
         Scratch tmp;

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <vector>
 
 namespace schgen {
 
@@ -87,9 +89,32 @@ inline std::filesystem::path repo_symbols_file(const std::filesystem::path& repo
 }
 
 inline std::filesystem::path repo_som_dir(const std::filesystem::path& repo) {
-    return repo_preferred_path(
-        repo / "boards" / "zynq_som_archive",
-        repo_preferred_path(repo / "library" / "modules" / "zynq_som", repo / "som"));
+    std::filesystem::path first_match;
+    std::error_code ec;
+    for (const std::filesystem::path& root : {repo / "boards", repo / "library" / "modules"}) {
+        if (!std::filesystem::is_directory(root, ec)) {
+            continue;
+        }
+        std::vector<std::filesystem::path> entries;
+        for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
+            if (entry.is_directory(ec)) {
+                entries.push_back(entry.path());
+            }
+        }
+        std::sort(entries.begin(), entries.end());
+        for (const std::filesystem::path& dir : entries) {
+            if (!std::filesystem::is_regular_file(dir / "module.json", ec)) {
+                continue;
+            }
+            if (std::filesystem::is_regular_file(dir / "fp-lib-table", ec)) {
+                return dir;
+            }
+            if (first_match.empty()) {
+                first_match = dir;
+            }
+        }
+    }
+    return first_match.empty() ? repo / "som" : first_match;
 }
 
 inline std::filesystem::path repo_tool_dir(const std::filesystem::path& repo) {

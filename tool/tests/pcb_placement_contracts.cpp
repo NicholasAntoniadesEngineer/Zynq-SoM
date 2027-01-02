@@ -555,7 +555,7 @@ void run(const std::filesystem::path &root, const std::string &name, const std::
     }
     if (single) {
         const auto variant = parse_json_file(
-            (root / "native/tests/data/pcb_placement" / (name + "_single.json")).string());
+            (root / "tool/tests/data/pcb_placement" / (name + "_single.json")).string());
         f.input.two_side = false;
         // The old devkit result remains an immutable NEGATIVE physical witness.
         // Do not require current production to reproduce that failure, nor the
@@ -672,10 +672,10 @@ void run(const std::filesystem::path &root, const std::string &name, const std::
         fixture_policy.pour_clearance=default_pcb_emit_policy().pour_clearance;
         fixture_policy.hole_samenet_pad=default_pcb_emit_policy().hole_samenet_pad;
         require(render_pcb(expected,fixture_policy).pcb==
-                    read(root/"native/tests/data/pcb_emit"/(name+".kicad_pcb")),
+                    read(root/"tool/tests/data/pcb_emit"/(name+".kicad_pcb")),
                 name+" immutable model still renders exact historical PCB bytes");
         require(render_pcb_design_rules(expected)==
-                    read(root/"native/tests/data/pcb_emit"/(name+".kicad_dru")),
+                    read(root/"tool/tests/data/pcb_emit"/(name+".kicad_dru")),
                 name+" immutable design-rule formatter bytes");
     }
     // Repetition tests same-input reproducibility, not equality to a different

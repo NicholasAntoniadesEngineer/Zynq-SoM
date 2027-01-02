@@ -3,7 +3,7 @@ add_library(schgen_model_failure_observed OBJECT
     src/placement/pack_geometry_precision.cpp src/placement/pack_precision.cpp src/core/output_precision.cpp)
 target_include_directories(schgen_model_failure_observed PRIVATE include)
 target_compile_options(schgen_model_failure_observed PRIVATE -Wall -Wextra -Wpedantic -Werror)
-set_property(TARGET schgen_model_failure_observed PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
+schgen_disable_target_lto(schgen_model_failure_observed)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(schgen_model_failure_observed PRIVATE -finstrument-functions-after-inlining)
 else()
@@ -14,5 +14,6 @@ add_executable(schgen_model_failure_receipt_contracts tests/model_failure_receip
 target_include_directories(schgen_model_failure_receipt_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
 target_compile_options(schgen_model_failure_receipt_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
 target_link_libraries(schgen_model_failure_receipt_contracts PRIVATE schgen_core)
+schgen_disable_target_lto(schgen_model_failure_receipt_contracts)
 add_test(NAME native_model_failure_receipt_contracts COMMAND schgen_model_failure_receipt_contracts
     "${CMAKE_CURRENT_SOURCE_DIR}/..")

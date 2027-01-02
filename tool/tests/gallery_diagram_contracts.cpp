@@ -206,7 +206,7 @@ void live_projects(const JsonNode &all, const fs::path &repo) {
             parse_json_file((paths.project_root / "som_mapping.json").string()), paths.module.do_not_load_straps);
         const auto linked = link_sheets(sheets, sheet_module_connectors(explicit_sheet_roles(sheets)), som, policy);
         const std::string live_expected =
-            read(repo / "native/tests/data/gallery_diagram" / (name == "carrier" ? "live_carrier_reset_removed.svg" : "live_devkit_mini.svg"));
+            read(repo / "tool/tests/data/gallery_diagram" / (name == "carrier" ? "live_carrier_reset_removed.svg" : "live_devkit_mini.svg"));
         equal_bytes(render_block_diagram(linked, som), live_expected, "live-native-diagram-" + name);
 
         // Canonical JSON-only clone: no authoring .py files, no circuit catalog,

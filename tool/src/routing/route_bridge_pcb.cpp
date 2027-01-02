@@ -211,6 +211,12 @@ bool is_route_stage_transition(const std::string& line) {
     if (line.rfind("pairs coupled ", 0) == 0) return true;
     if (line.rfind("first pass ", 0) == 0 && line.rfind("first pass open ", 0) != 0) return true;
     if (line.rfind("round ", 0) == 0 && line.find(" PathFinder pass ") != std::string::npos) return true;
+    if (line.rfind("cleanslate-PF ", 0) == 0) return true;
+    if (line.rfind("inter-round compact: ", 0) == 0) return true;
+    if (line.rfind("round-progress ", 0) == 0) return true;
+    if (line.rfind("caged ", 0) == 0) return true;
+    if (line.rfind("neighborhood ", 0) == 0) return true;
+    if (line.rfind("compact ", 0) == 0) return true;
     if (line.rfind("endgame ", 0) == 0) return true;
     if (line.rfind("tidy round ", 0) == 0) return true;
     if (line.rfind("bus match: ", 0) == 0) return true;

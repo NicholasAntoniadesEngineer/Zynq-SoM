@@ -178,21 +178,21 @@ void source_contracts(const fs::path& root,const fs::path& scratch){
     CppAuditOptions no_compiler;no_compiler.compiler="/nonexistent/native-audit-compiler";rejects([&]{scan_cpp_audit_sources(scratch,{{"geometry.cpp"}},no_compiler);},"missing compiler cannot pass");
     // Real production C++ translation unit: no Python input, grammar or fixture
     // source. All raw operations must be inside an explicitly registered body.
-    CppAuditOptions live;live.workers=1;live.flags={"-I"+(root/"native/include").string()};
-    const auto census=scan_cpp_audit_sources(root,{{"native/include/schgen/quantize.hpp"},{"native/src/quantize.cpp"},{"native/src/native_audit_quantize.cpp"},{"native/src/precision_ops.cpp"},{"native/src/occupancy_precision.cpp"},{"native/src/legalize_precision.cpp"},{"native/src/stage_precision.cpp"},{"native/src/placement_precision.cpp"},{"native/src/output_precision.cpp"},{"native/src/pack_precision.cpp"},{"native/src/pack_geometry_precision.cpp"},{"native/src/pack_search_precision.cpp"},{"native/src/pack_plain_precision.cpp"},{"native/src/pack_grid_precision.cpp"}},live);
+    CppAuditOptions live;live.workers=1;live.flags={"-I"+(root/"tool/include").string()};
+    const auto census=scan_cpp_audit_sources(root,{{"tool/include/schgen/quantize.hpp"},{"tool/src/core/quantize.cpp"},{"tool/src/audit/native_audit_quantize.cpp"},{"tool/src/core/precision_ops.cpp"},{"tool/src/placement/occupancy_precision.cpp"},{"tool/src/placement/legalize_precision.cpp"},{"tool/src/core/stage_precision.cpp"},{"tool/src/placement/placement_precision.cpp"},{"tool/src/core/output_precision.cpp"},{"tool/src/placement/pack_precision.cpp"},{"tool/src/placement/pack_geometry_precision.cpp"},{"tool/src/placement/pack_search_precision.cpp"},{"tool/src/placement/pack_plain_precision.cpp"},{"tool/src/placement/pack_grid_precision.cpp"}},live);
     require(census.constants.size()==9&&census.functions.size()==159,"actual native quantize/precision declarations including edge tick ceiling are scanned");
     NativeQuantizations all;register_native_quantizations(all);
     NativeLedger live_ledger;
     const std::vector<std::pair<std::string,double>> constants={{"kGridMm",fixed_part_grid(1.3)},{"kHalfMm",som_pose_half_mm(0.7)},{"kCreditMm",quant_credit(0)},
         {"kSnapErosionMm",snap_erosion_pad(5)-5},{"kOutlineSnapMm",outline_grow(1)},{"kFineSnapMm",fine_shrink(2,1)},{"kViaOrdinaryMm",est_via_cost(false)},{"kViaImpedanceMm",est_via_cost(true)},{"kPageOriginMm",FloorplanInput{}.origin.first}};
-    for(const auto& [name,value]:constants)live_ledger.declare(assumption(name,"native/include/schgen/quantize.hpp::schgen::quantization_policy::"+name,value));
+    for(const auto& [name,value]:constants)live_ledger.declare(assumption(name,"tool/include/schgen/quantize.hpp::schgen::quantization_policy::"+name,value));
     live_ledger.open_step("floorplan.sizing");live_ledger.close_step("floorplan.sizing");
     const auto audited=check_native_audits(census,live_ledger,all);require(audited.ok,"production quantize C++ policy audit: "+audited.summary());
-    const auto consumers=scan_cpp_audit_sources(root,{{"native/src/pcb_checks_placement.cpp"},{"native/src/pcb_stage_geometry.cpp"}},live);
+    const auto consumers=scan_cpp_audit_sources(root,{{"tool/src/pcb/pcb_checks_placement.cpp"},{"tool/src/placement/pcb_stage_geometry.cpp"}},live);
     require(consumers.quantization.empty(),"actual mechanical/stage callers contain no remaining raw quantization after scalar extraction");
-    const auto floorplan=scan_cpp_audit_sources(root,{{"native/src/floorplan_build.cpp"},{"native/src/floorplan_ledger.cpp"}},live);
+    const auto floorplan=scan_cpp_audit_sources(root,{{"tool/src/placement/floorplan_build.cpp"},{"tool/src/placement/floorplan_ledger.cpp"}},live);
     require(floorplan.quantization.empty(),"floorplan build and ledger contain no remaining raw quantization after exact six scalar extractions");
-    const auto legalizer=scan_cpp_audit_sources(root,{{"native/src/legalize.cpp"},{"native/src/floorplan_compose.cpp"}},live);
+    const auto legalizer=scan_cpp_audit_sources(root,{{"tool/src/placement/legalize.cpp"},{"tool/src/placement/floorplan_compose.cpp"}},live);
     require(legalizer.quantization.empty(),"legalizer and composer retain no raw quantization after seven scalar extractions");
     model_checks::publish(path,"");rejects([&]{check_native_audits(scratch,{{"geometry.cpp"}},NativeLedger{},NativeQuantizations{});},"empty translation unit cannot fake a gate pass");
 }
@@ -200,10 +200,10 @@ void source_contracts(const fs::path& root,const fs::path& scratch){
 int main(int argc,char** argv){try{
     require(argc==2||(argc==3&&std::string(argv[2])=="--sources-only"),"usage: native_audits_contracts <repo-root> [--sources-only]");schgen::apply_run_config(std::filesystem::path(argv[1])/schgen::run_config_file,"carrier");const fs::path root=fs::absolute(argv[1]);Scratch tmp;
     if(argc==3){source_contracts(root,tmp.path);std::cout<<"Native C++ source audits: "<<checks<<" contracts passed\n";return 0;}
-    const auto reference=parse_json_file((root/"native/tests/data/verification_audits/python_state.json").string());
+    const auto reference=parse_json_file((root/"tool/tests/data/verification_audits/python_state.json").string());
     ledger_contracts(reference);registry_contracts(reference);
-    ratchet_contracts(parse_json_file((root/"native/tests/data/verification_audits/fallback_reference.json").string()),tmp.path);
-    const auto integers=parse_json_file((root/"native/tests/data/verification_audits/integer_reference.json").string());
+    ratchet_contracts(parse_json_file((root/"tool/tests/data/verification_audits/fallback_reference.json").string()),tmp.path);
+    const auto integers=parse_json_file((root/"tool/tests/data/verification_audits/integer_reference.json").string());
     for(const auto& row:get(integers,"cases").array_value){const auto input=get(row,"input").string_value;
         if(object_field(row,"error"))rejects([&]{AuditInteger::decimal(input);},"independent invalid integer whitespace");
         else require(AuditInteger::decimal(input).str()==get(row,"value").string_value,"independent Unicode decimal integer");

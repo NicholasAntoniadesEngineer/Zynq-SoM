@@ -326,8 +326,8 @@ int main(int argc, char** argv) {
     try {
         require(argc == 2 || (argc == live_argc && std::string(argv[2]) == "--live"), "usage: schematic_place_labels_contracts <repository> [--live]");
         const fs::path root(argv[1]);
-        SymbolLibrary lib(std::vector<fs::path>{root / "native/tests/data/schematic_place_labels/symbols", root / "schgen/lib",
-                                                root / "native/tests/data/schematic_place_chain/symbols"});
+        SymbolLibrary lib(std::vector<fs::path>{root / "tool/tests/data/schematic_place_labels/symbols", root / "schgen/lib",
+                                                root / "tool/tests/data/schematic_place_chain/symbols"});
         split_contracts();
         named_net_contracts();
         rescue_contracts();

@@ -200,21 +200,21 @@ void book_is_indexed(const std::filesystem::path& repository) {
                 "rule " + id + " states what it is, why, its source and has a check");
         std::string stem = id;
         std::replace(stem.begin(), stem.end(), '-', '_');
-        const auto file = std::filesystem::path("native/src/rules") / area / (stem + ".cpp");
+        const auto file = std::filesystem::path("tool/src/rules") / area / (stem + ".cpp");
         require(std::filesystem::is_regular_file(repository / file), "rule " + id + " lives in " + file.string());
         files.insert(file.string());
     }
     std::size_t found = 0;
     for (const auto& area : fixture::areas)
-        if (std::filesystem::is_directory(repository / "native/src/rules" / area))
-            for (const auto& entry : std::filesystem::directory_iterator(repository / "native/src/rules" / area)) {
+        if (std::filesystem::is_directory(repository / "tool/src/rules" / area))
+            for (const auto& entry : std::filesystem::directory_iterator(repository / "tool/src/rules" / area)) {
                 ++found;
-                require(files.count((std::filesystem::path("native/src/rules") / area / entry.path().filename()).string()) != 0,
+                require(files.count((std::filesystem::path("tool/src/rules") / area / entry.path().filename()).string()) != 0,
                         entry.path().string() + " is a rule file the book lists");
             }
     require(found == book.size(), "every rule file is in the book");
-    require(file_text(repository / "native/rules/README.md") == rule_book_markdown(),
-            "native/rules/README.md equals the output of schgen rules");
+    require(file_text(repository / "tool/rules/README.md") == rule_book_markdown(),
+            "tool/rules/README.md equals the output of schgen rules");
 }
 
 void rules_judge(const std::filesystem::path& repository) {
@@ -382,7 +382,7 @@ void runner_gates(const std::filesystem::path& repository) {
 }
 
 void roles_live_in_one_place(const std::filesystem::path& repository) {
-    const std::filesystem::path sources = repository / "native/src";
+    const std::filesystem::path sources = repository / "tool/src";
     std::vector<std::filesystem::path> files;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(sources / "rules"))
         if (entry.path().extension() == ".cpp") files.push_back(entry.path());

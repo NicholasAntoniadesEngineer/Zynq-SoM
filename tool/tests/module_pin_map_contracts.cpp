@@ -76,10 +76,10 @@ void board(const std::filesystem::path& root, const std::string& project) {
     const SomInterface module = load_som_interface(paths.som_interface_file);
     const auto mapping_path = paths.project_root / "som_mapping.json";
     const LinkMapping mapping = link_mapping_from_json(parse_json_file(mapping_path.string()), paths.module.do_not_load_straps);
-    const auto fpga = snapshot_live(field(parse_json_file((root / "native/tests/data/som_real_baseline.json").string()), "zynq", JsonKind::Object, "baseline"),
+    const auto fpga = snapshot_live(field(parse_json_file((root / "tool/tests/data/som_real_baseline.json").string()), "zynq", JsonKind::Object, "baseline"),
                                     "baseline zynq");
     const auto controller_live = snapshot_live(
-        field(parse_json_file((root / "native/tests/data/firmware_docs" / project / "inputs.json").string()), "live", JsonKind::Object, "firmware inputs"),
+        field(parse_json_file((root / "tool/tests/data/firmware_docs" / project / "inputs.json").string()), "live", JsonKind::Object, "firmware inputs"),
         "firmware inputs live");
     require(fpga.zynq_ref == paths.module.fpga_ref, project + " module data names the FPGA reference of the snapshot");
     require(controller_live.zynq_ref == paths.module.controller_ref, project + " module data names the controller reference of the snapshot");

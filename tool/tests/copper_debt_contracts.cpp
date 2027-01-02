@@ -42,19 +42,19 @@ int main(int argc,char** argv) {
         require(argc==2,"usage: copper_debt_contracts REPOSITORY");
         schgen::apply_run_config(std::filesystem::path(argv[1])/schgen::run_config_file,"carrier");
         const std::filesystem::path root=argv[1];
-        require(open_part_catalog((root/"native/catalog.bin").string()),"catalog");
+        require(open_part_catalog((root/"tool/catalog.bin").string()),"catalog");
         const auto sources=author_copper_debt_sources(root);
         const auto& claims_text=sources.claims;
         const auto claims_path=root/"subsystems/copper_claims.json";
         std::string claims_file_text;
         { std::ifstream in(claims_path); claims_file_text.assign(std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>()); }
         require(!claims_file_text.empty(),"claims file");
-        const auto fixture=parse_json_file((root/"native/tests/data/component_basis/python_copper.json").string());
+        const auto fixture=parse_json_file((root/"tool/tests/data/component_basis/python_copper.json").string());
         for(const auto& row:fixture.array_value) {
             const auto name=at(row,"name").string_value;
             const auto expected=copper_debt_result_from_json(at(row,"result"));
             std::optional<ThermalCopper> copper;
-            if(name!="unmeasured")copper=scan_thermal_copper(root/"native/tests/data/pcb_emit"/(name+".kicad_pcb"));
+            if(name!="unmeasured")copper=scan_thermal_copper(root/"tool/tests/data/pcb_emit"/(name+".kicad_pcb"));
             const auto got=analyze_copper_debt(copper?&*copper:nullptr,sources);
             require(got.inventory==expected.inventory,name+": inventory");
             require(got.entries.size()==8,"entry coverage");
@@ -68,7 +68,7 @@ int main(int argc,char** argv) {
             }
             require(copper_debt_report(got)==copper_debt_report(copper_debt_result_from_json(copper_debt_result_json(got))),"report roundtrip");
         }
-        const auto cases=parse_json_file((root/"native/tests/data/component_basis/python_copper_cases.json").string());
+        const auto cases=parse_json_file((root/"tool/tests/data/component_basis/python_copper_cases.json").string());
         for(const auto& row:cases.array_value) {
             const auto copper=thermal_copper_from_json(at(row,"copper"));
             const auto got=analyze_copper_debt(&copper,sources);
@@ -163,7 +163,7 @@ int main(int argc,char** argv) {
             for(const auto& row:fixture.array_value) {
                 const auto name=at(row,"name").string_value;
                 if(name=="unmeasured")continue;
-                const auto copper=scan_thermal_copper(root/"native/tests/data/pcb_emit"/(name+".kicad_pcb"));
+                const auto copper=scan_thermal_copper(root/"tool/tests/data/pcb_emit"/(name+".kicad_pcb"));
                 const auto real=analyze_copper_debt(&copper,sources);
                 if(real.entries[6].status!="EMITTED")continue;
                 auto other=sources;other.claims.plane.net="NO_SUCH_PLANE_NET";

@@ -82,6 +82,44 @@ std::vector<Point> busbar_candidate_sites(Point v0, Point focus_pt, Nm via_pitch
     return sites;
 }
 
+bool try_busbar_site(World& world, int net, Point v0, std::size_t face_layer, Point v1, Nm bus_half,
+                     Nm dam, Nm vip_inset, Nm large_span, Nm large_inset, bool enforce_large_inset,
+                     std::vector<std::size_t>& out_added, double& out_len, std::vector<Point>& spurned) {
+    const Board& board = world.board();
+    const Item cand = via(board, net, v1);
+    if (!within(cand.shape, board.outline, board.rules.edge_clearance) || has_same_via(world, cand) || world.conflict(cand) ||
+        !world.pierces_safely(cand) || !world.pours_admit(cand) || !world.has_pad_mask_dam(cand, dam, vip_inset) ||
+        !via_vip_inset_ok(world, cand))
+        return false;
+    if (enforce_large_inset && !large_pad_inset_ok(world, net, cand, large_span, large_inset)) return false;
+    bool lands = false;
+    for (std::size_t layer = cand.first; layer <= cand.last; ++layer) {
+        const Layer& on = board.rules.layers[layer];
+        if (on.kind == LayerKind::plane && on.carries(net) &&
+            on.holds(net, v1, cand.shape.radius, world.plane(layer)) && world.lands_on_main_plane(layer, cand)) {
+            lands = true;
+            break;
+        }
+    }
+    if (!lands) return false;
+    const Item bus{ItemKind::track, net, face_layer, face_layer, capsule(v0, v1, bus_half), 0, {}, 0};
+    if (!within(bus.shape, board.outline, board.rules.edge_clearance) || world.conflict(bus) || track_crosses_split(board, bus))
+        return false;
+    const std::size_t bus_mark = world.mark();
+    const std::size_t bus_id = world.add(bus);
+    if (world.conflict(cand) || !world.pours_admit(cand)) {
+        world.rollback(bus_mark);
+        return false;
+    }
+    const std::size_t via_id = world.add(cand);
+    if (!laid_sound(world, bus_mark, {bus_id, via_id})) return false;
+    out_added.push_back(bus_id);
+    out_added.push_back(via_id);
+    out_len += length_of(v0, v1);
+    spurned.push_back(v1);
+    return true;
+}
+
 bool try_busbar_layer(World& world, int net, const SearchSetup& drop, double amps, Point v0, std::size_t face_layer,
                       const std::vector<Point>& sites, std::vector<std::size_t>& out_added, double& out_len,
                       std::vector<Point>& spurned) {
@@ -96,41 +134,17 @@ bool try_busbar_layer(World& world, int net, const SearchSetup& drop, double amp
                                 amps > 0 ? width_for(amps, board.rules.layers[face_layer].copper,
                                                      face_layer > 0 && face_layer + 1 < board.rules.layers.size())
                                          : Nm{0}});
-    const Nm bus_half = (full_w + 1) / 2;
-    for (const bool enforce_large_inset : {true, false}) {
-        for (const Point& v1 : sites) {
-            const Item cand = via(board, net, v1);
-            if (!within(cand.shape, board.outline, board.rules.edge_clearance) || has_same_via(world, cand) || world.conflict(cand) ||
-                !world.pierces_safely(cand) || !world.pours_admit(cand) || !world.has_pad_mask_dam(cand, dam, vip_inset) ||
-                !via_vip_inset_ok(world, cand))
-                continue;
-            if (enforce_large_inset && !large_pad_inset_ok(world, net, cand, large_span, large_inset)) continue;
-            bool lands = false;
-            for (std::size_t layer = cand.first; layer <= cand.last; ++layer) {
-                const Layer& on = board.rules.layers[layer];
-                if (on.kind == LayerKind::plane && on.carries(net) &&
-                    on.holds(net, v1, cand.shape.radius, world.plane(layer)) && world.lands_on_main_plane(layer, cand)) {
-                    lands = true;
-                    break;
-                }
+    const Nm neck_w = std::max({board.rules.least_track, net_entry.min_track, stub_floor_width(board, entry)});
+    std::vector<Nm> widths{full_w};
+    if (neck_w > 0 && neck_w < full_w) widths.push_back(neck_w);
+    for (const Nm try_w : widths) {
+        const Nm bus_half = (try_w + 1) / 2;
+        for (const bool enforce_large_inset : {true, false}) {
+            for (const Point& v1 : sites) {
+                if (try_busbar_site(world, net, v0, face_layer, v1, bus_half, dam, vip_inset,
+                                    large_span, large_inset, enforce_large_inset, out_added, out_len, spurned))
+                    return true;
             }
-            if (!lands) continue;
-            const Item bus{ItemKind::track, net, face_layer, face_layer, capsule(v0, v1, bus_half), 0, {}, 0};
-            if (!within(bus.shape, board.outline, board.rules.edge_clearance) || world.conflict(bus) || track_crosses_split(board, bus))
-                continue;
-            const std::size_t bus_mark = world.mark();
-            const std::size_t bus_id = world.add(bus);
-            if (world.conflict(cand) || !world.pours_admit(cand)) {
-                world.rollback(bus_mark);
-                continue;
-            }
-            const std::size_t via_id = world.add(cand);
-            if (!laid_sound(world, bus_mark, {bus_id, via_id})) continue;
-            out_added.push_back(bus_id);
-            out_added.push_back(via_id);
-            out_len += length_of(v0, v1);
-            spurned.push_back(v1);
-            return true;
         }
     }
     return false;

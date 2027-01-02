@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
         const std::filesystem::path repo = argv[1];
         verify_schematic_grid_entries(argv[0], repo);
         SymbolLibrary lib(std::vector<std::filesystem::path>{
-            repo/"native/tests/data/symbols/kicad", repo/"schgen/lib", repo/"parts"});
+            repo/"tool/tests/data/symbols/kicad", repo/"schgen/lib", repo/"parts"});
         CircuitSheetIr circuit; circuit.name = "grid-receipts";
         sp::Engine first(circuit, lib), second(circuit, lib);
         const double values[] = {-100.123, -1.905, -0.0, 0.0, 0.635, 1.905, 100.123};

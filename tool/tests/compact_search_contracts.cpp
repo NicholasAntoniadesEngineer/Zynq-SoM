@@ -17,7 +17,13 @@ int main() {try {
         for(const auto& name:{"top_block","bottom_block"}) {
             FloorplanBlock b;b.name=name;b.kind="interior";e.plan.interior_blocks.push_back(b);
             e.zbox[name]={8,8};
-            for(auto& sets:e.shape_sets)sets[name].push_back({8,8,{},{},std::string(name)=="top_block"?"top":"bottom",{}});
+            for(auto& sets:e.shape_sets){
+                floorplan_detail::Shape s;
+                s.w=8;
+                s.h=8;
+                s.side=std::string(name)=="top_block"?"top":"bottom";
+                sets[name].push_back(std::move(s));
+            }
         }
         require(e.packing_area_bound(free)==128,"normal and compact sizing must use face-aware bound");
         Occupancy witness(8,16,0,2,0,1,.05);

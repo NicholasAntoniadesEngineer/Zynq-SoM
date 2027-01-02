@@ -13,11 +13,11 @@ using namespace schgen;
 inline std::string read(const std::filesystem::path& p){std::ifstream f(p,std::ios::binary);if(!f)throw std::runtime_error("missing frozen source "+p.string());return {std::istreambuf_iterator<char>(f),{}};}
 inline CppSourceCensus scan(const std::filesystem::path& root,const std::string& source){
  CppAuditOptions options;options.workers=1;options.timeout=std::chrono::milliseconds(120000);
- options.flags={"-I"+(root/"native/include").string(),"-I"+(root/"native/src").string()};
+ options.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string()};
  return scan_cpp_audit_sources(root,{{source}},options);
 }
 inline int family(const std::string& symbol){
- const std::string prefix="native/src/pack.cpp::schgen::";
+ const std::string prefix="tool/src/placement/pack.cpp::schgen::";
  const std::array<std::set<std::string>,3> owned{{
  {"fallback_via_sites","seat_band"},
  {"zone_fanout_reach","band_cover","contact_geometry","canonical_plane_rect","isolation_void_rect","escape_ladder_plan","escape_redundancy_u","aabb_from_corners","block_area","round_xy","round_box","svg_map","rounded_unique_sorted","rounded_centroid","row_extent","turn_origin_180","rotate_origin","named_box_center_sigs"},
@@ -30,18 +30,18 @@ inline int family(const std::string& symbol){
 }
 inline void run(const std::filesystem::path& root,const std::filesystem::path& scratch,
                 const std::filesystem::path& explicit_before={}){
- const auto fixtures=root/"native/tests/data/pack_search_precision";
+ const auto fixtures=root/"tool/tests/data/pack_search_precision";
  constexpr const char* source_hash="e6656c2b5022471c6e59d8ad1ecf3c40e2ae62476ed5ec4e7a3364c9d0e6cb2d";
  constexpr const char* header_hash="17b1119a8fc4b0ac9078ce92c238970d64febe15a2a0cb73636e8b8e9645704d";
  if(pcb_sha256(read(fixtures/"before-pack.cpp.txt"))!=source_hash||pcb_sha256(read(fixtures/"before-pack.hpp.txt"))!=header_hash)throw std::runtime_error("immutable before source changed");
- if(!explicit_before.empty()&&(pcb_sha256(read(explicit_before/"native/src/pack.cpp"))!=source_hash||pcb_sha256(read(explicit_before/"native/include/schgen/pack.hpp"))!=header_hash))throw std::runtime_error("explicit before is not frozen original source");
+ if(!explicit_before.empty()&&(pcb_sha256(read(explicit_before/"tool/src/placement/pack.cpp"))!=source_hash||pcb_sha256(read(explicit_before/"tool/include/schgen/pack.hpp"))!=header_hash))throw std::runtime_error("explicit before is not frozen original source");
  if(std::filesystem::exists(scratch))throw std::runtime_error("fresh source scratch required");
- std::filesystem::create_directories(scratch/"native");
- std::filesystem::copy(root/"native/include",scratch/"native/include",std::filesystem::copy_options::recursive);
- std::filesystem::copy(root/"native/src",scratch/"native/src",std::filesystem::copy_options::recursive);
- std::filesystem::copy_file(fixtures/"before-pack.cpp.txt",scratch/"native/src/pack.cpp",std::filesystem::copy_options::overwrite_existing);
- std::filesystem::copy_file(fixtures/"before-pack.hpp.txt",scratch/"native/include/schgen/pack.hpp",std::filesystem::copy_options::overwrite_existing);
- const auto before=scan(scratch,"native/src/pack.cpp"),after=scan(root,"native/src/pack.cpp");
+ std::filesystem::create_directories(scratch/"tool");
+ std::filesystem::copy(root/"tool/include",scratch/"tool/include",std::filesystem::copy_options::recursive);
+ std::filesystem::copy(root/"tool/src",scratch/"tool/src",std::filesystem::copy_options::recursive);
+ std::filesystem::copy_file(fixtures/"before-pack.cpp.txt",scratch/"tool/src/placement/pack.cpp",std::filesystem::copy_options::overwrite_existing);
+ std::filesystem::copy_file(fixtures/"before-pack.hpp.txt",scratch/"tool/include/schgen/pack.hpp",std::filesystem::copy_options::overwrite_existing);
+ const auto before=scan(scratch,"tool/src/placement/pack.cpp"),after=scan(root,"tool/src/placement/pack.cpp");
  using Site=std::tuple<std::string,std::string,std::string>;
  std::array<std::set<Site>,3> public_before;
  std::array<std::size_t,3> raw_before{};
@@ -55,15 +55,15 @@ inline void run(const std::filesystem::path& root,const std::filesystem::path& s
  NativeQuantizations all;register_native_quantizations(all);
  // Includes the separately owned edge lower-bound ceiling from b1289e95.
  if(all.declarations().size()!=156)throw std::runtime_error("expected156 central declarations");
- const std::array<std::string,3> files{{"pack_search_precision.cpp","pack_plain_precision.cpp","pack_grid_precision.cpp"}};
+ const std::array<std::string,3> files{{"placement/pack_search_precision.cpp","placement/pack_plain_precision.cpp","placement/pack_grid_precision.cpp"}};
  const std::array<std::size_t,3> expected{{9,18,6}};
  for(std::size_t i=0;i<files.size();++i){
   NativeQuantizations selected;for(const auto& d:all.declarations()){
    const bool owned=i==0?pack_search_precision_fixture::added(d.name):i==1?pack_plain_precision_fixture::added(d.name):pack_grid_precision_fixture::added(d.name);
-   if(owned){if(d.symbol!="native/src/"+files[i]+"::schgen::"+d.name)throw std::runtime_error("wrong scalar source identity");selected.declare(d);}
+   if(owned){if(d.symbol!="tool/src/"+files[i]+"::schgen::"+d.name)throw std::runtime_error("wrong scalar source identity");selected.declare(d);}
   }
   if(selected.declarations().size()!=expected[i])throw std::runtime_error("missing exact family");
-  const auto scalar=scan(root,"native/src/"+files[i]);NativeLedger ledger;
+  const auto scalar=scan(root,"tool/src/"+files[i]);NativeLedger ledger;
   std::set<Site> public_scalar;for(const auto& s:scalar.quantization)public_scalar.emplace(s.function,s.site,s.detector);
   if((i==0&&scalar.quantization.size()!=18)||(i==1&&scalar.quantization.size()!=36)||(i==2&&public_scalar.size()!=7))throw std::runtime_error("scalar census changed");
   const auto result=check_native_audits(scalar,ledger,selected);if(!result.ok)throw std::runtime_error(result.summary());

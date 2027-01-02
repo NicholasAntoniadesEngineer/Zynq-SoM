@@ -158,5 +158,22 @@ bool seat_and_refine_interior(
     const std::optional<FloorplanPoint>& fill_anchor = std::nullopt);
 bool legalize_and_verify_pack(PackContext& ctx);
 double daughter_plan_conflict(const Engine& eng);
+struct DaughterArrayJackMetrics {
+    std::size_t edges = 0;
+    std::size_t crossings = 0;
+    std::size_t cross_ew = 0;
+    std::size_t cross_ns = 0;
+    double wirelength_mm = 0.0;
+    double orient_score_mm = 0.0;
+};
+bool daughter_bay_seed(const Engine& eng);
+bool daughter_is_array_block(const PackContext& ctx, const std::string& name);
+std::optional<FloorplanPoint> daughter_receptacle_centroid(
+    const Engine& eng, const std::string& sheet);
+std::optional<FloorplanPoint> daughter_receptacle_bay_center(const Engine& eng);
+DaughterArrayJackMetrics daughter_array_jack_metrics(
+    const Engine& eng, const std::string& sheet, int shape_idx, double bx, double by);
+std::size_t daughter_array_total_crossings(const Engine& eng);
+double daughter_array_total_orient_score(const Engine& eng);
 
 }

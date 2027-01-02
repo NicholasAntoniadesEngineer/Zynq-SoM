@@ -408,7 +408,7 @@ int main(int argc, char** argv) {
         require(argc == 2 || (argc == 3 && std::string(argv[2]) == "--electrical"),
                 "usage: schgen_validation_contracts REPOSITORY_ROOT [--electrical]");
         const fs::path repo = fs::absolute(argv[1]);
-        const auto fixtures = repo / "native/tests/data/validation";
+        const auto fixtures = repo / "tool/tests/data/validation";
         Suite suite;
         electrical_contracts(suite, fixtures);
         repository_contracts(suite, repo);

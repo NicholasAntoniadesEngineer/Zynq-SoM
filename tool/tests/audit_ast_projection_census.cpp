@@ -79,7 +79,7 @@ std::uint64_t peak_rss(){
 void compile_census(const std::string& mode,const std::filesystem::path& root,const std::string& relative,const std::string& output){
     const auto start=std::chrono::steady_clock::now();
     const auto absolute=std::filesystem::absolute(root/relative).lexically_normal().string();
-    const std::vector<std::string> prefix={"clang++","-I"+(root/"native/include").string(),"-I"+(root/"native/src").string(),"-std=c++17","-ffp-contract=off","-x","c++"};
+    const std::vector<std::string> prefix={"clang++","-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string(),"-std=c++17","-ffp-contract=off","-x","c++"};
     auto command=prefix;command.insert(command.end(),{"-fsyntax-only","-Xclang","-ast-dump=json",absolute});
     JsonNode ast;AuditAstProjectionStats stats;
     if(mode=="stream"){
@@ -111,7 +111,7 @@ void selftest(const std::filesystem::path& root){
         }catch(const std::exception& e){return std::string(e.what());}};
         const auto raw=failure(false);require(!raw.empty()&&raw==failure(true),"semantic malformed/context/location failures preserved exactly");
     }
-    for(const std::string relative:{"native/tests/data/audit_ast_projection/policy.cpp","native/tests/data/audit_ast_projection/policy.hpp"}){
+    for(const std::string relative:{"tool/tests/data/audit_ast_projection/policy.cpp","tool/tests/data/audit_ast_projection/policy.hpp"}){
         const auto absolute=std::filesystem::absolute(root/relative).lexically_normal().string(),source=read_bulk(absolute);
         const auto compiled=run_process({"clang++","-std=c++17","-ffp-contract=off","-x","c++","-fsyntax-only","-Xclang","-ast-dump=json",absolute});
         require(compiled.exit_code==0,"compile adversarial fixture: "+compiled.stderr_text);

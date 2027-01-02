@@ -130,13 +130,15 @@ static bool accept_or_rollback_monotonic(DriverContext& ctx, const DriverSnapsho
 static bool evaluate_pathfinder_pass(DriverContext& ctx, std::size_t round, std::size_t pass_mark, std::size_t pass_had,
                                      const std::pair<std::size_t, std::size_t>& pass_faults,
                                      const std::vector<State>& pass_states, std::size_t pass_ripped,
-                                     std::size_t& stalled_passes) {
+                                     std::size_t& stalled_passes, bool* kept = nullptr) {
+    if (kept) *kept = false;
     const std::size_t stall_cap = static_cast<std::size_t>(constants::stall_passes.value);
     const std::size_t now = joined_now(ctx), total_links = links_now(ctx);
     const std::pair<std::size_t, std::size_t> found = now >= pass_had ? faults_now(ctx) : pass_faults;
     const bool clean_gain = now > pass_had && found.first <= pass_faults.first && (now < total_links || found.second <= pass_faults.second);
     const bool cleaner_same = now == pass_had && (found.first < pass_faults.first || (found.first == pass_faults.first && found.second < pass_faults.second));
     if (clean_gain || cleaner_same) {
+        if (kept) *kept = true;
         ctx.known_faults = found;
         ctx.report.ripped += pass_ripped;
         stalled_passes = 0;
@@ -325,8 +327,10 @@ static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, con
         if (aborted) return true;
         if (open_now.empty()) break;
         compact_bloated_nets(ctx, neg, talks);
-        if (round == 0 && (!ctx.loaded_ckpt || !ctx.loaded_ckpt->has_congestion) && run_overlap_pathfinder_wave(ctx, neg, talks)) {
+        if (round == 0 && (!ctx.loaded_ckpt || !ctx.loaded_ckpt->has_congestion || ctx.stated.reopen_negotiate) && run_overlap_pathfinder_wave(ctx, neg, talks)) {
             compact_bloated_nets(ctx, neg, talks);
+            if (!ctx.stated.checkpoint_out.empty() && ctx.stated.stop_after == RouteStage::complete)
+                save_stage_checkpoint(ctx, RouteStage::negotiate);
         }
         auto [ab3, open3] = collect_open_nets(ctx, abort_fail_fast, skip_doomed);
         if (ab3) return true;
@@ -360,8 +364,11 @@ static bool run_pathfinder_passes(DriverContext& ctx, NegotiationState& neg, con
         if (!run_negotiate_queue(ctx, neg, talks, round, round_rip_cap, round_requeue_cap, true, relax_width, queue, queued, requeues, pass_ripped))
             return false;
         retry_open_nets_tracked(ctx, neg, talks, round_clock, true);
-        if (!evaluate_pathfinder_pass(ctx, round, pass_mark, pass_had, pass_faults, pass_states, pass_ripped, stalled_passes))
-            break;
+        bool pass_kept = false;
+        const bool keep_going = evaluate_pathfinder_pass(ctx, round, pass_mark, pass_had, pass_faults, pass_states, pass_ripped, stalled_passes, &pass_kept);
+        if (pass_kept && !ctx.stated.checkpoint_out.empty() && ctx.stated.stop_after == RouteStage::complete)
+            save_stage_checkpoint(ctx, RouteStage::negotiate);
+        if (!keep_going) break;
     }
     return true;
 }

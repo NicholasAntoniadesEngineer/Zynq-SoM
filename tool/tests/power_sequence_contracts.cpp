@@ -23,7 +23,7 @@ using namespace schgen;
 namespace fs = std::filesystem;
 const int expected_arguments = 2;
 const double overload_load = 99;
-const char* const fixture_folder = "native/tests/data/firmware_docs";
+const char* const fixture_folder = "tool/tests/data/firmware_docs";
 std::size_t assertions = 0;
 void require(bool ok, const std::string& why) { ++assertions; if (!ok) throw std::runtime_error(why); }
 const JsonNode& field(const JsonNode& n, const std::string& k) { auto p = object_field(n, k); if (!p) throw std::runtime_error("missing fixture field " + k); return *p; }

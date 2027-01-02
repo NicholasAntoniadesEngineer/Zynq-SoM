@@ -15,7 +15,7 @@
     ],
     "module_face_anchors": {
       "us_zynq_ps_mio": "E",
-      "us_emmc": "E",
+      "us_emmc": "W",
       "us_ddr4_hi": "W",
       "us_ddr4_lo": "W"
     },
@@ -40,6 +40,7 @@
     "signal_via_drill_mm": 0.15,
     "default_track_mm": 0.09,
     "default_clearance_mm": 0.09,
-    "power_clearance_mm": 0.09
+    "power_clearance_mm": 0.09,
+    "power_track_mm": 0.15
   }
 }

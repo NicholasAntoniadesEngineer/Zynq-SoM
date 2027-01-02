@@ -44,7 +44,7 @@ void scalars(){
     const auto declarations=registry.declarations();
     for(std::size_t i=0;i<names.size();++i){
         const auto found=std::find_if(declarations.begin(),declarations.end(),[&](const auto& d){return d.name==names[i];});
-        require(found!=declarations.end()&&found->arity==1&&found->symbol=="native/src/precision_ops.cpp::schgen::"+names[i],"real scalar identity and arity");
+        require(found!=declarations.end()&&found->arity==1&&found->symbol=="tool/src/core/precision_ops.cpp::schgen::"+names[i],"real scalar identity and arity");
         begin();const double result=registry.invoke(names[i],{1.23455});const auto actual=end();
         require(actual==QuantizationCounts{{names[i],1}}&&bits(result)==bits(py_round(1.23455,digits[i])),"registry executes exactly one actual function");
         begin();rejects([&]{registry.invoke(names[i],{});},"arity error");require(end().empty(),"arity failure executes no primitive");
@@ -167,6 +167,6 @@ extern "C" void __cyg_profile_func_exit(void*,void*){}
 int main(int argc,char** argv){try{
     if(argc<2||argc>4||(argc==4&&std::string(argv[3])!="--capture-additive"))throw std::runtime_error("repo [fixture-directory [--capture-additive]]");
     schgen::apply_run_config(std::filesystem::path(argv[1])/schgen::run_config_file,"carrier");
-    const auto root=std::filesystem::path(argv[1]);const auto data=argc>=3?std::filesystem::path(argv[2]):root/"native/tests/data/floorplan_precision";
+    const auto root=std::filesystem::path(argv[1]);const auto data=argc>=3?std::filesystem::path(argv[2]):root/"tool/tests/data/floorplan_precision";
     scalars();ledger_boundaries();inherited_accounting();boards(root,data,argc==4);std::cerr<<checks<<" floorplan precision contracts passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<"Floorplan precision FAILED: "<<e.what()<<'\n';return 1;}}

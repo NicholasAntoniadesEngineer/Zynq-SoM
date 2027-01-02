@@ -41,7 +41,7 @@ template<class Check> void rejects(Check check, const std::string& why) {
 }
 void historical_probe_formats(const std::filesystem::path& root) {
     using namespace experiment_detail;
-    const auto base=root/"native/tests/data/experiment_tools";
+    const auto base=root/"tool/tests/data/experiment_tools";
     const auto formats=parse_json_file((base/"probe_format_reference.json").string());
     for (const auto& name : {"carrier_stageprobe", "devkit_mini_stageprobe", "devkit_mini_conservative", "devkit_mini_bound"}) {
         const auto source=parse_compose_document(placement_fixture::read(base/(std::string(name)+".json")));
@@ -275,7 +275,7 @@ void historical_variant_metrics(const std::filesystem::path& root) {
         input.footprints[key]={string(row,"source"),sexpr_loads(string(row,"text"))};
     input.footprint_of=strings_map(field(source,"footprint_of"));
     input.impedance_net_classes=strings_map(field(source,"impedance_net_classes"));
-    const auto vectors=parse_json_file((root/"native/tests/data/experiment_tools/carrier_via_vectors.json").string());
+    const auto vectors=parse_json_file((root/"tool/tests/data/experiment_tools/carrier_via_vectors.json").string());
     std::size_t cases=0;
     for (const auto& row : field(vectors,"cases").array_value) {
         auto plan=fixture.stage.plan;
@@ -307,7 +307,7 @@ void historical_variant_metrics(const std::filesystem::path& root) {
 }
 void unit(const std::filesystem::path &root) {
     using experiment_detail::publish;
-    auto source = parse_compose_document(read(root / "native/tests/data/experiment_tools/driver_reference.json"));
+    auto source = parse_compose_document(read(root / "tool/tests/data/experiment_tools/driver_reference.json"));
     std::size_t index=0;
     for (const auto &row : field(source.data,"drivers").array_value) {
         const bool sweep=string(row,"script")=="w11_sweep";
@@ -370,7 +370,7 @@ void unit(const std::filesystem::path &root) {
         bool rejected=false;try{(void)prepare_native_circuit_dump(circuit,"invalid.py");}catch(const std::exception &){rejected=true;}
         require(rejected,"malformed authored IR rejected before publication");
     }
-    auto snapshot=parse_json_file((root/"native/tests/data/experiment_tools/observer_reference.json").string());
+    auto snapshot=parse_json_file((root/"tool/tests/data/experiment_tools/observer_reference.json").string());
     for(const auto &frame:field(field(snapshot,"snapshots"),"frames").array_value) {
         PcbFootprintPool pool;
         for(const auto &[name,bytes]:field(field(snapshot,"snapshots"),"footprints").object_value)
@@ -394,7 +394,7 @@ void unit(const std::filesystem::path &root) {
 }
 void probes(const std::filesystem::path &root, const std::string &project) {
     auto fixture=load(root,project);
-    const auto base=root/"native/tests/data/experiment_tools";
+    const auto base=root/"tool/tests/data/experiment_tools";
     const auto probe=measured_probe(fixture.input,"independent");
     if(project=="devkit_mini") {
         auto conservative=measured_probe(fixture.input,"conservative",{},true);
@@ -437,7 +437,7 @@ void probes(const std::filesystem::path &root, const std::string &project) {
     std::cout<<project<<": independent complete stage report passed\n";
 }
 void catalogs(const std::filesystem::path &root) {
-    require(open_part_catalog((root/"native/catalog.bin").string()),"open existing part catalog read-only");
+    require(open_part_catalog((root/"tool/catalog.bin").string()),"open existing part catalog read-only");
     for(const auto *project:{"carrier","devkit_mini"}) {
         auto paths=resolve_project_paths(root,std::filesystem::path(project));
         auto prepared=prepare_native_circuit_dumps(paths,project);

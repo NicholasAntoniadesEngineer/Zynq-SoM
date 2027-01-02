@@ -152,7 +152,7 @@ void errors(const fs::path& scratch,const std::string& executable) {
     o.width=0; rejects([&]{render_board_3d("missing",scratch,o);},"dimensions");
 }
 void pdf_cases(const fs::path& repo,const fs::path& scratch) {
-    const auto file=repo/"native/tests/data/render_models/pdf_reference.json";
+    const auto file=repo/"tool/tests/data/render_models/pdf_reference.json";
     require(pcb_sha256(read(file))=="b9b583687e7e19e9eb25ac1afc38b1f30411ccd5163295894ceebc4362a95fe5","immutable PDF oracle bytes");
     const auto fixtures=parse_json_file(file.string()); std::size_t serial=0;
     for (const auto& c:fixtures.array_value) {
@@ -172,13 +172,13 @@ void pdf_cases(const fs::path& repo,const fs::path& scratch) {
     std::cout<<"8 independent rotated/cropped multi-page PDF cases pass\n";
 }
 void live(const JsonNode& fixture,const fs::path& repo,const fs::path& scratch) {
-    const auto ref=parse_json_file((repo/"native/tests/data/render_models/render_reference.json").string());
-    const auto tiles_path=repo/"native/tests/data/render_models/raster_tiles.json";
+    const auto ref=parse_json_file((repo/"tool/tests/data/render_models/render_reference.json").string());
+    const auto tiles_path=repo/"tool/tests/data/render_models/raster_tiles.json";
     require(pcb_sha256(read(tiles_path))=="93b0bd80feb38dc6d6d5218832cba80270d9e852a161c25102c260a94751971e","immutable independent raster tiles"); const auto tiles=parse_json_file(tiles_path.string());
-    require(pcb_sha256(read(repo/"native/tests/data/render_models/render_reference.json"))=="e4e5155d9cfcdb89fb887dff763ccfbd3ecb60a22320294c6030ee08a6b49907","immutable render baseline");
+    require(pcb_sha256(read(repo/"tool/tests/data/render_models/render_reference.json"))=="e4e5155d9cfcdb89fb887dff763ccfbd3ecb60a22320294c6030ee08a6b49907","immutable render baseline");
     for (const bool historical:{true,false}) for (const auto& b:field(ref,"boards").array_value) {
         const auto project_source=repo/str(b,"source");
-        const auto source=historical?repo/"native/tests/data/pcb_emit"/(str(b,"name")+".kicad_pcb"):project_source;
+        const auto source=historical?repo/"tool/tests/data/pcb_emit"/(str(b,"name")+".kicad_pcb"):project_source;
         const auto original=read(source);
         if(historical)require(pcb_sha256(original)==str(b,"input_sha256"),"matched historical render scene");
         const auto scene=str(b,"name")+(historical?"-historical":"-current");
@@ -206,9 +206,9 @@ void live(const JsonNode& fixture,const fs::path& repo,const fs::path& scratch) 
             if(historical)std::cout<<scene<<"/"<<str(expected,"name")<<" RGB Python-equal="<<(pcb_sha256(rgb)==str(expected,"rgb_sha256"))<<'\n';
         }
     }
-    const auto complete_path=repo/"native/tests/data/render_models/asset_complete_reference.json";
+    const auto complete_path=repo/"tool/tests/data/render_models/asset_complete_reference.json";
     require(pcb_sha256(read(complete_path))=="2e4b5c6b812687c49f1d35d9d5104bfd38286252c0a78c5d92dd0ef8ee008830","immutable asset-complete capture"); const auto complete=parse_json_file(complete_path.string());
-    const auto template_path=repo/"native/tests/data/render_models/asset_complete.kicad_pcb";
+    const auto template_path=repo/"tool/tests/data/render_models/asset_complete.kicad_pcb";
     auto board_text=read(template_path); require(pcb_sha256(board_text)==str(complete,"input_sha256"),"asset-complete independent template hash");
     replace(board_text,"@MODEL@",(repo/"parts/AO3400A/AO3400A.wrl").string());
     const auto mini=scratch/"asset-complete/fixture.kicad_pcb"; write(mini,board_text);
@@ -257,8 +257,8 @@ int main(int argc,char** argv) {
     try {
         if (argc<3) throw std::runtime_error("usage: contracts REPO SCRATCH [--live]");
         const fs::path repo=argv[1],scratch=argv[2]; fs::create_directories(scratch);
-        const auto fixture=parse_json_file((repo/"native/tests/data/render_models/reference.json").string());
-        require(pcb_sha256(read(repo/"native/tests/data/render_models/reference.json"))=="6290c523aa95161140e633f57557990d827f128a3802bf6a999a57106ecfbb63","immutable Python capture");
+        const auto fixture=parse_json_file((repo/"tool/tests/data/render_models/reference.json").string());
+        require(pcb_sha256(read(repo/"tool/tests/data/render_models/reference.json"))=="6290c523aa95161140e633f57557990d827f128a3802bf6a999a57106ecfbb63","immutable Python capture");
         planar_transform_contracts(); pure(fixture,repo,scratch); errors(scratch,fs::absolute(argv[0]).string()); pdf_cases(repo,scratch); if (argc>3&&std::string(argv[3])=="--live") live(fixture,repo,scratch);
         std::cout<<assertions<<" render/model contracts PASS\n"; return 0;
     } catch (const std::exception& e) { std::cerr<<"FAIL: "<<e.what()<<'\n'; return 1; }

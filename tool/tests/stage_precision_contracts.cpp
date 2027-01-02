@@ -227,7 +227,7 @@ int main(int argc,char** argv){try{
     const std::filesystem::path root=argv[1];capture=argc==3;
     if(capture&&std::string(argv[2])!="--capture")throw std::runtime_error("unknown option");
 #ifndef STAGE_PRECISION_BASELINE
-    if(!capture)expected_additive=parse_json_file((root/"native/tests/data/stage_precision/additive_counts.json").string());
+    if(!capture)expected_additive=parse_json_file((root/"tool/tests/data/stage_precision/additive_counts.json").string());
     scalar_contracts();ownership_contracts();
 #endif
     auto* stdout_buffer=std::cout.rdbuf(std::cerr.rdbuf());

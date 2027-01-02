@@ -94,9 +94,9 @@ Live load_live(const fs::path& root,const std::string& project,bool historical){
     if(const auto spec=load_floorplan_spec((dir/"floorplan.json").string()))for(const auto& [sheet,edge]:spec->edge_of()){(void)edge;live.model.edge_sheets.insert(sheet);}live.board={"Zynq_Carrier.kicad_pcb",sexpr_loads(read(dir/"Zynq_Carrier.kicad_pcb"))};live.iface_bytes=read(module_root_of(dir)/module_interface_file);live.iface=load_som_interface(module_root_of(dir)/module_interface_file);live.mapping=link_mapping_from_json(parse_json_file((dir/"som_mapping.json").string()),load_board_module(dir).do_not_load_straps);auto config=parse_json_file((dir/"project.json").string());live.population=pcb_escape_population_from_json(field(config,"escape"),load_board_module(dir));auto block=parse_json_file((dir/"escape_block.json").string());live.model.escape_plan=pcb_escape_plan_from_json(block);live.model.escape_interface_sha256=field(field(block,"escape_meta"),"som_interface_sha256").string_value;
     auto index=parse_json_file((dir/"sheet_index.json").string());std::map<int,std::string> bands;for(const auto& [name,n]:index.object_value)bands[static_cast<int>(n.number_value)]=name;
     if(historical){
-        const auto frozen=parse_json_file((root/"native/tests/data/pcb_emit"/(project+".json")).string());
+        const auto frozen=parse_json_file((root/"tool/tests/data/pcb_emit"/(project+".json")).string());
         const auto& model=field(frozen,"model");
-        live.board.document=sexpr_loads(read(root/"native/tests/data/pcb_emit"/(project+".kicad_pcb")));
+        live.board.document=sexpr_loads(read(root/"tool/tests/data/pcb_emit"/(project+".kicad_pcb")));
         live.model.escape_plan=pcb_escape_plan_from_json(field(model,"escape_plan"));
         live.model.escape_interface_sha256=field(field(model,"escape_meta"),"som_interface_sha256").string_value;
     }
@@ -157,7 +157,7 @@ void real_project(const fs::path& root,const std::string& name,bool historical){
     // the unchanged crowding mutations below, not a floating-point tie order.
     auto live=load_live(root,name,historical);
     PcbCheckInput input(live.model);
-    auto fixture=root/"native/tests/data/pcb_checks";
+    auto fixture=root/"tool/tests/data/pcb_checks";
     auto snapshot=[&](const std::string& gate,const std::string& report){
         if(!historical&&gate=="fanout"){
             const auto result=check_fanout(input,0);

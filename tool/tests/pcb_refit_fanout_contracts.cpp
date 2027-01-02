@@ -9,6 +9,7 @@
 namespace {
 using namespace schgen;
 using namespace schgen::pcb_placement;
+using namespace schgen::pcb_placement::moves_detail;
 void require(bool value, const char *message) {
     if (!value) throw std::runtime_error(message);
 }

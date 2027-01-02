@@ -1,0 +1,15 @@
+{
+  "id": "zynq_ddr4_ca_flyby",
+  "kind": "negotiate",
+  "tier": "cropped",
+  "board": "zynq_som",
+  "target_nets": [],
+  "target_pins": [],
+  "only_nets": ["DDR4_A0", "DDR4_A1", "DDR4_A2", "DDR4_A3", "DDR4_A4", "DDR4_A5", "DDR4_BA0", "DDR4_BG0"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "passes": 1,
+  "expect_pass": false
+}

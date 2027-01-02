@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     try {
         require(argc == 2, "usage: board_entry_contracts REPOSITORY");
         const auto root = std::filesystem::absolute(argv[1]);
-        require(open_part_catalog((root / "native/catalog.bin").string()), "the part catalogue opens");
+        require(open_part_catalog((root / "tool/catalog.bin").string()), "the part catalogue opens");
         for (const std::string board : {"carrier", "devkit_mini", "motor_carrier"}) {
             auto paths = resolve_project_paths(root, board);
             const auto entry = check_board_entry(paths);

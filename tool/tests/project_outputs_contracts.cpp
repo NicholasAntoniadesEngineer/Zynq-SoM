@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
         require(argc == 2, "expected repository root");
         const auto repository = std::filesystem::absolute(argv[1]).lexically_normal();
         const auto snapshot = schgen::parse_json_file(
-            (repository / "native/tests/data/som_real_baseline.json").string());
+            (repository / "tool/tests/data/som_real_baseline.json").string());
         const auto& zynq = field(snapshot, "zynq");
         schgen::XdcInput live;
         live.pins_file = "Zynq_Carrier_pins.xdc";

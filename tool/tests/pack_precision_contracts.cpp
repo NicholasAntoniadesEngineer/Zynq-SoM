@@ -119,7 +119,7 @@ void scalar_contracts() {
     const auto declarations=registry.declarations();
     for(std::size_t i=0;i<names.size();++i) {
         const auto d=std::find_if(declarations.begin(),declarations.end(),[&](const auto& item){return item.name==names[i];});
-        require(d!=declarations.end()&&d->arity==1&&d->symbol=="native/src/pack_precision.cpp::schgen::"+names[i],
+        require(d!=declarations.end()&&d->arity==1&&d->symbol=="tool/src/placement/pack_precision.cpp::schgen::"+names[i],
                 "stable scalar identity and one-value arity");
         begin();const double actual=registry.invoke(names[i],{1.23455});const auto calls=end();
         require(bits(actual)==bits(i==2?1.:i==6?12346.:py_round(1.23455,4))&&calls==QuantizationCounts{{names[i],1}},
@@ -240,7 +240,7 @@ int main(int argc,char** argv) { try {
     // Freeze primitive operands/results, not a historical whole-board search.
     // Real-board calls remain independently instrumented below; geometry and
     // current-input reproducibility belong to the placement/floorplan suites.
-    const auto saved=placement_fixture::read(std::filesystem::path(argv[1])/"native/tests/data/pack_precision_legacy.txt");
+    const auto saved=placement_fixture::read(std::filesystem::path(argv[1])/"tool/tests/data/pack_precision_legacy.txt");
     const auto boundary=saved.find("carrier\n");
     require(boundary!=std::string::npos,"historical primitive boundary missing");
     require(legacy.str()==saved.substr(0,boundary),"fixed primitive pack geometry changed");

@@ -145,7 +145,7 @@ std::string record(const CircuitSheetIr& s) {
 }
 
 void fixture_contracts(Suite& suite, const fs::path& repo) {
-    const auto fixture_dir = repo / "native/tests/data/project";
+    const auto fixture_dir = repo / "tool/tests/data/project";
     const auto config_text = read(fixture_dir / "project.json");
     const auto circuit_text = read(fixture_dir / "circuit.json");
     const auto run_text = read(fixture_dir / run_config_file);
@@ -443,7 +443,7 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
         require(resolve_project_paths(repo, "devkit_mini/../carrier/").project_root == repo / "carrier", "lexical normalization changed");
         require(carrier.som_interface_file == repo / "som/som_interface.json" && carrier.som_schematic == repo / "som/Zynq_SoM.kicad_sch" &&
                     carrier.som_pcb == repo / "som/Zynq_SoM.kicad_pcb" && carrier.module_root == repo / "som" && carrier.module.connector_part == "DF40C-100DP-0.4V_51", "SoM paths wrong");
-        require(carrier.part_catalog_file == repo / "native/catalog.bin" && carrier.fpga_dir == repo / "carrier/fpga", "downstream paths wrong");
+        require(carrier.part_catalog_file == repo / "tool/catalog.bin" && carrier.fpga_dir == repo / "carrier/fpga", "downstream paths wrong");
         const auto catalogs = project_catalog_paths(repo, "carrier");
         require(carrier.part_catalog_file == catalogs.part_catalog && carrier.circuit_catalog_file == catalogs.circuit_catalog, "catalog paths diverged");
         require(carrier.root_readme && carrier.owned_groups == std::vector<std::string>{"board_aux", "bringup_rails"}, "carrier states its gallery and owned-group flags");

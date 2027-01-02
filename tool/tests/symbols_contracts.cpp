@@ -366,7 +366,7 @@ int main(int argc, char** argv) {
         require(argc == 2 || (argc == 3 && std::string(argv[2]) == "--installed"),
                 "usage: symbols_contracts <repository> [--installed]");
         const fs::path repo = fs::canonical(argv[1]);
-        const auto data = repo / "native/tests/data/symbols";
+        const auto data = repo / "tool/tests/data/symbols";
         SymbolLibrary library = argc == 3 ? SymbolLibrary(repo) : SymbolLibrary(
             std::vector<fs::path>{data / "kicad", repo / "schgen/lib", repo / "parts"});
         const auto golden = schgen::parse_json_file((data / "python_metadata.json").string());

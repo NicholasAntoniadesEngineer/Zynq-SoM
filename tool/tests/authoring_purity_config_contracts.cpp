@@ -29,7 +29,7 @@ template<class F> void rejects(F&& f,const std::string& why) {
 int main(int argc,char** argv) {
     try {
         require(argc>=5,"usage: contracts REPOSITORY COMPILER LIBCLANG SYSTEM_INCLUDE...");
-        const auto root=fs::canonical(argv[1])/"native/tests/data/authoring_purity";
+        const auto root=fs::canonical(argv[1])/"tool/tests/data/authoring_purity";
         const auto compiler=fs::canonical(argv[2]).string();
         Scratch scratch;
         const auto database=scratch.path/"commands.json", configuration=scratch.path/"toolchain.json";

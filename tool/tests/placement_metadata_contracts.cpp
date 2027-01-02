@@ -271,7 +271,7 @@ void mutation_contracts(const Input& in){
 int main(int argc,char** argv){
     try{
         require(argc==2,"usage: placement_metadata_contracts REPOSITORY");const fs::path root=fs::canonical(argv[1]);
-        require(open_part_catalog((root/"native/catalog.bin").string()),"part catalog unavailable");
+        require(open_part_catalog((root/"tool/catalog.bin").string()),"part catalog unavailable");
         struct Close { ~Close(){close_part_catalog();} } close;
         const auto config=load_project_config(resolve_project_paths(root,"carrier"));
         const std::set<std::string> wired(config.wired_sheets.begin(),config.wired_sheets.end());

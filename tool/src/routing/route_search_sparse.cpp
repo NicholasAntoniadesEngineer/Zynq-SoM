@@ -302,7 +302,7 @@ void SparseState::expand_neighbors(const Open& next, const Visit& here, int via_
         }
         const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
         const std::int64_t dir_cost = dir_costs[static_cast<std::size_t>(heading)];
-        const std::int64_t cost = here.cost + dir_cost + bend * engine.turn_ + via_rev_cost + engine.crossing(here.cell, cell) +
+        const std::int64_t cost = here.cost + dir_cost + bend * engine.turn_ + via_rev_cost + engine.crossing(here.cell, cell, step_len) +
                                   engine.stray(cell, step_len) + engine.hist_step(cell, step_len) + engine.xtalk_step(cell, heading, step_len) +
                                   (split_step ? engine.soft_split_cost_ : std::int64_t{0});
         relax_step(next.key, here, cell, heading, cost, here.drilled ? here.since_via + step_len : 0);

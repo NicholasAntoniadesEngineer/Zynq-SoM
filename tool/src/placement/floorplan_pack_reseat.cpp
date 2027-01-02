@@ -370,52 +370,71 @@ std::optional<FloorplanPoint> quarter_turn_pose(
     return FloorplanPoint{placed->x, placed->y};
 }
 
+bool better_quarter_turn(double conf, double orient_score, std::size_t cross, double est,
+                         double best_conf, double best_orient, std::size_t best_cross,
+                         double best_est, double eps) {
+    if (conf < best_conf - eps) return true;
+    if (conf > best_conf + eps) return false;
+    if (orient_score < best_orient - eps) return true;
+    if (orient_score > best_orient + eps) return false;
+    if (cross != best_cross) return cross < best_cross;
+    return est < best_est - eps;
+}
+
+void apply_quarter_turn_state(PackContext& ctx, FloorplanBlock& b, int shape_idx,
+                              const Shape& cand, FloorplanPoint xy) {
+    b.shape_idx = shape_idx;
+    b.side = cand.side;
+    b.x = xy.first;
+    b.y = xy.second;
+    b.w = cand.w;
+    b.h = cand.h;
+    b.fanout_reach = cand.reach;
+    b.fanout_inset = cand.inset;
+    ctx.chosen[b.name] = cand.comps;
+}
+
 void refine_block_quarter_turns(PackContext& ctx, FloorplanBlock& b, const std::vector<Shape>& variants) {
     Engine& eng = ctx.engine;
     const auto saved = save_participant(ctx, b);
+    const bool is_array = daughter_bay_seed(eng) && daughter_is_array_block(ctx, b.name);
+    const auto saved_jm = is_array
+        ? daughter_array_jack_metrics(eng, b.name, saved.block.shape_idx, saved.block.x, saved.block.y)
+        : DaughterArrayJackMetrics{};
+    const bool check_cross = is_array && saved_jm.edges > 0;
     double best_conf = daughter_plan_conflict(eng);
+    double best_orient = check_cross ? saved_jm.orient_score_mm : 0.0;
+    std::size_t best_cross = check_cross ? saved_jm.crossings : 0;
     double best_est = eng.estimate();
     int best_k = saved.block.shape_idx;
     FloorplanPoint best_xy{saved.block.x, saved.block.y};
-    const double eps = quarter_turn_eps.value;
     ctx.occ_pull(b);
     for (std::size_t k = 0; k < variants.size(); ++k) {
-        if (static_cast<int>(k) == saved.block.shape_idx) continue;
-        const Shape& cand = variants[k];
-        if (cand.side != saved.block.side) continue;
-        const auto pos = quarter_turn_pose(ctx, b, static_cast<int>(k), cand, saved.block);
+        if (static_cast<int>(k) == saved.block.shape_idx || variants[k].side != saved.block.side) continue;
+        const auto pos = quarter_turn_pose(ctx, b, static_cast<int>(k), variants[k], saved.block);
         if (!pos) continue;
-        b.shape_idx = static_cast<int>(k);
-        b.side = cand.side;
-        b.x = pos->first;
-        b.y = pos->second;
-        b.w = cand.w;
-        b.h = cand.h;
-        b.fanout_reach = cand.reach;
-        b.fanout_inset = cand.inset;
-        ctx.chosen[b.name] = cand.comps;
+        apply_quarter_turn_state(ctx, b, static_cast<int>(k), variants[k], *pos);
         if (blocks_daughter_stitch(ctx)) continue;
         const double conf = daughter_plan_conflict(eng);
+        const auto jm = check_cross
+            ? daughter_array_jack_metrics(eng, b.name, static_cast<int>(k), pos->first, pos->second)
+            : DaughterArrayJackMetrics{};
+        const double orient_score = check_cross ? jm.orient_score_mm : 0.0;
+        const std::size_t cross = check_cross ? jm.crossings : 0;
         const double est = eng.estimate();
-        if (conf < best_conf - eps || (conf <= best_conf + eps && est < best_est - eps)) {
+        if (better_quarter_turn(conf, orient_score, cross, est,
+                                best_conf, best_orient, best_cross, best_est, quarter_turn_eps.value)) {
             best_conf = conf;
+            best_orient = orient_score;
+            best_cross = cross;
             best_est = est;
             best_k = static_cast<int>(k);
             best_xy = *pos;
         }
     }
     if (best_k != saved.block.shape_idx) {
-        const Shape& chosen = variants[static_cast<std::size_t>(best_k)];
-        b.shape_idx = best_k;
-        b.side = chosen.side;
-        b.x = best_xy.first;
-        b.y = best_xy.second;
-        b.w = chosen.w;
-        b.h = chosen.h;
-        b.fanout_reach = chosen.reach;
-        b.fanout_inset = chosen.inset;
+        apply_quarter_turn_state(ctx, b, best_k, variants[static_cast<std::size_t>(best_k)], best_xy);
         b.area = block_area(b.w, b.h, ctx.counts);
-        ctx.chosen[b.name] = chosen.comps;
         ctx.centers[b.name] = {b.cx(), b.cy()};
         eng.side_offers[b.name] = {b.side, b.side, b.shape_idx, std::nullopt, std::nullopt};
         ctx.occ_put(b);

@@ -11,7 +11,7 @@ int main(int argc, char** argv) {
     try {
         if (argc != 2) throw std::runtime_error("usage: python_free_tree_contracts REPOSITORY");
         const auto root = fs::canonical(argv[1]);
-        if (!fs::is_regular_file(root / "native/CMakeLists.txt"))
+        if (!fs::is_regular_file(root / "tool/CMakeLists.txt"))
             throw std::runtime_error("not a schgen repository: " + root.string());
         std::vector<std::string> problems;
         // Include ignored and hidden paths. Git's object database is history,

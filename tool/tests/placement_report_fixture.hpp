@@ -28,7 +28,7 @@ inline std::string net_name(const std::string &sheet, const CircuitNetIr &net) {
 }
 
 inline Scene scene(const std::filesystem::path &root, const std::string &project) {
-    if (!open_part_catalog((root / "native/catalog.bin").string()))
+    if (!open_part_catalog((root / "tool/catalog.bin").string()))
         throw std::runtime_error("cannot open the part catalog");
     const auto paths = resolve_project_paths(root, std::filesystem::path(project));
     const auto authored = author_board_pipeline_inputs(paths);

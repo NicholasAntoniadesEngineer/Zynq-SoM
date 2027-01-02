@@ -18,8 +18,8 @@ extern "C" void __cyg_profile_func_exit(void*, void*) {}
 int schematic_grid_observe(const std::filesystem::path& repo) {
     using namespace schgen;
     SymbolLibrary lib(std::vector<std::filesystem::path>{
-        repo/"native/tests/data/symbols/kicad",repo/"schgen/lib",repo/"parts"});
-    const auto fixtures=parse_json_file((repo/"native/tests/data/schematic_place_pages/full_pages.json").string());
+        repo/"tool/tests/data/symbols/kicad",repo/"schgen/lib",repo/"parts"});
+    const auto fixtures=parse_json_file((repo/"tool/tests/data/schematic_place_pages/full_pages.json").string());
     const auto* cases=object_field(fixtures,"cases");
     if(!cases || cases->array_value.empty())throw std::runtime_error("missing entry fixtures");
     for(const auto& record:cases->array_value) {

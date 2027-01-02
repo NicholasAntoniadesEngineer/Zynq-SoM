@@ -109,7 +109,7 @@ void obstacle(Fixture &f, const PcbCheckInstance &conn, double u, double v, doub
 }
 Fixture load(const fs::path &root, const std::string &name) {
     Fixture f;
-    f.raw = parse_json_file((root / "native/tests/data/pcb_emit" / (name + ".json")).string());
+    f.raw = parse_json_file((root / "tool/tests/data/pcb_emit" / (name + ".json")).string());
     const auto &m = field(f.raw, "model");
     f.model.board_w = number(m, "board_w");
     f.model.board_h = number(m, "board_h");
@@ -170,13 +170,13 @@ Fixture load(const fs::path &root, const std::string &name) {
     f.interface_bytes = read(module_root_of(root / name) / module_interface_file);
     auto iface = load_som_interface(module_root_of(root / name) / module_interface_file);
     auto mapping =
-        link_mapping_from_json(parse_json_file((root / "native/tests/data/frozen_boards" / name / "som_mapping.json").string()),
+        link_mapping_from_json(parse_json_file((root / "tool/tests/data/frozen_boards" / name / "som_mapping.json").string()),
                                load_board_module(root / name).do_not_load_straps);
     auto functions = mapping.function_map;
     for (const auto &p : mapping.pudc_straps)
         functions[p.first] = p.second;
     f.functions.assign(functions.begin(), functions.end());
-    f.escape_triage = load_escape_triage(root / "native/tests/data/frozen_boards" / name, load_board_module(root / name).escape_triage, "module.json");
+    f.escape_triage = load_escape_triage(root / "tool/tests/data/frozen_boards" / name, load_board_module(root / name).escape_triage, "module.json");
     const auto path = root / "parts/DF40C-100DS-0.4V_51/DF40C-100DS-0.4V_51.kicad_mod";
     const auto fp = pcb_check_footprint(path.string(), read(path));
     std::map<std::string, PcbCheckFootprintPtr> mods;
@@ -207,7 +207,7 @@ void baseline(const fs::path &root, const std::string &name) {
     json_equal(copper.meta.json(), field(expected, "escape_meta"), name + "/meta");
     json_equal(plan.json(), field(expected, "escape_plan"), name + "/plan");
     exact(render_pcb_escape_block(plan, copper.meta),
-          read(root / "native/tests/data/pcb_escape" / (name + "_escape_block.json")),
+          read(root / "tool/tests/data/pcb_escape" / (name + "_escape_block.json")),
           name + " exact escape block");
     auto snapshot = render_pcb_escape_block(plan, copper.meta);
     auto good = f.model;
@@ -236,7 +236,7 @@ void baseline(const fs::path &root, const std::string &name) {
 void real_mutations(const fs::path &root, const std::string &name) {
     const auto base = load(root, name);
     auto cases =
-        parse_json_file((root / "native/tests/data/pcb_escape/policy_mutations.json").string());
+        parse_json_file((root / "tool/tests/data/pcb_escape/policy_mutations.json").string());
     for (const auto &test : cases.array_value) {
         auto f = base;
         const auto id = string(test, "mutation");

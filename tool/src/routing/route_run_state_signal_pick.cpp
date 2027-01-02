@@ -388,7 +388,7 @@ bool try_primary_and_outer_routes(SignalCtx& ctx, SignalGoalsCache& goals_cache,
                                       attempt.added, attempt.walled, attempt.fenced);
     attempt.primary_walled = attempt.walled;
     attempt.primary_fenced = attempt.fenced;
-    if (!attempt.laid && ctx.setup.negotiate && attempt.found.path) {
+    if (!attempt.laid && ctx.setup.negotiate && !ctx.setup.allow_overlap && attempt.found.path) {
         goals_now = goals_cache.goals_for(loaded.amps);
         SearchSetup clear_setup = loaded;
         clear_setup.need_blockers = false;
@@ -526,7 +526,7 @@ bool try_signal_fallbacks(SignalCtx& ctx, SignalGoalsCache& goals_cache, std::si
             return false;
         };
         const bool tried_vippo = vippo_lanes.size() < loaded.lanes.size() && retry_with_lanes(vippo_lanes);
-        if (!tried_vippo && !attempt.laid && (ctx.setup.negotiate || vippo_lanes.empty())) {
+        if (!tried_vippo && !attempt.laid && !ctx.setup.allow_overlap && (ctx.setup.negotiate || vippo_lanes.empty())) {
             retry_with_lanes({});
         }
     }

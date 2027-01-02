@@ -60,7 +60,7 @@ void scalars(){
  for(const auto& d:all.declarations())if(geometry_fixture::added(d.name))r.declare(d);
  require(r.declarations().size()==14,"declaration count");
  for(const auto& d:r.declarations()){
-  require(d.arity==1&&d.symbol=="native/src/pack_geometry_precision.cpp::schgen::"+d.name,"wrong scalar identity");
+  require(d.arity==1&&d.symbol=="tool/src/placement/pack_geometry_precision.cpp::schgen::"+d.name,"wrong scalar identity");
   begin();const auto v=r.invoke(d.name,{1.23455});auto entries=end();
   const double expected=d.name==names[13]?1.:py_round(1.23455,d.name==names[2]?0:4);
   require(bits(v)==bits(expected)&&entries==QuantizationCounts{{d.name,1}},"registry not genuine");

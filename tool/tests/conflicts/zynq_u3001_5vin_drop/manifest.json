@@ -1,0 +1,15 @@
+{
+  "id": "zynq_u3001_5vin_drop",
+  "kind": "negotiate",
+  "tier": "cropped",
+  "board": "zynq_som",
+  "target_nets": [],
+  "target_pins": [],
+  "only_nets": ["+5V_IN", "+1V8", "GND", "/us_power_buck_1v8/SW_1V8"],
+  "power_layers": [],
+  "power_class": "POWER",
+  "layout_seed": 0,
+  "route_order": 0,
+  "passes": 1,
+  "expect_pass": false
+}

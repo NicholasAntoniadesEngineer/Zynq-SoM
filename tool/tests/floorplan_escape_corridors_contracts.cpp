@@ -52,7 +52,7 @@ void check(const std::filesystem::path& root,const std::string& project){
     const auto before=engine.plan.accounting.quantization_engagements;
     const auto base=engine.current_escape_corridors();
     require(base.size()==6,"all three connector rows must be reserved");
-    const auto source=parse_json_file((root/"native/tests/data/pcb_escape"/(project+"_escape_block.json")).string());
+    const auto source=parse_json_file((root/"tool/tests/data/pcb_escape"/(project+"_escape_block.json")).string());
     const auto& expected=*object_field(*object_field(source,"t1_constraints"),"corridors");
     std::map<std::string,FloorplanPoint> frozen_origin;
     for(const auto& inst:object_field(fixture.model,"insts")->array_value){

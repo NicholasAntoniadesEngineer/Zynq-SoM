@@ -182,7 +182,7 @@ const std::vector<DocumentKey>& project_document_keys() {
         {"fpga", true}, {"fpga.bank_rails", true}, {"silk_labels", false}, {"silk_labels.headers", false},
         {"silk_labels.switches", false}, {"escape", false}, {"escape.genuine_pairs", false},
         {"pcb", false}, {"pcb.signal_via_drill_mm", false}, {"pcb.default_track_mm", false},
-        {"pcb.default_clearance_mm", false}, {"pcb.power_clearance_mm", false}};
+        {"pcb.default_clearance_mm", false}, {"pcb.power_clearance_mm", false}, {"pcb.power_track_mm", false}};
     return keys;
 }
 
@@ -265,6 +265,7 @@ ProjectConfig load_project_config(const ProjectPaths& paths) {
         out.default_track_mm = positive_opt("default_track_mm");
         out.default_clearance_mm = positive_opt("default_clearance_mm");
         out.power_clearance_mm = positive_opt("power_clearance_mm");
+        out.power_track_mm = positive_opt("power_track_mm");
         out.module = paths.module;
         return out;
     });

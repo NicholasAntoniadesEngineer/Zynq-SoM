@@ -82,7 +82,7 @@ int main(int argc,char** argv){try{
   QuantizationCounts emittedCounts;begin();
   const auto emission=render_pcb(frozenModel,historicalPolicy,&emittedCounts);
   receipt(emittedCounts,end());
-  const auto frozen=placement_fixture::read(std::filesystem::path(argv[1])/"native/tests/data/output_precision_legacy.txt");
+  const auto frozen=placement_fixture::read(std::filesystem::path(argv[1])/"tool/tests/data/output_precision_legacy.txt");
   const auto boardStart=frozen.find(std::string("BOARD ")+project+'\n');
   require(boardStart!=std::string::npos,"frozen board section absent");
   const auto sizeStart=frozen.find("\npcb ",boardStart);

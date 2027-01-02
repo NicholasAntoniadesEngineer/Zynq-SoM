@@ -270,266 +270,266 @@
     {
       "name": "HD24_IO00",
       "pins": [
-        "U1.AE15"
+        "U1.W13"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO01",
       "pins": [
-        "U1.AE14"
+        "U1.Y12"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO02",
       "pins": [
-        "U1.AG14"
+        "U1.W14"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO03",
       "pins": [
-        "U1.AH14"
+        "U1.AB14"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO04",
       "pins": [
-        "U1.AG13"
+        "U1.W11"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO05",
       "pins": [
-        "U1.AH13"
+        "U1.AB15"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO06",
       "pins": [
-        "U1.AE13"
+        "U1.W12"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO07",
       "pins": [
-        "U1.AF13"
+        "U1.AB13"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO08",
       "pins": [
-        "U1.AD15"
+        "U1.Y13"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO09",
       "pins": [
-        "U1.AD14"
+        "U1.AA13"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO10",
       "pins": [
-        "U1.AC14"
+        "U1.Y14"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO11",
       "pins": [
-        "U1.AC13"
+        "U1.AE14"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO12",
       "pins": [
-        "U1.AA13"
+        "U1.AC13"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO13",
       "pins": [
-        "U1.AB13"
+        "U1.AC14"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO14",
       "pins": [
-        "U1.AB15"
+        "U1.AA12"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO15",
       "pins": [
-        "U1.AB14"
+        "U1.AD14"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO16",
       "pins": [
-        "U1.W14"
+        "U1.AD15"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO17",
       "pins": [
-        "U1.W13"
+        "U1.AH13"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO18",
       "pins": [
-        "U1.Y14"
+        "U1.AG13"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO19",
       "pins": [
-        "U1.Y13"
+        "U1.AE15"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO20",
       "pins": [
-        "U1.W12"
+        "U1.AG14"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO21",
       "pins": [
-        "U1.W11"
+        "U1.AE13"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO22",
       "pins": [
-        "U1.Y12"
+        "U1.AH14"
       ],
       "class": "port"
     },
     {
       "name": "HD24_IO23",
       "pins": [
-        "U1.AA12"
+        "U1.AF13"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO00",
       "pins": [
-        "U1.J11"
+        "U1.A11"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO01",
       "pins": [
-        "U1.J10"
+        "U1.A10"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO02",
       "pins": [
-        "U1.K13"
+        "U1.E10"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO03",
       "pins": [
-        "U1.K12"
+        "U1.A12"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO04",
       "pins": [
-        "U1.H11"
+        "U1.B11"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO05",
       "pins": [
-        "U1.G10"
+        "U1.D10"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO06",
       "pins": [
-        "U1.J12"
+        "U1.F10"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO07",
       "pins": [
-        "U1.H12"
+        "U1.B10"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO08",
       "pins": [
-        "U1.G11"
+        "U1.F11"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO09",
       "pins": [
-        "U1.F10"
+        "U1.C11"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO10",
       "pins": [
-        "U1.F12"
+        "U1.G11"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO11",
       "pins": [
-        "U1.F11"
+        "U1.C12"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO12",
       "pins": [
-        "U1.E10"
+        "U1.D12"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO13",
       "pins": [
-        "U1.D10"
+        "U1.D11"
       ],
       "class": "port"
     },
@@ -543,301 +543,301 @@
     {
       "name": "HD25_IO15",
       "pins": [
-        "U1.D11"
+        "U1.G10"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO16",
       "pins": [
-        "U1.C11"
+        "U1.H11"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO17",
       "pins": [
-        "U1.B10"
+        "U1.J11"
       ],
       "class": "port"
     },
     {
       "name": "HD25_IO18",
       "pins": [
-        "U1.B11"
+        "U1.J10"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO00",
       "pins": [
-        "U1.B15"
+        "U1.B13"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO01",
       "pins": [
-        "U1.A15"
+        "U1.G14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO02",
       "pins": [
-        "U1.B14"
+        "U1.A13"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO03",
       "pins": [
-        "U1.A14"
+        "U1.J14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO04",
       "pins": [
-        "U1.B13"
+        "U1.G15"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO05",
       "pins": [
-        "U1.A13"
+        "U1.L14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO06",
       "pins": [
-        "U1.C14"
+        "U1.A14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO07",
       "pins": [
-        "U1.C13"
+        "U1.L13"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO08",
       "pins": [
-        "U1.D15"
+        "U1.B14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO09",
       "pins": [
-        "U1.D14"
+        "U1.F15"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO10",
       "pins": [
-        "U1.E14"
+        "U1.C14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO11",
       "pins": [
-        "U1.E13"
+        "U1.E15"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO12",
       "pins": [
-        "U1.G13"
+        "U1.C13"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO13",
       "pins": [
-        "U1.F13"
+        "U1.K14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO14",
       "pins": [
-        "U1.F15"
+        "U1.B15"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO15",
       "pins": [
-        "U1.E15"
+        "U1.D14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO16",
       "pins": [
-        "U1.G15"
+        "U1.A15"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO17",
       "pins": [
-        "U1.G14"
+        "U1.E14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO18",
       "pins": [
-        "U1.H14"
+        "U1.E13"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO19",
       "pins": [
-        "U1.H13"
+        "U1.F13"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO20",
       "pins": [
-        "U1.K14"
+        "U1.D15"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO21",
       "pins": [
-        "U1.J14"
+        "U1.G13"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO22",
       "pins": [
-        "U1.L14"
+        "U1.H14"
       ],
       "class": "port"
     },
     {
       "name": "HD26_IO23",
       "pins": [
-        "U1.L13"
+        "U1.H13"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO00",
       "pins": [
-        "U1.AG10"
+        "U1.AD11"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO01",
       "pins": [
-        "U1.AH10"
+        "U1.AD10"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO02",
       "pins": [
-        "U1.AF11"
+        "U1.AA8"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO03",
       "pins": [
-        "U1.AG11"
+        "U1.AF12"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO04",
       "pins": [
-        "U1.AH12"
+        "U1.AE12"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO05",
       "pins": [
-        "U1.AH11"
+        "U1.AH12"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO06",
       "pins": [
-        "U1.AE10"
+        "U1.AF11"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO07",
       "pins": [
-        "U1.AF10"
+        "U1.AH11"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO08",
       "pins": [
-        "U1.AE12"
+        "U1.AG11"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO09",
       "pins": [
-        "U1.AF12"
+        "U1.AG10"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO10",
       "pins": [
-        "U1.AC12"
+        "U1.AE10"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO11",
       "pins": [
-        "U1.AD12"
+        "U1.AH10"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO12",
       "pins": [
-        "U1.AD11"
+        "U1.AF10"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO13",
       "pins": [
-        "U1.AD10"
+        "U1.AB9"
       ],
       "class": "port"
     },
     {
       "name": "HD44_IO14",
       "pins": [
-        "U1.AB11"
+        "U1.AB10"
       ],
       "class": "port"
     },
@@ -898,20 +898,20 @@
     }
   ],
   "unconnected": [
-    "U1.A10",
-    "U1.A12",
-    "U1.A11",
-    "U1.D12",
-    "U1.C12",
-    "U1.AC11",
-    "U1.AA11",
     "U1.AA10",
+    "U1.AA11",
+    "U1.AB11",
+    "U1.AC11",
+    "U1.AC12",
+    "U1.AD12",
+    "U1.F12",
+    "U1.H12",
+    "U1.J12",
+    "U1.K12",
+    "U1.K13",
     "U1.W10",
     "U1.Y10",
-    "U1.Y9",
-    "U1.AA8",
-    "U1.AB10",
-    "U1.AB9"
+    "U1.Y9"
   ],
   "ports": [
     {

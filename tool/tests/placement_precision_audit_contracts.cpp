@@ -9,11 +9,11 @@ int main(int argc,char** argv){try{
     using namespace schgen;
     std::vector<CppAuditSource> consumers;
     for(const auto* name:{"inputs","pack","variants","zones","moves","model"})
-        consumers.push_back({std::string("native/src/pcb_placement_")+name+".cpp"});
+        consumers.push_back({std::string("tool/src/placement/pcb_placement_")+name+".cpp"});
     auto scan=[&](const char* root,const std::vector<CppAuditSource>& files){
         CppAuditOptions options;options.workers=1;options.timeout=std::chrono::milliseconds{120000};
-        options.flags={"-I"+(std::filesystem::path(root)/"native/include").string(),
-            "-I"+(std::filesystem::path(root)/"native/src").string(),"-ffp-contract=off"};
+        options.flags={"-I"+(std::filesystem::path(root)/"tool/include").string(),
+            "-I"+(std::filesystem::path(root)/"tool/src").string(),"-ffp-contract=off"};
         return scan_cpp_audit_sources(root,files,options);
     };
     if(argc==3){
@@ -24,14 +24,14 @@ int main(int argc,char** argv){try{
     }
     const auto after=scan(argv[argc-1],consumers);
     if(after.n_files!=6||!after.quantization.empty())throw std::runtime_error("raw placement consumer boundary remains");
-    const auto owned=scan(argv[argc-1],{{"native/src/pcb_owned_groups.cpp"}});
+    const auto owned=scan(argv[argc-1],{{"tool/src/placement/pcb_owned_groups.cpp"}});
     if(owned.n_files!=1||!owned.quantization.empty()||!owned.constants.empty())
         throw std::runtime_error("unregistered owned-group precision or policy storage remains");
-    const auto scalar=scan(argv[argc-1],{{"native/src/placement_precision.cpp"}});
+    const auto scalar=scan(argv[argc-1],{{"tool/src/placement/placement_precision.cpp"}});
     if(scalar.n_files!=1||!scalar.constants.empty())throw std::runtime_error("scalar census missing or acquired policy storage");
     std::set<std::string> expected;
     for(const auto& name:placement_precision_fixture::names){
-        const auto symbol="native/src/placement_precision.cpp::schgen::"+name;expected.insert(symbol);
+        const auto symbol="tool/src/placement/placement_precision.cpp::schgen::"+name;expected.insert(symbol);
         if(!scalar.functions.count(symbol)||!std::any_of(scalar.quantization.begin(),scalar.quantization.end(),
             [&](const auto& row){return row.function==symbol;}))throw std::runtime_error("named operation lacks actual scalar boundary: "+name);
     }

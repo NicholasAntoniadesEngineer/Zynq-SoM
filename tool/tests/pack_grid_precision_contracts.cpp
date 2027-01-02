@@ -187,14 +187,14 @@ void registry() {
     for(std::size_t i=0;i<names.size();++i) {
         auto d=std::find_if(ds.begin(),ds.end(),[&](const auto& row){return row.name==names[i];});
         demand(d!=ds.end()&&d->arity==(i<2?2U:1U)&&
-            d->symbol=="native/src/pack_grid_precision.cpp::schgen::"+names[i],"independent registry identity");
+            d->symbol=="tool/src/placement/pack_grid_precision.cpp::schgen::"+names[i],"independent registry identity");
         begin();all.invoke(names[i],i<2?std::vector<double>{1.23455,1}:std::vector<double>{1.23455});
         demand(end()==QuantizationCounts{{names[i],1}},"registry did not enter actual scalar");
         const auto prior=all.engagements();begin();rejects([&]{all.invoke(names[i],{});});
         demand(end().empty()&&all.engagements()==prior,"wrong arity performed work");
     }
     for(const auto& manifest:{native_board_policy_audit_sources(),board_pipeline_audit_sources()})
-        demand(std::count_if(manifest.begin(),manifest.end(),[](const auto& x){return x.path=="native/src/pack_grid_precision.cpp";})==1,"manifest source missing or duplicate");
+        demand(std::count_if(manifest.begin(),manifest.end(),[](const auto& x){return x.path=="tool/src/placement/pack_grid_precision.cpp";})==1,"manifest source missing or duplicate");
 }
 void boards(const std::filesystem::path& root) {
     for(const auto* name:{"carrier","devkit_mini"}) {

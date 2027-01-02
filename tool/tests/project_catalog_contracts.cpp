@@ -132,7 +132,7 @@ void isolation_contracts(const fs::path& root) {
             && first.part_catalog == absolute.part_catalog, "absolute project drift");
     require(first.circuit_catalog != second.circuit_catalog, "same basename aliases circuits");
     require(first.part_catalog == second.part_catalog
-            && first.part_catalog == root / "native/catalog.bin", "part catalog duplicated");
+            && first.part_catalog == root / "tool/catalog.bin", "part catalog duplicated");
     require(first.parts_dir == second.parts_dir && first.parts_dir == root / "parts",
             "shared part library changed");
     write(first.subsystems_dir / "power/circuit.json", fixture("power", "FIRST"));

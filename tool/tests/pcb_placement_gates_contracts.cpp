@@ -250,7 +250,7 @@ PcbCheckModel minimal_model(const J &m, const PcbFootprintPool &pool) {
 }
 void synthetic(const std::filesystem::path &root) {
     auto raw =
-        parse_json_file((root / "native/tests/data/pcb_placement_gates/synthetic.json").string());
+        parse_json_file((root / "tool/tests/data/pcb_placement_gates/synthetic.json").string());
     auto pool = footprints(field(raw, "footprints"));
     for (const auto &c : field(raw, "cases").array_value) {
         PcbCheckInput in(minimal_model(field(c, "model"), pool));
@@ -341,7 +341,7 @@ void generated_compose_equal(const PcbComposeReport& current,const PcbComposeRep
 }
 void adversarial(const std::filesystem::path &root) {
     auto raw =
-        parse_json_file((root / "native/tests/data/pcb_placement_gates/adversarial.json").string());
+        parse_json_file((root / "tool/tests/data/pcb_placement_gates/adversarial.json").string());
     auto pool = footprints(field(raw, "footprints"));
     for (const auto &row : field(raw, "cases").array_value) {
         auto model = minimal_model(field(row, "model"), pool);
@@ -382,7 +382,7 @@ void adversarial(const std::filesystem::path &root) {
 }
 void baseline(const std::filesystem::path &root, const std::string &project) {
     auto raw = parse_json_file(
-        (root / "native/tests/data/pcb_placement_gates" / (project + ".json")).string());
+        (root / "tool/tests/data/pcb_placement_gates" / (project + ".json")).string());
     auto f = load(root, project);
     auto model = pcb_model_from_json(f.model, f.expected_pool, explicit_sheet_roles(f.model));
     PcbCheckInput input(model);
@@ -480,7 +480,7 @@ void baseline(const std::filesystem::path &root, const std::string &project) {
         }
     }
     auto scoped = parse_json_file(
-        (root / "native/tests/data/pcb_placement_gates" / (project + "_scoped.json")).string());
+        (root / "tool/tests/data/pcb_placement_gates" / (project + "_scoped.json")).string());
     for (const auto &row : field(scoped, "compose").array_value) {
         auto name = string(row, "name");
         if (name == "extra_terms")
@@ -501,7 +501,7 @@ void baseline(const std::filesystem::path &root, const std::string &project) {
                                 project+"/scoped report/"+name);
     }
     auto recomputed = parse_json_file(
-        (root / "native/tests/data/pcb_placement_gates" / (project + "_recomputed.json")).string());
+        (root / "tool/tests/data/pcb_placement_gates" / (project + "_recomputed.json")).string());
     for (const auto &row : field(recomputed, "compose").array_value) {
         auto m = model;
         auto name = string(row, "name");

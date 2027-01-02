@@ -1319,8 +1319,8 @@ void frozen(const std::filesystem::path& dir,const std::string& name,bool geomet
     std::ifstream mdfile(dir/(name+".md"));const std::string md((std::istreambuf_iterator<char>(mdfile)),{});
     const auto markdown=render_floorplan_md(e.plan,in);
     require(markdown.find(".py")==std::string::npos,name+": current floorplan Markdown has no obsolete Python source paths");
-    require(markdown.find("native/src/constraints.cpp")!=std::string::npos &&
-            markdown.find("native/src/power_checks.cpp")!=std::string::npos,
+    require(markdown.find("tool/src/core/constraints.cpp")!=std::string::npos &&
+            markdown.find("tool/src/power/power_checks.cpp")!=std::string::npos,
             name+": current floorplan cites native electrical producers");
     if(markdown!=md) {
         std::size_t k=0;while(k<std::min(markdown.size(),md.size())&&markdown[k]==md[k])++k;

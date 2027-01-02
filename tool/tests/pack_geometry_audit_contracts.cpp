@@ -7,18 +7,18 @@ int main(int argc,char** argv){try{
  if(argc!=2&&argc!=3)throw std::runtime_error("[before-root] after-root required");
  auto scan=[](const char* root,const std::vector<CppAuditSource>& files){
   CppAuditOptions o;o.workers=1;o.timeout=std::chrono::milliseconds(120000);
-  o.flags={"-I"+(std::filesystem::path(root)/"native/include").string(),
-           "-I"+(std::filesystem::path(root)/"native/src").string()};
+  o.flags={"-I"+(std::filesystem::path(root)/"tool/include").string(),
+           "-I"+(std::filesystem::path(root)/"tool/src").string()};
   return scan_cpp_audit_sources(root,files,o);
  };
  const std::set<std::string> functions{
  "pair_gap","edge_components","under_module_grid","under_module_cells","som_components",
  "cout_column_centers","bulk_cap_pose","zone_components_assemble","rotate_offsets_90",
  "corridor_board_rect","mirror_offset_x"};
- auto selected=[&](const auto& s){for(const auto& f:functions)if(s.function=="native/src/pack.cpp::schgen::"+f)return true;return false;};
+ auto selected=[&](const auto& s){for(const auto& f:functions)if(s.function=="tool/src/placement/pack.cpp::schgen::"+f)return true;return false;};
  CppSourceCensus before;
- if(argc==3)before=scan(argv[1],{{"native/src/pack.cpp"}});
- auto after=scan(argv[argc-1],{{"native/src/pack.cpp"}});
+ if(argc==3)before=scan(argv[1],{{"tool/src/placement/pack.cpp"}});
+ auto after=scan(argv[argc-1],{{"tool/src/placement/pack.cpp"}});
  std::set<std::tuple<std::string,std::string,std::string>> public_before;
  std::size_t raw=0;
  std::map<std::pair<std::string,std::string>,std::size_t> other_before,other_after;
@@ -27,7 +27,7 @@ int main(int argc,char** argv){try{
  for(const auto& s:after.quantization)if(selected(s))throw std::runtime_error("raw target remains "+s.site);else ++other_after[unrelated(s)];
  if(argc==3&&(public_before.size()!=27||raw!=69))throw std::runtime_error("before counts "+std::to_string(public_before.size())+"/"+std::to_string(raw));
  if(argc==3&&other_before!=other_after)throw std::runtime_error("out-of-scope pack operation-family counts changed");
- auto scalars=scan(argv[argc-1],{{"native/src/pack_geometry_precision.cpp"}});
+ auto scalars=scan(argv[argc-1],{{"tool/src/placement/pack_geometry_precision.cpp"}});
  NativeQuantizations all,r;register_native_quantizations(all);
  if(all.declarations().size()!=156)throw std::runtime_error("expected156 production declarations");
  for(const auto& d:all.declarations())if(geometry_fixture::added(d.name))r.declare(d);

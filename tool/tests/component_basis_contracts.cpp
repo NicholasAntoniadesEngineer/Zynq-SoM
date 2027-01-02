@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
     try {
         require(argc == 2,"usage: component_basis_contracts REPOSITORY");
         const std::filesystem::path root = argv[1];
-        require(open_part_catalog((root/"native/catalog.bin").string()),"catalog");
+        require(open_part_catalog((root/"tool/catalog.bin").string()),"catalog");
         const auto policy = load_component_basis_policy(root);
         const auto scopes = component_basis_scopes(root);
         const auto live = author_component_basis_inputs(root,policy);
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
             const auto board_result = audit_component_basis(author_component_basis_inputs(root, one, board_policy), component_basis_scopes(one), board_policy);
             require(board_result.ok(), std::string("a single-board audit passes for ") + board + ": " + component_basis_report(board_result));
         }
-        const auto fixture = parse_json_file((root/"native/tests/data/component_basis/python_basis.json").string());
+        const auto fixture = parse_json_file((root/"tool/tests/data/component_basis/python_basis.json").string());
         require(live.size() == 87 && policy.sheets.size() == 87,"complete live coverage");
         require(policy.declarations.size() == 296 && policy.uses.size() == 944,"expectation coverage: " + std::to_string(policy.declarations.size()) + " declarations, " + std::to_string(policy.uses.size()) + " uses");
         const std::vector<std::string> retired={"carrier.power_som.en_series_r","carrier.power_som.en_bypass","devkit_mini.power_som.en_series_r","devkit_mini.power_som.en_bypass"};

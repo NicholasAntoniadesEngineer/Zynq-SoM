@@ -42,7 +42,7 @@ void registry(){
     NativeQuantizations q;register_native_quantizations(q);require(q.declarations().size()==156,"122 prior plus9 search plus18 plain plus6 grid plus1 edge tick operations");
     for(const auto& name:{mech,stage}){
         const auto ds=q.declarations();const auto it=std::find_if(ds.begin(),ds.end(),[&](const auto& d){return d.name==name;});
-        require(it!=ds.end()&&it->arity==1&&it->symbol=="native/src/precision_ops.cpp::schgen::"+name,"exact scalar implementation and arity");
+        require(it!=ds.end()&&it->arity==1&&it->symbol=="tool/src/core/precision_ops.cpp::schgen::"+name,"exact scalar implementation and arity");
         begin();const auto value=q.invoke(name,{.5});const auto observed=end();
         require(observed==QuantizationCounts{{name,1}}&&value==(name==mech?0:1),"callback executes its actual primitive exactly once");
     }
@@ -86,7 +86,7 @@ void show(const QuantizationCounts& counts){std::cout<<'{';bool first=true;for(c
 void boards(const std::filesystem::path& root,bool capture){
     using namespace placement_fixture;
     std::ostringstream output;output<<std::setprecision(17);rotations(output,snapshot_connector_facts());
-    const auto historical=read(root/"native/tests/data/connector_precision/legacy_output.txt");
+    const auto historical=read(root/"tool/tests/data/connector_precision/legacy_output.txt");
     const auto board_boundary=historical.find("BOARD devkit_mini\n");
     require(board_boundary!=std::string::npos&&output.str()==historical.substr(0,board_boundary),
             "immutable connector rotation primitive outputs");

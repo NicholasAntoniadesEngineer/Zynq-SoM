@@ -142,7 +142,7 @@ void board(std::ostream& out,const std::filesystem::path& root,const std::string
     for(const auto& s:emission.diagnostics)bytes(out,"emission diagnostic",s);
     for(const auto& s:emission.fallback_events)bytes(out,"emission fallback",s);
     out<<emission.hidden_bottom_references<<' '<<emission.moved_references<<'\n';
-    const auto prior=read_pcb_project(root/"native/tests/data/pcb_emit"/(name+".kicad_pro"));
+    const auto prior=read_pcb_project(root/"tool/tests/data/pcb_emit"/(name+".kicad_pro"));
     for(const auto* existing:{static_cast<const PcbProjectDocument*>(nullptr),&prior}){
         counts.clear();begin();const auto project=render_pcb_project(model,"Zynq_Carrier.kicad_pro",existing,policy SINK);
         end(counts,"project",&out);bytes(out,"project",project);

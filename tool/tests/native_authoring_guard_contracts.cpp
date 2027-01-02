@@ -83,7 +83,7 @@ void live(const fs::path& root,const fs::path& configuration) {
     });
     require(reports==1,"one scan/report for four-sheet constructor batch");
     require_native_authoring_context(context);
-    require(open_part_catalog((root/"native/catalog.bin").string()),"open live catalog after precondition");
+    require(open_part_catalog((root/"tool/catalog.bin").string()),"open live catalog after precondition");
     const auto sheets=author_example_devkit(context);
     require(sheets.size()==4,"checked context produces all four live sheets");
     close_part_catalog();

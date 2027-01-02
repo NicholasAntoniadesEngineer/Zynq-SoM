@@ -76,16 +76,16 @@ QuantizationCounts end(){
 void registry(){
     NativeQuantizations q;register_native_quantizations(q);
     const auto ds=q.declarations();require(ds.size()==156,"122 prior plus9 search plus18 plain plus6 grid plus1 edge tick");
-    for(const auto& path:{"native/src/output_precision.cpp","native/src/pack_precision.cpp"}){
+    for(const auto& path:{"tool/src/core/output_precision.cpp","tool/src/placement/pack_precision.cpp"}){
         for(const auto& sources:{native_board_policy_audit_sources(),board_pipeline_audit_sources()})
             require(std::count_if(sources.begin(),sources.end(),[&](const auto& source){return source.path==path;})==1,
                 "scalar source appears once in each manifest");
     }
     for(std::size_t i=0;i<names.size();++i){
         const auto d=std::find_if(ds.begin(),ds.end(),[&](const auto& row){return row.name==names[i];});
-        const std::string source=i<19?"output_precision.cpp":"pack_precision.cpp";
+        const std::string source=i<19?"core/output_precision.cpp":"placement/pack_precision.cpp";
         const std::size_t arity=i==2?3:1;
-        require(d!=ds.end()&&d->symbol=="native/src/"+source+"::schgen::"+names[i]
+        require(d!=ds.end()&&d->symbol=="tool/src/"+source+"::schgen::"+names[i]
             &&d->arity==arity&&!d->basis.empty()&&!d->value.empty(),"exact scalar identity and arity");
         std::int64_t invocation=0;
         for(double x:{-0.,0.,.00005,-.00005,1.23455,-1.23455,39.9}){

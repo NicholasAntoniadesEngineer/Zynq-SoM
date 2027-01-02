@@ -8,10 +8,10 @@ int main(int argc, char** argv) {
         CppAuditOptions options;
         options.workers = 1;
         options.timeout = std::chrono::milliseconds{120000};
-        options.flags = {"-I" + (std::filesystem::path(argv[1]) / "native/include").string(),
-            "-I" + (std::filesystem::path(argv[1]) / "native/src").string(), "-ffp-contract=off"};
+        options.flags = {"-I" + (std::filesystem::path(argv[1]) / "tool/include").string(),
+            "-I" + (std::filesystem::path(argv[1]) / "tool/src").string(), "-ffp-contract=off"};
         const auto scan = scan_cpp_audit_sources(argv[1],
-            {{"native/src/pcb_owned_groups_adapter.cpp"}}, options);
+            {{"tool/src/placement/pcb_owned_groups_adapter.cpp"}}, options);
         if (scan.n_files != 1 || !scan.quantization.empty() || !scan.constants.empty())
             throw std::runtime_error("adapter introduced unregistered precision or policy storage");
         std::cout << "PASS compiler adapter census: one production source, zero raw quantization/policy storage findings\n";

@@ -14,6 +14,7 @@
 namespace {
 using namespace schgen;
 using namespace schgen::pcb_placement;
+using namespace schgen::pcb_placement::moves_detail;
 int checks = 0;
 void require(bool value, const char* message) {
     ++checks;

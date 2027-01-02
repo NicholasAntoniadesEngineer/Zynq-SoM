@@ -45,7 +45,7 @@ int main(int argc,char** argv){try{
     std::vector<CppAuditSource> manifest;for(int i=4;i<argc;++i)manifest.push_back({argv[i]});
     if(argc==5&&std::string(argv[4])=="--board-manifest")manifest=board_pipeline_audit_sources();
     CppAuditOptions options;options.compiler="/usr/bin/clang++";options.workers=2;options.timeout=std::chrono::seconds(120);
-    options.flags={"-I"+(root/"native/include").string(),"-I"+(root/"native/src").string()};
+    options.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string()};
     if(mode=="pipe-profile-two")options.projection_slots=2;
     std::vector<CppAuditTiming> timings;if(mode=="pipe-profile"||mode=="pipe-profile-two")options.timings=&timings;
     std::atomic<bool> done{false};std::uint64_t aggregate_peak=0;unsigned child_peak=0;

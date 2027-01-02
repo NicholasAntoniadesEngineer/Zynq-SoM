@@ -101,7 +101,7 @@ int main(int argc, char** argv) {
         const auto ref = circuit.use_part("LIVE_PART");
         circuit.port("CUSTOM_PIN", {ref + ".99"});
         require(foreign_calls == 2 && circuit.finish().nets.front().pins.front().pin == "99", "custom provider compatibility");
-        require(open_part_catalog((root / "native/catalog.bin").string()), "open catalog");
+        require(open_part_catalog((root / "tool/catalog.bin").string()), "open catalog");
         require_native_authoring_context(native); ++checks;
         const auto first = author_subsystem("usb_pd", SubsystemMeta{}, native);
         auto retained = native;

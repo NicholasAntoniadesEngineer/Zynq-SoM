@@ -16,7 +16,7 @@ bool has(const schgen::AuthoringPurityResult& r, const std::string& code) {
 int main(int argc, char** argv) {
     try {
         if (argc < 3) throw std::runtime_error("usage: contracts REPOSITORY LIBCLANG [--show] [--system DIRECTORY]...");
-        const auto root = std::filesystem::canonical(argv[1]) / "native/tests/data/authoring_purity";
+        const auto root = std::filesystem::canonical(argv[1]) / "tool/tests/data/authoring_purity";
         schgen::AuthoringPurityScope scope;
         scope.units = {"subject.cpp", "helper.cpp"}; scope.headers = {"api.hpp"}; scope.census_roots = {"."};
         scope.constructors = {"subject.cpp::schgen::circuit | schgen::CircuitSheetIr (const schgen::SubsystemMeta &, const schgen::AuthoringContext &)"};

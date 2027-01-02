@@ -77,14 +77,14 @@ void exercise(const fs::path& repo, const fs::path& archive, const fs::path& cma
     const auto widget = scaffold_subsystem(library, "widget");
     const auto keyword = scaffold_subsystem(library, "class");
     fs::copy_file(archive, scratch.path / "core.a"); // immutable private archive for the entire proof
-    const auto integration = read(repo / "native/tests/subsystem_scaffold_INTEGRATION.md");
+    const auto integration = read(repo / "tool/tests/subsystem_scaffold_INTEGRATION.md");
     const auto marker = integration.find("<!-- BEGIN TESTED CMAKE MODULE -->");
     require(marker != std::string::npos, "CMake integration block missing");
     const auto start = integration.find("```cmake\n", marker) + 9;
     const auto end = integration.find("\n```", start);
     require(end != std::string::npos && end > start, "CMake integration block malformed");
     write(src / "SubsystemPackages.cmake", integration.substr(start, end - start) + "\n");
-    auto registry = read(repo / "native/src/subsystem_authoring.cpp");
+    auto registry = read(repo / "tool/src/schematic/subsystem_authoring.cpp");
     if (registry.find("append_configured_subsystem_definitions") == std::string::npos) {
         registry = replaced(registry, "#include \"schgen/subsystem_authoring.hpp\"",
             "#include \"schgen/subsystem_authoring.hpp\"\n#include \"schgen/subsystem_registration.hpp\"");
@@ -95,9 +95,9 @@ void exercise(const fs::path& repo, const fs::path& archive, const fs::path& cma
     std::string project = "cmake_minimum_required(VERSION 3.18)\nproject(scaffold_proof LANGUAGES CXX)\n"
         "set(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nset(CMAKE_CXX_EXTENSIONS OFF)\n"
         "include(CTest)\nadd_library(schgen_core STATIC subsystem_authoring.cpp\n";
-    for (const auto* name : {"subsystem_registration.cpp", "subsystem_package_checks.cpp"})
-        project += quoted(repo / "native/src" / name) + "\n";
-    project += ")\ntarget_include_directories(schgen_core PUBLIC " + quoted(repo / "native/include") + ")\n"
+    for (const auto* name : {"schematic/subsystem_registration.cpp", "schematic/subsystem_package_checks.cpp"})
+        project += quoted(repo / "tool/src" / name) + "\n";
+    project += ")\ntarget_include_directories(schgen_core PUBLIC " + quoted(repo / "tool/include") + ")\n"
         "target_compile_options(schgen_core PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)\n"
         "target_link_libraries(schgen_core PUBLIC " + quoted(scratch.path / "core.a") + " xml2 pthread)\n"
         "include(SubsystemPackages.cmake)\nschgen_configure_subsystem_packages(schgen_core " + quoted(repo) + ")\n";
@@ -132,7 +132,7 @@ void exercise(const fs::path& repo, const fs::path& archive, const fs::path& cma
     };
     configure("widget;class", true);
     compile(); test(false, "fill in the widget netlist");
-    const auto implemented = read(repo / "native/tests/data/subsystem_scaffold/implemented_widget.cpp");
+    const auto implemented = read(repo / "tool/tests/data/subsystem_scaffold/implemented_widget.cpp");
     write(widget.package / "widget.cpp", implemented);
     write(keyword.package / "class.cpp", rename_widget(implemented));
     compile(); test(true, "100% tests passed");

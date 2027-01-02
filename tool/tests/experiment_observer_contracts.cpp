@@ -44,7 +44,7 @@ void rows(const std::vector<FloorplanAttemptObservation> &actual, const J &expec
     }
 }
 void unit(const std::filesystem::path &root) {
-    const auto fixture = parse_json_file((root / "native/tests/data/experiment_tools/observer_reference.json").string());
+    const auto fixture = parse_json_file((root / "tool/tests/data/experiment_tools/observer_reference.json").string());
     FloorplanBoundTrace trace;
     auto observer = trace.observer();
     const auto &bound = field(fixture, "bound");

@@ -31,10 +31,10 @@ void declarations(){
     const auto ds=q.declarations();require(ds.size()==156,"122 prior plus9 search plus18 plain plus6 grid plus1 edge tick declarations");
     const auto manifest=native_board_policy_audit_sources();
     require(std::count_if(manifest.begin(),manifest.end(),[](const auto& s){
-        return s.path=="native/src/legalize_precision.cpp";})==1,"exact scalar source is in production manifest once");
+        return s.path=="tool/src/placement/legalize_precision.cpp";})==1,"exact scalar source is in production manifest once");
     for(std::size_t i=0;i<names.size();++i){
         const auto d=std::find_if(ds.begin(),ds.end(),[&](const auto& v){return v.name==names[i];});
-        require(d!=ds.end()&&d->symbol=="native/src/legalize_precision.cpp::schgen::"+names[i]
+        require(d!=ds.end()&&d->symbol=="tool/src/placement/legalize_precision.cpp::schgen::"+names[i]
             &&d->arity==1&&d->value=="round(value, 4)"&&!d->basis.empty()
             &&d->proof_class==(i==6?"re-validated":"pre-proof"),"exact scalar registration, arity and proof metadata");
         std::int64_t invocation=0;
@@ -52,9 +52,9 @@ void declarations(){
             require(end().empty()&&pose_entries==0&&rejected&&q.engagements()==before,"bad arity cannot execute or increment");
         }
     }
-    for(const auto& d:ds)require(d.symbol!="native/src/legalize.cpp::schgen::predicted_centroid"
-        &&d.symbol!="native/src/legalize.cpp::schgen::predicted_bbox"
-        &&d.symbol!="native/src/legalize.cpp::schgen::evaluate_terms","no broad legalizer registration");
+    for(const auto& d:ds)require(d.symbol!="tool/src/placement/legalize.cpp::schgen::predicted_centroid"
+        &&d.symbol!="tool/src/placement/legalize.cpp::schgen::predicted_bbox"
+        &&d.symbol!="tool/src/placement/legalize.cpp::schgen::evaluate_terms","no broad legalizer registration");
 }
 void adapters(){
     const QuantizationCounts prior{{"legalize_pose_quantum",2250},{"legalize_unknown_future_precision",19},{"fixed_part_grid",17}};
